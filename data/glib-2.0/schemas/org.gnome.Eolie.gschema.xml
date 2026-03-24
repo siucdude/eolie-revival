@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+   <enum id="org.gnome.Eolie.Cookie">
+      <value nick="always" value="0" />
+      <value nick="never" value="1" />
+      <value nick="no_third_party" value="2" />
+   </enum>
+  <enum id="org.gnome.Eolie.History">
+      <value nick="day" value="0" />
+      <value nick="week" value="1" />
+      <value nick="4week" value="2" />
+      <value nick="year" value="3" />
+      <value nick="forever" value="4" />
+      <value nick="never" value="5" />
+   </enum>
+   <enum id="org.gnome.Eolie.StartPage">
+      <value nick="search" value="0" />
+      <value nick="popular_history" value="1" />
+      <value nick="popular_bookmarks" value="2" />
+      <value nick="blank" value="3" />
+      <value nick="custom" value="4" />
+   </enum>
+   <schema path="/org/gnome/Eolie/" id="org.gnome.Eolie" gettext-domain="eolie">
+      <key type="b" name="debug">
+         <default>false</default>
+         <summary>Show debug messages</summary>
+         <description />
+      </key>
+      <key type="b" name="debug-sync">
+         <default>false</default>
+         <summary>Show Firefox Sync debug messages</summary>
+         <description />
+      </key>
+      <key type="i" name="donation">
+            <default>0</default>
+            <summary>INTERNAL</summary>
+            <description></description>
+        </key>
+      <key type="b" name="show-sidebar">
+         <default>true</default>
+         <summary>Show sidebar(sites manager)</summary>
+         <description />
+      </key>
+      <key type="i" name="sidebar-position">
+         <default>0</default>
+         <summary>Minimum sidebar position</summary>
+         <description />
+      </key>
+      <key type="b" name="night-mode">
+         <default>false</default>
+         <summary>Enable night mode</summary>
+         <description />
+      </key>
+      <key type="b" name="auto-night-mode">
+         <default>false</default>
+         <summary>Switch to night mode with GNOME</summary>
+         <description />
+      </key>
+      <key type="b" name="block-ads">
+         <default>true</default>
+         <summary>Block ads on pages</summary>
+         <description />
+      </key>
+      <key type="b" name="block-popups">
+         <default>true</default>
+         <summary>Block unwanted popups</summary>
+         <description />
+      </key>
+      <key type="b" name="block-images">
+         <default>false</default>
+         <summary>Block images</summary>
+         <description />
+      </key>
+      <key type="b" name="block-medias">
+         <default>false</default>
+         <summary>Block multimedia</summary>
+         <description />
+      </key>
+      <key type="b" name="block-scripts">
+         <default>false</default>
+         <summary>Block JavaScript</summary>
+         <description />
+      </key>
+      <key type="b" name="block-phishing">
+         <default>true</default>
+         <summary>Block Phishing</summary>
+         <description />
+      </key>
+      <key type="b" name="enable-smooth-scrolling">
+         <default>true</default>
+         <summary>Enable smooth scrolling</summary>
+         <description />
+      </key>
+      <key type="s" name="download-uri">
+         <default>""</default>
+         <summary>Download folder URI</summary>
+         <description />
+      </key>
+      <key type="b" name="open-downloads">
+         <default>true</default>
+         <summary>Open finished downloads</summary>
+         <description />
+      </key>
+      <key type="s" name="search-engine">
+         <default>"Google"</default>
+         <summary>Web search engine</summary>
+         <description />
+      </key>
+      <key type="b" name="remember-session">
+         <default>false</default>
+         <summary>Remember sessions</summary>
+         <description />
+      </key>
+      <key type="b" name="remember-passwords">
+         <default>false</default>
+         <summary>Remember passwords</summary>
+         <description />
+      </key>
+      <key type="b" name="developer-extras">
+         <default>false</default>
+         <summary>Enable developer tools</summary>
+         <description />
+      </key>
+      <key type="b" name="enable-plugins">
+         <default>false</default>
+         <summary>Enable plugins</summary>
+         <description />
+      </key>
+      <key type="b" name="use-system-fonts">
+         <default>false</default>
+         <summary>Use system fonts</summary>
+         <description />
+      </key>
+      <key type="s" name="font-sans-serif">
+         <default>"Sans 10"</default>
+         <summary>Sans-serif font</summary>
+         <description />
+      </key>
+      <key type="s" name="font-serif">
+         <default>"Serif 10"</default>
+         <summary>Serif font</summary>
+         <description />
+      </key>
+      <key type="s" name="font-monospace">
+         <default>"Monospace 10"</default>
+         <summary>Monospace font</summary>
+         <description />
+      </key>
+      <key type="s" name="firefox-sync-server">
+         <default>"token.services.mozilla.com"</default>
+         <summary>Firefox server FQDN</summary>
+         <description />
+      </key>
+      <key type="i" name="min-font-size">
+         <default>5</default>
+         <summary>Minimum font size</summary>
+         <description />
+      </key>
+      <key type="i" name="max-popular-items">
+         <default>20</default>
+         <summary>Popular items shown</summary>
+         <description />
+      </key>
+      <key type="as" name="default-zoom-level">
+         <default>[]</default>
+         <summary>Default zoom level</summary>
+         <description />
+      </key>
+      <key type="as" name="notification-domains">
+         <default>[]</default>
+         <summary>Domains allowed to notify user</summary>
+         <description />
+      </key>
+      <key enum="org.gnome.Eolie.Cookie" name="cookie-storage">
+         <default>"no_third_party"</default>
+         <summary>Cookie storage type</summary>
+         <description />
+      </key>
+      <key enum="org.gnome.Eolie.History" name="history-storage">
+         <default>"forever"</default>
+         <summary>History storage type</summary>
+         <description />
+      </key>
+      <key enum="org.gnome.Eolie.StartPage" name="start-page">
+         <default>"search"</default>
+         <summary>Default start page</summary>
+         <description />
+      </key>
+      <key type="s" name="start-page-custom">
+         <default>""</default>
+         <summary>Custom start page</summary>
+         <description />
+      </key>
+      <key type="s" name="user-script-uri">
+         <default>""</default>
+         <summary>Custom JS script</summary>
+         <description />
+      </key>
+      <key type="b" name="do-not-track">
+         <default>true</default>
+         <summary>Tell websites I do not want to be tracked</summary>
+         <description />
+      </key>
+      <key type="b" name="enable-firefox-sync">
+         <default>false</default>
+         <summary>Enable Firefox Sync</summary>
+         <description />
+      </key>
+      <key type="b" name="autoplay-videos">
+         <default>true</default>
+         <summary>Autoplay videos</summary>
+         <description />
+      </key>
+      <key type="b" name="enable-suggestions">
+         <default>true</default>
+         <summary>Enable search suggestions</summary>
+         <description />
+      </key>
+      <key type="b" name="enable-spell-check">
+         <default>true</default>
+         <summary>Enable spell checking</summary>
+         <description />
+      </key>
+   </schema>
+</schemalist>
+
+
