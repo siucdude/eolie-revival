@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib
 
 from eolie.logger import Logger
 
@@ -103,8 +103,11 @@ class NightApplication:
             @param settings as Settings
         """
         night_mode = settings.get_value("night-mode")
-        settings = Gtk.Settings.get_default()
-        settings.set_property("gtk-application-prefer-dark-theme", night_mode)
+        style_manager = Adw.StyleManager.get_default()
+        if night_mode:
+            style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        else:
+            style_manager.set_color_scheme(Adw.ColorScheme.DEFAULT)
         for window in self.windows:
             GLib.idle_add(window.toolbar.title.entry.update_style)
             for webview in window.container.webviews:
