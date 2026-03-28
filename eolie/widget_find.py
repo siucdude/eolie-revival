@@ -76,7 +76,6 @@ class FindWidget(Gtk.SearchBar):
         grid.append(self.__label)
         grid.show()
         self.connect_entry(self.__search_entry)
-        self.set_show_close_button(True)
         self.set_child(grid)
 
     def search(self):
