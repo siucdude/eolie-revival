@@ -647,7 +647,7 @@ class Application(Gtk.Application, NightApplication):
                                window, webviews, self)
                 close.connect("clicked", on_close, dialog)
                 cancel.connect("clicked", on_cancel, dialog)
-                dialog.run()
+                dialog.present()
             else:
                 if webviews:
                     self.__try_closing(window, webviews)
@@ -687,7 +687,7 @@ class Application(Gtk.Application, NightApplication):
             dialog.connect("response", on_response_id, window)
             close.connect("clicked", on_close, dialog)
             cancel.connect("clicked", on_cancel, dialog)
-            dialog.run()
+            dialog.present()
         else:
             self.__try_closing(window, window.container.webviews)
         return True
