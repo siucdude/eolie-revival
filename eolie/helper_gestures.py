@@ -36,15 +36,17 @@ class GesturesHelper():
         self.__primary_press_callback = primary_press_callback
         self.__secondary_press_callback = secondary_press_callback
         self.__tertiary_press_callback = tertiary_press_callback
-        self.__long_press = Gtk.GestureLongPress.new(widget)
+        self.__long_press = Gtk.GestureLongPress.new()
         self.__long_press.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         self.__long_press.connect("pressed", self.__on_long_pressed)
         self.__long_press.connect("cancelled", self.__on_long_cancelled)
         self.__long_press.set_button(0)
-        self.__multi_press = Gtk.GestureMultiPress.new(widget)
+        widget.add_controller(self.__long_press)
+        self.__multi_press = Gtk.GestureClick.new()
         self.__multi_press.connect("released", self.__on_multi_released)
         self.__multi_press.set_propagation_phase(Gtk.PropagationPhase.TARGET)
         self.__multi_press.set_button(0)
+        widget.add_controller(self.__multi_press)
 
     def special_headerbar_hack(self):
         """
@@ -64,7 +66,7 @@ class GesturesHelper():
     def multi_press_gesture(self):
         """
             Get multi press gesture
-            @return Gtk.GestureMultiPress
+            @return Gtk.GestureClick
         """
         return self.__multi_press
 
