@@ -10,14 +10,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk
 from eolie.utils import get_resource_path
 
 
 class MessagePopover(Gtk.Popover):
     """
-        Show  message
-        @warning: will block current execution
+        Show message (non-blocking, GTK4)
     """
 
     def __init__(self, message, window, callback=None, *args):
@@ -28,19 +27,15 @@ class MessagePopover(Gtk.Popover):
             @param callback as function
         """
         Gtk.Popover.__init__(self)
-        self.set_modal(False)
         window.register(self)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverJavaScript.ui"))
         widget = builder.get_object("widget")
         label = builder.get_object("label")
         image = builder.get_object("image")
-        image.set_from_icon_name("dialog-warning-symbolic",
-                                 Gtk.IconSize.DIALOG)
+        image.set_from_icon_name("dialog-warning-symbolic")
         label.set_text(message)
         self.set_child(widget)
-        self.__loop = GLib.MainLoop.new(None, False)
-        self.connect("closed", self.__on_closed)
         if callback is not None:
             self.__callback = callback
             self.__args = args
@@ -48,14 +43,15 @@ class MessagePopover(Gtk.Popover):
             cancel_button = builder.get_object("cancel_button")
             ok_button.show()
             cancel_button.show()
-            builder.connect_signals(self)
+            # Connect signals manually (GTK4: builder.connect_signals removed)
+            ok_button.connect("clicked", self._on_ok_button_clicked)
+            cancel_button.connect("clicked", self._on_cancel_button_clicked)
 
     def popup(self):
         """
-            Popup widget and run loop
+            Show popover (non-blocking)
         """
         Gtk.Popover.popup(self)
-        self.__loop.run()
 
 #######################
 # PROTECTED           #
@@ -75,13 +71,3 @@ class MessagePopover(Gtk.Popover):
         """
         self.hide()
 
-#######################
-# PRIVATE             #
-#######################
-    def __on_closed(self, popover):
-        """
-            Quit main loop
-            @param popover as Gtk.Popover
-        """
-        self.__loop.quit()
-        self.__loop.unref()

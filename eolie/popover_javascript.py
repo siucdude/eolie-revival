@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, WebKit
+from gi.repository import Gtk, WebKit
 from eolie.utils import get_resource_path
 
 from gettext import gettext as _
@@ -18,8 +18,7 @@ from gettext import gettext as _
 
 class JavaScriptPopover(Gtk.Popover):
     """
-        Show JavaScript message
-        @warning: will block current execution
+        Show JavaScript message (non-blocking, GTK4/WebKit6)
     """
 
     def __init__(self, dialog, window):
@@ -29,28 +28,28 @@ class JavaScriptPopover(Gtk.Popover):
             @param window as window
         """
         Gtk.Popover.__init__(self)
-        self.set_modal(False)
         window.register(self)
         self.__dialog = dialog
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverJavaScript.ui"))
-        builder.connect_signals(self)
         widget = builder.get_object("widget")
         label = builder.get_object("label")
         image = builder.get_object("image")
         self.__entry = builder.get_object("entry")
         ok_button = builder.get_object("ok_button")
         cancel_button = builder.get_object("cancel_button")
+        if ok_button:
+            ok_button.connect("clicked", self._on_ok_button_clicked)
+        if cancel_button:
+            cancel_button.connect("clicked", self._on_cancel_button_clicked)
         dialog_type = dialog.get_dialog_type()
         # Set icon
         if dialog_type == WebKit.ScriptDialogType.ALERT:
-            image.set_from_icon_name("dialog-warning-symbolic",
-                                     Gtk.IconSize.DIALOG)
+            image.set_from_icon_name("dialog-warning-symbolic")
         elif dialog_type in [WebKit.ScriptDialogType.CONFIRM,
                              WebKit.ScriptDialogType.PROMPT,
                              WebKit.ScriptDialogType.BEFORE_UNLOAD_CONFIRM]:
-            image.set_from_icon_name("dialog-question-symbolic",
-                                     Gtk.IconSize.DIALOG)
+            image.set_from_icon_name("dialog-question-symbolic")
             ok_button.show()
             cancel_button.show()
         if dialog_type == WebKit.ScriptDialogType.PROMPT:
@@ -61,15 +60,12 @@ class JavaScriptPopover(Gtk.Popover):
             cancel_button.set_label(_("Cancel"))
         label.set_text(dialog.get_message())
         self.set_child(widget)
-        self.__loop = GLib.MainLoop.new(None, False)
-        self.connect("closed", self.__on_closed)
 
     def popup(self):
         """
-            Popup widget and run loop
+            Show popover (non-blocking)
         """
         Gtk.Popover.popup(self)
-        self.__loop.run()
 
 #######################
 # PROTECTED           #
@@ -94,13 +90,3 @@ class JavaScriptPopover(Gtk.Popover):
             self.__dialog.confirm_set_confirmed(False)
         self.hide()
 
-#######################
-# PRIVATE             #
-#######################
-    def __on_closed(self, popover):
-        """
-            Quit main loop
-            @param popover as Gtk.Popover
-        """
-        self.__loop.quit()
-        self.__loop.unref()
