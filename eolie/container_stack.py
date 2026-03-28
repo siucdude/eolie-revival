@@ -244,7 +244,7 @@ class StackContainer:
                 dialog.connect("response", on_response_id, webview, self)
                 close.connect("clicked", on_close, dialog)
                 cancel.connect("clicked", on_cancel, dialog)
-                dialog.run()
+                dialog.present()
             else:
                 self.close_webview(webview)
         except Exception as e:
