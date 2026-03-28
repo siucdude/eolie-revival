@@ -131,7 +131,7 @@ class SitesMenu(Gtk.Grid):
         if self.__webviews:
             from eolie.dialog_modify_ua import ModifyUADialog
             dialog = ModifyUADialog(self.__webviews[0].uri, self.__window)
-            dialog.run()
+            dialog.show()
 
     def __on_action_activate(self, action, variant):
         """

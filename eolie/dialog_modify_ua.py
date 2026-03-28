@@ -31,7 +31,6 @@ class ModifyUADialog:
         self.__window = window
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogModifyUA.ui"))
-        builder.connect_signals(self)
         self.__dialog = builder.get_object("dialog")
         self.__dialog.set_transient_for(window)
         headerbar = builder.get_object("headerbar")
@@ -41,6 +40,9 @@ class ModifyUADialog:
         self.__entry = builder.get_object("entry")
         self.__entry.connect("changed", self.__on_entry_changed)
         self.__dialog.set_titlebar(headerbar)
+        self.__dialog.connect("response", self._on_dialog_response)
+        if self.__selection:
+            self.__selection.connect("changed", self._on_selection_changed)
         renderer0 = Gtk.CellRendererText()
         renderer0.set_property("ellipsize-set", True)
         renderer0.set_property("ellipsize", Pango.EllipsizeMode.END)
@@ -54,7 +56,7 @@ class ModifyUADialog:
             self.__select_matching(user_agent)
             self.__entry.set_text(user_agent)
 
-    def run(self):
+    def show(self):
         """
             Show dialog
         """

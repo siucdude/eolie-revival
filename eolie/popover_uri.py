@@ -192,7 +192,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         self.hide()
         from eolie.dialog_import_bookmarks import ImportBookmarksDialog
         dialog = ImportBookmarksDialog(self._window)
-        dialog.run()
+        dialog.show()
 
     def _on_remove_button_clicked(self, button):
         """

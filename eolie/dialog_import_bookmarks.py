@@ -32,7 +32,6 @@ class ImportBookmarksDialog:
         self.__window = window
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogImportBookmarks.ui"))
-        builder.connect_signals(self)
         self.__dialog = builder.get_object("dialog")
         self.__dialog.set_transient_for(window)
         self.__listbox = builder.get_object("listbox")
@@ -53,8 +52,9 @@ class ImportBookmarksDialog:
             self.__listbox.append(label)
         headerbar = builder.get_object("headerbar")
         self.__dialog.set_titlebar(headerbar)
+        self.__dialog.connect("response", self._on_dialog_response)
 
-    def run(self):
+    def show(self):
         """
             Show dialog
         """
