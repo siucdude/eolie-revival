@@ -31,6 +31,19 @@ from eolie.utils import get_resource_path, emit_signal
 from eolie.logger import Logger
 
 
+class _JSResultWrapper:
+    """
+        Wraps WebKit6 JSCValue to mimic WebKit3 JavascriptResult API
+        WebKit3: result.get_js_value().to_string()
+        WebKit6: evaluate_javascript_finish returns JSCValue directly
+    """
+    def __init__(self, jsc_value):
+        self.__jsc_value = jsc_value
+
+    def get_js_value(self):
+        return self.__jsc_value
+
+
 class WebView(WebKit.WebView):
     """
         WebKit view
@@ -41,11 +54,12 @@ class WebView(WebKit.WebView):
             New webview
             @param window as Window
         """
-        context = WebKit.WebContext(
-            process_swap_on_cross_site_navigation_enabled=True)
+        # process_swap_on_cross_site_navigation_enabled removed in WebKit2GTK6
+        context = WebKit.WebContext()
         Context(context)
 
-        webview = WebKit.WebView.new_with_context(context)
+        # WebKit6: new_with_context removed, use WebView(context=...)
+        webview = WebKit.WebView(web_context=context)
         webview.__class__ = WebViewMeta
         webview.__init(None, window)
         return webview
@@ -55,9 +69,13 @@ class WebView(WebKit.WebView):
             New ephemeral webview
             @param window as Window
         """
-        context = WebKit.WebContext.new_ephemeral()
-        Context(context)
-        webview = WebKit.WebView.new_with_context(context)
+        # WebKit6: ephemeral uses NetworkSession instead of WebContext
+        network_session = WebKit.NetworkSession.new_ephemeral()
+        context = WebKit.WebContext()
+        Context(context, is_ephemeral=True)
+        # WebKit6: WebView(network_session=...) for ephemeral
+        webview = WebKit.WebView(network_session=network_session,
+                                 web_context=context)
         webview.__class__ = WebViewMeta
         webview.__init(None, window)
         return webview
@@ -69,10 +87,43 @@ class WebView(WebKit.WebView):
             @param window as Window
             @return WebView
         """
-        webview = WebKit.WebView.new_with_related_view(related)
+        # WebKit6: new_with_related_view removed; use same context/network_session
+        related_context = related.get_web_context() if hasattr(related, 'get_web_context') else None
+        related_ns = related.get_network_session() if hasattr(related, 'get_network_session') else None
+        kwargs = {}
+        if related_context is not None:
+            kwargs['web_context'] = related_context
+        if related_ns is not None:
+            kwargs['network_session'] = related_ns
+        webview = WebKit.WebView(**kwargs)
         webview.__class__ = WebViewMeta
         webview.__init(related, window)
         return webview
+
+    def run_javascript(self, script, cancellable, callback, *user_data):
+        """
+            Run javascript (WebKit6 compat wrapper for evaluate_javascript)
+            @param script as str
+            @param cancellable as Gio.Cancellable
+            @param callback as function
+            @param user_data
+        """
+        # WebKit6: run_javascript -> evaluate_javascript
+        self.evaluate_javascript(script, -1, None, None, cancellable,
+                                 callback, *user_data)
+
+    def run_javascript_finish(self, result):
+        """
+            Finish javascript run (WebKit6 compat wrapper)
+            @param result as Gio.AsyncResult
+            @return _JSResultWrapper
+        """
+        try:
+            jsc_value = self.evaluate_javascript_finish(result)
+            return _JSResultWrapper(jsc_value)
+        except Exception as e:
+            Logger.warning("WebView::run_javascript_finish(): %s", e)
+            return None
 
     def run_javascript_from_gresource(self, resource_path, cancellable,
                                       callback, *user_data):
@@ -405,7 +456,11 @@ class WebView(WebKit.WebView):
             True if view is private/ephemeral
             @return bool
         """
-        return self.get_property("is-ephemeral")
+        # WebKit6: is-ephemeral moved to NetworkSession
+        try:
+            return self.get_network_session().is_ephemeral()
+        except Exception:
+            return False
 
     @property
     def related(self):
@@ -458,10 +513,9 @@ class WebView(WebKit.WebView):
         if related is None:
             # Set settings
             settings = self.get_settings()
-            settings.set_property("enable-java",
-                                  App().settings.get_value('enable-plugins'))
-            settings.set_property("enable-plugins",
-                                  App().settings.get_value('enable-plugins'))
+            # WebKit6: enable-java and enable-plugins removed
+            # settings.set_property("enable-java", ...)
+            # settings.set_property("enable-plugins", ...)
             settings.set_property("minimum-font-size",
                                   App().settings.get_value(
                                       "min-font-size").get_int32())
@@ -563,9 +617,11 @@ class WebView(WebKit.WebView):
             @param navigation_action as WebKit.NavigationAction
             @param elapsed as float
         """
-        properties = webview.get_window_properties()
-        if (properties.get_toolbar_visible() or
-                properties.get_scrollbars_visible()):
+        # In WebKit 6.0, get_window_properties().get_toolbar_visible() crashes
+        # (C++ abort) when WindowFeatures optional is not engaged for programmatic
+        # popups. Use navigation_action.is_user_gesture() instead: user-initiated
+        # navigations open as foreground tabs; scripted popups go to popup_webview.
+        if navigation_action.is_user_gesture():
             self.window.container.add_webview(
                 webview,
                 LoadingType.FOREGROUND)
