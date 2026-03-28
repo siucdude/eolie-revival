@@ -56,10 +56,9 @@ class ImportBookmarksDialog:
 
     def run(self):
         """
-            Run dialog
+            Show dialog
         """
-        self.__dialog.run()
-        self.__dialog.destroy()
+        self.__dialog.present()
 
 #######################
 # PROTECTED           #
@@ -71,6 +70,7 @@ class ImportBookmarksDialog:
             @param response_id as int
         """
         if response_id == Gtk.ResponseType.DELETE_EVENT:
+            dialog.destroy()
             return
         label = self.__listbox.get_selected_row().get_child().get_label()
         if label.startswith("Firefox: "):
@@ -84,14 +84,14 @@ class ImportBookmarksDialog:
         elif label == "Chromium":
             App().bookmarks.import_chromium(False)
         else:
-            dialog = Gtk.FileChooserNative.new(
+            filechooser = Gtk.FileChooserNative.new(
                 _("Import HTML bookmarks"), self.__window,
                 Gtk.FileChooserAction.OPEN,
                 _("Import"),
                 _("Cancel"))
-            dialog.connect("response", self.__on_file_chooser_response)
-            dialog.run()
-            dialog.destroy()
+            filechooser.connect("response", self.__on_file_chooser_response)
+            filechooser.show()
+        dialog.destroy()
         self.__window.close_popovers()
 
 #######################
@@ -130,5 +130,7 @@ class ImportBookmarksDialog:
             @param response_id as int
         """
         if response_id == Gtk.ResponseType.ACCEPT:
-            path = dialog.get_filename()
-            App().bookmarks.import_html(path)
+            f = dialog.get_file()
+            path = f.get_path() if f is not None else None
+            if path is not None:
+                App().bookmarks.import_html(path)
