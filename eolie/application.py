@@ -11,17 +11,18 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import gi
-gi.require_version('Gtk', '3.0')
+gi.require_version('Gtk', '4.0')
 gi.require_version('WebKit2', '4.1')
 gi.require_version('Soup', '3.0')
 gi.require_version('Secret', '1')
+gi.require_version("Adw", "1")
+from gi.repository import Gtk, Gio, GLib, Gdk, WebKit2, Adw
 try:
     gi.require_version('GtkSpell', '3.0')
+    from gi.repository import GtkSpell
     HAS_GTKSPELL = True
-except:
+except (ValueError, ImportError):
     HAS_GTKSPELL = False
-gi.require_version("Handy", "1")
-from gi.repository import Gtk, Gio, GLib, Gdk, WebKit2, Handy
 import os
 
 from threading import current_thread
@@ -290,7 +291,7 @@ class Application(Gtk.Application, NightApplication):
         """
             Init main application
         """
-        Handy.init()
+        Adw.init()
         self.settings = Settings.new()
         NightApplication.__init__(self)
 
