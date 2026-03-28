@@ -71,9 +71,10 @@ class LabelIndicator(Gtk.Label):
         (min_size, nat_size, min_baseline, nat_baseline) = \
             Gtk.Label.do_measure(self, orientation, for_size)
         if orientation == Gtk.Orientation.HORIZONTAL:
-            return (min_size + self.__margin,
-                    nat_size + self.__margin,
-                    min_baseline, nat_baseline)
+            # Return -1 for baselines in horizontal orientation (not meaningful)
+            return (max(0, min_size + self.__margin),
+                    max(0, nat_size + self.__margin),
+                    -1, -1)
         return (min_size, nat_size, min_baseline, nat_baseline)
 
     def do_snapshot(self, snapshot):
