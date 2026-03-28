@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gio, Gdk, Handy
+from gi.repository import Gtk, GLib, Gio, Gdk, Adw
 
 from eolie.define import App, LoadingType
 from eolie.toolbar import Toolbar
@@ -21,7 +21,7 @@ from eolie.logger import Logger
 from eolie.window_state import WindowState
 
 
-class Window(Handy.ApplicationWindow, WindowState):
+class Window(Adw.ApplicationWindow, WindowState):
     """
         Main window
     """
@@ -33,7 +33,7 @@ class Window(Handy.ApplicationWindow, WindowState):
             @param size as (int, int)
             @param is_maximized as bool
         """
-        Handy.ApplicationWindow.__init__(self,
+        Adw.ApplicationWindow.__init__(self,
                                          application=App(),
                                          title="Eolie",
                                          icon_name="org.gnome.Eolie")
@@ -96,7 +96,7 @@ class Window(Handy.ApplicationWindow, WindowState):
         self.__fullscreen_toolbar.show()
         self.__fullscreen_revealer = Gtk.Revealer.new()
         self.__fullscreen_revealer.set_property("valign", Gtk.Align.START)
-        self.__fullscreen_revealer.add(self.__fullscreen_toolbar)
+        self.__fullscreen_revealer.set_child(self.__fullscreen_toolbar)
         self.__fullscreen_revealer.show()
         self.__container.overlay.add_overlay(self.__fullscreen_revealer)
         self.__container.sites_manager.hide()
@@ -247,9 +247,9 @@ class Window(Handy.ApplicationWindow, WindowState):
         self.__container = Container(self)
         self.__container.show()
         self.__toolbar.set_show_close_button(True)
-        grid.add(self.__toolbar)
-        grid.add(self.__container)
-        self.add(grid)
+        grid.append(self.__toolbar)
+        grid.append(self.__container)
+        self.set_child(grid)
         grid.show_all()
         self.get_style_context().connect(
             "changed", lambda x: self.__toolbar.title.entry.update_style())
