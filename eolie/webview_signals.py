@@ -140,6 +140,16 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
             @param webview as WebView
             @param request as WebKit.FileChooserRequest
         """
+        def on_response(dialog, response, webview, request):
+            if response in [Gtk.ResponseType.DELETE_EVENT,
+                            Gtk.ResponseType.CANCEL]:
+                request.cancel()
+            else:
+                request.select_files(dialog.get_filenames())
+                App().websettings.set("chooser_uri",
+                                      webview.uri,
+                                      dialog.get_current_folder_uri())
+
         dialog = Gtk.FileChooserNative.new(_("Select files to upload"),
                                            self.window,
                                            Gtk.FileChooserAction.OPEN,
@@ -149,15 +159,8 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
         chooser_uri = App().websettings.get("chooser_uri", webview.uri)
         if chooser_uri is not None:
             dialog.set_current_folder_uri(chooser_uri)
-        response = dialog.run()
-        if response in [Gtk.ResponseType.DELETE_EVENT,
-                        Gtk.ResponseType.CANCEL]:
-            request.cancel()
-        else:
-            request.select_files(dialog.get_filenames())
-            App().websettings.set("chooser_uri",
-                                  webview.uri,
-                                  dialog.get_current_folder_uri())
+        dialog.connect("response", on_response, webview, request)
+        dialog.show()
         return True
 
     def __on_scroll_event(self, ctrl, dx, dy):
