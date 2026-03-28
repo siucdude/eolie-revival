@@ -103,12 +103,12 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         context = self.__entry.get_style_context()
         self.__css_allocation = Gtk.CssProvider()
         self.__css_color = Gtk.CssProvider()
-        context.add_provider_for_screen(Gdk.Screen.get_default(),
-                                        self.__css_allocation,
-                                        Gtk.STYLE_PROVIDER_PRIORITY_USER)
-        context.add_provider_for_screen(Gdk.Screen.get_default(),
-                                        self.__css_color,
-                                        Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),
+                                                  self.__css_allocation,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),
+                                                  self.__css_color,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
         SizeAllocationHelper.__init__(self, self.__icons)
 
     def set_text_entry(self, text):
