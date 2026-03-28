@@ -256,9 +256,8 @@ def get_current_monitor_model(window):
         @param window as Gtk.Window
         @return str
     """
-    screen = Gdk.Screen.get_default()
-    display = screen.get_display()
-    monitor = display.get_monitor_at_window(window.get_window())
+    display = Gdk.Display.get_default()
+    monitor = display.get_monitors().get_item(0)
     width_mm = monitor.get_width_mm()
     height_mm = monitor.get_height_mm()
     geometry = monitor.get_geometry()
