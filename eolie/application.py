@@ -578,10 +578,6 @@ class Application(Gtk.Application, NightApplication):
                 len(active_window.container.webviews))
             active_window.container.add_webview_for_uri(self.start_page,
                                                         loading_type)
-        if self.settings.get_value("debug"):
-            WebKit.WebContext.get_default().get_plugins(None,
-                                                         self.__on_get_plugins,
-                                                         None)
         Gdk.notify_startup_complete()
         active_window.present()
         return 0
@@ -660,20 +656,6 @@ class Application(Gtk.Application, NightApplication):
         except Exception as e:
             self.__close_window(window)
             Logger.error("Application::__on_forms_filled(): %s", e)
-
-    def __on_get_plugins(self, source, result, data):
-        """
-            Print plugins on command line
-            @param source as GObject.Object
-            @param result as Gio.AsyncResult
-            @param data as None
-        """
-        plugins = source.get_plugins_finish(result)
-        for plugin in plugins:
-            Logger.info("%s, %s, %s",
-                        plugin.get_name(),
-                        plugin.get_description(),
-                        plugin.get_path())
 
     def __on_delete_event(self, window, event):
         """
