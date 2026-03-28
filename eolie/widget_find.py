@@ -37,8 +37,10 @@ class FindWidget(Gtk.SearchBar):
         self.__search_entry = Gtk.SearchEntry.new()
         self.__search_entry.set_size_request(300, -1)
         self.__search_entry.connect("search-changed", self.__on_search_changed)
-        self.__search_entry.connect("key-press-event", self.__on_key_press)
         self.__search_entry.connect("map", self.__on_map)
+        key_ctrl = Gtk.EventControllerKey.new()
+        key_ctrl.connect("key-pressed", self.__on_key_press)
+        self.__search_entry.add_controller(key_ctrl)
         self.__search_entry.connect("unmap", self.__on_unmap)
         self.__search_entry.show()
         backward_button = Gtk.Button.new_from_icon_name("go-up-symbolic",
@@ -99,17 +101,19 @@ class FindWidget(Gtk.SearchBar):
         self.__count = count
         self.__label.set_text("%s matches" % self.__count)
 
-    def __on_key_press(self, widget, event):
+    def __on_key_press(self, ctrl, keyval, keycode, state):
         """
             If Esc, hide widget, why GTK doesn't do that?
             Otherwise, we get an ugly frame
-            @param widget as Gtk.SearchEntry
-            @param event as Gdk.Event
+            @param ctrl as Gtk.EventControllerKey
+            @param keyval as int
+            @param keycode as int
+            @param state as Gdk.ModifierType
         """
-        if event.keyval == Gdk.KEY_Escape:
+        if keyval == Gdk.KEY_Escape:
             self.__search_entry.set_text("")
             self.set_search_mode(False)
-        elif event.keyval == Gdk.KEY_Return:
+        elif keyval == Gdk.KEY_Return:
             self.__find_controller.search_next()
             self.__current += 1
 
