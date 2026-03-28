@@ -246,7 +246,7 @@ class SettingsDialog:
         dialog = SearchEngineDialog()
         dialog.show()
         dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add(dialog)
+        self.stack.add_named(dialog, None)
         self.stack.set_visible_child(dialog)
 
     def _on_configure_notifications_clicked(self, button):
@@ -258,7 +258,7 @@ class SettingsDialog:
         dialog = NotificationsDialog()
         dialog.show()
         dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add(dialog)
+        self.stack.add_named(dialog, None)
         self.stack.set_visible_child(dialog)
 
     def _on_clear_personnal_data_clicked(self, button):
@@ -270,7 +270,7 @@ class SettingsDialog:
         dialog = ClearDataDialog()
         dialog.show()
         dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add(dialog)
+        self.stack.add_named(dialog, None)
         self.stack.set_visible_child(dialog)
 
     def _on_manage_passwords_clicked(self, button):
@@ -282,7 +282,7 @@ class SettingsDialog:
         dialog = CredentialsDialog()
         dialog.show()
         dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add(dialog)
+        self.stack.add_named(dialog, None)
         self.stack.set_visible_child(dialog)
 
     def _on_sync_now_clicked(self, button):

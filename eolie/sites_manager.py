@@ -42,7 +42,7 @@ class SitesManager(Gtk.Grid):
         self.__scrolled.show()
         viewport = Gtk.Viewport()
         viewport.show()
-        self.__scrolled.add(viewport)
+        self.__scrolled.set_child(viewport)
         self.set_hexpand(False)
 
         self.__box = Gtk.ListBox.new()
@@ -56,7 +56,7 @@ class SitesManager(Gtk.Grid):
         self.__box.connect("row-activated", self.__on_row_activated)
 
         viewport.set_property("valign", Gtk.Align.START)
-        viewport.add(self.__box)
+        viewport.set_child(self.__box)
 
         menu_button = Gtk.Button.new_from_icon_name(
             "view-more-horizontal-symbolic", Gtk.IconSize.BUTTON)
@@ -65,8 +65,8 @@ class SitesManager(Gtk.Grid):
         menu_button.set_property("margin", MARGIN_SMALL)
         menu_button.connect("clicked", self.__on_menu_button_clicked)
 
-        self.add(self.__scrolled)
-        self.add(menu_button)
+        self.append(self.__scrolled)
+        self.append(menu_button)
 
     def add_webview(self, webview):
         """
@@ -293,7 +293,7 @@ class SitesManager(Gtk.Grid):
                 child.show()
                 child.add_webview(webview)
                 child.show_label(self.__show_labels)
-                self.__box.add(child)
+                self.__box.append(child)
                 self.update_visible_child()
             # Use empty child
             else:
@@ -330,7 +330,7 @@ class SitesManager(Gtk.Grid):
             self.__window.register(popover)
             popover.get_style_context().add_class("box-shadow")
             popover.set_position(Gtk.PositionType.RIGHT)
-            popover.add(widget)
+            popover.set_child(widget)
             popover.popup()
 
     def __on_button_press(self, widget, event):

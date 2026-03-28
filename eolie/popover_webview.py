@@ -38,7 +38,7 @@ class WebViewPopover(Gtk.Popover):
         self.__spinner = builder.get_object("spinner")
         self.__combobox = builder.get_object("combobox")
         self.__label = builder.get_object("label")
-        self.add(builder.get_object("widget"))
+        self.set_child(builder.get_object("widget"))
         self.connect("closed", self.__on_closed)
 
     def add_webview(self, webview):
@@ -47,7 +47,7 @@ class WebViewPopover(Gtk.Popover):
             @param webview as WebView
         """
         position = len(self.__stack.get_children())
-        self.__stack.add(webview)
+        self.__stack.add_named(webview, str(webview))
         self.__stack.set_visible_child(webview)
         webview.connect("close", self.__on_webview_close)
         webview.connect("title-changed", self.__on_webview_title_changed)

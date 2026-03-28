@@ -36,7 +36,7 @@ class CredentialsPopover(Gtk.Popover):
         self.__label = builder.get_object('label')
         parsed = urlparse(self.__webview.credentials_uri)
         builder.get_object('uri').set_text(parsed.netloc)
-        self.add(builder.get_object('widget'))
+        self.set_child(builder.get_object('widget'))
 
 #######################
 # PROTECTED           #

@@ -78,12 +78,12 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         grid.set_vexpand(True)
         grid.set_property("valign", Gtk.Align.END)
         grid.set_property("margin", MARGIN_SMALL)
-        grid.add(self.__indicator_label)
-        grid.add(close_button)
+        grid.append(self.__indicator_label)
+        grid.append(close_button)
 
         overlay = Gtk.Overlay.new()
         overlay.show()
-        overlay.add(self.__background_image)
+        overlay.set_child(self.__background_image)
         overlay.add_overlay(grid)
         overlay.add_overlay(self.__indicator_image)
 
@@ -92,7 +92,7 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         # padding + border
         self.set_size_request(ArtSize.START_WIDTH + 8,
                               ArtSize.START_HEIGHT + 8)
-        self.add(overlay)
+        self.set_child(overlay)
 
         return [
             (webview, "snapshot-changed", "_on_webview_snapshot_changed"),
@@ -141,7 +141,7 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         popover = Gtk.PopoverMenu.new()
         popover.set_relative_to(eventbox)
         popover.set_position(Gtk.PositionType.BOTTOM)
-        popover.add(moveto_menu)
+        popover.set_child(moveto_menu)
         popover.forall(update_popover_internals)
         popover.show()
 

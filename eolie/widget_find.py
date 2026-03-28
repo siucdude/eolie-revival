@@ -65,19 +65,19 @@ class FindWidget(Gtk.SearchBar):
         self.__label.show()
 
         linked = Gtk.Grid()
-        linked.add(self.__search_entry)
-        linked.add(backward_button)
-        linked.add(forward_button)
+        linked.append(self.__search_entry)
+        linked.append(backward_button)
+        linked.append(forward_button)
         linked.show()
         linked.get_style_context().add_class('linked')
         grid = Gtk.Grid()
         grid.set_column_spacing(5)
-        grid.add(linked)
-        grid.add(self.__label)
+        grid.append(linked)
+        grid.append(self.__label)
         grid.show()
         self.connect_entry(self.__search_entry)
         self.set_show_close_button(True)
-        self.add(grid)
+        self.set_child(grid)
 
     def search(self):
         """

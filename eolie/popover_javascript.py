@@ -60,7 +60,7 @@ class JavaScriptPopover(Gtk.Popover):
             ok_button.set_label(_("Continue"))
             cancel_button.set_label(_("Cancel"))
         label.set_text(dialog.get_message())
-        self.add(widget)
+        self.set_child(widget)
         self.__loop = GLib.MainLoop.new(None, False)
         self.connect("closed", self.__on_closed)
 

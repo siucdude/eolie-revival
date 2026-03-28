@@ -13,7 +13,7 @@
 from gi.repository import Gtk, Pango, GLib
 
 
-class UriLabelWidget(Gtk.EventBox):
+class UriLabelWidget(Gtk.Box):
     """
         Small label trying to not be under mouse pointer
     """
@@ -22,12 +22,12 @@ class UriLabelWidget(Gtk.EventBox):
         """
             Init label
         """
-        Gtk.EventBox.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__label = Gtk.Label.new()
         self.__label.set_ellipsize(Pango.EllipsizeMode.END)
         self.__label.get_style_context().add_class("urilabel")
         self.__label.show()
-        self.add(self.__label)
+        self.append(self.__label)
         self.connect("enter-notify-event", self.__on_enter_notify)
 
     def set_text(self, text):

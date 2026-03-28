@@ -75,7 +75,7 @@ class UriPopoverContent:
             child.connect("activate", self.__on_row_activated)
             child.connect("moved", self.__on_row_moved)
             child.show()
-            self._tags_box.add(child)
+            self._tags_box.append(child)
             GLib.idle_add(self._add_tags, tags, select)
         else:
             if select is None:
@@ -186,7 +186,7 @@ class UriPopoverContent:
             item.set_property("uri", uri)
             child = Row(item, self._window)
             child.show()
-            self._search_box.add(child)
+            self._search_box.append(child)
             GLib.idle_add(self.__add_searches, result, cancellable)
 
     def __on_row_activated(self, row):

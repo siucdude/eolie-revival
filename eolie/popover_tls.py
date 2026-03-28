@@ -43,8 +43,8 @@ class TLSPopover(Gtk.Popover):
         cert_label = Gtk.Label.new()
         cert_label.show()
         cert_label.set_property("halign", Gtk.Align.START)
-        grid.add(title_label)
-        grid.add(cert_label)
+        grid.append(title_label)
+        grid.append(cert_label)
         grid.get_style_context().add_class("padding")
         webview = window.container.webview
         try:
@@ -74,4 +74,4 @@ class TLSPopover(Gtk.Popover):
                 title_label.set_text(_("The connexion is unsecure"))
         except Exception as e:
             title_label.set_text(str(e))
-        self.add(grid)
+        self.set_child(grid)

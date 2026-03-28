@@ -134,13 +134,8 @@ class Row(Gtk.ListBoxRow):
         grid.show()
         style_context = self.get_style_context()
         style_context.add_class("row")
-        eventbox = Gtk.EventBox()
-        eventbox.add(grid)
-        eventbox.set_size_request(-1, 30)
-        eventbox.connect("button-release-event",
-                         self.__on_button_release_event)
-        eventbox.show()
-        self.add(eventbox)
+        grid.set_size_request(-1, 30)
+        self.set_child(grid)
 
     def set_title(self, title):
         """

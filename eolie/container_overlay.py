@@ -34,8 +34,8 @@ class OverlayContainer:
         self.__overlay = Gtk.Overlay.new()
         self.__overlay.show()
         self.__overlay.add_overlay(self._uri_label)
-        grid.add(self.__find_widget)
-        grid.add(self.__overlay)
+        grid.append(self.__find_widget)
+        grid.append(self.__overlay)
         self.add2(grid)
 
     @property

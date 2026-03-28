@@ -17,7 +17,7 @@ from eolie.utils import get_resource_path, update_popover_internals
 from eolie.helper_gestures import GesturesHelper
 
 
-class ToolbarActions(Gtk.Bin):
+class ToolbarActions(Gtk.Box):
     """
         Actions toolbar
     """
@@ -28,14 +28,14 @@ class ToolbarActions(Gtk.Bin):
             @param window as Window
             @param fullscreen as bool
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__window = window
         self.__timeout_id = None
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/ToolbarActions.ui"))
         builder.connect_signals(self)
 
-        self.add(builder.get_object("actions"))
+        self.append(builder.get_object("actions"))
         self.set_hexpand(True)
         self.__backward_button = builder.get_object("back_button")
         self.__forward_button = builder.get_object("forward_button")

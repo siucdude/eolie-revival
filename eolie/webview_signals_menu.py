@@ -203,7 +203,7 @@ class WebViewMenuSignals:
             window = Gtk.OffscreenWindow.new()
             window.set_size_request(self.get_allocated_width(),
                                     self.get_allocated_height())
-            window.add(webview)
+            window.set_child(webview)
             window.show()
             webview.load_uri(uri)
             webview.connect("load-changed", self.__on_load_changed, uri)

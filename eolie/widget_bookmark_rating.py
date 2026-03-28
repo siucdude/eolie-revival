@@ -16,7 +16,7 @@ from eolie.define import App
 from eolie.utils import get_resource_path
 
 
-class BookmarkRatingWidget(Gtk.Bin):
+class BookmarkRatingWidget(Gtk.Box):
     """
         Rate widget
     """
@@ -26,7 +26,7 @@ class BookmarkRatingWidget(Gtk.Bin):
             Init widget
             @param bookmark_id as int
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__bookmark_id = bookmark_id
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/BookmarkRatingWidget.ui"))
@@ -40,7 +40,7 @@ class BookmarkRatingWidget(Gtk.Bin):
         self._hearts.append(builder.get_object("heart3"))
         self._hearts.append(builder.get_object("heart4"))
         self._on_leave_notify(None, None)
-        self.add(builder.get_object("widget"))
+        self.append(builder.get_object("widget"))
 
 #######################
 # PROTECTED           #

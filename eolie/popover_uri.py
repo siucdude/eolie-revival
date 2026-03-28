@@ -60,7 +60,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         self.__infobar_confirm.show()
         self.__infobar_select = Gtk.ComboBoxText()
         self.__infobar_select.show()
-        self.__infobar.get_content_area().add(self.__infobar_select)
+        self.__infobar.get_content_area().append(self.__infobar_select)
         self.__infobar.add_action_widget(self.__infobar_confirm, 1)
         self.__infobar.add_button(_("Cancel"), 2)
         self._history_box = builder.get_object("history_box")
@@ -77,7 +77,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         self._bookmarks_box.bind_model(self._bookmarks_model,
                                        self.__on_item_create)
         self._calendar = builder.get_object("calendar")
-        self.add(builder.get_object("widget"))
+        self.set_child(builder.get_object("widget"))
         self.connect("map", self.__on_map)
         self.connect("unmap", self.__on_unmap)
 
@@ -92,15 +92,15 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             grid = Gtk.Grid()
             image = Gtk.Image.new_from_icon_name("bookmark-new-symbolic",
                                                  Gtk.IconSize.BUTTON)
-            grid.add(image)
+            grid.append(image)
             button = Gtk.Button.new_with_label(_("Import bookmarks"))
             button.connect("clicked", self._on_import_button_clicked)
-            grid.add(button)
+            grid.append(button)
             grid.set_column_spacing(5)
             grid.set_property("valign", Gtk.Align.CENTER)
             grid.set_property("halign", Gtk.Align.CENTER)
             grid.show_all()
-            self._stack.add(grid)
+            self._stack.add_named(grid, None)
             self._stack.set_visible_child(grid)
         else:
             GLib.idle_add(self._stack.set_visible_child_name, child)
@@ -383,7 +383,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         from eolie.widget_bookmark_edit import BookmarkEditWidget
         widget = BookmarkEditWidget(row.item.get_property("id"))
         widget.show()
-        self._stack.add(widget)
+        self._stack.add_named(widget, None)
         self._stack.set_visible_child(widget)
 
     def __on_item_create(self, item):

@@ -44,7 +44,7 @@ class GeolocationPopover(Gtk.Popover):
         widget = builder.get_object("widget")
         label = builder.get_object("label")
         label.set_text(_("Grant this page access to your location?"))
-        self.add(widget)
+        self.set_child(widget)
 
 #######################
 # PROTECTED           #

@@ -18,7 +18,7 @@ from eolie.define import App
 from eolie.widget_uri_entry import UriEntry
 
 
-class ToolbarTitle(Gtk.EventBox):
+class ToolbarTitle(Gtk.Box):
     """
         Title toolbar
     """
@@ -28,13 +28,13 @@ class ToolbarTitle(Gtk.EventBox):
             Init toolbar
             @param window as Window
         """
-        Gtk.EventBox.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.HORIZONTAL)
         self.__window = window
         self.__width = -1
         self.__input_warning_shown = False
         self.__entry = UriEntry(window)
         self.__entry.show()
-        self.add(self.__entry)
+        self.append(self.__entry)
 
     def start_search(self):
         """
@@ -99,7 +99,7 @@ class ToolbarTitle(Gtk.EventBox):
             Fixed preferred width
         """
         if self.__width == -1:
-            (min_width, nat_width) = Gtk.Bin.do_get_preferred_width(self)
+            (min_width, nat_width) = Gtk.Box.do_get_preferred_width(self)
         else:
             nat_width = self.__width
         return (-1, nat_width)

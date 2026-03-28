@@ -29,19 +29,19 @@ class ContainerNotification(Gtk.Revealer):
         widget = Gtk.Grid()
         widget.get_style_context().add_class("app-notification")
         widget.set_column_spacing(5)
-        widget.add(Gtk.Label.new(label))
+        widget.append(Gtk.Label.new(label))
         for i in range(0, len(button_labels)):
             button = Gtk.Button.new()
             button.set_label(button_labels[i])
             button.connect("clicked", self.__on_button_clicked, actions[i])
-            widget.add(button)
+            widget.append(button)
         button = Gtk.Button.new_from_icon_name("window-close-symbolic",
                                                Gtk.IconSize.BUTTON)
         button.connect("clicked", self.__on_button_clicked, None)
         button.set_relief(Gtk.ReliefStyle.NONE)
-        widget.add(button)
+        widget.append(button)
         widget.show_all()
-        self.add(widget)
+        self.set_child(widget)
         self.set_property("halign", Gtk.Align.CENTER)
         self.set_property("valign", Gtk.Align.START)
 

@@ -33,7 +33,7 @@ class ProgressBar(Gtk.ProgressBar):
         return (24, 24)
 
 
-class ToolbarEnd(Gtk.Bin):
+class ToolbarEnd(Gtk.Box):
     """
         Toolbar end
     """
@@ -44,7 +44,7 @@ class ToolbarEnd(Gtk.Bin):
             @param window as Window
             @param fullscreen as bool
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__window = window
         self.__timeout_id = None
         self.__image_change_state_id = None
@@ -69,7 +69,7 @@ class ToolbarEnd(Gtk.Bin):
         overlay = builder.get_object("overlay")
         overlay.add_overlay(self.__progress)
         overlay.set_overlay_pass_through(self.__progress, True)
-        self.add(builder.get_object("end"))
+        self.append(builder.get_object("end"))
 
     def show_tls_button(self, show):
         """
@@ -105,11 +105,11 @@ class ToolbarEnd(Gtk.Bin):
         grid.set_margin_bottom(5)
         grid.set_orientation(Gtk.Orientation.VERTICAL)
         grid.show()
-        grid.add(header)
-        grid.add(uri)
+        grid.append(header)
+        grid.append(uri)
         popover = Gtk.Popover.new()
         popover.get_style_context().add_class("dark")
-        popover.add(grid)
+        popover.set_child(grid)
         popover.set_modal(False)
         popover.set_relative_to(self.__download_button)
         popover.popup()

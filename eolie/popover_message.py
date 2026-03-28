@@ -38,7 +38,7 @@ class MessagePopover(Gtk.Popover):
         image.set_from_icon_name("dialog-warning-symbolic",
                                  Gtk.IconSize.DIALOG)
         label.set_text(message)
-        self.add(widget)
+        self.set_child(widget)
         self.__loop = GLib.MainLoop.new(None, False)
         self.connect("closed", self.__on_closed)
         if callback is not None:

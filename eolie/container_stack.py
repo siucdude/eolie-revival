@@ -61,7 +61,7 @@ class StackContainer:
         webview.connect("destroy", self.__on_destroy)
         self.pages_manager.add_webview(webview)
         self.sites_manager.add_webview(webview)
-        self._stack.add(webview)
+        self._stack.add_named(webview, None)
         # Check for expose because we will be unable to get snapshot as
         # window is not visible
         if loading_type == LoadingType.FOREGROUND and not self.in_expose:

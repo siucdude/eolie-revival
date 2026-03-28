@@ -17,7 +17,7 @@ from eolie.utils import get_resource_path, get_safe_netloc
 from eolie.logger import Logger
 
 
-class PagesManagerBox(Gtk.EventBox):
+class PagesManagerBox(Gtk.Box):
     """
         Box linked to a Gtk.Stack
     """
@@ -27,7 +27,7 @@ class PagesManagerBox(Gtk.EventBox):
             Init stack
             @param window as Window
         """
-        Gtk.EventBox.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__window = window
         self.__hovered_child = None
         self.__current_child = None
@@ -46,14 +46,14 @@ class PagesManagerBox(Gtk.EventBox):
                                     self.__on_search_button_press)
         self.__search_entry.show()
         self.__search_bar = Gtk.SearchBar.new()
-        self.__search_bar.add(self.__search_entry)
+        self.__search_bar.set_child(self.__search_entry)
         self.__scrolled = Gtk.ScrolledWindow()
         self.__scrolled.set_vexpand(True)
         self.__scrolled.set_hexpand(True)
         self.__scrolled.show()
         viewport = Gtk.Viewport()
         viewport.show()
-        self.__scrolled.add(viewport)
+        self.__scrolled.set_child(viewport)
         self.set_hexpand(False)
 
         self.__box = Gtk.FlowBox.new()
@@ -65,10 +65,10 @@ class PagesManagerBox(Gtk.EventBox):
         self.__box.show()
         self.__box.connect("child-activated", self._on_child_activated)
         viewport.set_property("valign", Gtk.Align.START)
-        viewport.add(self.__box)
-        grid.add(self.__scrolled)
-        grid.add(self.__search_bar)
-        self.add(grid)
+        viewport.set_child(self.__box)
+        grid.append(self.__scrolled)
+        grid.append(self.__search_bar)
+        self.append(grid)
         self.__event_controller = Gtk.EventControllerMotion.new(self.__box)
         self.__event_controller.connect("motion", self.__on_box_motion)
 
@@ -80,7 +80,7 @@ class PagesManagerBox(Gtk.EventBox):
         """
         child = PagesManagerChild(webview, self.__window)
         child.show()
-        self.__box.add(child)
+        self.__box.append(child)
         return child
 
     def remove_webview(self, webview):
