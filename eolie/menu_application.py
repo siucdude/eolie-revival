@@ -169,8 +169,6 @@ class ApplicationMenu(Gio.Menu):
         """
         action.set_state(value)
         App().settings.set_value("night-mode", GLib.Variant("b", value))
-        settings = Gtk.Settings.get_default()
-        settings.set_property("gtk-application-prefer-dark-theme", value)
         for window in App().windows:
             GLib.idle_add(window.toolbar.title.entry.update_style)
             for webview in window.container.webviews:
