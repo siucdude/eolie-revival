@@ -118,7 +118,6 @@ class ApplicationMenu(Gio.Menu):
         builder.add_from_file(get_resource_path('/org/gnome/Eolie/AboutDialog.ui'))
         about = builder.get_object('about_dialog')
         about.set_transient_for(self.__window)
-        about.connect("response", self.__on_about_activate_response)
         about.show()
 
     def __on_shortcuts_activate(self, action, param):
@@ -132,14 +131,6 @@ class ApplicationMenu(Gio.Menu):
         shortcuts = builder.get_object("shortcuts")
         shortcuts.set_transient_for(self.__window)
         shortcuts.show()
-
-    def __on_about_activate_response(self, dialog, response_id):
-        """
-            Destroy about dialog when closed
-            @param dialog as Gtk.Dialog
-            @param response ID as int
-        """
-        dialog.destroy()
 
     def __on_sidebar_change_state(self, action, value):
         """
