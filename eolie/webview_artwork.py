@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import GLib, WebKit, Gio
+from gi.repository import GLib, Gtk, WebKit, Gio
 
 from urllib.parse import urlparse
 
@@ -36,8 +36,12 @@ class WebViewArtwork:
         self.__scroll_event_id = None
         self.__is_snapshot_valid = False
         self.connect("uri-changed", self.__on_uri_changed)
-        self.connect("scroll-event", self.__on_scroll_event)
         self.connect("notify::favicon", self.__on_webview_favicon_changed)
+        # GTK4 scroll controller for snapshot updates
+        scroll_ctrl = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.BOTH_AXES)
+        scroll_ctrl.connect("scroll", self.__on_scroll_event)
+        self.add_controller(scroll_ctrl)
 
     @property
     def surface(self):
@@ -185,11 +189,12 @@ class WebViewArtwork:
         if self.loaded_uri is not None and self.uri != self.loaded_uri:
             App().art.save_artwork(self.loaded_uri, surface, prefix)
 
-    def __on_scroll_event(self, widget, event):
+    def __on_scroll_event(self, ctrl, dx, dy):
         """
             Update snapshot
-            @param widget as WebView
-            @param event as Gdk.EventScroll
+            @param ctrl as Gtk.EventControllerScroll
+            @param dx as float
+            @param dy as float
         """
         def update_snapshot():
             self.__scroll_event_id = None

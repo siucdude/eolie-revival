@@ -45,6 +45,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__modifiers = 0
         self.__timeout_configure = None
         self.__size = size
+        self.__motion_ctrl = None
         self.set_default_size(size[0], size[1])
         self.__setup_content()
         self.connect("realize", self.__on_realize, is_maximized)
@@ -103,7 +104,9 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__toolbar.hide()
         if force:
             Gtk.ApplicationWindow.fullscreen(self)
-        self.connect("motion-notify-event", self.__on_motion_notify_event)
+        self.__motion_ctrl = Gtk.EventControllerMotion.new()
+        self.__motion_ctrl.connect("motion", self.__on_motion_notify_event)
+        self.add_controller(self.__motion_ctrl)
 
     def unfullscreen(self, force=True):
         """
@@ -112,7 +115,9 @@ class Window(Adw.ApplicationWindow, WindowState):
         """
         if self.__fullscreen_revealer is None:
             return
-        self.disconnect_by_func(self.__on_motion_notify_event)
+        if self.__motion_ctrl is not None:
+            self.remove_controller(self.__motion_ctrl)
+            self.__motion_ctrl = None
         GLib.idle_add(self.__fullscreen_toolbar.destroy)
         GLib.idle_add(self.__fullscreen_revealer.destroy)
         if App().settings.get_value("show-sidebar"):
@@ -323,16 +328,17 @@ class Window(Adw.ApplicationWindow, WindowState):
             width, height = window.get_default_size()
             self.toolbar.title.set_width(width / 5)
 
-    def __on_motion_notify_event(self, widget, event):
+    def __on_motion_notify_event(self, ctrl, x, y):
         """
             Reaveal/hide toolbar if needed
-            @param: widget as Gtk.Widget
-            @param: event as Gdk.EventMotion
+            @param: ctrl as Gtk.EventControllerMotion
+            @param: x as float
+            @param: y as float
         """
         if self.__fullscreen_revealer.get_reveal_child() and\
                 not self.__fullscreen_revealer.get_child_revealed():
             return
-        if event.y < self.__fullscreen_revealer.get_allocated_height():
+        if y < self.__fullscreen_revealer.get_allocated_height():
             self.__fullscreen_revealer.set_reveal_child(True)
         else:
             lock = False
