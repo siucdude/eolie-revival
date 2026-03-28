@@ -47,22 +47,28 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         UriPopoverWebviews.__init__(self)
         self.__cancellable = Gio.Cancellable.new()
         self._task_helper = TaskHelper()
-        self.set_modal(False)
         window.register(self, False)
         self._window = window
         self.get_style_context().add_class("box-shadow")
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverUri.ui"))
-        builder.connect_signals(self)
         self.__scrolled_bookmarks = builder.get_object("scrolled_bookmarks")
         self.__infobar = builder.get_object("infobar")
+        self.__infobar_content = builder.get_object("infobar_content_area")
+        self.__infobar_action = builder.get_object("infobar_action_area")
         self.__infobar_confirm = Gtk.Button()
         self.__infobar_confirm.show()
-        self.__infobar_select = Gtk.ComboBoxText()
+        self.__infobar_confirm.connect("clicked", self.__on_infobar_confirm_clicked)
+        self.__infobar_select_ids = []
+        self.__infobar_select_model = Gtk.StringList.new([])
+        self.__infobar_select = Gtk.DropDown.new(self.__infobar_select_model, None)
         self.__infobar_select.show()
-        self.__infobar.get_content_area().append(self.__infobar_select)
-        self.__infobar.add_action_widget(self.__infobar_confirm, 1)
-        self.__infobar.add_button(_("Cancel"), 2)
+        self.__infobar_content.append(self.__infobar_select)
+        self.__infobar_action.append(self.__infobar_confirm)
+        cancel_button = Gtk.Button.new_with_label(_("Cancel"))
+        cancel_button.show()
+        cancel_button.connect("clicked", self.__on_infobar_cancel_clicked)
+        self.__infobar_action.append(cancel_button)
         self._history_box = builder.get_object("history_box")
         self._history_box.bind_model(self._history_model,
                                      self.__on_item_create)
@@ -78,6 +84,24 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
                                        self.__on_item_create)
         self._calendar = builder.get_object("calendar")
         self.set_child(builder.get_object("widget"))
+        # Connect signals manually (GTK4: builder.connect_signals removed)
+        self._bookmarks_box.connect("row-selected", self._on_row_selected)
+        self._bookmarks_box.connect("selected-rows-changed",
+                                    self._on_selected_rows_changed)
+        self._tags_box.connect("row-selected", self._on_row_selected)
+        self._remove_button.connect("clicked", self._on_remove_button_clicked)
+        import_button = builder.get_object("import_button")
+        if import_button is not None:
+            import_button.connect("clicked", self._on_import_button_clicked)
+        self._search_box.connect("row-selected", self._on_row_selected)
+        self._history_box.connect("row-selected", self._on_row_selected)
+        self._calendar.connect("day-selected", self._on_day_selected)
+        clear_history_button = builder.get_object("clear_history_button")
+        if clear_history_button is not None:
+            clear_history_button.connect("clicked", self._on_clear_history_clicked)
+        # Use GtkStack visible-child notifications for page map events
+        self._stack.connect("notify::visible-child",
+                            self.__on_stack_visible_child_changed)
         self.connect("map", self.__on_map)
         self.connect("unmap", self.__on_unmap)
 
@@ -89,17 +113,15 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         Gtk.Popover.popup(self)
         # Add a new view for importing bookmarks
         if child == "bookmarks" and App().bookmarks.is_empty():
-            grid = Gtk.Grid()
-            image = Gtk.Image.new_from_icon_name("bookmark-new-symbolic",
-                                                 Gtk.IconSize.BUTTON)
+            grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+            image = Gtk.Image.new_from_icon_name("bookmark-new-symbolic")
             grid.append(image)
             button = Gtk.Button.new_with_label(_("Import bookmarks"))
             button.connect("clicked", self._on_import_button_clicked)
             grid.append(button)
-            grid.set_column_spacing(5)
             grid.set_property("valign", Gtk.Align.CENTER)
             grid.set_property("halign", Gtk.Align.CENTER)
-            grid.show_all()
+            grid.show()
             self._stack.add_named(grid, None)
             self._stack.set_visible_child(grid)
         else:
@@ -112,8 +134,11 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         """
         self.__cancellable.cancel()
         self.__cancellable = Gio.Cancellable.new()
-        for child in self._search_box.get_children():
+        child = self._search_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
             child.destroy()
+            child = next_child
         self.search_value(value, self.__cancellable)
         self.add_suggestions(value, self.__cancellable)
         self.add_webviews(value, self.__cancellable)
@@ -229,7 +254,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             @param widget as Gtk.Widget
         """
         self._input = Input.NONE
-        if not self._search_box.get_children():
+        if self._search_box.get_first_child() is None:
             self.set_search_text("")
 
     def _on_history_map(self, widget):
@@ -259,8 +284,11 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         if row is not None:
             current = row.item.get_property("id")
         self._input == Input.TAGS
-        for child in self._tags_box.get_children():
+        child = self._tags_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
             self._tags_box.remove(child)
+            child = next_child
         static = [(Type.POPULARS,
                    # Translators: Plural
                    _("Popular")),
@@ -291,36 +319,44 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             @param button as Gtk.Button
         """
         self.__infobar_confirm.set_label(button.get_label())
-        self.__infobar_select.remove_all()
-        self.__infobar_select.append(TimeSpan.HOUR, _("From the past hour"))
-        self.__infobar_select.append(TimeSpan.DAY, _("From the past day"))
-        self.__infobar_select.append(TimeSpan.WEEK, _("From the past week"))
-        self.__infobar_select.append(TimeSpan.FOUR_WEEK,
-                                     _("From the past four weeks"))
-        self.__infobar_select.append(TimeSpan.CUSTOM, _("From selected day"))
-        self.__infobar_select.append(TimeSpan.FOREVER, _("From the beginning"))
-        self.__infobar_select.set_active_id(TimeSpan.HOUR)
+        items = [
+            (TimeSpan.HOUR, _("From the past hour")),
+            (TimeSpan.DAY, _("From the past day")),
+            (TimeSpan.WEEK, _("From the past week")),
+            (TimeSpan.FOUR_WEEK, _("From the past four weeks")),
+            (TimeSpan.CUSTOM, _("From selected day")),
+            (TimeSpan.FOREVER, _("From the beginning")),
+        ]
+        self.__infobar_select_ids = [item[0] for item in items]
+        self.__infobar_select.set_model(
+            Gtk.StringList.new([item[1] for item in items]))
+        # Select HOUR (index 0) by default
+        self.__infobar_select.set_selected(0)
         self.__infobar.show()
-        # GTK 3.20 https://bugzilla.gnome.org/show_bug.cgi?id=710888
-        self.__infobar.queue_resize()
 
-    def _on_infobar_response(self, infobar, response_id):
+    def __on_infobar_confirm_clicked(self, button):
         """
-            Handle user response and remove wanted history ids
-            @param infobar as Gtk.InfoBar
-            @param response_id as int
+            Handle confirm button click (replaces GtkInfoBar response_id=1)
+            @param button as Gtk.Button
         """
-        if response_id == 1:
-            active_id = self.__infobar_select.get_active_id()
-            if active_id == TimeSpan.CUSTOM:
-                (year, month, day) = self._calendar.get_date()
-                date = "%02d/%02d/%s" % (day, month + 1, year)
-                atime = mktime(
-                    datetime.strptime(date, "%d/%m/%Y").timetuple())
-            else:
-                atime = int(time() - TimeSpanValues[active_id] / 1000000)
-            self._task_helper.run(self.__clear_history, atime)
-        infobar.hide()
+        selected = self.__infobar_select.get_selected()
+        active_id = self.__infobar_select_ids[selected] if selected < len(self.__infobar_select_ids) else TimeSpan.HOUR
+        if active_id == TimeSpan.CUSTOM:
+            (year, month, day) = self._calendar.get_date()
+            date = "%02d/%02d/%s" % (day, month + 1, year)
+            atime = mktime(
+                datetime.strptime(date, "%d/%m/%Y").timetuple())
+        else:
+            atime = int(time() - TimeSpanValues[active_id] / 1000000)
+        self._task_helper.run(self.__clear_history, atime)
+        self.__infobar.hide()
+
+    def __on_infobar_cancel_clicked(self, button):
+        """
+            Handle cancel button click (replaces GtkInfoBar response_id=2)
+            @param button as Gtk.Button
+        """
+        self.__infobar.hide()
 
 #######################
 # PRIVATE             #
@@ -370,10 +406,30 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         """
         self._stack.set_visible_child_name("bookmarks")
         self._bookmarks_model.remove_all()
-        for child in self._tags_box.get_children():
+        child = self._tags_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
             child.destroy()
-        for child in self._search_box.get_children():
+            child = next_child
+        child = self._search_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
             child.destroy()
+            child = next_child
+
+    def __on_stack_visible_child_changed(self, stack, param):
+        """
+            Handle stack page changes (replaces UI map signals)
+            @param stack as GtkStack
+            @param param as GObject.ParamSpec
+        """
+        name = stack.get_visible_child_name()
+        if name == "bookmarks":
+            self._on_bookmarks_map(stack)
+        elif name == "search":
+            self._on_search_map(stack)
+        elif name == "history":
+            self._on_history_map(stack)
 
     def __on_row_edited(self, row):
         """
