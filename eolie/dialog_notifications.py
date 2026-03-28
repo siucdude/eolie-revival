@@ -37,7 +37,7 @@ class Row(Gtk.ListBoxRow):
         label.set_halign(Gtk.Align.START)
         label.set_property("margin", MARGIN_SMALL)
         label.set_ellipsize(Pango.EllipsizeMode.END)
-        self.add(label)
+        self.set_child(label)
 
     @property
     def scheme(self):
@@ -56,7 +56,7 @@ class Row(Gtk.ListBoxRow):
         return self.__host
 
 
-class NotificationsDialog(Gtk.Bin):
+class NotificationsDialog(Gtk.Box):
     """
         Show notifications authorizations
     """
@@ -69,7 +69,7 @@ class NotificationsDialog(Gtk.Bin):
         """
             Init dialog
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__filter = ""
         self.__helper = PasswordsHelper()
         builder = Gtk.Builder()
@@ -80,7 +80,7 @@ class NotificationsDialog(Gtk.Bin):
         self.__listbox = builder.get_object("listbox")
         self.__listbox.set_filter_func(self.__filter_func)
         self.__listbox.set_sort_func(self.__sort_func)
-        self.add(builder.get_object('widget'))
+        self.append(builder.get_object('widget'))
         self.__populate()
 
 #######################
@@ -157,6 +157,6 @@ class NotificationsDialog(Gtk.Bin):
                 (scheme, host) = value.split(";")
                 row = Row(scheme, host)
                 row.show()
-                self.__listbox.add(row)
+                self.__listbox.append(row)
         except Exception as e:
             Logger.error("NotificationsDialog::__populate(): %s", e)

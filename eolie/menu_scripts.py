@@ -50,13 +50,10 @@ class ScriptRow(Gtk.ListBoxRow, GesturesHelper):
         self.__check.set_active(toggled)
         self.__check.connect("toggled", self.__on_check_toggled)
         self.__check.show()
-        grid.add(self.__check)
-        grid.add(label)
-        eventbox = Gtk.EventBox.new()
-        eventbox.show()
-        eventbox.add(grid)
-        self.add(eventbox)
-        GesturesHelper.__init__(self, eventbox)
+        grid.append(self.__check)
+        grid.append(label)
+        self.set_child(grid)
+        GesturesHelper.__init__(self, self)
 
     def set_active(self, active):
         """
@@ -139,9 +136,9 @@ class ScriptsMenu(Gtk.Grid):
         self.__listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.__listbox.connect("map", self.__on_map)
         self.set_property("margin", 5)
-        self.__scrolled.add(self.__listbox)
-        self.add(self.__back_button)
-        self.add(self.__scrolled)
+        self.__scrolled.set_child(self.__listbox)
+        self.append(self.__back_button)
+        self.append(self.__scrolled)
 
 #######################
 # PRIVATE             #
@@ -193,7 +190,7 @@ class ScriptsMenu(Gtk.Grid):
         row = ScriptRow(self.__ALLOW_ALL, allow_all_active)
         row.connect("activated", self.__on_row_activated, False)
         row.show()
-        self.__listbox.add(row)
+        self.__listbox.append(row)
         for script in scripts:
             if not script:
                 continue
@@ -206,7 +203,7 @@ class ScriptsMenu(Gtk.Grid):
             if allow_all_active:
                 row.set_sensitive(False)
             row.show()
-            self.__listbox.add(row)
+            self.__listbox.append(row)
 
     def __on_row_activated(self, row, internal):
         """

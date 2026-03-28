@@ -76,12 +76,12 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         grid = Gtk.Grid()
         grid.show()
         grid.set_valign(Gtk.Align.CENTER)
-        grid.add(self.__placeholder)
-        grid.add(self.__icons)
+        grid.append(self.__placeholder)
+        grid.append(self.__icons)
 
         self.__progress = SmoothProgressBar()
 
-        self.add(self.__entry)
+        self.set_child(self.__entry)
         self.add_overlay(grid)
         self.add_overlay(self.__progress)
         self.set_overlay_pass_through(grid, True)

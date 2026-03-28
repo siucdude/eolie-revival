@@ -34,7 +34,7 @@ class Row(Gtk.ListBoxRow):
         label.set_halign(Gtk.Align.START)
         label.set_property("margin", MARGIN_SMALL)
         label.set_ellipsize(Pango.EllipsizeMode.END)
-        self.add(label)
+        self.set_child(label)
 
     @property
     def item(self):
@@ -45,7 +45,7 @@ class Row(Gtk.ListBoxRow):
         return self.__item
 
 
-class ClearDataDialog(Gtk.Bin):
+class ClearDataDialog(Gtk.Box):
     """
         A clear data dialog
         THANKS TO EPIPHANY DEVS FOR UI FILE!
@@ -59,7 +59,7 @@ class ClearDataDialog(Gtk.Bin):
         """
             Init widget
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__search = ""
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogClearData.ui"))
@@ -70,7 +70,7 @@ class ClearDataDialog(Gtk.Bin):
         self.__listbox.set_sort_func(self.__sort_func)
         self.__listbox.set_filter_func(self.__filter_func)
         self.__populate()
-        self.add(builder.get_object("widget"))
+        self.append(builder.get_object("widget"))
 
 #######################
 # PROTECTED           #
@@ -158,7 +158,7 @@ class ClearDataDialog(Gtk.Bin):
             item = items.pop(0)
             row = Row(item)
             row.show()
-            self.__listbox.add(row)
+            self.__listbox.append(row)
             GLib.idle_add(self.__add_items, items)
 
     def __on_data_manager_fetch(self, data_manager, result):

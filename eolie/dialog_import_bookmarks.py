@@ -50,7 +50,7 @@ class ImportBookmarksDialog:
         for item in items:
             label = Gtk.Label.new(item)
             label.show()
-            self.__listbox.add(label)
+            self.__listbox.append(label)
         headerbar = builder.get_object("headerbar")
         self.__dialog.set_titlebar(headerbar)
 

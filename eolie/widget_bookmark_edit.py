@@ -45,9 +45,9 @@ class TagWidget(Gtk.FlowBoxChild):
                                                       Gtk.IconSize.BUTTON)
         self.__button.show()
         self.__button.get_style_context().add_class("tag")
-        grid.add(self.__entry)
-        grid.add(self.__button)
-        self.add(grid)
+        grid.append(self.__entry)
+        grid.append(self.__button)
+        self.set_child(grid)
         self.__entry.connect("changed", self.__on_entry_changed)
         self.__button.connect("clicked", self.__on_button_clicked)
 
@@ -114,7 +114,7 @@ class TagWidget(Gtk.FlowBoxChild):
                                      Gtk.IconSize.BUTTON)
 
 
-class BookmarkEditWidget(Gtk.Bin):
+class BookmarkEditWidget(Gtk.Box):
     """
         Widget allowing to edit a bookmark
     """
@@ -125,7 +125,7 @@ class BookmarkEditWidget(Gtk.Bin):
             @param bookmark id as int
             @param enable back button as bool
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__bookmark_id = bookmark_id
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/BookmarkEdit.ui"))
@@ -156,13 +156,13 @@ class BookmarkEditWidget(Gtk.Bin):
         for title in App().bookmarks.get_tags(bookmark_id):
             tag = TagWidget(title, bookmark_id)
             tag.show()
-            self.__flowbox.add(tag)
+            self.__flowbox.append(tag)
         if not back_enabled:
             builder.get_object("back_button").hide()
         bookmark_rating = BookmarkRatingWidget(bookmark_id)
         bookmark_rating.show()
         builder.get_object("bookmark_grid").attach(bookmark_rating, 2, 1, 1, 1)
-        self.add(builder.get_object("widget"))
+        self.append(builder.get_object("widget"))
         self.connect("unmap", self.__on_unmap)
         self.__updated = False
 
@@ -207,7 +207,7 @@ class BookmarkEditWidget(Gtk.Bin):
             App().bookmarks.add_tag_to(tag_id, self.__bookmark_id)
             tag = TagWidget(tag_title, self.__bookmark_id)
             tag.show()
-            self.__flowbox.add(tag)
+            self.__flowbox.append(tag)
         entry.set_text("")
 
     def _on_flowbox_size_allocate(self, scrolled, allocation):

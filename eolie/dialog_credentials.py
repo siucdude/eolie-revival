@@ -55,7 +55,7 @@ class Row(Gtk.ListBoxRow):
         uri.set_property("has-tooltip", True)
         uri.connect("query-tooltip", self.__on_query_tooltip)
         uri.show()
-        self.add(uri)
+        self.set_child(uri)
 
     def delete(self):
         """
@@ -102,7 +102,7 @@ class Row(Gtk.ListBoxRow):
         widget.set_tooltip_markup(text)
 
 
-class CredentialsDialog(Gtk.Bin):
+class CredentialsDialog(Gtk.Box):
     """
         Show saved credentials
     """
@@ -115,7 +115,7 @@ class CredentialsDialog(Gtk.Bin):
         """
             Init dialog
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         self.__filter = ""
         self.__helper = PasswordsHelper()
         builder = Gtk.Builder()
@@ -126,7 +126,7 @@ class CredentialsDialog(Gtk.Bin):
         self.__listbox = builder.get_object("listbox")
         self.__listbox.set_filter_func(self.__filter_func)
         self.__listbox.set_sort_func(self.__sort_func)
-        self.add(builder.get_object('widget'))
+        self.append(builder.get_object('widget'))
         self.__helper.get_all(self.__add_password)
 
 #######################
@@ -208,7 +208,7 @@ class CredentialsDialog(Gtk.Bin):
             item.set_property("uuid", attributes["uuid"])
             child = Row(item, self.__helper)
             child.show()
-            self.__listbox.add(child)
+            self.__listbox.append(child)
         except:
             # Here because firsts Eolie releases do not
             # provide formSubmitURL

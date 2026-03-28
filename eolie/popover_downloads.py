@@ -61,7 +61,7 @@ class DownloadRow(Gtk.ListBoxRow):
         else:
             progress = download.get_estimated_progress()
             self.__progress.set_fraction(progress)
-        self.add(builder.get_object("row"))
+        self.set_child(builder.get_object("row"))
         self.connect("map", self.__on_map)
         self.connect("unmap", self.__on_unmap)
 
@@ -305,7 +305,7 @@ class DownloadsPopover(Gtk.Popover):
         self.__listbox.set_placeholder(builder.get_object("placeholder"))
         self.__scrolled = builder.get_object("scrolled")
         self.__clear_button = builder.get_object("clear_button")
-        self.add(builder.get_object("widget"))
+        self.set_child(builder.get_object("widget"))
         self.connect("map", self.__on_map)
         self.connect("unmap", self.__on_unmap)
         self.__populate()
@@ -356,7 +356,7 @@ class DownloadsPopover(Gtk.Popover):
             child.connect("destroy",
                           lambda x: self.__calculate_height())
             child.show()
-            self.__listbox.add(child)
+            self.__listbox.append(child)
         for download in reversed(App().download_manager.get_finished()):
             if download.get_destination() is None:
                 continue
@@ -367,7 +367,7 @@ class DownloadsPopover(Gtk.Popover):
                           lambda x: self.__calculate_height())
             clear = True
             child.show()
-            self.__listbox.add(child)
+            self.__listbox.append(child)
         self.__clear_button.set_sensitive(clear)
 
     def __calculate_height(self):
@@ -435,7 +435,7 @@ class DownloadsPopover(Gtk.Popover):
                 child.connect("destroy",
                               lambda x: self.__calculate_height())
                 child.show()
-                self.__listbox.add(child)
+                self.__listbox.append(child)
                 break
 
     def __on_download_finish(self, download_manager):

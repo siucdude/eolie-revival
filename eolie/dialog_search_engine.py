@@ -56,7 +56,7 @@ class Row(Gtk.ListBoxRow):
         self.__label.set_property("margin", MARGIN_SMALL)
         self.__label.set_property("halign", Gtk.Align.START)
         self.__label.show()
-        self.add(self.__label)
+        self.set_child(self.__label)
 
     def set_name(self, name):
         """
@@ -90,7 +90,7 @@ class Row(Gtk.ListBoxRow):
         return self.__item
 
 
-class SearchEngineDialog(Gtk.Bin):
+class SearchEngineDialog(Gtk.Box):
     """
         A search engine dialog
         THANKS TO EPIPHANY DEVS FOR UI FILE!
@@ -103,7 +103,7 @@ class SearchEngineDialog(Gtk.Bin):
         """
             Init widget
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogSearchEngine.ui"))
         self.__edit_box = builder.get_object("edit_box")
@@ -119,7 +119,7 @@ class SearchEngineDialog(Gtk.Bin):
         builder.connect_signals(self)
         self.__populate()
         self.connect("destroy", self.__on_destroy)
-        self.add(builder.get_object("widget"))
+        self.append(builder.get_object("widget"))
 
 #######################
 # PROTECTED           #
@@ -161,7 +161,7 @@ class SearchEngineDialog(Gtk.Bin):
         item.set_property("bang", "")
         child = Row(item)
         child.show()
-        self.__listbox.add(child)
+        self.__listbox.append(child)
         self.__listbox.select_row(child)
         self.__remove_button.set_sensitive(True)
 
@@ -299,7 +299,7 @@ class SearchEngineDialog(Gtk.Bin):
                 item.set_property("bang", engines[key][4])
                 child = Row(item)
                 child.show()
-                self.__listbox.add(child)
+                self.__listbox.append(child)
         except Exception as e:
             Logger.error("DialogSearchEngine::__populate(): %s", e)
 

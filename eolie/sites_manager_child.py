@@ -55,7 +55,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         builder.get_object("grid").attach(self.__indicator_label, 1, 0, 1, 1)
         self.__separator = builder.get_object("separator")
         self.__image = builder.get_object("image")
-        self.add(widget)
+        self.set_child(widget)
         self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [],
                              Gdk.DragAction.MOVE)
         self.drag_source_add_text_targets()
@@ -205,10 +205,8 @@ class SitesManagerChild(Gtk.ListBoxRow):
                 moveto_menu = MoveToMenu(self.__webviews, self.__window)
                 moveto_menu.show()
                 popover = Gtk.PopoverMenu.new()
-                popover.add(sites_menu)
-                popover.add(moveto_menu)
-                popover.child_set_property(moveto_menu,
-                                           "submenu", "moveto")
+                popover.set_child(sites_menu)
+                popover.add_child(moveto_menu, "moveto")
                 popover.set_relative_to(eventbox)
                 popover.set_position(Gtk.PositionType.RIGHT)
                 popover.forall(update_popover_internals)

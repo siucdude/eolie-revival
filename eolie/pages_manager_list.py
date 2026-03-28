@@ -38,7 +38,7 @@ class PagesManagerList(Gtk.ScrolledWindow):
         self.__listbox.connect("row-activated", self.__on_row_activated)
         self.__listbox.get_style_context().add_class("transparent")
         self.__viewport = Gtk.Viewport.new()
-        self.add(self.__listbox)
+        self.set_child(self.__listbox)
         self.get_style_context().add_class("padding")
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
@@ -52,7 +52,7 @@ class PagesManagerList(Gtk.ScrolledWindow):
             row = PagesManagerRow(webview, self.__window)
             row.show()
             row.connect("destroy", self.__on_row_destroy)
-            self.__listbox.add(row)
+            self.__listbox.append(row)
             self.__calculate_height()
             if webview == current_webview:
                 self.__selected_row = row

@@ -45,7 +45,7 @@ class ToolbarMenu(Gtk.PopoverMenu):
             fullscreen_button.set_tooltip_text(_("Enter fullscreen"))
         builder.connect_signals(self)
         widget = builder.get_object("widget")
-        self.add(widget)
+        self.set_child(widget)
         webview = self.__window.container.webview
         builder.get_object("default_zoom_button").set_label(
             "{} %".format(int(webview.get_zoom_level() * 100)))
@@ -100,14 +100,12 @@ class ToolbarMenu(Gtk.PopoverMenu):
                 builder.get_object("scripts").show()
                 scripts_menu = ScriptsMenu(uri, self.__window)
                 scripts_menu.show()
-                self.add(scripts_menu)
-                self.child_set_property(scripts_menu, "submenu", "scripts")
+                self.add_child(scripts_menu, "scripts")
             # Languages
             builder.get_object("spell-checking").show()
             languages_menu = LanguagesMenu(uri)
             languages_menu.show()
-            self.add(languages_menu)
-            self.child_set_property(languages_menu, "submenu", "languages")
+            self.add_child(languages_menu, "languages")
 
 #######################
 # PROTECTED           #

@@ -33,7 +33,7 @@ class LanguageRow(Gtk.ListBoxRow, GesturesHelper):
             @param name as str
             @param code as str
         """
-        Gtk.EventBox.__init__(self)
+        Gtk.ListBoxRow.__init__(self)
         self.__uri = uri
         self.__code = code
         grid = Gtk.Grid()
@@ -45,13 +45,10 @@ class LanguageRow(Gtk.ListBoxRow, GesturesHelper):
         label.show()
         self.__check = Gtk.CheckButton()
         self.__check.show()
-        grid.add(self.__check)
-        grid.add(label)
-        eventbox = Gtk.EventBox.new()
-        eventbox.show()
-        eventbox.add(grid)
-        self.add(eventbox)
-        GesturesHelper.__init__(self, eventbox)
+        grid.append(self.__check)
+        grid.append(label)
+        self.set_child(grid)
+        GesturesHelper.__init__(self, self)
         user_code = ""
         codes = App().websettings.get_languages(uri)
         if not codes:
@@ -62,7 +59,6 @@ class LanguageRow(Gtk.ListBoxRow, GesturesHelper):
                 codes = [user_code]
         self.__check.set_active(codes is not None and code in codes)
         self.__check.connect("toggled", self.__on_check_toggled)
-        GesturesHelper.__init__(self, eventbox)
 
 #######################
 # PROTECTED           #
@@ -94,7 +90,7 @@ class LanguageRow(Gtk.ListBoxRow, GesturesHelper):
             self.__uri)
 
 
-class LanguagesMenu(Gtk.Bin):
+class LanguagesMenu(Gtk.Box):
     """
         Widget showing languages and allowing user to enable/disable
         spell check
@@ -105,13 +101,13 @@ class LanguagesMenu(Gtk.Bin):
             Init widget
             @param uri as str
         """
-        Gtk.Bin.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__uri = uri
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/LanguagesMenu.ui"))
         builder.connect_signals(self)
         self.__switch = builder.get_object("switch")
-        self.add(builder.get_object("languages"))
+        self.append(builder.get_object("languages"))
 
 #######################
 # PROTECTED           #
@@ -130,7 +126,7 @@ class LanguagesMenu(Gtk.Bin):
                     name = checker.decode_language_code(language)
                     row = LanguageRow(self.__uri, name, language)
                     row.show()
-                    listbox.add(row)
+                    listbox.append(row)
             except:
                 pass
 

@@ -77,12 +77,12 @@ class UriEntryIcons(Gtk.Grid):
         self.__geolocation_button.connect("clicked",
                                           self.__on_geolocation_button_clicked)
 
-        self.add(self.__spinner)
-        self.add(self.__geolocation_button)
-        self.add(self.__readability_button)
-        self.add(self.__bookmark_button)
-        self.add(separator)
-        self.add(self.__reload_stop_button)
+        self.append(self.__spinner)
+        self.append(self.__geolocation_button)
+        self.append(self.__readability_button)
+        self.append(self.__bookmark_button)
+        self.append(separator)
+        self.append(self.__reload_stop_button)
 
     def set_readable_button_state(self, reading):
         """
@@ -221,5 +221,5 @@ class UriEntryIcons(Gtk.Grid):
             popover = Gtk.Popover.new()
             popover.set_relative_to(button)
             popover.connect("closed", on_popover_closed, webview)
-            popover.add(widget)
+            popover.set_child(widget)
             popover.popup()

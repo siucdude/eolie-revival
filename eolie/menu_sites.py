@@ -53,17 +53,17 @@ class SitesMenu(Gtk.Grid):
             item.set_action_name("win.switch_page")
             item.set_action_target_value(GLib.Variant("s", str(webview)))
             item.show()
-            self.add(item)
+            self.append(item)
         # Bottom section
         separator = Gtk.Separator.new(Gtk.Orientation.HORIZONTAL)
         separator.show()
-        self.add(separator)
+        self.append(separator)
         # Move to
         item = Gtk.ModelButton.new()
         item.set_property("text", _("Move to"))
         item.set_property("menu-name", "moveto")
         item.show()
-        self.add(item)
+        self.append(item)
         # Modify UA
         if App().settings.get_value("developer-extras"):
             action = Gio.SimpleAction.new("user_agent")
@@ -73,7 +73,7 @@ class SitesMenu(Gtk.Grid):
             item.set_property("text", _("Modify user agent"))
             item.set_action_name("win.user_agent")
             item.show()
-            self.add(item)
+            self.append(item)
         # Pinned state
         uri = webviews[0].uri
         pinned = App().websettings.get("pinned", uri)
@@ -89,7 +89,7 @@ class SitesMenu(Gtk.Grid):
         item.set_property("text", _("Pinned site"))
         item.set_action_name("win.pinned")
         item.show()
-        self.add(item)
+        self.append(item)
         # Close site
         action = Gio.SimpleAction.new("close_site")
         action.connect("activate", self.__on_close_activate)
@@ -98,7 +98,7 @@ class SitesMenu(Gtk.Grid):
         item.set_property("text", _("Close site"))
         item.set_action_name("win.close_site")
         item.show()
-        self.add(item)
+        self.append(item)
 
 #######################
 # PRIVATE             #

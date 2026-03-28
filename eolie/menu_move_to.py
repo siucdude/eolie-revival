@@ -32,7 +32,7 @@ class MoveToMenu(Gtk.Grid):
         self.__window = window
         self.__actions = []
         self.__webviews = list(webviews)
-        Gtk.Menu.__init__(self)
+        Gtk.Grid.__init__(self)
         self.set_margin_start(5)
         self.set_margin_end(5)
         self.set_margin_top(5)
@@ -48,7 +48,7 @@ class MoveToMenu(Gtk.Grid):
             item.set_property("inverted", True)
             item.set_property("menu-name", "main")
             item.show()
-            self.add(item)
+            self.append(item)
 
         action = Gio.SimpleAction(name="switch_window")
         action = Gio.SimpleAction.new("switch_window",
@@ -64,11 +64,11 @@ class MoveToMenu(Gtk.Grid):
         item.set_action_name("win.switch_window")
         item.set_action_target_value(GLib.Variant("s", "new_window"))
         item.show()
-        self.add(item)
+        self.append(item)
         if len(App().windows) > 1:
             item = Gtk.Separator.new(Gtk.Orientation.HORIZONTAL)
             item.show()
-            self.add(item)
+            self.append(item)
 
         for _window in App().windows:
             if _window == window:
@@ -85,7 +85,7 @@ class MoveToMenu(Gtk.Grid):
             item.connect("leave-notify-event",
                          self.__on_leave_notify_event,
                          _window)
-            self.add(item)
+            self.append(item)
 
     def do_hide(self):
         """
