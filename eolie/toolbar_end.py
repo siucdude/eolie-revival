@@ -29,8 +29,10 @@ class ProgressBar(Gtk.ProgressBar):
         self.set_property("valign", Gtk.Align.END)
         self.get_style_context().add_class("progressbar-button")
 
-    def do_get_preferred_width(self):
-        return (24, 24)
+    def do_measure(self, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return (24, 24, -1, -1)
+        return Gtk.ProgressBar.do_measure(self, orientation, for_size)
 
 
 class ToolbarEnd(Gtk.Box):

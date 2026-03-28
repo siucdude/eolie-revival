@@ -10,7 +10,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gdk
+import gi
+gi.require_version('Graphene', '1.0')
+from gi.repository import Gtk, Gdk, Graphene
 
 from math import pi
 
@@ -62,28 +64,37 @@ class LabelIndicator(Gtk.Label):
             self.__unshown.append(webview)
         self.queue_draw()
 
-    def do_get_preferred_width(self):
+    def do_measure(self, orientation, for_size):
         """
             Add circle width
         """
-        (min, nat) = Gtk.Label.do_get_preferred_width(self)
-        return (min + self.__margin, nat + self.__margin)
+        (min_size, nat_size, min_baseline, nat_baseline) = \
+            Gtk.Label.do_measure(self, orientation, for_size)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return (min_size + self.__margin,
+                    nat_size + self.__margin,
+                    min_baseline, nat_baseline)
+        return (min_size, nat_size, min_baseline, nat_baseline)
 
-    def do_draw(self, cr):
+    def do_snapshot(self, snapshot):
         """
             Draw indicator and label
-            @param cr as cairo.Context
+            @param snapshot as Gtk.Snapshot
         """
-        Gtk.Label.do_draw(self, cr)
+        Gtk.Label.do_snapshot(self, snapshot)
         if self.__unshown:
-            w = self.get_allocated_width()
+            w = self.get_width()
+            rect = Graphene.Rect().init(0, 0, w, self.get_height())
+            cr = snapshot.append_cairo(rect)
             cr.stroke()
             cr.translate(w - 4, 3)
             cr.set_line_width(1)
-            Gdk.cairo_set_source_color(cr, Gdk.Color.parse("red")[1])
+            rgba = Gdk.RGBA()
+            rgba.parse("red")
+            cr.set_source_rgba(rgba.red, rgba.green, rgba.blue, rgba.alpha)
             cr.arc(0, 0, 2, 0, 2 * pi)
             cr.stroke_preserve()
-            Gdk.cairo_set_source_color(cr, Gdk.Color.parse("red")[1])
+            cr.set_source_rgba(rgba.red, rgba.green, rgba.blue, rgba.alpha)
             cr.fill()
 
 #######################

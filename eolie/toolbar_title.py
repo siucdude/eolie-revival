@@ -94,15 +94,17 @@ class ToolbarTitle(Gtk.Box):
             "If you type your password,\nit will be "
             "visible to cybercriminals!"))
 
-    def do_get_preferred_width(self):
+    def do_measure(self, orientation, for_size):
         """
             Fixed preferred width
         """
-        if self.__width == -1:
-            (min_width, nat_width) = Gtk.Box.do_get_preferred_width(self)
-        else:
-            nat_width = self.__width
-        return (-1, nat_width)
+        (min_size, nat_size, min_baseline, nat_baseline) = \
+            Gtk.Box.do_measure(self, orientation, for_size)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            if self.__width != -1:
+                nat_size = self.__width
+            return (min_size, nat_size, min_baseline, nat_baseline)
+        return (min_size, nat_size, min_baseline, nat_baseline)
 
     def set_width(self, width):
         """
