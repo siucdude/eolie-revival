@@ -28,15 +28,19 @@ class CredentialsPopover(Gtk.Popover):
         """
         Gtk.Popover.__init__(self)
         self.__webview = window.container.webview
-        self.set_modal(False)
         window.register(self)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path('/org/gnome/Eolie/PopoverCredentials.ui'))
-        builder.connect_signals(self)
         self.__label = builder.get_object('label')
         parsed = urlparse(self.__webview.credentials_uri)
         builder.get_object('uri').set_text(parsed.netloc)
         self.set_child(builder.get_object('widget'))
+        save_button = builder.get_object('save_button')
+        if save_button:
+            save_button.connect("clicked", self._on_save_button_clicked)
+        cancel_button = builder.get_object('cancel_button')
+        if cancel_button:
+            cancel_button.connect("clicked", self._on_cancel_button_clicked)
 
 #######################
 # PROTECTED           #
@@ -54,4 +58,4 @@ class CredentialsPopover(Gtk.Popover):
             @param button as Gtk.Button
         """
         self.__webview.save_credentials()
-        self.destroy()
+        self.unparent()

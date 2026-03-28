@@ -66,8 +66,11 @@ class PagesManagerList(Gtk.ScrolledWindow):
             Update popover height request
         """
         height = 0
-        for row in self.__listbox.get_children():
+        # GTK4: iterate listbox by index
+        i = 0
+        while self.__listbox.get_row_at_index(i) is not None:
             height += ArtSize.START_HEIGHT + 8 + MARGIN * 2
+            i += 1
         size = self.__window.get_size()
         # 8 for child padding/border, 10 for scrolled padding + MARGIN
         # TODO: Use style context to get this
@@ -91,12 +94,12 @@ class PagesManagerList(Gtk.ScrolledWindow):
             Destroy list if empty
             @parma row as PageRow
         """
-        if self.__listbox.get_children():
+        if self.__listbox.get_row_at_index(0) is not None:
             self.__calculate_height()
         else:
             popover = self.get_ancestor(Gtk.Popover)
             if popover is not None:
-                popover.destroy()
+                popover.unparent()
 
     def __on_row_activated(self, listbox, row):
         """

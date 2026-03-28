@@ -40,7 +40,6 @@ class DownloadRow(Gtk.ListBoxRow):
         self.__uri = self.__download.get_request().get_uri()
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/RowDownload.ui"))
-        builder.connect_signals(self)
         self.__preview = builder.get_object("preview")
         self.__progress = builder.get_object("progress")
         self.__label = builder.get_object("label")
@@ -49,13 +48,14 @@ class DownloadRow(Gtk.ListBoxRow):
         self.__label.set_label(destination.split("/")[-1])
         self.__button = builder.get_object("button")
         self.__button_image = builder.get_object("button_image")
+        if self.__button:
+            self.__button.connect("clicked", self._on_button_clicked)
         if finished:
             f = Gio.File.new_for_uri(destination)
             if f.query_exists():
                 self.__on_finished(download)
             else:
-                self.__button_image.set_from_icon_name("view-refresh-symbolic",
-                                                       Gtk.IconSize.MENU)
+                self.__button_image.set_from_icon_name("view-refresh-symbolic")
                 self.get_style_context().add_class("download-failed")
                 self.__progress.set_opacity(0)
         else:
@@ -200,14 +200,12 @@ class DownloadRow(Gtk.ListBoxRow):
             f = GLib.filename_from_uri(destination)[0]
             (mime, uncertain) = Gio.content_type_guess(f, None)
             if uncertain:
-                self.__preview.set_from_icon_name("text-x-generic",
-                                                  Gtk.IconSize.DIALOG)
+                self.__preview.set_from_icon_name("text-x-generic")
             else:
                 icon = Gio.content_type_get_icon(mime)
-                self.__preview.set_from_gicon(icon, Gtk.IconSize.DIALOG)
+                self.__preview.set_from_gicon(icon)
         except:
-            self.__preview.set_from_icon_name("text-x-generic",
-                                              Gtk.IconSize.DIALOG)
+            self.__preview.set_from_icon_name("text-x-generic")
 
     def __on_unmap(self, widget):
         """
@@ -278,8 +276,7 @@ class DownloadRow(Gtk.ListBoxRow):
             @param download as WebKit.Download
             @param error as GLib.Error
         """
-        self.__button_image.set_from_icon_name("view-refresh-symbolic",
-                                               Gtk.IconSize.MENU)
+        self.__button_image.set_from_icon_name("view-refresh-symbolic")
         self.get_style_context().add_class("download-failed")
 
 
@@ -295,16 +292,17 @@ class DownloadsPopover(Gtk.Popover):
         """
         Gtk.Popover.__init__(self)
         self.__window = window
-        self.set_modal(False)
         window.register(self)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverDownloads.ui"))
-        builder.connect_signals(self)
         self.__listbox = builder.get_object("downloads_box")
         self.__listbox.connect("row-activated", self.__on_row_activated)
         self.__listbox.set_placeholder(builder.get_object("placeholder"))
         self.__scrolled = builder.get_object("scrolled")
         self.__clear_button = builder.get_object("clear_button")
+        if self.__clear_button:
+            self.__clear_button.connect("clicked", self._on_clear_clicked)
+
         self.set_child(builder.get_object("widget"))
         self.connect("map", self.__on_map)
         self.connect("unmap", self.__on_unmap)
@@ -351,7 +349,7 @@ class DownloadsPopover(Gtk.Popover):
             if download.get_destination() is None:
                 continue
             child = DownloadRow(download, False)
-            child.connect("size-allocate",
+            child.connect("notify::height",
                           lambda x, y: self.__calculate_height())
             child.connect("destroy",
                           lambda x: self.__calculate_height())
@@ -361,7 +359,7 @@ class DownloadsPopover(Gtk.Popover):
             if download.get_destination() is None:
                 continue
             child = DownloadRow(download, True)
-            child.connect("size-allocate",
+            child.connect("notify::height",
                           lambda x, y: self.__calculate_height())
             child.connect("destroy",
                           lambda x: self.__calculate_height())
@@ -375,9 +373,14 @@ class DownloadsPopover(Gtk.Popover):
             Update popover height request
         """
         height = 0
-        for child in self.__listbox.get_children():
-            if child.is_visible():
-                height += child.get_allocated_height()
+        # GTK4: iterate listbox by index
+        i = 0
+        row = self.__listbox.get_row_at_index(i)
+        while row is not None:
+            if row.is_visible():
+                height += row.get_allocated_height()
+            i += 1
+            row = self.__listbox.get_row_at_index(i)
         size = self.get_ancestor(Gtk.Window).get_size()
         if height > size[1] * 0.6:
             height = size[1] * 0.6
@@ -414,8 +417,11 @@ class DownloadsPopover(Gtk.Popover):
             Clean up widget
             @param widget as Gtk.Widget
         """
-        for child in self.__listbox.get_children():
-            child.destroy()
+        # GTK4: destroy all listbox rows by index
+        row = self.__listbox.get_row_at_index(0)
+        while row is not None:
+            row.destroy()
+            row = self.__listbox.get_row_at_index(0)
         App().download_manager.disconnect_by_func(self.__on_download_start)
         App().download_manager.disconnect_by_func(self.__on_download_finish)
 

@@ -53,14 +53,19 @@ class ToolbarEnd(Gtk.Box):
         self.set_hexpand(True)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/ToolbarEnd.ui"))
-        builder.connect_signals(self)
         self.__home_button = builder.get_object("home_button")
         self.__menu_button = builder.get_object("menu_button")
         self.__download_button = builder.get_object("download_button")
         self.__settings_button = builder.get_object("settings_button")
         self.__tls_button = builder.get_object("tls_button")
+        fullscreen_button = builder.get_object("fullscreen_button")
         if fullscreen:
-            builder.get_object("fullscreen_button").show()
+            fullscreen_button.show()
+            fullscreen_button.connect("clicked", self._on_fullscreen_button_clicked)
+        self.__tls_button.connect("clicked", self._on_tls_button_clicked)
+        self.__menu_button.connect("toggled", self._on_menu_button_toggled)
+        self.__home_button.connect("clicked", self._on_home_button_clicked)
+        self.__download_button.connect("toggled", self._on_download_button_toggled)
         self.__progress = ProgressBar()
         if App().download_manager.get():
             self.__progress.show()
@@ -70,7 +75,6 @@ class ToolbarEnd(Gtk.Box):
                                        self.__on_download)
         overlay = builder.get_object("overlay")
         overlay.add_overlay(self.__progress)
-        overlay.set_overlay_pass_through(self.__progress, True)
         self.append(builder.get_object("end"))
 
     def show_tls_button(self, show):
@@ -100,22 +104,20 @@ class ToolbarEnd(Gtk.Box):
         uri.set_max_width_chars(30)
         uri.set_ellipsize(Pango.EllipsizeMode.END)
         uri.show()
-        grid = Gtk.Grid()
+        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         grid.set_margin_start(5)
         grid.set_margin_end(5)
         grid.set_margin_top(5)
         grid.set_margin_bottom(5)
-        grid.set_orientation(Gtk.Orientation.VERTICAL)
         grid.show()
         grid.append(header)
         grid.append(uri)
         popover = Gtk.Popover.new()
         popover.get_style_context().add_class("dark")
         popover.set_child(grid)
-        popover.set_modal(False)
-        popover.set_relative_to(self.__download_button)
+        popover.set_parent(self.__download_button)
         popover.popup()
-        GLib.timeout_add(2000, popover.destroy)
+        GLib.timeout_add(2000, popover.unparent)
 
     def save_page(self):
         """
@@ -166,9 +168,8 @@ class ToolbarEnd(Gtk.Box):
             return
         popover = DownloadsPopover(self.__window)
         # We are relative to toolbar button, button can be in menu
-        popover.set_relative_to(button)
+        popover.set_parent(button)
         popover.connect("closed", self.__on_popover_closed, button)
-        popover.set_modal(False)
         self.__window.register(popover)
         popover.popup()
 
@@ -208,8 +209,7 @@ class ToolbarEnd(Gtk.Box):
             return
         from eolie.menu_toolbar import ToolbarMenu
         popover = ToolbarMenu(uri, self.__window)
-        popover.set_relative_to(button)
-        popover.set_modal(False)
+        popover.set_parent(button)
         self.__window.register(popover)
         popover.connect("closed", self.__on_popover_closed, button)
         popover.popup()
