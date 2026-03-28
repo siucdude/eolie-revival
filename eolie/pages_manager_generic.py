@@ -14,9 +14,10 @@ from gi.repository import Gtk, Pango, WebKit
 
 from eolie.widget_label_indicator import LabelIndicator
 from eolie.define import ArtSize, MARGIN_SMALL, MARGIN
-from eolie.utils import get_resource_path, on_query_tooltip, update_popover_internals
+from eolie.utils import get_resource_path, on_query_tooltip, update_popover_internals, image_set_from_surface, widget_forall
 from eolie.helper_signals import SignalsHelper, signals
 from eolie.helper_gestures import GesturesHelper
+
 
 
 class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
@@ -39,9 +40,10 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         self.get_style_context().add_class("sidebar-item")
 
         close_button = Gtk.Button.new_from_icon_name(
-            "window-close-symbolic", Gtk.IconSize.LARGE_TOOLBAR)
+            "window-close-symbolic")
         close_button.show()
-        close_button.set_relief(Gtk.ReliefStyle.NONE)
+        # GTK4: set_relief removed, use CSS class instead
+        close_button.add_css_class("flat")
         close_button.get_style_context().add_class("no-border-button")
         close_button.set_property("valign", Gtk.Align.CENTER)
         close_button.set_property("halign", Gtk.Align.END)
@@ -51,7 +53,7 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         self.__indicator_label.show()
         self.__indicator_label.mark(webview)
         self.__indicator_label.set_hexpand(True)
-        self.__indicator_label.set_margin_right(4)
+        self.__indicator_label.set_margin_end(4)
         self.__indicator_label.set_property("halign", Gtk.Align.CENTER)
         self.__indicator_label.set_property("valign", Gtk.Align.CENTER)
         self.__indicator_label.set_ellipsize(Pango.EllipsizeMode.END)
@@ -66,18 +68,25 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         self.__indicator_image.get_style_context().add_class(
             "sidebar-item-image-overlay")
 
-        self.__background_image = Gtk.Image.new_from_surface(webview.surface)
+        # GTK4: new_from_surface removed; use helper
+        self.__background_image = Gtk.Image.new()
         self.__background_image.show()
+        image_set_from_surface(self.__background_image, webview.surface)
         self.__background_image.get_style_context().add_class(
             "sidebar-item-image")
 
-        grid = Gtk.Grid()
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=MARGIN_SMALL)
         grid.show()
         grid.get_style_context().add_class("sidebar-item-title")
-        grid.set_column_spacing(MARGIN_SMALL)
         grid.set_vexpand(True)
         grid.set_property("valign", Gtk.Align.END)
-        grid.set_property("margin", MARGIN_SMALL)
+        grid.set_margin_start(MARGIN_SMALL)
+
+        grid.set_margin_end(MARGIN_SMALL)
+
+        grid.set_margin_top(MARGIN_SMALL)
+
+        grid.set_margin_bottom(MARGIN_SMALL)
         grid.append(self.__indicator_label)
         grid.append(close_button)
 
@@ -88,7 +97,13 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         overlay.add_overlay(self.__indicator_image)
 
         self.set_property("halign", Gtk.Align.START)
-        self.set_property("margin", MARGIN)
+        self.set_margin_start(MARGIN)
+
+        self.set_margin_end(MARGIN)
+
+        self.set_margin_top(MARGIN)
+
+        self.set_margin_bottom(MARGIN)
         # padding + border
         self.set_size_request(ArtSize.START_WIDTH + 8,
                               ArtSize.START_HEIGHT + 8)
@@ -139,10 +154,10 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         moveto_menu = MoveToMenu([self.__webview], self.__window, False)
         moveto_menu.show()
         popover = Gtk.PopoverMenu.new()
-        popover.set_relative_to(eventbox)
+        popover.set_parent(eventbox)
         popover.set_position(Gtk.PositionType.BOTTOM)
         popover.set_child(moveto_menu)
-        popover.forall(update_popover_internals)
+        widget_forall(popover, update_popover_internals)
         popover.show()
 
     def _on_webview_is_playing_audio(self, webview, playing):
@@ -153,11 +168,11 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         """
         if webview.is_playing_audio():
             self.__indicator_image.set_from_icon_name(
-                "audio-speakers-symbolic", Gtk.IconSize.DND)
+                "audio-speakers-symbolic")
             self.__indicator_image.show()
         else:
             self.__indicator_image.hide()
-            self.__indicator_image.set_from_surface(None)
+            image_set_from_surface(self.__indicator_image, None)
 
     def _on_webview_title_changed(self, webview, title):
         """
@@ -175,15 +190,15 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
             @param event as WebKit.LoadEvent
         """
         if event != WebKit.LoadEvent.FINISHED:
-            self.__background_image.set_from_surface(None)
-            self.__indicator_image.set_from_surface(None)
+            image_set_from_surface(self.__background_image, None)
+            image_set_from_surface(self.__indicator_image, None)
             self.__indicator_image.set_from_icon_name(
-                "emblem-synchronizing-symbolic", Gtk.IconSize.DND)
+                "emblem-synchronizing-symbolic")
             self.__indicator_image.get_style_context().add_class(
                 "image-rotate")
             self.__indicator_image.show()
         else:
-            self.__indicator_image.set_from_surface(None)
+            image_set_from_surface(self.__indicator_image, None)
             self.__indicator_image.get_style_context().remove_class(
                 "image-rotate")
             self.__indicator_image.hide()
@@ -196,10 +211,9 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         """
         if webview.is_ephemeral:
             self.__background_image.set_from_icon_name(
-                "user-not-tracked-symbolic",
-                Gtk.IconSize.DIALOG)
+                "user-not-tracked-symbolic")
         else:
-            self.__background_image.set_from_surface(surface)
+            image_set_from_surface(self.__background_image, surface)
 
     def _on_webview_destroyed(self, webview):
         """

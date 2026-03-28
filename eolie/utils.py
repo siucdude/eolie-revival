@@ -26,6 +26,26 @@ from eolie.logger import Logger
 from eolie.define import ArtSize, LoadingType
 
 
+def image_set_from_surface(image, surface):
+    """
+        Set Gtk.Image from a cairo.Surface (GTK4 compat)
+        GTK4 removed Gtk.Image.set_from_surface
+        @param image as Gtk.Image
+        @param surface as cairo.Surface or None
+    """
+    if surface is None:
+        image.clear()
+        return
+    pixbuf = Gdk.pixbuf_get_from_surface(
+        surface, 0, 0,
+        surface.get_width(), surface.get_height())
+    if pixbuf is not None:
+        texture = Gdk.Texture.new_for_pixbuf(pixbuf)
+        image.set_from_paintable(texture)
+    else:
+        image.clear()
+
+
 def get_char_surface(char):
     """
         Draw a char with a random color
@@ -207,8 +227,8 @@ def update_popover_internals(widget):
         widget.set_ellipsize(Pango.EllipsizeMode.END)
         widget.set_max_width_chars(40)
         widget.set_tooltip_text(widget.get_text())
-    elif hasattr(widget, "forall"):
-        GLib.idle_add(widget.forall, update_popover_internals)
+    elif hasattr(widget, "get_first_child"):
+        GLib.idle_add(widget_forall, widget, update_popover_internals)
 
 
 def get_snapshot(webview, result, callback, *args):
@@ -221,18 +241,28 @@ def get_snapshot(webview, result, callback, *args):
     ART_RATIO = 1.5  # ArtSize.START_WIDTH / ArtSize.START_HEIGHT
     try:
         snapshot = webview.get_snapshot_finish(result)
-        # Set start image scale factor
-        ratio = snapshot.get_width() / snapshot.get_height()
-        if ratio > ART_RATIO:
-            factor = ArtSize.START_HEIGHT / snapshot.get_height()
-        else:
-            factor = ArtSize.START_WIDTH / snapshot.get_width()
+        # WebKit6 returns Gdk.Texture; convert to cairo.Surface via pixbuf
+        width = snapshot.get_width()
+        height = snapshot.get_height()
+        # Convert texture to GdkPixbuf via PNG bytes
+        png_bytes = snapshot.save_to_png_bytes()
+        loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+        loader.write(png_bytes.get_data())
+        loader.close()
+        pixbuf = loader.get_pixbuf()
+        # Convert pixbuf to cairo surface
         surface = cairo.ImageSurface(cairo.FORMAT_ARGB32,
                                      ArtSize.START_WIDTH,
                                      ArtSize.START_HEIGHT)
         context = cairo.Context(surface)
+        # Scale to fit
+        ratio = width / height
+        if ratio > ART_RATIO:
+            factor = ArtSize.START_HEIGHT / height
+        else:
+            factor = ArtSize.START_WIDTH / width
         context.scale(factor, factor)
-        context.set_source_surface(snapshot, factor, 0)
+        Gdk.cairo_set_source_pixbuf(context, pixbuf, 0, 0)
         context.paint()
         callback(surface, *args)
     except Exception as e:
@@ -295,3 +325,16 @@ def get_resource_path(resource_path):
     path = resource_path.replace("/org/gnome/Eolie/", "")
     data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
     return os.path.abspath(os.path.join(data_dir, path))
+
+
+def widget_forall(widget, callback):
+    """GTK4 replacement for Gtk.Widget.forall() which was removed.
+    Recursively applies callback to all children of widget.
+    @param widget as Gtk.Widget
+    @param callback as function
+    """
+    child = widget.get_first_child()
+    while child is not None:
+        callback(child)
+        widget_forall(child, callback)
+        child = child.get_next_sibling()

@@ -13,8 +13,9 @@
 from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.widget_label_indicator import LabelIndicator
-from eolie.utils import get_resource_path, resize_favicon, update_popover_internals, emit_signal
-from eolie.utils import get_resource_path, get_round_surface, get_char_surface, get_safe_netloc
+from eolie.utils import (get_resource_path, resize_favicon, update_popover_internals,
+                         emit_signal, get_round_surface, get_char_surface, get_safe_netloc,
+                         image_set_from_surface, widget_forall)
 from eolie.define import App
 from eolie.logger import Logger
 
@@ -46,7 +47,6 @@ class SitesManagerChild(Gtk.ListBoxRow):
         self.connect("query-tooltip", self.__on_query_tooltip)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/SitesManagerChild.ui"))
-        builder.connect_signals(self)
         widget = builder.get_object("widget")
         self.__netloc_label = builder.get_object("netloc_label")
         self.__indicator_label = LabelIndicator(True)
@@ -56,18 +56,25 @@ class SitesManagerChild(Gtk.ListBoxRow):
         self.__separator = builder.get_object("separator")
         self.__image = builder.get_object("image")
         self.set_child(widget)
-        self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [],
-                             Gdk.DragAction.MOVE)
-        self.drag_source_add_text_targets()
-        self.connect("drag-begin", self.__on_drag_begin)
-        self.connect("drag-data-get", self.__on_drag_data_get)
-        self.drag_dest_set(Gtk.DestDefaults.DROP | Gtk.DestDefaults.MOTION,
-                           [], Gdk.DragAction.MOVE)
-        self.drag_dest_add_text_targets()
-        self.connect("drag-data-received", self.__on_drag_data_received)
-        self.connect("drag-motion", self.__on_drag_motion)
-        self.connect("drag-leave", self.__on_drag_leave)
-        self.set_property("margin", 2)
+        # Add GestureClick controller (GTK4: button-press-event removed)
+        click = Gtk.GestureClick.new()
+        click.set_button(0)  # Listen to all buttons
+        click.connect("pressed", self.__on_gesture_pressed)
+        widget.add_controller(click)
+        # TODO GTK4: migrate DnD from GTK3 drag_source_set/drag_dest_set
+        # to Gtk.DragSource + Gtk.DropTarget API
+        # self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [],
+        #                      Gdk.DragAction.MOVE)
+        # self.drag_source_add_text_targets()
+        # self.drag_dest_set(...)
+        # self.drag_dest_add_text_targets()
+        self.set_margin_start(2)
+
+        self.set_margin_end(2)
+
+        self.set_margin_top(2)
+
+        self.set_margin_bottom(2)
 
     def add_webview(self, webview):
         """
@@ -138,7 +145,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         if event in [WebKit.LoadEvent.STARTED,
                      WebKit.LoadEvent.COMMITTED]:
             self.__image.set_from_icon_name(
-                "emblem-synchronizing-symbolic", Gtk.IconSize.MENU)
+                "emblem-synchronizing-symbolic")
             self.__image.get_style_context().add_class("image-rotate")
         elif event == WebKit.LoadEvent.FINISHED:
             self.__set_favicon(webview)
@@ -186,18 +193,17 @@ class SitesManagerChild(Gtk.ListBoxRow):
 #######################
 # PROTECTED           #
 #######################
-    def _on_button_press_event(self, eventbox, event):
+    def _on_button_press_event(self, eventbox, button):
         """
             Hide popover or close webview
-            @param eventbox as Gtk.EventBox
-            @param event as Gdk.Event
+            @param eventbox as Gtk.Widget
+            @param button as int
         """
         try:
-            if event.button == 2:
+            if button == 2:
                 for webview in self.__webviews:
                     self.__window.container.try_close_webview(webview)
-                return True
-            elif event.button == 3:
+            elif button == 3:
                 from eolie.menu_sites import SitesMenu
                 from eolie.menu_move_to import MoveToMenu
                 sites_menu = SitesMenu(self.__webviews, self.__window)
@@ -207,42 +213,52 @@ class SitesManagerChild(Gtk.ListBoxRow):
                 popover = Gtk.PopoverMenu.new()
                 popover.set_child(sites_menu)
                 popover.add_child(moveto_menu, "moveto")
-                popover.set_relative_to(eventbox)
+                popover.set_parent(eventbox)
                 popover.set_position(Gtk.PositionType.RIGHT)
-                popover.forall(update_popover_internals)
+                widget_forall(popover, update_popover_internals)
                 popover.show()
-                return True
         except Exception as e:
             Logger.error("SitesManagerChild::_on_button_press_event: %s", e)
 
 #######################
 # PRIVATE             #
 #######################
+    def __on_gesture_pressed(self, gesture, n_press, x, y):
+        """
+            Route gesture to button press handler
+            @param gesture as Gtk.GestureClick
+            @param n_press as int
+            @param x as float
+            @param y as float
+        """
+        button = gesture.get_current_button()
+        widget = gesture.get_widget()
+        self._on_button_press_event(widget, button)
+
     def __set_favicon(self, webview):
         """
             Set webview favicon
             @param webview as WebView
         """
         if webview.is_playing_audio():
-            self.__image.set_from_icon_name("audio-speakers-symbolic",
-                                            Gtk.IconSize.BUTTON)
+            self.__image.set_from_icon_name("audio-speakers-symbolic")
         else:
             self.__image.get_style_context().remove_class("image-rotate")
             artwork = App().art.get_icon_theme_artwork(webview.uri,
                                                        webview.is_ephemeral)
             if artwork is not None:
                 self.__image.set_from_icon_name(
-                    artwork, Gtk.IconSize.LARGE_TOOLBAR)
+                    artwork)
             else:
                 surface = webview.get_favicon()
                 if surface is not None:
                     surface = get_round_surface(surface,
                                                 webview.get_scale_factor(),
                                                 surface.get_width() / 4)
-                    self.__image.set_from_surface(resize_favicon(surface))
+                    image_set_from_surface(self.__image, resize_favicon(surface))
                 else:
                     surface = get_char_surface(get_safe_netloc(webview.uri)[0])
-                    self.__image.set_from_surface(surface)
+                    image_set_from_surface(self.__image, surface)
 
     def __on_webview_is_playing_audio(self, webview, playing):
         """

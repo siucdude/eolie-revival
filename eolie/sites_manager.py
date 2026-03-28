@@ -14,7 +14,7 @@ from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.sites_manager_child import SitesManagerChild
 from eolie.define import App, LoadingType, MARGIN_SMALL
-from eolie.utils import get_resource_path, get_safe_netloc, update_popover_internals
+from eolie.utils import get_resource_path, get_safe_netloc, update_popover_internals, widget_forall
 
 
 def _get_listbox_rows(listbox):
@@ -374,5 +374,5 @@ class SitesManager(Gtk.Box):
         popover = Gtk.PopoverMenu.new_from_model(App().pages_menu)
         popover.set_parent(button)
         self.__window.register(popover)
-        popover.forall(update_popover_internals)
+        widget_forall(popover, update_popover_internals)
         popover.popup()
