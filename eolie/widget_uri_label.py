@@ -28,7 +28,9 @@ class UriLabelWidget(Gtk.Box):
         self.__label.get_style_context().add_class("urilabel")
         self.__label.show()
         self.append(self.__label)
-        self.connect("enter-notify-event", self.__on_enter_notify)
+        motion_ctrl = Gtk.EventControllerMotion.new()
+        motion_ctrl.connect("enter", self.__on_enter_notify)
+        self.add_controller(motion_ctrl)
 
     def set_text(self, text):
         """
@@ -47,11 +49,12 @@ class UriLabelWidget(Gtk.Box):
 #######################
 # PRIVATE             #
 #######################
-    def __on_enter_notify(self, widget, event):
+    def __on_enter_notify(self, ctrl, x, y):
         """
             Try to go away from mouse cursor
-            @param widget as Gtk.Widget
-            @param event as Gdk.Event
+            @param ctrl as Gtk.EventControllerMotion
+            @param x as float
+            @param y as float
         """
         GLib.idle_add(self.hide)
         # Move label at the right

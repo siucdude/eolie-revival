@@ -79,12 +79,14 @@ class MoveToMenu(Gtk.Grid):
             item.set_action_name("win.switch_window")
             item.set_action_target_value(GLib.Variant("s", str(_window)))
             item.show()
-            item.connect("enter-notify-event",
-                         self.__on_enter_notify_event,
-                         _window)
-            item.connect("leave-notify-event",
-                         self.__on_leave_notify_event,
-                         _window)
+            motion_ctrl = Gtk.EventControllerMotion.new()
+            motion_ctrl.connect("enter",
+                                self.__on_enter_notify_event,
+                                _window)
+            motion_ctrl.connect("leave",
+                                self.__on_leave_notify_event,
+                                _window)
+            item.add_controller(motion_ctrl)
             self.append(item)
 
     def do_hide(self):
@@ -97,20 +99,20 @@ class MoveToMenu(Gtk.Grid):
 #######################
 # PRIVATE             #
 #######################
-    def __on_enter_notify_event(self, widget, event, window):
+    def __on_enter_notify_event(self, ctrl, x, y, window):
         """
             Mark window
-            @param widget as Gtk.Widget
-            @param event as Gdk.Event
+            @param ctrl as Gtk.EventControllerMotion
+            @param x as float
+            @param y as float
             @param window as Window
         """
         window.mark(True)
 
-    def __on_leave_notify_event(self, widget, event, window):
+    def __on_leave_notify_event(self, ctrl, window):
         """
             Unmark window
-            @param widget as Gtk.Widget
-            @param event as Gdk.Event
+            @param ctrl as Gtk.EventControllerMotion
             @param window as Window
         """
         window.mark(False)
