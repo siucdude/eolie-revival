@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gdk
+from gi.repository import Gtk, GLib, Gdk, Gio
 
 from gettext import gettext as _
 
@@ -68,7 +68,7 @@ class SettingsDialog:
                     widget.set_name(key)
                     self.__locked.append(widget)
         self.__set_default_zoom_level(builder.get_object("default_zoom_level"))
-        download_chooser = builder.get_object("download_chooser")
+        self.__download_chooser_button = builder.get_object("download_chooser")
         dir_uri = App().settings.get_value("download-uri").get_string()
         if not dir_uri:
             directory = GLib.get_user_special_dir(
@@ -76,11 +76,14 @@ class SettingsDialog:
             if directory is not None:
                 dir_uri = GLib.filename_to_uri(directory, None)
         if dir_uri:
-            download_chooser.set_uri(dir_uri)
-        else:
-            download_chooser.set_uri("file://" + GLib.getenv("HOME"))
+            self.__download_chooser_button.set_label(
+                GLib.filename_from_uri(dir_uri)[0] or dir_uri)
+        self.__user_script_chooser_button = builder.get_object(
+            "user_script_chooser")
         script_uri = App().settings.get_value("user-script-uri").get_string()
-        builder.get_object("user_script_chooser").set_uri(script_uri)
+        if script_uri:
+            self.__user_script_chooser_button.set_label(
+                GLib.filename_from_uri(script_uri)[0] or script_uri)
         builder.connect_signals(self)
         for setting in self.__BOOLEAN:
             button = builder.get_object("%s_boolean" % setting)
@@ -190,25 +193,49 @@ class SettingsDialog:
             else:
                 self.__start_page_custom_entry.hide()
 
-    def _on_download_selection_changed(self, chooser):
+    def _on_download_chooser_clicked(self, button):
         """
-            Save uri
-            @chooser as Gtk.FileChooserButton
+            Open folder chooser dialog for download directory
+            @param button as Gtk.Button
         """
-        uri = chooser.get_uri()
-        if uri is None:
-            uri = ""
-        App().settings.set_value("download-uri", GLib.Variant("s", uri))
+        dialog = Gtk.FileChooserDialog(
+            title=_("Select download folder"),
+            transient_for=self.__settings_dialog,
+            action=Gtk.FileChooserAction.SELECT_FOLDER
+        )
+        dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
+        dialog.add_button(_("_Select"), Gtk.ResponseType.ACCEPT)
+        dir_uri = App().settings.get_value("download-uri").get_string()
+        if dir_uri:
+            try:
+                f = Gio.File.new_for_uri(dir_uri)
+                dialog.set_current_folder(f)
+            except Exception:
+                pass
+        dialog.connect("response", self.__on_download_dialog_response)
+        dialog.present()
 
-    def _on_user_script_selection_changed(self, chooser):
+    def _on_user_script_chooser_clicked(self, button):
         """
-            Save uri
-            @chooser as Gtk.FileChooserButton
+            Open file chooser dialog for user script
+            @param button as Gtk.Button
         """
-        uri = chooser.get_uri()
-        if uri is None:
-            uri = ""
-        App().settings.set_value("user-script-uri", GLib.Variant("s", uri))
+        dialog = Gtk.FileChooserDialog(
+            title=_("Select user script"),
+            transient_for=self.__settings_dialog,
+            action=Gtk.FileChooserAction.OPEN
+        )
+        dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
+        dialog.add_button(_("_Select"), Gtk.ResponseType.ACCEPT)
+        script_uri = App().settings.get_value("user-script-uri").get_string()
+        if script_uri:
+            try:
+                f = Gio.File.new_for_uri(script_uri)
+                dialog.set_file(f)
+            except Exception:
+                pass
+        dialog.connect("response", self.__on_user_script_dialog_response)
+        dialog.present()
 
     def _on_font_sans_serif_set(self, fontbutton):
         """
@@ -492,6 +519,38 @@ class SettingsDialog:
             @param message as str
         """
         self.__status_row.set_subtitle(_("Syncing %s") % message)
+
+    def __on_download_dialog_response(self, dialog, response):
+        """
+            Save chosen download folder
+            @param dialog as Gtk.FileChooserDialog
+            @param response as int
+        """
+        if response == Gtk.ResponseType.ACCEPT:
+            f = dialog.get_file()
+            if f is not None:
+                uri = f.get_uri()
+                path = f.get_path() or uri
+                App().settings.set_value("download-uri",
+                                         GLib.Variant("s", uri))
+                self.__download_chooser_button.set_label(path)
+        dialog.destroy()
+
+    def __on_user_script_dialog_response(self, dialog, response):
+        """
+            Save chosen user script file
+            @param dialog as Gtk.FileChooserDialog
+            @param response as int
+        """
+        if response == Gtk.ResponseType.ACCEPT:
+            f = dialog.get_file()
+            if f is not None:
+                uri = f.get_uri()
+                path = f.get_path() or uri
+                App().settings.set_value("user-script-uri",
+                                         GLib.Variant("s", uri))
+                self.__user_script_chooser_button.set_label(path)
+        dialog.destroy()
 
     def __on_sub_dialog_destroyed(self, widget):
         """

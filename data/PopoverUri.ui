@@ -246,11 +246,11 @@
                 <property name="can_focus">False</property>
                 <signal name="response" handler="_on_infobar_response" swapped="no"/>
                 <child internal-child="action_area">
-                  <object class="GtkButtonBox">
+                  <object class="GtkBox">
                     <property name="visible">True</property>
                     <property name="can_focus">False</property>
                     <property name="spacing">6</property>
-                    <property name="layout_style">end</property>
+                    <property name="halign">end</property>
                     <child>
                       <placeholder/>
                     </child>

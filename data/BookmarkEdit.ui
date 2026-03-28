@@ -46,20 +46,16 @@
         <property name="vexpand">True</property>
         <property name="label_xalign">0</property>
         <child>
-          <object class="GtkAlignment">
+          <object class="GtkGrid">
             <property name="visible">True</property>
             <property name="can_focus">False</property>
+            <property name="margin_start">5</property>
+            <property name="margin_end">5</property>
+            <property name="margin_bottom">5</property>
+            <property name="row_spacing">5</property>
+            <property name="column_spacing">5</property>
             <child>
-              <object class="GtkGrid">
-                <property name="visible">True</property>
-                <property name="can_focus">False</property>
-                <property name="margin_start">5</property>
-                <property name="margin_end">5</property>
-                <property name="margin_bottom">5</property>
-                <property name="row_spacing">5</property>
-                <property name="column_spacing">5</property>
-                <child>
-                  <object class="GtkScrolledWindow" id="scrolled">
+              <object class="GtkScrolledWindow" id="scrolled">
                     <property name="visible">True</property>
                     <property name="can_focus">True</property>
                     <property name="hexpand">True</property>
@@ -94,10 +90,8 @@
                     <property name="width">2</property>
                   </packing>
                 </child>
-              </object>
-            </child>
-          </object>
-        </child>
+            </object>
+          </child>
         <child type="label">
           <object class="GtkEntry" id="new_tag_entry">
             <property name="width_request">300</property>
