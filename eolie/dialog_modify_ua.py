@@ -56,10 +56,9 @@ class ModifyUADialog:
 
     def run(self):
         """
-            Run dialog
+            Show dialog
         """
-        self.__dialog.run()
-        self.__dialog.destroy()
+        self.__dialog.present()
 
 #######################
 # PROTECTED           #
@@ -81,13 +80,14 @@ class ModifyUADialog:
 
     def _on_dialog_response(self, dialog, response_id):
         """
-            Save user agent
+            Save user agent and destroy dialog
             @param dialog as Gtk.Dialog
             @param response_id as int
         """
         if response_id != Gtk.ResponseType.DELETE_EVENT:
             user_agent = self.__entry.get_text()
             App().websettings.set("user_agent", self.__uri, user_agent)
+        dialog.destroy()
 
 #######################
 # PRIVATE             #
