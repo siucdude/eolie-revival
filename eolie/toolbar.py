@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Handy
+from gi.repository import Adw
 
 from eolie.toolbar_actions import ToolbarActions
 from eolie.toolbar_title import ToolbarTitle
@@ -18,7 +18,7 @@ from eolie.toolbar_end import ToolbarEnd
 from eolie.helper_gestures import GesturesHelper
 
 
-class Toolbar(Handy.HeaderBar):
+class Toolbar(Adw.HeaderBar):
     """
         Eolie toolbar
     """
@@ -29,7 +29,7 @@ class Toolbar(Handy.HeaderBar):
             @param window as Window
             @param fullscreen as bool
         """
-        Handy.HeaderBar.__init__(self)
+        Adw.HeaderBar.__init__(self)
         self.__window = window
         self.set_title("Eolie")
         self.__toolbar_actions = ToolbarActions(window, fullscreen)
@@ -39,7 +39,7 @@ class Toolbar(Handy.HeaderBar):
         self.__toolbar_end = ToolbarEnd(window, fullscreen)
         self.__toolbar_end.show()
         self.pack_start(self.__toolbar_actions)
-        self.set_custom_title(self.__toolbar_title)
+        self.set_title_widget(self.__toolbar_title)
         self.pack_end(self.__toolbar_end)
         self.__gesture = GesturesHelper(
             self,
