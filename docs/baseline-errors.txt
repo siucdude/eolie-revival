@@ -1,0 +1,10 @@
+Baseline run: python3 run_local.py
+Date: 2026-03-28
+Result: No Python tracebacks. Browser launched cleanly.
+
+stdout: (empty)
+stderr: (empty)
+exit code: 0
+
+No Python errors detected at baseline. The browser opens a GUI window
+(not visible in headless/CLI environment) and runs without crashing.
