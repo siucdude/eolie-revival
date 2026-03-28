@@ -55,9 +55,17 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
         self.__title = ""
         self.connect("notify::title", self.__on_title_changed)
         self.connect("notify::uri", self.__on_uri_changed)
-        self.connect("scroll-event", self.__on_scroll_event)
         self.connect("run-file-chooser", self.__on_run_file_chooser)
-        self.connect("button-press-event", self.__on_button_press_event)
+        # GTK4 scroll controller
+        scroll_ctrl = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.BOTH_AXES)
+        scroll_ctrl.connect("scroll", self.__on_scroll_event)
+        self.add_controller(scroll_ctrl)
+        # GTK4 click gesture
+        click_gesture = Gtk.GestureClick.new()
+        click_gesture.set_button(0)
+        click_gesture.connect("pressed", self.__on_button_press_event)
+        self.add_controller(click_gesture)
 
     def reset_last_click_event(self):
         """
@@ -103,20 +111,25 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
 #######################
 # PRIVATE             #
 #######################
-    def __on_button_press_event(self, webview, event):
+    def __on_button_press_event(self, gesture, n_press, x, y):
         """
             Hide Titlebar popover
-            @param webview as WebView
-            @param event as Gdk.Event
+            @param gesture as Gtk.GestureClick
+            @param n_press as int
+            @param x as float
+            @param y as float
         """
-        self._last_click_event_x = event.x
-        self._last_click_event_y = event.y
+        self._last_click_event_x = x
+        self._last_click_event_y = y
         self._last_click_time = time()
-        if event.button == 8:
+        button = gesture.get_current_button()
+        if button == 8:
             self.go_back()
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
             return True
-        elif event.button == 9:
+        elif button == 9:
             self.go_forward()
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
             return True
         elif self.get_ancestor(Gtk.Popover) is None:
             return self.window.close_popovers()
@@ -147,28 +160,28 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
                                   dialog.get_current_folder_uri())
         return True
 
-    def __on_scroll_event(self, webview, event):
+    def __on_scroll_event(self, ctrl, dx, dy):
         """
             Adapt scroll speed to device
-            @param webview as WebView
-            @param event as Gdk.EventScroll
+            @param ctrl as Gtk.EventControllerScroll
+            @param dx as float
+            @param dy as float
         """
-        source = event.get_source_device().get_source()
-        if event.state & Gdk.ModifierType.CONTROL_MASK:
+        state = ctrl.get_current_event_state()
+        device = ctrl.get_current_event_device()
+        source = device.get_source() if device is not None else None
+        if state & Gdk.ModifierType.CONTROL_MASK:
             if source == Gdk.InputSource.MOUSE:
-                if event.delta_y < 0.5:
-                    webview.zoom_in()
-                elif event.delta_y > 0.5:
-                    webview.zoom_out()
+                if dy < 0.5:
+                    self.zoom_in()
+                elif dy > 0.5:
+                    self.zoom_out()
             else:
-                if event.delta_y > 0.5:
-                    webview.zoom_in()
-                elif event.delta_y < - 0.5:
-                    webview.zoom_out()
+                if dy > 0.5:
+                    self.zoom_in()
+                elif dy < -0.5:
+                    self.zoom_out()
             return True
-        elif source == Gdk.InputSource.MOUSE:
-            event.delta_x *= 2
-            event.delta_y *= 2
 
     def __on_uri_changed(self, webview, param):
         """
