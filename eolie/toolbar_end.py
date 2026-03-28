@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, WebKit2, Pango
+from gi.repository import Gtk, GLib, WebKit, Pango
 
 from gettext import gettext as _
 
@@ -84,7 +84,7 @@ class ToolbarEnd(Gtk.Box):
     def show_download(self, download):
         """
             Notify user about download
-            @param download as WebKit2.Download
+            @param download as WebKit.Download
         """
         header = Gtk.Label.new()
         header.set_markup("<b>" + _("Downloading:") + "</b>")
@@ -246,7 +246,7 @@ class ToolbarEnd(Gtk.Box):
         if response_id == Gtk.ResponseType.ACCEPT:
             self.__window.container.webview.save_to_file(
                 dialog.get_file(),
-                WebKit2.SaveMode.MHTML,
+                WebKit.SaveMode.MHTML,
                 None,
                 None)
 

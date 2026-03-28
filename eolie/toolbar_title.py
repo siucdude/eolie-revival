@@ -47,7 +47,7 @@ class ToolbarTitle(Gtk.Box):
     def show_javascript(self, dialog):
         """
             Show a popover with javascript message
-            @param dialog as WebKit2.ScriptDialog
+            @param dialog as WebKit.ScriptDialog
         """
         if dialog.get_message():
             from eolie.popover_javascript import JavaScriptPopover
@@ -59,7 +59,7 @@ class ToolbarTitle(Gtk.Box):
         """
             Show a popover allowing geolocation
             @param uri as str
-            @param request as WebKit2.PermissionRequest
+            @param request as WebKit.PermissionRequest
         """
         if App().websettings.get("geolocation", uri):
             request.allow()

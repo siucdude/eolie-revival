@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Adw
+from gi.repository import Gtk, Adw
 
 from eolie.toolbar_actions import ToolbarActions
 from eolie.toolbar_title import ToolbarTitle
@@ -18,9 +18,9 @@ from eolie.toolbar_end import ToolbarEnd
 from eolie.helper_gestures import GesturesHelper
 
 
-class Toolbar(Adw.HeaderBar):
+class Toolbar(Gtk.Box):
     """
-        Eolie toolbar
+        Eolie toolbar — wraps Adw.HeaderBar (which is a final type).
     """
 
     def __init__(self, window, fullscreen=False):
@@ -29,27 +29,39 @@ class Toolbar(Adw.HeaderBar):
             @param window as Window
             @param fullscreen as bool
         """
-        Adw.HeaderBar.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__window = window
-        self.set_title("Eolie")
+        self.__headerbar = Adw.HeaderBar()
         self.__toolbar_actions = ToolbarActions(window, fullscreen)
         self.__toolbar_actions.show()
         self.__toolbar_title = ToolbarTitle(window)
         self.__toolbar_title.show()
         self.__toolbar_end = ToolbarEnd(window, fullscreen)
         self.__toolbar_end.show()
-        self.pack_start(self.__toolbar_actions)
-        self.set_title_widget(self.__toolbar_title)
-        self.pack_end(self.__toolbar_end)
+        self.__headerbar.pack_start(self.__toolbar_actions)
+        self.__headerbar.set_title_widget(self.__toolbar_title)
+        self.__headerbar.pack_end(self.__toolbar_end)
+        self.__headerbar.show()
+        self.append(self.__headerbar)
         self.__gesture = GesturesHelper(
-            self,
+            self.__headerbar,
             primary_press_callback=self.__on_press)
+
+    # --- Delegate AdwHeaderBar widget methods so callers can use Toolbar
+    #     as if it were the headerbar itself.
+
+    def set_show_close_button(self, value):
+        """
+            No-op: AdwHeaderBar manages decorations via the window, not this
+            flag.  Kept for API compatibility with call sites in window.py.
+        """
+        pass
 
     @property
     def headerbar(self):
         """
-            Get headerbar
-            @return Gtk.HeaderBar
+            Get the underlying AdwHeaderBar widget
+            @return Adw.HeaderBar
         """
         return self.__headerbar
 
