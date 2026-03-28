@@ -127,7 +127,7 @@ class ToolbarEnd(Gtk.Box):
                                                 _("Save"),
                                                 _("Cancel"))
         filechooser.connect("response", self.__on_save_response)
-        filechooser.run()
+        filechooser.show()
 
     @property
     def home_button(self):
