@@ -17,7 +17,23 @@ from eolie.define import App, LoadingType, MARGIN_SMALL
 from eolie.utils import get_resource_path, get_safe_netloc, update_popover_internals
 
 
-class SitesManager(Gtk.Grid):
+def _get_listbox_rows(listbox):
+    """
+        Get all rows in a GtkListBox as a list (GTK4 compat)
+        @param listbox as Gtk.ListBox
+        @return [Gtk.ListBoxRow]
+    """
+    rows = []
+    i = 0
+    row = listbox.get_row_at_index(i)
+    while row is not None:
+        rows.append(row)
+        i += 1
+        row = listbox.get_row_at_index(i)
+    return rows
+
+
+class SitesManager(Gtk.Box):
     """
         Site manager (merged netloc of opened pages)
     """
@@ -27,8 +43,7 @@ class SitesManager(Gtk.Grid):
             Init stack
             @param window as Window
         """
-        Gtk.Grid.__init__(self)
-        self.set_orientation(Gtk.Orientation.VERTICAL)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__window = window
         self.__initial_sort = []
         self.__show_labels = False
@@ -59,10 +74,16 @@ class SitesManager(Gtk.Grid):
         viewport.set_child(self.__box)
 
         menu_button = Gtk.Button.new_from_icon_name(
-            "view-more-horizontal-symbolic", Gtk.IconSize.BUTTON)
+            "view-more-horizontal-symbolic")
         menu_button.show()
         menu_button.get_style_context().add_class("overlay-button")
-        menu_button.set_property("margin", MARGIN_SMALL)
+        menu_button.set_margin_start(MARGIN_SMALL)
+
+        menu_button.set_margin_end(MARGIN_SMALL)
+
+        menu_button.set_margin_top(MARGIN_SMALL)
+
+        menu_button.set_margin_bottom(MARGIN_SMALL)
         menu_button.connect("clicked", self.__on_menu_button_clicked)
 
         self.append(self.__scrolled)
@@ -85,8 +106,8 @@ class SitesManager(Gtk.Grid):
             Remove web view from pages manager
             @param webview as WebView
         """
-        count = len(self.__box.get_children())
-        for site in self.__box.get_children():
+        count = len(_get_listbox_rows(self.__box))
+        for site in _get_listbox_rows(self.__box):
             site.remove_webview(webview)
             if site.empty and count > 1:
                 site.destroy()
@@ -98,7 +119,7 @@ class SitesManager(Gtk.Grid):
             Show next site
         """
         current = None
-        children = self.__box.get_children()
+        children = _get_listbox_rows(self.__box)
         for child in children:
             if child.get_state_flags() & Gtk.StateFlags.VISITED:
                 current = child
@@ -123,7 +144,7 @@ class SitesManager(Gtk.Grid):
             Show previous site
         """
         current = None
-        children = self.__box.get_children()
+        children = _get_listbox_rows(self.__box)
         for child in children:
             if child.get_state_flags() & Gtk.StateFlags.VISITED:
                 current = child
@@ -149,7 +170,7 @@ class SitesManager(Gtk.Grid):
             Unmark all others
         """
         current = self.__window.container.webview
-        for child in self.__box.get_children():
+        for child in _get_listbox_rows(self.__box):
             if current in child.webviews:
                 child.set_state_flags(Gtk.StateFlags.VISITED, False)
                 child.update_favicon()
@@ -174,7 +195,7 @@ class SitesManager(Gtk.Grid):
             Update shown state for webview
             @param webview as WebView
         """
-        for child in self.__box.get_children():
+        for child in _get_listbox_rows(self.__box):
             for _webview in child.webviews:
                 if _webview == webview:
                     child.indicator_label.mark(webview)
@@ -186,7 +207,7 @@ class SitesManager(Gtk.Grid):
             @param show as bool
         """
         self.__show_labels = show
-        for child in self.__box.get_children():
+        for child in _get_listbox_rows(self.__box):
             child.show_label(show)
 
     @property
@@ -196,7 +217,7 @@ class SitesManager(Gtk.Grid):
             @return [str]
         """
         sort = []
-        for child in self.__box.get_children():
+        for child in _get_listbox_rows(self.__box):
             sort.append(child.netloc)
         return sort
 
@@ -223,7 +244,7 @@ class SitesManager(Gtk.Grid):
             @return int
         """
         # Search current index
-        children = self.__box.get_children()
+        children = _get_listbox_rows(self.__box)
         index = 0
         for child in children:
             if child.netloc == netloc:
@@ -269,14 +290,14 @@ class SitesManager(Gtk.Grid):
         empty_child = None
         # Do not group by netloc
         if webview.is_ephemeral:
-            for site in self.__box.get_children():
+            for site in _get_listbox_rows(self.__box):
                 if site.is_ephemeral:
                     child = site
                     break
         else:
             # Search for a child for wanted netloc
             # Clean up any child matching webview, allowing us to reuse it
-            for site in self.__box.get_children():
+            for site in _get_listbox_rows(self.__box):
                 if site.netloc == netloc and site.is_ephemeral is False:
                     child = site
                 else:
@@ -325,8 +346,8 @@ class SitesManager(Gtk.Grid):
             widget = PagesManagerList(self.__window)
             widget.show()
             widget.populate(webviews)
-            popover = Gtk.Popover.new(child)
-            popover.set_modal(False)
+            popover = Gtk.Popover.new()
+            popover.set_parent(child)
             self.__window.register(popover)
             popover.get_style_context().add_class("box-shadow")
             popover.set_position(Gtk.PositionType.RIGHT)
@@ -350,8 +371,8 @@ class SitesManager(Gtk.Grid):
             @param button as Gtk.Button
         """
         self.__window.close_popovers()
-        popover = Gtk.Popover.new_from_model(button, App().pages_menu)
-        popover.set_modal(False)
+        popover = Gtk.PopoverMenu.new_from_model(App().pages_menu)
+        popover.set_parent(button)
         self.__window.register(popover)
         popover.forall(update_popover_internals)
         popover.popup()
