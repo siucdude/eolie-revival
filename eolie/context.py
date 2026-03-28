@@ -43,8 +43,6 @@ class Context:
             cookie_manager.set_persistent_storage(
                 path,
                 WebKit.CookiePersistentStorage.SQLITE)
-        context.set_process_model(
-            WebKit.ProcessModel.MULTIPLE_SECONDARY_PROCESSES)
         context.set_spell_checking_enabled(
             App().settings.get_value("enable-spell-check"))
         context.register_uri_scheme("populars", self.__on_populars_scheme)
@@ -149,7 +147,7 @@ class Context:
             Load an internal resource
             @param request as WebKit.URISchemeRequest
         """
-        # We use internal:// because resource:// is already used by WebKit2
+        # We use internal:// because resource:// is already used by WebKit
         icon_name = request.get_uri().replace("internal://", "")
         icon_info = Gtk.IconTheme.get_default().lookup_icon(
             icon_name, 22,
