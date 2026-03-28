@@ -43,14 +43,15 @@ class Window(Handy.ApplicationWindow, WindowState):
         self.__zoom_level = 1.0
         self.__container = None
         self.__modifiers = 0
-        self.__window_state = 0
         self.__timeout_configure = None
         self.__size = size
         self.set_default_size(size[0], size[1])
         self.__setup_content()
         self.connect("realize", self.__on_realize, is_maximized)
-        self.connect("window-state-event", self.__on_window_state_event)
-        self.connect("configure-event", self.__on_configure_event)
+        self.connect("notify::fullscreened", self.__on_fullscreen_changed)
+        self.connect("notify::maximized", self.__on_maximized_changed)
+        self.connect("notify::default-width", self.__on_size_changed)
+        self.connect("notify::default-height", self.__on_size_changed)
         self.__key_event_controller = Gtk.EventControllerKey.new(self)
         self.__key_event_controller.connect("key-pressed",
                                             self.__on_key_pressed)
@@ -202,7 +203,7 @@ class Window(Handy.ApplicationWindow, WindowState):
             True if fullscreen
             @return bool
         """
-        return self.__window_state & Gdk.WindowState.FULLSCREEN
+        return Gtk.ApplicationWindow.is_fullscreen(self)
 
     @property
     def size(self):
@@ -264,14 +265,14 @@ class Window(Handy.ApplicationWindow, WindowState):
         except Exception as e:
             Logger.error("Window::__setup_window(): %s", e)
 
-    def __on_configure_event(self, window, event):
+    def __on_size_changed(self, window, param):
         """
-            Delay event
+            Delay size change handling
             @param: window as Gtk.Window
-            @param: event as Gdk.Event
+            @param: param as GObject.ParamSpec
         """
-        size = window.get_size()
-        self.toolbar.title.set_width(size[0] / 5)
+        width, height = window.get_default_size()
+        self.toolbar.title.set_width(width / 5)
         if self.__timeout_configure:
             GLib.source_remove(self.__timeout_configure)
             self.__timeout_configure = None
@@ -304,16 +305,23 @@ class Window(Handy.ApplicationWindow, WindowState):
         if not self.is_maximized():
             self.__size = self.get_size()
 
-    def __on_window_state_event(self, widget, event):
+    def __on_fullscreen_changed(self, window, param):
         """
-            Save maximised state
+            Handle fullscreen state change
             @param: window as Gtk.Window
-            @param: event as Gdk.EventWindowState
+            @param: param as GObject.ParamSpec
         """
-        if event.changed_mask & Gdk.WindowState.MAXIMIZED:
-            size = widget.get_size()
-            self.toolbar.title.set_width(size[0] / 5)
-        self.__window_state = event.new_window_state
+        pass  # fullscreen/unfullscreen are driven by explicit calls
+
+    def __on_maximized_changed(self, window, param):
+        """
+            Update toolbar width when maximized state changes
+            @param: window as Gtk.Window
+            @param: param as GObject.ParamSpec
+        """
+        if window.is_maximized():
+            width, height = window.get_default_size()
+            self.toolbar.title.set_width(width / 5)
 
     def __on_motion_notify_event(self, widget, event):
         """
