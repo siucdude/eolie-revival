@@ -46,13 +46,20 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__secure_content = True
         self.__size_allocation_timeout = None
         self.__current_value = ""
+        self.__clipboard_text = None
         self.__entry = Gtk.Entry.new()
         self.__entry.show()
         self.__entry.get_style_context().add_class("uribar")
         self.__signal_id = self.__entry.connect("changed",
                                                 self.__on_entry_changed)
-        self.__entry.connect("populate-popup", self.__on_entry_populate_popup)
         self.__entry.connect("icon-release", self.__on_entry_icon_release)
+        # Set up "Paste and load" action for the entry context menu (GTK4)
+        self.__paste_load_action = Gio.SimpleAction.new("paste-and-load", None)
+        self.__paste_load_action.connect("activate",
+                                         self.__on_paste_and_load_activate)
+        self.__entry_actions = Gio.SimpleActionGroup.new()
+        self.__entry_actions.add_action(self.__paste_load_action)
+        self.__entry.insert_action_group("entry", self.__entry_actions)
         self.__entry_gesture = GesturesHelper(
             self.__entry,
             primary_press_callback=self.__on_entry_press)
@@ -412,6 +419,9 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             self.__placeholder.set_opacity(0)
         else:
             self.set_default_placeholder()
+        # Asynchronously read clipboard to update "Paste and load" menu item
+        clipboard = Gdk.Display.get_default().get_clipboard()
+        clipboard.read_text_async(None, self.__on_clipboard_ready)
 
     def __on_entry_focus_out(self, entry, event):
         """
@@ -423,19 +433,32 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             return
         self.__focus_out()
 
-    def __on_entry_populate_popup(self, entry, menu):
+    def __on_clipboard_ready(self, clipboard, result):
         """
-            @param entry as Gtk.Entry
-            @param menu as Gtk.Menu
+            Update "Paste and load" extra menu based on clipboard text
+            @param clipboard as Gdk.Clipboard
+            @param result as Gio.AsyncResult
         """
-        def on_item_activate(item, clipboard):
-            self.__window.container.webview.load_uri(clipboard)
-        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text()
-        if clipboard is not None:
-            item = Gtk.MenuItem.new_with_label(_("Paste and load"))
-            item.connect("activate", on_item_activate, clipboard)
-            item.show()
-            menu.attach(item, 0, 1, 3, 4)
+        try:
+            text = clipboard.read_text_finish(result)
+        except Exception:
+            text = None
+        self.__clipboard_text = text
+        if text:
+            menu = Gio.Menu.new()
+            menu.append(_("Paste and load"), "entry.paste-and-load")
+            self.__entry.set_extra_menu(menu)
+        else:
+            self.__entry.set_extra_menu(None)
+
+    def __on_paste_and_load_activate(self, action, param):
+        """
+            Load URI from clipboard text
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant
+        """
+        if self.__clipboard_text:
+            self.__window.container.webview.load_uri(self.__clipboard_text)
 
     def __on_entry_icon_release(self, entry, position, event):
         """
