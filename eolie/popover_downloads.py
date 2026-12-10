@@ -18,6 +18,7 @@ from gettext import gettext as _
 from eolie.define import App
 from eolie.utils import get_resource_path
 from eolie.logger import Logger
+from eolie.utils import remove_widget
 
 
 class DownloadRow(Gtk.ListBoxRow):
@@ -98,7 +99,7 @@ class DownloadRow(Gtk.ListBoxRow):
                 WebKit.WebContext.get_default().download_uri(self.__uri)
             else:
                 webview.download_uri(self.__uri)
-            self.unparent()
+            remove_widget(self)
 
 #######################
 # PRIVATE             #

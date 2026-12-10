@@ -17,6 +17,7 @@ from datetime import datetime
 
 from eolie.define import App, Type, LoadingType, MARGIN_SMALL
 from eolie.utils import get_resource_path, wanted_loading_type, emit_signal
+from eolie.utils import remove_widget
 
 
 class Row(Gtk.ListBoxRow):
@@ -266,4 +267,4 @@ class Row(Gtk.ListBoxRow):
         if App().sync_worker is not None:
             App().sync_worker.remove_from_history(guid)
         App().history.remove(history_id)
-        GLib.idle_add(self.unparent)
+        GLib.idle_add(remove_widget, self)

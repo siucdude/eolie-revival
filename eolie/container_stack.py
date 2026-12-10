@@ -90,6 +90,7 @@ class StackContainer:
         self.sites_manager.remove_webview(webview)
         children = self._stack.get_children()
         if children:
+            count = len(children)
             self._window.toolbar.actions.count_label.set_text(str(count))
             App().update_unity_badge()
             self.pages_manager.update_visible_child()
@@ -131,7 +132,11 @@ class StackContainer:
             App().pages_menu.add_action(webview.title, webview.uri)
 
         webview.stop_loading()
-        webview.unparent()
+        # GTK3 destroy() == remove from parent + g_object_run_dispose(), which
+        # emits "destroy" so pages/sites managers drop the tab. A bare
+        # unparent() left it in Stack's child list and in the sidebars.
+        self._stack.remove(webview)
+        webview.run_dispose()
         # Don't show 0 as we are going to open a new one
         if webviews_count:
             App().update_unity_badge()

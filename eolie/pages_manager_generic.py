@@ -17,6 +17,7 @@ from eolie.define import ArtSize, MARGIN_SMALL, MARGIN
 from eolie.utils import get_resource_path, on_query_tooltip, image_set_from_surface
 from eolie.helper_signals import SignalsHelper, signals
 from eolie.helper_gestures import GesturesHelper
+from eolie.utils import remove_widget
 
 
 
@@ -219,7 +220,7 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
             Destroy self
             @param webview as WebView
         """
-        self.unparent()
+        remove_widget(self)
 
 #######################
 # PRIVATE             #

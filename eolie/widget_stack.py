@@ -49,7 +49,11 @@ class Stack(Gtk.Overlay):
         """
         if webview in self.__children:
             self.__children.remove(webview)
-        Gtk.Overlay.remove(self, webview)
+        if self.__visible_child == webview:
+            self.__visible_child = None
+        # GTK4: overlay children are removed with remove_overlay()
+        if webview.get_parent() == self:
+            self.remove_overlay(webview)
 
     def add(self, webview):
         """

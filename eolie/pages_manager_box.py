@@ -110,7 +110,7 @@ class PagesManagerBox(Gtk.Box):
         """
         for child in _get_flowbox_children(self.__box):
             if child.webview == webview:
-                child.unparent()
+                self.__box.remove(child)
                 break
 
     def update_visible_child(self, visible=None):

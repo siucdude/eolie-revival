@@ -18,6 +18,7 @@ from base64 import b64decode
 from eolie.utils import get_resource_path, emit_signal
 from eolie.webview import WebView
 from eolie.logger import Logger
+from eolie.utils import remove_widget
 
 
 class ReadingContainer:
@@ -54,7 +55,7 @@ class ReadingContainer:
             self.__related_webview = None
             self.__related_webview_id = None
             self._reading_webview.stop_loading()
-            self._reading_webview.unparent()
+            remove_widget(self._reading_webview)
             self._reading_webview = None
             return False
 
@@ -95,7 +96,7 @@ class ReadingContainer:
         else:
             self.webview.load_uri(navigation_uri)
             webview.stop_loading()
-            webview.unparent()
+            remove_widget(webview)
             return False
 
     def __on_readability_content(self, webview, result):

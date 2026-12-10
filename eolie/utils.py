@@ -339,6 +339,35 @@ def get_resource_path(resource_path):
     return os.path.abspath(os.path.join(data_dir, path))
 
 
+def remove_widget(widget):
+    """
+        GTK4 replacement for GTK3 widget.destroy() on a non-window widget.
+        Removes widget through its parent's API so containers (ListBox,
+        FlowBox, Box, Stack, Overlay) drop it from their internal child lists.
+        A bare unparent() only detaches it: ListBox/FlowBox keep returning the
+        stale row from get_row_at_index()/get_child_at_index().
+        Not for popovers: use popover.unparent() for those.
+        Returns False so it can be passed to GLib.idle_add()/timeout_add().
+        @param widget as Gtk.Widget
+        @return False
+    """
+    from gi.repository import Adw
+    parent = widget.get_parent()
+    if parent is None:
+        return False
+    if isinstance(parent, Gtk.Overlay):
+        if parent.get_child() == widget:
+            parent.set_child(None)
+        else:
+            parent.remove_overlay(widget)
+    elif isinstance(parent, (Gtk.ListBox, Gtk.FlowBox, Gtk.Box, Gtk.Grid,
+                             Gtk.Stack, Adw.ViewStack)):
+        parent.remove(widget)
+    else:
+        widget.unparent()
+    return False
+
+
 def widget_forall(widget, callback):
     """GTK4 replacement for Gtk.Widget.forall() which was removed.
     Recursively applies callback to all children of widget.

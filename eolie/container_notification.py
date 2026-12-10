@@ -11,6 +11,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib
+from eolie.utils import remove_widget
 
 
 class ContainerNotification(Gtk.Revealer):
@@ -51,6 +52,6 @@ class ContainerNotification(Gtk.Revealer):
             @param action as callback
         """
         self.set_reveal_child(False)
-        GLib.timeout_add(1000, self.unparent)
+        GLib.timeout_add(1000, remove_widget, self)
         if action is not None:
             action()

@@ -18,6 +18,7 @@ from eolie.utils import get_resource_path, get_current_monitor_model
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
 from eolie.define import App
+from eolie.utils import remove_widget
 
 
 class SettingsDialog:
@@ -614,4 +615,4 @@ class SettingsDialog:
             if child != widget:
                 self.stack.set_visible_child(child)
                 break
-        GLib.timeout_add(1000, widget.unparent)
+        GLib.timeout_add(1000, remove_widget, widget)

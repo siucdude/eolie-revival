@@ -216,9 +216,16 @@ def s_tabs():
     check(new, "new tab never loaded page2.html")
     window().container.set_visible_webview(new[0])
     check(wait_for(lambda: current() is new[0], 5), "could not switch tab")
+    sidebar = window().container.pages_manager
+    sidebar_before = len(sidebar.children)
     window().container.close_webview(new[0])
     check(wait_for(lambda: len(webviews()) == before, 10),
           "tab count did not shrink after close")
+    check(wait_for(lambda: len(sidebar.children) == sidebar_before - 1, 5),
+          "closed tab still listed in the pages sidebar (%d)" %
+          len(sidebar.children))
+    check(current() is not None and current() is not new[0],
+          "no valid current tab after close")
 
 
 def s_download():

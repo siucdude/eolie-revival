@@ -110,7 +110,7 @@ class SitesManager(Gtk.Box):
         for site in _get_listbox_rows(self.__box):
             site.remove_webview(webview)
             if site.empty and count > 1:
-                site.unparent()
+                self.__box.remove(site)
         webview.disconnect_by_func(self.__on_webview_load_changed)
         webview.disconnect_by_func(self.__on_webview_destroy)
 
@@ -325,7 +325,7 @@ class SitesManager(Gtk.Box):
         else:
             # Webview previous child is empty, destroy it
             if empty_child is not None:
-                empty_child.unparent()
+                self.__box.remove(empty_child)
             child.add_webview(webview)
             self.update_visible_child()
         # Webview really loaded

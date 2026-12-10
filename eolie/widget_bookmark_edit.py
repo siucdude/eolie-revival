@@ -18,6 +18,7 @@ from time import time
 from eolie.define import App
 from eolie.utils import get_resource_path
 from eolie.widget_bookmark_rating import BookmarkRatingWidget
+from eolie.utils import remove_widget
 
 
 class TagWidget(Gtk.FlowBoxChild):
@@ -87,7 +88,7 @@ class TagWidget(Gtk.FlowBoxChild):
             if tag_id is not None:
                 App().bookmarks.del_tag_from(tag_id, self.__bookmark_id)
             App().bookmarks.clean_tags()
-            self.unparent()
+            remove_widget(self)
 
     def __on_entry_changed(self, entry):
         """
@@ -183,7 +184,7 @@ class BookmarkEditWidget(Gtk.Box):
             @param button as Gtk.Button
         """
         GLib.idle_add(self.hide)
-        GLib.timeout_add(2000, self.unparent)
+        GLib.timeout_add(2000, remove_widget, self)
 
     def _on_del_clicked(self, button):
         """
