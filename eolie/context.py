@@ -13,6 +13,7 @@
 from gi.repository import GLib, Gio, Gtk, Gdk, WebKit
 
 from urllib.parse import urlparse
+from weakref import WeakSet
 from gettext import gettext as _
 
 from eolie.logger import Logger
@@ -21,16 +22,23 @@ from eolie.utils import get_resource_path
 from eolie.helper_task import TaskHelper
 
 
+# NetworkSessions that already route "download-started" to the download
+# manager. Every tab builds a Context but tabs share sessions (WebKit 6 moved
+# downloads from WebContext to NetworkSession): connect once per session.
+_DOWNLOAD_SESSIONS = WeakSet()
+
+
 class Context:
     """
         Handle context signals
     """
 
-    def __init__(self, context, is_ephemeral=False):
+    def __init__(self, context, is_ephemeral=False, network_session=None):
         """
             Init context
             @param context as WebKit.WebContext
             @param is_ephemeral as bool
+            @param network_session as WebKit.NetworkSession/None (default)
         """
         self.__context = context
         self.__task_helper = TaskHelper()
@@ -75,12 +83,12 @@ class Context:
         except Exception as e:
             Logger.error("Context::__init__(): %s", e)
         # WebKit6: download-started moved from WebContext to NetworkSession
-        try:
+        if network_session is None:
             network_session = WebKit.NetworkSession.get_default()
+        if network_session not in _DOWNLOAD_SESSIONS:
+            _DOWNLOAD_SESSIONS.add(network_session)
             network_session.connect_after("download-started",
-                                          self.__on_download_started)
-        except Exception as e:
-            Logger.warning("Context: could not connect download-started: %s", e)
+                                          Context.__on_download_started)
 
 #######################
 # PRIVATE             #
@@ -203,10 +211,11 @@ class Context:
             parsed.netloc.split(":")[0])
         view.load_uri(uri)
 
-    def __on_download_started(self, context, download):
+    @staticmethod
+    def __on_download_started(network_session, download):
         """
             A new download started, handle signals
-            @param context as WebKit.WebContext
+            @param network_session as WebKit.NetworkSession
             @param download as WebKit.Download
         """
         App().download_manager.add(download)

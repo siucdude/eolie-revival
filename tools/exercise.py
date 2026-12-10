@@ -247,6 +247,20 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
+def s_private_download():
+    App().settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+    window().container.add_webview_for_uri(BASE + "/page3.html",
+                                           LoadingType.FOREGROUND, True)
+    private = wait_for(lambda: [w for w in webviews() if w.is_ephemeral], 10)
+    check(private, "private tab not created")
+    before = set(os.listdir(DOWNLOAD_DIR))
+    private[0].get_network_session().download_uri(BASE + "/file.bin")
+    check(wait_for(lambda: set(os.listdir(DOWNLOAD_DIR)) - before, 15),
+          "private-tab download not saved to the configured folder")
+    window().container.close_webview(private[0])
+
+
 def s_redownload():
     from eolie.popover_downloads import DownloadRow
     session = current().get_network_session()
@@ -346,7 +360,7 @@ def iter_children(widget):
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_back_forward, s_download,
-             s_redownload, s_external_link, s_clear_data, s_content_blockers]
+             s_redownload, s_private_download, s_external_link, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

@@ -72,7 +72,7 @@ class WebView(WebKit.WebView):
         # WebKit6: ephemeral uses NetworkSession instead of WebContext
         network_session = WebKit.NetworkSession.new_ephemeral()
         context = WebKit.WebContext()
-        Context(context, is_ephemeral=True)
+        Context(context, is_ephemeral=True, network_session=network_session)
         # WebKit6: WebView(network_session=...) for ephemeral
         webview = WebKit.WebView(network_session=network_session,
                                  web_context=context)
