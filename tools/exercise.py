@@ -386,8 +386,103 @@ def s_new_tab_link():
           "new tab got a bare WebContext, not the opener's")
 
 
+def s_history():
+    uri = BASE + "/page2.html"
+    load(uri)
+    check(wait_for(lambda: App().history.get_id(uri), 10),
+          "visited page not recorded in history")
+
+
+def s_bookmarks():
+    from eolie.widget_bookmark_edit import BookmarkEditWidget
+    uri = BASE + "/page3.html"
+    App().bookmarks.add("page3", uri, None, [])
+    bookmark_id = wait_for(lambda: App().bookmarks.get_id(uri), 5)
+    check(bookmark_id, "bookmark not stored")
+    BookmarkEditWidget(bookmark_id, False)   # the edit popover's UI
+    App().bookmarks.remove(bookmark_id)
+    check(wait_for(lambda: App().bookmarks.get_id(uri) is None, 5),
+          "bookmark not removed")
+
+
+def s_cookies():
+    load(BASE + "/index.html")   # the test server sets exercise=1
+    found = []
+    manager = WebKit.NetworkSession.get_default().get_cookie_manager()
+    manager.get_cookies(BASE + "/", None,
+                        lambda m, r: found.append(m.get_cookies_finish(r)))
+    check(wait_for(lambda: found, 10), "cookie query never returned")
+    check(any(c.get_name() == "exercise" for c in found[0]),
+          "site cookie not stored")
+    from eolie.define import COOKIES_PATH, EOLIE_DATA_PATH
+    path = COOKIES_PATH % (EOLIE_DATA_PATH, "default")
+    check(wait_for(lambda: os.path.exists(path), 10),
+          "persistent cookie database not created at %s" % path)
+
+
+def s_find_in_page():
+    load(BASE + "/index.html")
+    find = window().container.find_widget
+    find.set_search_mode(True)
+    entry = find._FindWidget__search_entry
+    entry.set_text("exercise")
+    label = find._FindWidget__label
+    check(wait_for(lambda: "1" in label.get_text(), 10),
+          "find did not report a match (label %r)" % label.get_text())
+    find.set_search_mode(False)
+
+
+def s_reader_mode():
+    with open(os.path.join(SITE, "article.html"), "w") as f:
+        para = "<p>" + "This is a long readable paragraph of text. " * 30 + \
+            "</p>"
+        f.write("<html><head><title>Article</title></head><body><article>"
+                "<h1>Article</h1>" + para * 8 + "</article></body></html>")
+    load(BASE + "/article.html")
+    container = window().container
+    container.toggle_reading()
+    check(wait_for(lambda: container.reading, 10),
+          "reader view did not open")
+    check(wait_for(lambda: not container._reading_webview.is_loading(), 10),
+          "reader view did not finish loading")
+    container.toggle_reading()
+    check(wait_for(lambda: not container.reading, 5),
+          "reader view did not close")
+
+
+def s_night_mode():
+    from gi.repository import Adw
+    App().settings.set_value("night-mode", GLib.Variant("b", True))
+    for webview in webviews():
+        webview.night_mode()
+    check(wait_for(lambda: Adw.StyleManager.get_default().get_dark(), 5),
+          "app did not switch to dark style")
+    wait_for(lambda: False, 1)
+    App().settings.set_value("night-mode", GLib.Variant("b", False))
+    for webview in webviews():
+        webview.night_mode()
+
+
+def s_settings_dialog():
+    from eolie.dialog_settings import SettingsDialog
+    dialog = SettingsDialog(window())
+    dialog.show()
+    wait_for(lambda: False, 1)
+    dialog._SettingsDialog__settings_dialog.close()
+
+
+def s_fullscreen():
+    window().fullscreen()
+    check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
+    window().unfullscreen()
+    check(wait_for(lambda: not window().is_fullscreen, 5),
+          "did not leave fullscreen")
+
+
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_spell_languages, s_clear_data, s_content_blockers]
+             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_bookmarks, s_cookies,
+             s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
+             s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

@@ -214,8 +214,9 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             Used for dark headerbar (Ubuntu like)
         """
         # Getting color for headerbar as not possible in pure CSS
-        style = self.get_parent().get_style_context()
-        color = style.get_color(Gtk.StateFlags.ACTIVE).to_string()
+        # GTK4: StyleContext.get_color(state) is gone; Widget.get_color()
+        # (GTK 4.10+) returns the parent's current foreground color
+        color = self.get_parent().get_color().to_string()
         css = ".uribar { color: %s; caret-color:%s}" % (color, color)
         self.__css_color.load_from_data(css.encode("utf-8"))
 
