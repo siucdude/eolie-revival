@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""
+Drive the real Eolie app through its features and report what breaks.
+
+    python3 tools/exercise.py            # all scenarios
+    python3 tools/exercise.py favicon    # only scenarios whose name contains "favicon"
+
+Isolation: runs with a throwaway XDG home (profile, cookies, history, downloads)
+and in-memory GSettings, under its own application id. It never touches
+~/.local/share/eolie or your real settings. Pages come from a local HTTP
+server, so no internet is needed.
+
+Exit code is 0 only if every scenario passes AND no Python exception or
+Eolie ERROR log line was seen. GTK/WebKit warnings print to stderr: read them.
+"""
+
+import faulthandler
+import os
+import sys
+import tempfile
+
+# Hang guard: on timeout, dump every thread's Python stack and exit.
+faulthandler.dump_traceback_later(
+    int(os.environ.get("EXERCISE_TIMEOUT", "180")), exit=True)
+
+# --- isolation: must happen before GLib reads XDG dirs -----------------------
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TMP = tempfile.mkdtemp(prefix="eolie-exercise-")
+for var in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
+    os.environ[var] = os.path.join(TMP, var.lower())
+    os.makedirs(os.environ[var])
+os.environ["GSETTINGS_BACKEND"] = "memory"
+DOWNLOAD_DIR = os.path.join(TMP, "downloads")
+os.makedirs(DOWNLOAD_DIR)
+
+sys.path.insert(0, ROOT)
+import run_local  # noqa: E402  (sets schema/data env, compiles schemas)
+
+import http.server  # noqa: E402
+import logging  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+import traceback  # noqa: E402
+
+import gi  # noqa: E402
+gi.require_version("WebKit", "6.0")
+from gi.repository import GLib, WebKit  # noqa: E402
+import collections  # noqa: E402
+
+# Count idle/timeout callback runs per function: a callback that returns a
+# truthy value is re-run forever by GLib (busy loop). Patched before eolie
+# imports GLib.idle_add.
+CALLBACK_RUNS = collections.Counter()
+
+
+def _counting(orig):
+    def add(*args, **kwargs):
+        args = list(args)
+        idx = next(i for i, a in enumerate(args) if callable(a))
+        func = args[idx]
+        name = getattr(func, "__qualname__", None) or repr(func)
+
+        def counted(*a):
+            CALLBACK_RUNS[name] += 1
+            return func(*a)
+        args[idx] = counted
+        return orig(*args, **kwargs)
+    return add
+
+
+GLib.idle_add = _counting(GLib.idle_add)
+GLib.timeout_add = _counting(GLib.timeout_add)
+
+from eolie.application import Application  # noqa: E402
+from eolie.define import App, LoadingType  # noqa: E402
+
+# --- local test site ---------------------------------------------------------
+SITE = os.path.join(TMP, "site")
+os.makedirs(SITE)
+ICON = os.path.join(SITE, "icon.png")
+
+
+def build_site():
+    import cairo
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 32, 32)
+    ctx = cairo.Context(surface)
+    ctx.set_source_rgb(0.9, 0.2, 0.2)
+    ctx.paint()
+    surface.write_to_png(ICON)
+    page = ("<html><head><title>%s</title>"
+            "<link rel='icon' type='image/png' href='/icon.png'></head>"
+            "<body><h1>%s</h1><p>Eolie exercise page.</p></body></html>")
+    for name in ("index", "page2", "page3"):
+        with open(os.path.join(SITE, name + ".html"), "w") as f:
+            f.write(page % (name, name))
+    with open(os.path.join(SITE, "file.bin"), "wb") as f:
+        f.write(os.urandom(64 * 1024))
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=SITE, **kwargs)
+
+    def end_headers(self):
+        if self.path.endswith(".bin"):
+            self.send_header("Content-Disposition",
+                             "attachment; filename=file.bin")
+        self.send_header("Set-Cookie", "exercise=1; Path=/; Max-Age=3600")
+        super().end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+build_site()
+SERVER = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+threading.Thread(target=SERVER.serve_forever, daemon=True).start()
+BASE = "http://127.0.0.1:%d" % SERVER.server_address[1]
+
+# --- failure capture ---------------------------------------------------------
+PROBLEMS = []
+
+
+def excepthook(etype, evalue, etb):
+    text = "".join(traceback.format_exception(etype, evalue, etb))
+    PROBLEMS.append("EXCEPTION " + text.strip().splitlines()[-1])
+    sys.stderr.write(text)
+
+
+sys.excepthook = excepthook
+
+
+class ErrorCollector(logging.Handler):
+    def emit(self, record):
+        if record.levelno >= logging.ERROR:
+            PROBLEMS.append("LOG " + record.getMessage())
+
+
+logging.getLogger("org.gnome.Eolie").addHandler(ErrorCollector())
+
+
+# --- helpers -----------------------------------------------------------------
+def wait_for(predicate, timeout=10.0):
+    """Spin the main loop until predicate() is truthy or timeout."""
+    ctx = GLib.MainContext.default()
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            value = predicate()
+        except Exception:
+            value = None
+        if value:
+            return value
+        # Bounded: a source that is always ready (busy idle loop) must not
+        # starve the timeout check.
+        for _ in range(200):
+            if not ctx.pending():
+                break
+            ctx.iteration(False)
+        time.sleep(0.01)
+    return None
+
+
+def window():
+    return App().active_window
+
+
+def current():
+    return window().container.webview
+
+
+def webviews():
+    return list(window().container.webviews)
+
+
+def load(uri):
+    window().container.load_uri(uri)
+    return wait_for(lambda: current().get_uri() == uri and
+                    not current().is_loading(), 15)
+
+
+class Fail(Exception):
+    pass
+
+
+def check(cond, msg):
+    if not cond:
+        raise Fail(msg)
+
+
+# --- scenarios ---------------------------------------------------------------
+def s_startup():
+    check(wait_for(lambda: window() and current(), 20), "no window/webview")
+
+
+def s_load_page():
+    check(load(BASE + "/index.html"), "index.html did not finish loading")
+    check(wait_for(lambda: current().get_title() == "index", 5),
+          "title not 'index' (got %r)" % current().get_title())
+
+
+def s_favicon():
+    load(BASE + "/index.html")
+    check(wait_for(lambda: current().get_favicon(), 10),
+          "webview.get_favicon() stayed None")
+
+
+def s_tabs():
+    before = len(webviews())
+    window().container.add_webview_for_uri(BASE + "/page2.html",
+                                           LoadingType.FOREGROUND)
+    check(wait_for(lambda: len(webviews()) == before + 1, 10),
+          "tab count did not grow (%d -> %d)" % (before, len(webviews())))
+    new = wait_for(lambda: [w for w in webviews()
+                            if (w.get_uri() or "").endswith("page2.html")], 10)
+    check(new, "new tab never loaded page2.html")
+    window().container.set_visible_webview(new[0])
+    check(wait_for(lambda: current() is new[0], 5), "could not switch tab")
+    window().container.close_webview(new[0])
+    check(wait_for(lambda: len(webviews()) == before, 10),
+          "tab count did not shrink after close")
+
+
+def s_download():
+    App().settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+    session = current().get_network_session()
+    session.download_uri(BASE + "/file.bin")
+    target = os.path.join(DOWNLOAD_DIR, "file.bin")
+    check(wait_for(lambda: os.path.exists(target) and
+                   os.path.getsize(target) == 64 * 1024, 15),
+          "file.bin not saved in configured dir (dir has %s)" %
+          os.listdir(DOWNLOAD_DIR))
+
+
+def s_redownload():
+    from eolie.popover_downloads import DownloadRow
+    session = current().get_network_session()
+    download = session.download_uri(BASE + "/file.bin")
+    check(wait_for(lambda: download.get_estimated_progress() >= 1.0, 15),
+          "first download did not finish")
+    count = len(os.listdir(DOWNLOAD_DIR))
+    row = DownloadRow(download, True)
+    row._DownloadRow__button_image.set_from_icon_name("view-refresh-symbolic")
+    row._on_button_clicked(None)
+    check(wait_for(lambda: len(os.listdir(DOWNLOAD_DIR)) > count, 15),
+          "re-download produced no new file")
+
+
+def s_clear_data():
+    from eolie.dialog_clear_data import ClearDataDialog
+    load(BASE + "/index.html")
+    dialog = ClearDataDialog()
+    listbox = dialog._ClearDataDialog__listbox
+    rows = wait_for(lambda: listbox.get_first_child(), 10)
+    check(rows, "clear-data dialog listed no website data")
+    listbox.select_all()
+    dialog._on_remove_clicked(None)
+    check(wait_for(lambda: listbox.get_first_child() is None, 5),
+          "rows not removed after clear")
+
+
+def s_content_blockers():
+    names = ["block-ads", "block-phishing"]
+    blockers = [App().get_content_blocker(n) for n in names]
+    enabled = [b for b in blockers if b is not None and b.enabled]
+    check(enabled, "no enabled content blockers found")
+    ok = wait_for(lambda: all(b.filter is not None for b in enabled), 60)
+    missing = [b.name for b in enabled if b.filter is None]
+    check(ok, "filters never compiled for: %s" % missing)
+
+
+def s_no_busy_loops():
+    load(BASE + "/page3.html")
+    before = CALLBACK_RUNS.copy()
+    wait_for(lambda: False, 2)
+    busy = {k: v - before[k] for k, v in CALLBACK_RUNS.items()
+            if v - before[k] > 50}
+    check(not busy, "callbacks re-running in an idle 2 s: %s" % busy)
+
+
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_download,
+             s_redownload, s_clear_data, s_content_blockers]
+
+
+# --- runner ------------------------------------------------------------------
+RESULTS = []
+
+
+def run_all(app):
+    wanted = sys.argv[1:]
+    for scenario in SCENARIOS:
+        name = scenario.__name__[2:]
+        if wanted and name != "startup" and \
+                not any(w in name for w in wanted):
+            continue
+        seen = len(PROBLEMS)
+        print("[exercise] -> %s" % name, flush=True)
+        try:
+            scenario()
+            status = "PASS"
+            detail = ""
+        except Fail as e:
+            status, detail = "FAIL", str(e)
+        except Exception as e:
+            status, detail = "ERROR", "%s: %s" % (type(e).__name__, e)
+            traceback.print_exc()
+        new = PROBLEMS[seen:]
+        if status == "PASS" and new:
+            status, detail = "WARN", "passed but logged: " + new[0]
+        RESULTS.append((name, status, detail))
+        print("[exercise] %-16s %s %s" % (name, status, detail), flush=True)
+    app.quit()
+    return False
+
+
+def main():
+    app = Application("exercise", run_local.pkgdatadir,
+                      "org.gnome.Eolie.Exercise")
+    # The app HANDLES_COMMAND_LINE, so "activate" never fires: just queue
+    # the scenarios on the main loop; s_startup waits for the window.
+    GLib.timeout_add(500, run_all, app)
+    app.run([sys.argv[0]])
+    print("\n==== exercise summary (profile: %s) ====" % TMP)
+    for name, status, detail in RESULTS:
+        print("%-6s %-16s %s" % (status, name, detail))
+    stray = [p for p in PROBLEMS]
+    if stray:
+        print("\nAll errors/exceptions seen (%d):" % len(stray))
+        for p in dict.fromkeys(stray):
+            print("  -", p)
+    failed = any(s != "PASS" for _, s, _ in RESULTS) or stray
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
