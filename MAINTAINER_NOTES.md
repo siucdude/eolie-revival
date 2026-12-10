@@ -149,12 +149,35 @@ Eolie originally compiled UI, CSS, and JS files into a binary `.gresource` file.
 **File:** `eolie/widget_label_indicator.py`
 **Fix:** `max(0, min_size + self.__margin)`, `max(0, nat_size + self.__margin)`
 
+### Session 2026-12-10: tier-1 fixes (each reproduced by a `tools/exercise.py` scenario first)
+
+| # | Symptom | Root cause | Fix |
+|---|---|---|---|
+| 8 | 100% CPU after each page load; app died at ~65 s with `Error flushing display` | `GLib.idle_add(webview.grab_focus)`: GTK4 `grab_focus()` returns True, so the idle source re-ran forever (~23k calls/2 s), one more per load | `container_webview.py`: run once (`lambda: … and False`) |
+| 9 | Closed tabs stayed in the tab list and sidebar; `gtk_widget_is_ancestor` criticals | Port replaced `destroy()` with bare `unparent()`. ListBox/FlowBox keep stale children, and `destroy` listeners never fired. `Stack.remove` called non-existent `Overlay.remove`; `remove_webview` used undefined `count` | `close_webview`: `Stack.remove` + `run_dispose()`; `remove_overlay`; new `utils.remove_widget()` for all row/child removals |
+| 10 | No favicons | WebKit 6 favicons off by default; `get_favicon()` returns `Gdk.Texture` | Enable on session `WebsiteDataManager`; `utils.texture_to_surface()` |
+| 11 | Download cancel/retry and site-sync icon checks never matched | `get_icon_name()[0]` (GTK3 tuple) compares one letter in GTK4; `RowDownload.ui` lost `button_image` | Compare the string; use `button.get/set_icon_name` |
+| 12 | Downloads saved nothing | `set_destination()` needs an absolute path in WebKit 6 (got a `file://` URI) | `GLib.filename_from_uri`; consumers treat `get_destination()` as a path |
+| 13 | Re-download crashed | `WebContext.download_uri` removed | `NetworkSession.get_default().download_uri` |
+| 14 | Private-tab downloads ignored the download folder/list; handler leak per tab | `download-started` only connected on the default session, once per tab | Connect once per session (`WeakSet`), ephemeral session passed in |
+| 15 | Clear-data dialog crashed | `website-data-manager` moved to `NetworkSession` | Use the session's data manager |
+| 16 | Ad blocker never active | `better.fyi` list now redirects to HTML; its JSON error aborted saving EasyList. Mutable default `rules=[]` duplicated rules every refresh | Drop dead list, per-list error handling, `rules=None` |
+| 17 | `Empty extension` / lookup errors at every start | Empty rule lists can't compile; NOT_FOUND on first load is normal | Skip empty lists; log NOT_FOUND as info and build |
+| 18 | Fresh profile: no pinned/startup pages, ERROR logged | Missing `session_states.bin` raised inside the restore `try` | Treat missing file as no saved windows |
+| 19 | `mailto:`/external links, "open file/folder", donation buttons did nothing | `Gtk.show_uri_on_window`, `Gtk.get_current_event_time` removed | `utils.open_uri()` on `Gtk.UriLauncher` |
+| 20 | Back/forward history menu crashed | `popover.forall` (removed) | `widget_forall` |
+| 21 | Spell-check language list empty | GtkSpell 3 can't load with GTK4 (error swallowed) | List Hunspell dictionaries, names from iso-codes |
+| 22 | `target=_blank` tabs had no `internal:`/`populars:` schemes or spell settings | `hasattr(related, 'get_web_context')` is False on WebKit 6, so a bare default context | `WebKit.WebView(related_view=related)` |
+| 23 | Night mode / settings dialog raised TypeError | `StyleContext.get_color(state)` removed | `Widget.get_color()` |
+| 24 | `SyntaxWarning`s, CSS parser warnings | Non-raw regexes; missing `;` | Raw strings (verified same parse tree); add `;` |
+
 ## 5. Known Issues & Technical Debt
-1. **ScrolledWindow assertions during navigation** — Some GTK assertions still appear ~60s after launch during page navigation/switching. Likely stale widget references in `container_stack.py` or `container_webview.py` after webview removal. Needs deeper investigation.
-2. **Content Blocker Lookup Errors** — Logs show `WebKitUserContentFilterError: Unspecified error during lookup. (1)`. The ad-block JSON rules may need format updates for WebKit 6.0.
+1. **Idle CPU 6–10%** on the start page after fix #8. No Python callback is looping; profile GTK rendering / CSS animations / the `populars:` page.
+2. **Popover warnings** — `Tried to map a grabbing popup with a non-top most parent` when the app opens a popover itself (download notice, reader button) while another popup is open.
 3. **GStreamer Warnings** — Range-check failures in media pipeline. Audio/Video playback needs testing.
-4. **Firefox Sync** — Disabled; missing optional dependencies (`PyFxA`, `pycrypto`, `requests_hawk`).
-5. **Offline Web App Cache** — `webkit_settings_set_enable_offline_web_application_cache is deprecated and does nothing` — harmless warning; can be removed.
+4. **Firefox Sync** — Disabled; missing optional dependencies (`PyFxA`, `pycrypto`, `requests_hawk`). Plan: remove.
+5. **Passwords** — libsecret save/fill not yet tested (needs the real keyring, so test by hand).
+6. **Remaining `hasattr` guards** in `context.py` (sandbox, cookie fallback) should become direct WebKit 6 calls.
 
 ## 6. Optional Dependencies (non-fatal)
 - `PyFxA`, `pycrypto`, `requests_hawk` — Firefox Sync (disabled, non-fatal)

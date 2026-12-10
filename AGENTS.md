@@ -24,6 +24,7 @@ browser the owner can use every day on their Linux desktop.
 |---|---|
 | `AGENTS.md` (this) | How to work in the repo: setup, run, architecture, rules |
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
+| `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
 | `docs/superpowers/plans/2026-03-28-gtk4-migration.md` | The original GTK4 migration plan |
 | `CLAUDE.md`, `GEMINI.md` | Thin pointers to this file for tools that look for those names |
@@ -63,9 +64,27 @@ python3 -m compileall -q eolie && timeout 20 python3 run_local.py; echo "exit $?
 
 `exit 124` means it ran for 20 s and was killed by timeout. That's **good**. Any
 Python traceback, `AttributeError`, `Gtk-CRITICAL`, or a core dump is a failure.
-A launch test is not enough on its own: also exercise the feature you touched in
-the real window (open sites, tabs, the dialog you changed). There is no automated
-test suite yet.
+
+### Feature scenarios: `tools/exercise.py`
+
+```bash
+python3 tools/exercise.py              # all scenarios (~2-3 min; needs a display)
+python3 tools/exercise.py tabs download # only scenarios whose name contains these
+EXERCISE_VERBOSE=1 python3 tools/exercise.py busy   # show idle callback counts
+```
+
+It starts the real app under its own app id, with a **throwaway profile** (temp
+XDG dirs), in-memory GSettings and a local HTTP test site. It never touches
+`~/.local/share/eolie` or opens real apps (`Gtk.UriLauncher` launches are only
+recorded). It drives features through the app's own code. A scenario fails on a
+failed check, any Python exception, any Eolie `ERROR` log line, or a GLib
+callback re-running >50 times in 2 idle seconds. Exit code 0 means all clean.
+A hang dumps every thread's stack after `EXERCISE_TIMEOUT` seconds (default 180).
+
+Workflow for a bug: **add or extend a scenario that fails first**, then fix,
+then rerun the whole suite. The scenarios call code, not real mouse clicks, so
+still click the touched feature by hand in `python3 run_local.py` before calling
+it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 
 ## Architecture (eolie/, ~110 modules, ~22k lines)
 
@@ -97,10 +116,27 @@ New UI or JS files go in `data/` and are referenced the same way.
 When you touch old code, convert these. `MAINTAINER_NOTES.md` has the full list
 and the reasoning behind each.
 
-- `widget.destroy()` exists **only on `Gtk.Window`**. Elsewhere use
-  `parent.remove(child)` or `widget.unparent()`. For webviews:
-  `stop_loading()` then remove.
+- `widget.destroy()` exists **only on `Gtk.Window`**. To remove any other widget
+  use **`utils.remove_widget(widget)`** or the container's own `remove()`.
+  **Never bare `unparent()` on a ListBox/FlowBox/Box/Stack/Overlay child**: the
+  container keeps returning the stale child (closed tabs stayed in the sidebar).
+  `unparent()` is only right for popovers. To also fire `destroy` listeners
+  (GTK3 destroy semantics), remove the widget, then call `widget.run_dispose()`
+  (see `close_webview`).
+- **`GLib.idle_add`/`timeout_add` re-run a callback while it returns a truthy
+  value.** Many GTK4 methods now return bool (`grab_focus()` → True), so
+  `GLib.idle_add(widget.grab_focus)` loops forever. Wrap them:
+  `GLib.idle_add(lambda: widget.grab_focus() and False)`. `remove_widget`
+  returns False and is safe to schedule.
 - `Gtk.Widget.forall()` is gone. Use `utils.widget_forall(widget, cb)`.
+- `Gtk.Image.get_icon_name()` returns a `str`, not GTK3's `(name, size)`, so
+  `get_icon_name()[0]` silently compares one letter. Buttons carry their own
+  `icon-name` (`button.get/set_icon_name`).
+- `Gtk.Overlay` children: `remove_overlay()`, there is no `Overlay.remove()`.
+- `Gtk.show_uri_on_window`, `Gtk.get_current_event_time` are gone. Use
+  `utils.open_uri(window, uri_or_path)` (wraps `Gtk.UriLauncher`).
+- `StyleContext.get_color(state)` is gone. Use `widget.get_color()` (GTK 4.10+).
+- GTK CSS wants a `;` before `}`, or it logs a theme parser warning.
 - `get_toplevel()` → `get_root()`. `add()` → `append()` / `set_child()`.
 - GTK3 event signals (`button-press-event`, `key-press-event`, …) → event
   controllers (`Gtk.GestureClick`, `Gtk.EventControllerKey`, …) via `add_controller()`.
@@ -114,14 +150,30 @@ and the reasoning behind each.
   website data manager, cookie manager, `download_uri`, TLS policy, proxy.
   `WebContext.get_default()` plus those calls is a bug. Get the session from the
   webview (`webview.get_network_session()`) or `NetworkSession.get_default()`.
+- **WebKit 6:** downloads: `download-started` is on `NetworkSession` (and private
+  tabs have their *own* ephemeral session: connect per session, see `context.py`).
+  `Download.set_destination()` takes an **absolute path**, and `get_destination()`
+  returns a path, not a `file://` URI.
+- **WebKit 6:** `get_favicon()` and snapshots return a `Gdk.Texture`. Convert with
+  `utils.texture_to_surface()` before drawing with cairo. Favicons are **off** by
+  default: enabled on the session's `WebsiteDataManager` in `context.py`.
+- **WebKit 6:** a view related to another (new tab from a link) is created with
+  `WebKit.WebView(related_view=related)`. It shares the WebContext (Eolie's URI
+  schemes, spell settings) and network session. `webview.get_context()`, not
+  `get_web_context()`.
+- **WebKit 6:** content filters: compiling an empty rule list fails ("Empty
+  extension"), and `NOT_FOUND` on first load is normal (the filter gets built).
 - **WebKit 6:** `run_javascript` is gone. `webview.py` provides a compatibility
   `run_javascript()` wrapper over `evaluate_javascript`: use it, don't add new direct calls.
 - **WebKit 6:** the `create` signal handler must return `None` and open the tab
   manually (see Bug 1 in `MAINTAINER_NOTES.md`). Returning a WebView aborts the process.
 - Guards like `if hasattr(context, "...")` often hide a feature that silently
   does nothing on WebKit 6. Treat them as TODOs, not fixes.
-- GTK3-only optional libs (`GtkSpell 3.0`, `Unity 7.0`) can't load next to GTK4.
-  They're wrapped in try/except and effectively disabled.
+- GTK3-only libs (`GtkSpell 3.0`, `Unity 7.0`) can't load next to GTK4. GtkSpell
+  is removed: spell-check languages come from Hunspell files (`menu_languages.py`),
+  and WebKit does the checking. `Unity` is still behind a try/except.
+- A bare `except: pass` around ported code usually hides an API that no longer
+  exists. Replace it with a real check, or let the scenario suite catch it.
 
 Before writing code against an API, check the current GTK4 / libadwaita /
 WebKitGTK 6 docs (docs.gtk.org, gnome.pages.gitlab.gnome.org/libadwaita,
@@ -131,7 +183,7 @@ webkitgtk.org/reference/webkitgtk/stable). Don't trust memories of GTK3 or WebKi
 
 - Follow the existing style: 4 spaces, docstrings with `@param … as type` /
   `@return`, private members as `self.__name`, mixins for webview behaviour.
-- Use raw strings for regexes (`r"..."`). Several old ones trigger `SyntaxWarning`.
+- Use raw strings for regexes (`r"..."`).
 - Keep changes focused. Don't reformat files you aren't otherwise changing.
 - Log with `eolie.logger.Logger`, not `print`.
 

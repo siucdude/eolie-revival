@@ -315,8 +315,11 @@ def s_no_busy_loops():
     load(BASE + "/page3.html")
     before = CALLBACK_RUNS.copy()
     wait_for(lambda: False, 2)
-    busy = {k: v - before[k] for k, v in CALLBACK_RUNS.items()
-            if v - before[k] > 50}
+    delta = {k: v - before[k] for k, v in CALLBACK_RUNS.items()
+             if v - before[k] > 0}
+    if os.environ.get("EXERCISE_VERBOSE"):
+        print("[exercise] callbacks during idle 2 s: %s" % delta, flush=True)
+    busy = {k: v for k, v in delta.items() if v > 50}
     check(not busy, "callbacks re-running in an idle 2 s: %s" % busy)
 
 

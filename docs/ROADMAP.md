@@ -3,49 +3,72 @@
 Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0).
 
-Status as of 2026-12-10: the GTK4/libadwaita/WebKit 6 port **launches and browses**
-(verified on WebKitGTK 2.52.6). Most features haven't been tested by hand since the port.
+Status as of 2026-12-10 (end of first tier-1 session): the GTK4/libadwaita/WebKit 6
+port launches, browses and passes all 22 scenarios in `tools/exercise.py`.
+Nothing has been clicked through by hand yet.
 
 Keep this file current: tick items when they're done, and add what you find.
-Status values: ✅ works (verified by hand) · ⚠️ partly works / warnings · ❌ broken · ❓ untested
+Status values: ✅ verified by hand · 🤖 passes its `tools/exercise.py` scenario,
+not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ untested
 
 ## Feature status
 
 | Feature | Status | Notes |
 |---|---|---|
-| Launch, open window, load sites | ✅ | 20 s smoke run clean |
-| Tabs: open / close / switch | ❓ | Close path was ported (`unparent`) but needs testing |
-| New-window / `target=_blank` links | ⚠️ | Opened manually from `create` handler (see MAINTAINER_NOTES Bug 1) |
-| History, URL suggestions | ❓ | |
-| Bookmarks: add / edit / import | ❓ | |
-| Downloads | ⚠️ | Normal downloads untested; **re-download is ❌**: `popover_downloads.py:98` calls `WebContext.download_uri`, which WebKit 6 removed |
-| Clear browsing data dialog | ❌ | `dialog_clear_data.py:115,163` reads `website-data-manager` from `WebContext`. It's on `NetworkSession` in WebKit 6 |
-| Favicons | ❌ | `context.py:40` setup is skipped (method gone). Needs `WebsiteDataManager.set_favicons_enabled(True)` |
-| Cookies policy | ⚠️ | `context.py` has a NetworkSession path. Verify |
-| Ad / content blocker | ⚠️ | `WebKitUserContentFilterError: Unspecified error during lookup` at startup |
-| Password save / fill (libsecret) | ❓ | |
-| Reader mode (Readability) | ❓ | |
-| Night mode | ❓ | Ported to `Adw.StyleManager` + CSS rewriting |
-| Find in page | ❓ | |
-| Settings dialog | ❓ | UI file heavily ported |
-| Fullscreen | ❓ | |
-| Audio / video playback | ⚠️ | GStreamer range-check warnings |
-| Spellcheck | ❌ | GtkSpell 3 is GTK3-only. Needs WebKit's built-in spellchecking (`WebContext.set_spell_checking_enabled`) |
+| Launch, open window, load sites | 🤖 | `startup`, `load_page`. Real app ran 90 s clean |
+| Idle CPU | ⚠️ | Endless `grab_focus` loop fixed (was ~23k calls/2 s and killed the app at ~65 s). Still 6–10% CPU idle on the start page, but no Python callback is looping: profile rendering/animations next |
+| Tabs: open / close / switch | 🤖 | `tabs`: closed tabs now leave the stack *and* the sidebar |
+| `target=_blank` / `window.open` links | 🤖 | `new_tab_link`: new tab shares the opener's WebContext (`related-view`) |
+| Back / forward + history menu | 🤖 | `back_forward` |
+| History | 🤖 | `history`. URL-bar suggestions ❓ |
+| Bookmarks: add / edit / remove | 🤖 | `bookmarks` (DB + edit widget). Import ❓ |
+| Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload` |
+| Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
+| Clear browsing data dialog | 🤖 | `clear_data`: data verified gone from WebKit |
+| Favicons | 🤖 | `favicon` |
+| Cookies (store + persistent DB) | 🤖 | `cookies`. Cookie *policy* setting ❓ |
+| Ad / phishing / popup blockers | 🤖 | `content_blockers`: filters compile. Not yet checked that ads are actually hidden on a real site |
+| Password save / fill (libsecret) | ❓ | Test by hand: automated tests would touch the real keyring |
+| Reader mode (Readability) | 🤖 | `reader_mode` |
+| Night mode | 🤖 | `night_mode` |
+| Find in page | 🤖 | `find_in_page` |
+| Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
+| Fullscreen | 🤖 | `fullscreen` |
+| Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. Underlining in pages ❓ |
+| Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
 | Firefox Sync | ❌ | Abandoned dependencies (`pycrypto`, PyFxA). Plan: remove |
-| ScrolledWindow assertions after ~60 s of browsing | ⚠️ | Likely stale widget refs in `container_stack.py` / `container_webview.py` |
+| Popover warnings | ⚠️ | `Tried to map a grabbing popup with a non-top most parent` when the app opens a popover by itself (download notice, reader button) while another popup is open. Cosmetic so far |
 
-## Tier 1: daily driver (est. 2–4 focused sessions)
+## Tier 1: daily driver
 
-- [ ] Audit every `WebKit.WebContext` usage and `hasattr(...)` guard against the
-      WebKit 6 API, and move the data/session calls to `NetworkSession`
-- [ ] Fix clear-data dialog (`dialog_clear_data.py`)
-- [ ] Fix re-download (`popover_downloads.py`)
-- [ ] Re-enable favicons
-- [ ] Fix content-blocker rule loading for WebKit 6
-- [ ] Hand-test every ❓ row above and update this table
-- [ ] Chase the ScrolledWindow assertions
-- [ ] Replace GtkSpell with WebKit built-in spellcheck
-- [ ] Fix the `SyntaxWarning` regexes in `css_rule_*.py` (use raw strings)
+Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
+
+- [x] Endless `GLib.idle_add(webview.grab_focus)` loop (GTK4 `grab_focus()` returns True)
+- [x] Closing tabs (unparent-vs-remove, `Overlay.remove_overlay`, `run_dispose`), plus the same bug in every list/flowbox row removal
+- [x] Favicons (enable on the NetworkSession, convert `Gdk.Texture`)
+- [x] `get_icon_name()[0]` GTK3 pattern (download cancel/retry, site sync icon)
+- [x] Downloads: `set_destination` needs a path; re-download via `NetworkSession`; missing `button_image`
+- [x] Private-tab downloads bypassed the download manager; per-tab handler leak
+- [x] Clear-data dialog (`NetworkSession` data manager)
+- [x] Ad blocker never compiled (dead better.fyi list aborted EasyList; shared mutable default list)
+- [x] Content-blocker noise (empty lists, first-run NOT_FOUND)
+- [x] Fresh profile skipped pinned/startup pages
+- [x] `Gtk.show_uri_on_window` removed: added `utils.open_uri` (`Gtk.UriLauncher`)
+- [x] Back/forward history menu (`popover.forall`)
+- [x] Spell-check language list (GtkSpell → Hunspell files)
+- [x] `target=_blank` tabs used a bare WebContext (`related-view`)
+- [x] Night mode / settings crash (`StyleContext.get_color`)
+- [x] `SyntaxWarning` regexes, CSS parser warnings
+
+Still to do:
+
+- [ ] **Click through every 🤖 row by hand** with `python3 run_local.py` and mark ✅
+- [ ] Passwords: save and fill a login by hand (real keyring)
+- [ ] Profile the remaining 6–10% idle CPU (`GTK_DEBUG=interactive`, `perf`, or `sysprof`)
+- [ ] Check ad blocking on a real ad-heavy site
+- [ ] Audio/video: YouTube, a podcast page; look at the GStreamer warnings
+- [ ] Popover "non-top most parent" warnings
+- [ ] Remaining `hasattr(...)` guards in `context.py` (sandbox, cookie fallback): replace with direct WebKit 6 calls
 
 ## Tier 2: installable app (est. 1–2 sessions)
 
