@@ -121,7 +121,7 @@ class CSSStyleRule:
             @return str
         """
         value = re.sub('[ ]*!.*important', '', value)
-        value = re.sub('url.*\([^\)]*\)', 'url()', value)
+        value = re.sub(r'url.*\([^\)]*\)', 'url()', value)
         return value.strip()
 
     def __contains_color(self, value):
@@ -228,9 +228,9 @@ class CSSStyleRule:
         """
         results = {}
         # Extract values from rgb() and rgba()
-        colors = re.findall('(rgb.?\([^\)]*\))', rule)
+        colors = re.findall(r'(rgb.?\([^\)]*\))', rule)
         for color in colors:
-            color_tuple = re.search('rgb.?\(([^\)]*)', color)
+            color_tuple = re.search(r'rgb.?\(([^\)]*)', color)
             if color_tuple is None:
                 continue
             split = self.__get_split(color_tuple[1])
@@ -251,9 +251,9 @@ class CSSStyleRule:
         """
         results = {}
         # Extract values from hsl() and hsla()
-        colors = re.findall('(hsl.?\([^\)]*\))', rule)
+        colors = re.findall(r'(hsl.?\([^\)]*\))', rule)
         for color in colors:
-            color_tuple = re.search('hsl.?\(([^\)]*)', color)
+            color_tuple = re.search(r'hsl.?\(([^\)]*)', color)
             if color_tuple is None:
                 continue
             split = self.__get_split(color_tuple[1])
