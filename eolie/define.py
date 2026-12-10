@@ -25,9 +25,10 @@ EOLIE_CACHE_PATH = GLib.get_user_cache_dir() + "/eolie"
 COOKIES_PATH = "%s/cookies_%s.db"
 
 ADBLOCK_URIS = [
- "https://easylist-downloads.adblockplus.org/easylist_content_blocker.json",
- "https://better.fyi/blockerList.json"
+ "https://easylist-downloads.adblockplus.org/easylist_content_blocker.json"
 ]
+# better.fyi/blockerList.json was dropped: it now redirects to an archive.org
+# HTML page, and its JSON parse error aborted saving EasyList too.
 
 PHISHING_URI = "https://raw.githubusercontent.com/bellegarde-c/" +\
     "webkit-blocker-phishing/master/phishing.json"

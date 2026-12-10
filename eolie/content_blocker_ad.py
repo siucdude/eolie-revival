@@ -66,7 +66,7 @@ class AdContentBlocker(ContentBlocker):
             self.__download_uris(list(ADBLOCK_URIS))
         return loop
 
-    def __download_uris(self, uris, rules=[]):
+    def __download_uris(self, uris, rules=None):
         """
             Update database from the web
             @param uris as [str]
@@ -74,6 +74,10 @@ class AdContentBlocker(ContentBlocker):
         """
         if not Gio.NetworkMonitor.get_default().get_network_available():
             return
+        # A mutable default list was shared between calls: rules piled up
+        # again on every 2-hourly refresh
+        if rules is None:
+            rules = []
         if uris:
             uri = uris.pop(0)
             self._task_helper.load_uri_content(uri,
@@ -94,7 +98,13 @@ class AdContentBlocker(ContentBlocker):
         try:
             Logger.debug("AdContentBlocker::__on_load_uri_content(): %s", uri)
             if status:
-                rules += json.loads(content.decode("utf-8"))
+                # One bad list must not throw away the others' rules
+                try:
+                    rules += json.loads(content.decode("utf-8"))
+                except ValueError as e:
+                    Logger.warning(
+                        "AdContentBlocker: %s is not a JSON rule list: %s",
+                        uri, e)
             if uris:
                 self.__download_uris(uris, rules)
             elif rules:

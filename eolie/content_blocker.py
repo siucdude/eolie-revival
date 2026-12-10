@@ -139,6 +139,12 @@ class ContentBlocker(GObject.Object):
             new_rules = list(rules)
             if self.__exceptions is not None:
                 new_rules += self.__exceptions.rules
+            # WebKit refuses to compile an empty list ("Empty extension"),
+            # e.g. block-ads before its first download: nothing to filter yet
+            if not new_rules:
+                Logger.debug("ContentBlocker: no rules yet for %s",
+                             self.__name)
+                return
             bytes = json.dumps(new_rules).encode("utf-8")
             self.save(bytes)
         except Exception as e:
@@ -158,9 +164,14 @@ class ContentBlocker(GObject.Object):
             self.__filter = store.load_finish(result)
             if self.enabled:
                 emit_signal(self, "set-filter", self.__filter)
-        except Exception as e:
-            Logger.error("ContentBlocker::__on_store_load(): %s", e)
-            # Filter not found in store yet; trigger update to build it
+        except GLib.Error as e:
+            # NOT_FOUND is the normal first-run case: build the filter
+            if e.matches(WebKit.UserContentFilterError.quark(),
+                         WebKit.UserContentFilterError.NOT_FOUND):
+                Logger.info("ContentBlocker: building %s filter",
+                            self.__name)
+            else:
+                Logger.error("ContentBlocker::__on_store_load(): %s", e)
             GLib.idle_add(self.update)
 
     def __on_store_save(self, store, result):

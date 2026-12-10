@@ -284,7 +284,8 @@ def s_content_blockers():
     blockers = [App().get_content_blocker(n) for n in names]
     enabled = [b for b in blockers if b is not None and b.enabled]
     check(enabled, "no enabled content blockers found")
-    ok = wait_for(lambda: all(b.filter is not None for b in enabled), 60)
+    # block-ads downloads EasyList (~9 MB) 20 s after startup, then compiles
+    ok = wait_for(lambda: all(b.filter is not None for b in enabled), 150)
     missing = [b.name for b in enabled if b.filter is None]
     check(ok, "filters never compiled for: %s" % missing)
 
