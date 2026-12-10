@@ -318,7 +318,34 @@ def s_external_link():
           LAUNCHED)
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_download,
+def s_back_forward():
+    load(BASE + "/index.html")
+    load(BASE + "/page2.html")
+    check(current().can_go_back(), "no back history after two loads")
+    current().go_back()
+    check(wait_for(lambda: (current().get_uri() or "").endswith("index.html")
+                   and not current().is_loading(), 10), "go_back failed")
+    current().go_forward()
+    check(wait_for(lambda: (current().get_uri() or "").endswith("page2.html")
+                   and not current().is_loading(), 10), "go_forward failed")
+    # Long-press/right-click history menu on the back button
+    actions = window().toolbar.actions
+    button = actions._ToolbarActions__backward_button
+    actions._ToolbarActions__show_menu(button)
+    popover = wait_for(lambda: [c for c in iter_children(button)
+                                if isinstance(c, Gtk.Popover)], 5)
+    check(popover, "back history menu did not open")
+    popover[0].popdown()
+
+
+def iter_children(widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        child = child.get_next_sibling()
+
+
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_back_forward, s_download,
              s_redownload, s_external_link, s_clear_data, s_content_blockers]
 
 

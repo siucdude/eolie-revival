@@ -14,6 +14,7 @@ from gi.repository import Gtk, GLib
 
 from eolie.define import App, LoadingType
 from eolie.utils import get_resource_path, update_popover_internals
+from eolie.utils import widget_forall
 from eolie.helper_gestures import GesturesHelper
 
 
@@ -168,7 +169,7 @@ class ToolbarActions(Gtk.Box):
             popover = Gtk.PopoverMenu.new_from_model(model)
             popover.set_parent(button)
             self.__window.register(popover)
-            GLib.idle_add(popover.forall, update_popover_internals)
+            GLib.idle_add(widget_forall, popover, update_popover_internals)
             popover.connect("closed",
                             self.__on_navigation_popover_closed,
                             model)
