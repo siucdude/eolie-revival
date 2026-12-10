@@ -359,8 +359,18 @@ def iter_children(widget):
         child = child.get_next_sibling()
 
 
+def s_spell_languages():
+    from eolie.menu_languages import LanguagesMenu, get_dictionary_codes
+    check(get_dictionary_codes(), "no Hunspell dictionaries installed")
+    menu = LanguagesMenu(BASE + "/index.html")
+    listbox = menu._LanguagesMenu__listbox
+    menu._on_map(listbox)
+    check(listbox.get_row_at_index(0) is not None,
+          "spell-check language list is empty")
+
+
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_clear_data, s_content_blockers]
+             s_redownload, s_private_download, s_external_link, s_spell_languages, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

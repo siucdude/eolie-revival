@@ -17,12 +17,6 @@ gi.require_version('Soup', '3.0')
 gi.require_version('Secret', '1')
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Gio, GLib, Gdk, WebKit, Adw
-try:
-    gi.require_version('GtkSpell', '3.0')
-    from gi.repository import GtkSpell
-    HAS_GTKSPELL = True
-except (ValueError, ImportError):
-    HAS_GTKSPELL = False
 import os
 
 from threading import current_thread

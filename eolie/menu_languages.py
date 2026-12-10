@@ -11,10 +11,66 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import Gtk, GLib
-try:
-    from gi.repository import GtkSpell
-except:
-    GtkSpell = None
+
+import json
+import os
+import re
+
+# GtkSpell (GTK3-only) used to list languages. WebKit's own spell checker
+# (Enchant) reads Hunspell dictionaries, so list those files directly.
+DICTIONARY_DIRS = [os.path.join(GLib.get_user_config_dir(), "enchant",
+                                "hunspell"),
+                   "/usr/share/hunspell", "/usr/share/myspell",
+                   "/usr/share/myspell/dicts"]
+ISO_CODES_DIR = "/usr/share/iso-codes/json"
+
+
+def get_dictionary_codes():
+    """
+        Installed spell-check dictionaries, e.g. ["en_GB", "pl_PL"]
+        @return [str]
+    """
+    codes = set()
+    for directory in DICTIONARY_DIRS:
+        if os.path.isdir(directory):
+            for name in os.listdir(directory):
+                code = name[:-4]
+                # skip variants like de_AT_frami and hyphenation files
+                if name.endswith(".dic") and \
+                        re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?", code):
+                    codes.add(code)
+    return sorted(codes)
+
+
+def _load_iso(name, key, code_field):
+    try:
+        with open(os.path.join(ISO_CODES_DIR, name)) as f:
+            return {item[code_field]: item["name"]
+                    for item in json.load(f)[key] if code_field in item}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+_LANGUAGES = None
+_COUNTRIES = None
+
+
+def get_language_name(code):
+    """
+        Human name for a dictionary code: "pl_PL" -> "Polish (Poland)"
+        @param code as str
+        @return str
+    """
+    global _LANGUAGES, _COUNTRIES
+    if _LANGUAGES is None:
+        _LANGUAGES = _load_iso("iso_639-3.json", "639-3", "alpha_2")
+        _LANGUAGES.update(_load_iso("iso_639-3.json", "639-3", "alpha_3"))
+        _COUNTRIES = _load_iso("iso_3166-1.json", "3166-1", "alpha_2")
+    lang, _sep, country = code.partition("_")
+    name = _LANGUAGES.get(lang, lang)
+    if country:
+        name = "%s (%s)" % (name, _COUNTRIES.get(country, country))
+    return name
 
 from eolie.helper_gestures import GesturesHelper
 from eolie.define import App
@@ -128,15 +184,11 @@ class LanguagesMenu(Gtk.Box):
         enable_spell_checking = App().settings.get_value("enable-spell-check")
         self.__switch.set_active(enable_spell_checking)
         if listbox.get_first_child() is None:
-            try:
-                checker = GtkSpell.Checker()
-                for language in checker.get_language_list():
-                    name = checker.decode_language_code(language)
-                    row = LanguageRow(self.__uri, name, language)
-                    row.show()
-                    listbox.append(row)
-            except:
-                pass
+            for language in get_dictionary_codes():
+                row = LanguageRow(self.__uri, get_language_name(language),
+                                  language)
+                row.show()
+                listbox.append(row)
 
     def _on_state_set(self, listbox, state):
         """
