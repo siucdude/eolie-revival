@@ -217,7 +217,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         # GTK4: StyleContext.get_color(state) is gone; Widget.get_color()
         # (GTK 4.10+) returns the parent's current foreground color
         color = self.get_parent().get_color().to_string()
-        css = ".uribar { color: %s; caret-color:%s}" % (color, color)
+        css = ".uribar { color: %s; caret-color: %s; }" % (color, color)
         self.__css_color.load_from_data(css.encode("utf-8"))
 
     @property
@@ -596,7 +596,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             uribar_padding = allocation.width + 5
             css += ".uribar { padding-right: %spx; }" % (uribar_padding)
             css += ".uribar:dir(rtl)"\
-                   "{ padding-left: %spx;padding-right: %spx}" %\
+                   "{ padding-left: %spx;padding-right: %spx; }" %\
                    (uribar_padding, padding_end)
             # 22 is Gtk.EntryIconPosition.PRIMARY
             if Gtk.Widget.get_default_direction() == Gtk.TextDirection.RTL:
