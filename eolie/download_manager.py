@@ -16,6 +16,7 @@ from time import time
 
 from eolie.define import App
 from eolie.utils import get_resource_path, emit_signal
+from eolie.utils import open_uri
 
 
 class DownloadManager(GObject.GObject):
@@ -159,7 +160,7 @@ class DownloadManager(GObject.GObject):
             # WebKit 6: get_destination() is a path
             f = Gio.File.new_for_path(download.get_destination())
             if f.query_exists():
-                Gtk.show_uri(None, f.get_uri(), int(time()))
+                open_uri(App().active_window, f.get_uri())
 
     def __on_failed(self, download, error):
         """

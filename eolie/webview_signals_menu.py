@@ -20,6 +20,7 @@ from eolie.define import App, LoadingType
 from eolie.utils import get_resource_path, get_snapshot
 from eolie.search import Search
 from eolie.logger import Logger
+from eolie.utils import open_uri
 
 
 class WebViewMenuSignals:
@@ -270,9 +271,7 @@ class WebViewMenuSignals:
                                                  snapshot.get_width(),
                                                  snapshot.get_height())
             pixbuf.savev("/tmp/eolie_snapshot.png", "png", [None], [None])
-            Gtk.show_uri_on_window(self.window,
-                                   "file:///tmp/eolie_snapshot.png",
-                                   Gtk.get_current_event_time())
+            open_uri(self.window, "file:///tmp/eolie_snapshot.png")
         except Exception as e:
             Logger.error("WebView::__on_snapshot(): %s", e)
             # The 32767 limit on the width/height dimensions

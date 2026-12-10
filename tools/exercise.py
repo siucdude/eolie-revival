@@ -71,6 +71,13 @@ def _counting(orig):
 GLib.idle_add = _counting(GLib.idle_add)
 GLib.timeout_add = _counting(GLib.timeout_add)
 
+# Never open real apps from tests: record what would have been launched.
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk  # noqa: E402
+LAUNCHED = []
+Gtk.UriLauncher.launch = lambda self, parent, cancellable, callback, *a: \
+    LAUNCHED.append(self.get_uri())
+
 from eolie.application import Application  # noqa: E402
 from eolie.define import App, LoadingType  # noqa: E402
 
@@ -299,8 +306,20 @@ def s_no_busy_loops():
     check(not busy, "callbacks re-running in an idle 2 s: %s" % busy)
 
 
+def s_external_link():
+    page = os.path.join(SITE, "mail.html")
+    with open(page, "w") as f:
+        f.write("<a id='m' href='mailto:someone@example.com'>mail</a>")
+    load(BASE + "/mail.html")
+    current().run_javascript("document.getElementById('m').click();",
+                             None, None)
+    check(wait_for(lambda: "mailto:someone@example.com" in LAUNCHED, 10),
+          "mailto: link was not handed to the desktop (launched: %s)" %
+          LAUNCHED)
+
+
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_download,
-             s_redownload, s_clear_data, s_content_blockers]
+             s_redownload, s_external_link, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

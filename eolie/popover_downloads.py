@@ -19,6 +19,7 @@ from eolie.define import App
 from eolie.utils import get_resource_path
 from eolie.logger import Logger
 from eolie.utils import remove_widget
+from eolie.utils import open_uri
 
 
 class DownloadRow(Gtk.ListBoxRow):
@@ -322,9 +323,7 @@ class DownloadsPopover(Gtk.Popover):
             directory = GLib.get_user_special_dir(
                 GLib.UserDirectory.DIRECTORY_DOWNLOAD)
             directory_uri = GLib.filename_to_uri(directory, None)
-        Gtk.show_uri_on_window(self.__window,
-                               directory_uri,
-                               Gdk.CURRENT_TIME)
+        open_uri(self.__window, directory_uri)
         self.hide()
 
     def _on_clear_clicked(self, button):
@@ -395,9 +394,7 @@ class DownloadsPopover(Gtk.Popover):
         """
         try:
             if row.finished:
-                Gtk.show_uri_on_window(self.__window,
-                                       row.download.get_destination(),
-                                       Gdk.CURRENT_TIME)
+                open_uri(self.__window, row.download.get_destination())
                 self.hide()
         except Exception as e:
             Logger.error("DownloadsPopover::__on_row_activated(): %s", e)

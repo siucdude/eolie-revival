@@ -339,6 +339,25 @@ def get_resource_path(resource_path):
     return os.path.abspath(os.path.join(data_dir, path))
 
 
+def open_uri(window, uri):
+    """
+        Open uri (or an absolute file path) with the desktop's default
+        handler. GTK4 replacement for GTK3 Gtk.show_uri_on_window().
+        @param window as Gtk.Window/None
+        @param uri as str
+    """
+    if uri.startswith("/"):
+        uri = GLib.filename_to_uri(uri, None)
+
+    def on_launched(launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error as e:
+            Logger.warning("open_uri(%s): %s", uri, e.message)
+
+    Gtk.UriLauncher.new(uri).launch(window, None, on_launched)
+
+
 def remove_widget(widget):
     """
         GTK4 replacement for GTK3 widget.destroy() on a non-window widget.

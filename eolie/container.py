@@ -24,6 +24,7 @@ from eolie.container_stack import StackContainer
 from eolie.container_overlay import OverlayContainer
 from eolie.container_webview import WebViewContainer
 from eolie.container_reading import ReadingContainer
+from eolie.utils import open_uri
 
 
 class Container(Gtk.Paned,
@@ -98,14 +99,8 @@ class Container(Gtk.Paned,
         notification = ContainerNotification(
             _("Please consider a donation to the project"),
             [_("PayPal"), _("Patreon")],
-            [lambda: Gtk.show_uri_on_window(
-                App().active_window,
-                "https://www.paypal.me/lollypopgnome",
-                Gdk.CURRENT_TIME),
-             lambda: Gtk.show_uri_on_window(
-                App().active_window,
-                "https://www.patreon.com/gnumdk",
-                Gdk.CURRENT_TIME)])
+            [lambda: open_uri(App().active_window, "https://www.paypal.me/lollypopgnome"),
+             lambda: open_uri(App().active_window, "https://www.patreon.com/gnumdk")])
         self.overlay.add_overlay(notification)
         notification.show()
         notification.set_reveal_child(True)

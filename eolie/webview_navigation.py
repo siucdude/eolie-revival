@@ -19,6 +19,7 @@ from time import time
 from eolie.define import App, LoadingType, LoadingState
 from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
+from eolie.utils import open_uri
 
 
 class WebViewNavigation:
@@ -235,9 +236,7 @@ class WebViewNavigation:
                                     None)
                 if info.get_file_type() == Gio.FileType.REGULAR:
                     try:
-                        Gtk.show_uri_on_window(self.window,
-                                               uri,
-                                               Gtk.get_current_event_time())
+                        open_uri(self.window, uri)
                     except Exception as e:
                         Logger.error("""WebViewNavigation::
                                         __on_decide_policy(): %s""", e)
@@ -261,9 +260,7 @@ class WebViewNavigation:
         if parsed_navigation.scheme not in ["http", "https", "file", "about",
                                             "populars", "accept"]:
             try:
-                Gtk.show_uri_on_window(self.window,
-                                       navigation_uri,
-                                       Gtk.get_current_event_time())
+                open_uri(self.window, navigation_uri)
             except Exception as e:
                 Logger.error("WebViewNavigation::__on_decide_policy(): %s", e)
             decision.ignore()
