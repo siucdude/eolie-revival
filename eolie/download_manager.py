@@ -140,8 +140,8 @@ class DownloadManager(GObject.GObject):
                                                None,
                                                False))
 
-        webkit_uri = GLib.uri_unescape_string(destination_uri, None)
-        download.set_destination(webkit_uri)
+        # WebKit 6: set_destination() takes an absolute path, not a URI
+        download.set_destination(GLib.filename_from_uri(destination_uri)[0])
         emit_signal(self, "download-start", str(download))
         # Notify user about download
         window = App().active_window
@@ -156,10 +156,10 @@ class DownloadManager(GObject.GObject):
         self.__finished.append(download)
         emit_signal(self, "download-finish")
         if App().settings.get_value("open-downloads"):
-            destination = download.get_destination()
-            f = Gio.File.new_for_uri(destination)
+            # WebKit 6: get_destination() is a path
+            f = Gio.File.new_for_path(download.get_destination())
             if f.query_exists():
-                Gtk.show_uri(None, destination, int(time()))
+                Gtk.show_uri(None, f.get_uri(), int(time()))
 
     def __on_failed(self, download, error):
         """

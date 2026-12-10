@@ -248,7 +248,7 @@ def s_redownload():
           "first download did not finish")
     count = len(os.listdir(DOWNLOAD_DIR))
     row = DownloadRow(download, True)
-    row._DownloadRow__button_image.set_from_icon_name("view-refresh-symbolic")
+    row._DownloadRow__button.set_icon_name("view-refresh-symbolic")
     row._on_button_clicked(None)
     check(wait_for(lambda: len(os.listdir(DOWNLOAD_DIR)) > count, 15),
           "re-download produced no new file")

@@ -48,15 +48,14 @@ class DownloadRow(Gtk.ListBoxRow):
         destination = download.get_destination()
         self.__label.set_label(destination.split("/")[-1])
         self.__button = builder.get_object("button")
-        self.__button_image = builder.get_object("button_image")
         if self.__button:
             self.__button.connect("clicked", self._on_button_clicked)
         if finished:
-            f = Gio.File.new_for_uri(destination)
+            f = Gio.File.new_for_path(destination)  # WebKit 6: a path
             if f.query_exists():
                 self.__on_finished(download)
             else:
-                self.__button_image.set_from_icon_name("view-refresh-symbolic")
+                self.__button.set_icon_name("view-refresh-symbolic")
                 self.get_style_context().add_class("download-failed")
                 self.__progress.set_opacity(0)
         else:
@@ -89,14 +88,15 @@ class DownloadRow(Gtk.ListBoxRow):
             Cancel download or restart download
             @param button as Gtk.Button
         """
-        if self.__button_image.get_icon_name() == "window-close-symbolic":
+        if self.__button.get_icon_name() == "window-close-symbolic":
             self.__download.cancel()
             self.get_style_context().add_class("download-failed")
-        elif self.__button_image.get_icon_name() == "view-refresh-symbolic":
+        elif self.__button.get_icon_name() == "view-refresh-symbolic":
             webview = self.__download.get_web_view()
             App().download_manager.remove(self.__download)
             if webview is None:
-                WebKit.WebContext.get_default().download_uri(self.__uri)
+                # WebKit 6: downloads belong to the NetworkSession
+                WebKit.NetworkSession.get_default().download_uri(self.__uri)
             else:
                 webview.download_uri(self.__uri)
             remove_widget(self)
@@ -198,7 +198,7 @@ class DownloadRow(Gtk.ListBoxRow):
             return
         destination = self.__download.get_destination()
         try:
-            f = GLib.filename_from_uri(destination)[0]
+            f = destination  # WebKit 6: already a path
             (mime, uncertain) = Gio.content_type_guess(f, None)
             if uncertain:
                 self.__preview.set_from_icon_name("text-x-generic")
@@ -267,7 +267,7 @@ class DownloadRow(Gtk.ListBoxRow):
         parent = self.get_parent()
         if parent is not None:
             parent.invalidate_sort()
-        if self.__button_image.get_icon_name() == "view-refresh-symbolic":
+        if self.__button.get_icon_name() == "view-refresh-symbolic":
             return True
         else:
             self.__button.hide()
@@ -277,7 +277,7 @@ class DownloadRow(Gtk.ListBoxRow):
             @param download as WebKit.Download
             @param error as GLib.Error
         """
-        self.__button_image.set_from_icon_name("view-refresh-symbolic")
+        self.__button.set_icon_name("view-refresh-symbolic")
         self.get_style_context().add_class("download-failed")
 
 
