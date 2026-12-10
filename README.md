@@ -1,73 +1,31 @@
-# Eolie
+# Eolie Revival
 
-Eolie is a new GNOME web browser.
+A revival of [Eolie](https://gitlab.gnome.org/World/eolie), the GNOME web browser
+by Cédric Bellegarde, ported to **GTK4, libadwaita and WebKitGTK 6.0** so it runs
+on current Linux (developed on Zorin OS 18 / Ubuntu 24.04).
 
-- For users: https://wiki.gnome.org/Apps/Eolie
+Status: work in progress. It launches and browses. See [docs/ROADMAP.md](docs/ROADMAP.md)
+for what works and what doesn't.
 
-- For translators: https://hosted.weblate.org/projects/gnumdk
+## Quick start
 
-It provides:
-- Firefox Sync support
-- Secret password store
-- A modern UI
+```bash
+sudo apt install python3-gi python3-gi-cairo python3-cairo python3-dateutil python3-bs4 \
+  gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-soup-3.0 \
+  gir1.2-secret-1 gir1.2-graphene-1.0 libglib2.0-bin
 
-## Depends on
-
-- gtk3 >= 3.22
-- gobject-introspection
-- python3
-- meson >= 0.40
-- python (make)
-- python-cairo
-- python-dateutil
-- python-gobject
-- python-sqlite
-- WebKit2GTK >= 2.16
-- Webkit introspection support
-
-## Special python modules
-For full support, please install these Python modules:
-```
-# pip3 install requests-hawk PyFxA pycrypto beautifulsoup4 cryptography
+git clone https://github.com/siucdude/eolie-revival.git
+cd eolie-revival
+git checkout gtk4-migration
+python3 run_local.py
 ```
 
-## For packagers
-Full list of dependencies here: https://github.com/flathub/org.gnome.Eolie
+## For contributors (human or AI)
 
-## Building from Git
+- [AGENTS.md](AGENTS.md): setup, architecture, GTK4/WebKit 6 porting rules, git workflow. **Start here.**
+- [docs/ROADMAP.md](docs/ROADMAP.md): feature status and task list
+- [MAINTAINER_NOTES.md](MAINTAINER_NOTES.md): technical log of the port and every bug fixed
 
-```
-$ git clone https://gitlab.gnome.org/World/eolie.git
-$ cd eolie
-$ meson build
-$ sudo ninja -C build install
-```
+## License
 
-### On Ubuntu
-
-```
-$ git clone https://gitlab.gnome.org/World/eolie.git
-$ cd eolie
-$ sudo apt-get install gir1.2-gtkspell3-3.0 libglib2.0-dev libgirepository1.0-dev libgtk-3-dev python-gobject-dev python3-dev libwebkit2gtk-4.0-dev gir1.2-webkit2-4.0 autoconf-archive python3-dateutil
-$ meson build
-$ sudo ninja -C build install
-```
-
-Instead of `make install` you might want to use `checkinstall`
-
-```
-# apt-get install checkinstall
-# checkinstall
-```
-
-This will allow you to uninstall Eolie as a package, for example with `apt-get uninstall eolie`.
-
-### On Fedora
-
-```
-$ git clone https://gitlab.gnome.org/World/eolie.git
-$ cd eolie
-$ sudo dnf install autoconf glib2-devel intltool yelp-tools gtk3-devel gobject-introspection-devel python3 itstool pygobject3-devel python3-devel webkitgtk4-devel gtkspell3 python3-dateutil meson
-$ meson build
-$ sudo ninja -C build install
-```
+GPL-3.0-or-later (see `COPYING`). Original author: Cédric Bellegarde.

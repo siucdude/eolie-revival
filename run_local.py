@@ -18,6 +18,22 @@ localedir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'subproject
 os.environ['XDG_DATA_DIRS'] = pkgdatadir + ':' + os.environ.get('XDG_DATA_DIRS', '/usr/local/share:/usr/share')
 os.environ['GSETTINGS_SCHEMA_DIR'] = os.path.join(pkgdatadir, 'glib-2.0', 'schemas')
 
+
+def compile_schemas():
+    """ gschemas.compiled is git-ignored: build it on fresh clones and
+        rebuild it whenever a .gschema.xml is newer than it. """
+    import glob
+    import subprocess
+    schema_dir = os.environ['GSETTINGS_SCHEMA_DIR']
+    compiled = os.path.join(schema_dir, 'gschemas.compiled')
+    sources = glob.glob(os.path.join(schema_dir, '*.gschema.xml'))
+    if not os.path.exists(compiled) or any(
+            os.path.getmtime(s) > os.path.getmtime(compiled) for s in sources):
+        subprocess.run(['glib-compile-schemas', schema_dir], check=True)
+
+
+compile_schemas()
+
 from eolie.application import Application
 
 def install_excepthook():
