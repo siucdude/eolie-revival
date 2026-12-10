@@ -98,7 +98,7 @@ class DownloadRow(Gtk.ListBoxRow):
                 WebKit.WebContext.get_default().download_uri(self.__uri)
             else:
                 webview.download_uri(self.__uri)
-            self.destroy()
+            self.unparent()
 
 #######################
 # PRIVATE             #
@@ -420,7 +420,7 @@ class DownloadsPopover(Gtk.Popover):
         # GTK4: destroy all listbox rows by index
         row = self.__listbox.get_row_at_index(0)
         while row is not None:
-            row.destroy()
+            self.__listbox.remove(row)
             row = self.__listbox.get_row_at_index(0)
         App().download_manager.disconnect_by_func(self.__on_download_start)
         App().download_manager.disconnect_by_func(self.__on_download_finish)

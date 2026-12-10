@@ -27,8 +27,6 @@ def install_excepthook():
 
     def new_hook(etype, evalue, etb):
         old_hook(etype, evalue, etb)
-        while Gtk.main_level():
-            Gtk.main_quit()
         sys.exit()
     sys.excepthook = new_hook
 

@@ -5,8 +5,12 @@
   <object class="GtkHeaderBar" id="headerbar">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="title">User agent</property>
-    <property name="show_close_button">True</property>
+    <property name="show_title_buttons">True</property>
+    <child type="title">
+      <object class="GtkLabel">
+        <property name="label">User agent</property>
+      </object>
+    </child>
     <child>
       <object class="GtkButton" id="modify_button">
         <property name="label" translatable="yes">Modify</property>
@@ -59,28 +63,19 @@
     <property name="width_request">500</property>
     <property name="can_focus">False</property>
     <property name="modal">True</property>
-    <property name="window_position">center</property>
     <property name="destroy_with_parent">True</property>
-    <property name="type_hint">dialog</property>
-    <signal name="response" handler="_on_dialog_response" swapped="no"/>
-    <child internal-child="vbox">
+    <child internal-child="content_area">
       <object class="GtkBox">
         <property name="can_focus">False</property>
-        <child internal-child="action_area">
-          <object class="GtkBox">
-            <property name="can_focus">False</property>
-          </object>
-          <packing>
-            <property name="expand">False</property>
-            <property name="fill">False</property>
-            <property name="position">0</property>
-          </packing>
-        </child>
+        <property name="orientation">vertical</property>
         <child>
           <object class="GtkBox">
             <property name="visible">True</property>
             <property name="can_focus">False</property>
-            <property name="border_width">15</property>
+            <property name="margin_start">15</property>
+            <property name="margin_end">15</property>
+            <property name="margin_top">15</property>
+            <property name="margin_bottom">15</property>
             <property name="orientation">vertical</property>
             <property name="spacing">12</property>
             <child>
@@ -88,18 +83,12 @@
                 <property name="visible">True</property>
                 <property name="can_focus">True</property>
               </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="fill">True</property>
-                <property name="position">0</property>
-              </packing>
             </child>
             <child>
               <object class="GtkFrame">
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
                 <property name="label_xalign">0</property>
-                <property name="shadow_type">in</property>
                 <child>
                   <object class="GtkTreeView" id="view">
                     <property name="visible">True</property>
@@ -112,7 +101,6 @@
                     <property name="activate_on_single_click">True</property>
                     <child internal-child="selection">
                       <object class="GtkTreeSelection" id="selection">
-                        <signal name="changed" handler="_on_selection_changed" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -121,18 +109,8 @@
                   <placeholder/>
                 </child>
               </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="fill">True</property>
-                <property name="position">1</property>
-              </packing>
             </child>
           </object>
-          <packing>
-            <property name="expand">False</property>
-            <property name="fill">True</property>
-            <property name="position">2</property>
-          </packing>
         </child>
       </object>
     </child>

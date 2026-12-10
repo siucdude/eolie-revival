@@ -45,7 +45,13 @@ class Row(Gtk.ListBoxRow):
         uri = item.get_property("uri")
         title = item.get_property("title")
         grid = Gtk.Grid()
-        grid.set_property("margin", MARGIN_SMALL)
+        grid.set_margin_start(MARGIN_SMALL)
+
+        grid.set_margin_end(MARGIN_SMALL)
+
+        grid.set_margin_top(MARGIN_SMALL)
+
+        grid.set_margin_bottom(MARGIN_SMALL)
         grid.set_column_spacing(10)
         grid.set_hexpand(True)
         grid.set_property("valign", Gtk.Align.CENTER)
@@ -53,12 +59,10 @@ class Row(Gtk.ListBoxRow):
             favicon = Gtk.Image()
             self.__set_favicon(favicon)
         elif item_type == Type.SUGGESTION:
-            favicon = Gtk.Image.new_from_icon_name("system-search-symbolic",
-                                                   Gtk.IconSize.MENU)
+            favicon = Gtk.Image.new_from_icon_name("system-search-symbolic")
             favicon.show()
         elif item_type == Type.WEBVIEW:
-            favicon = Gtk.Image.new_from_icon_name("view-paged-symbolic",
-                                                   Gtk.IconSize.MENU)
+            favicon = Gtk.Image.new_from_icon_name("view-paged-symbolic")
             favicon.show()
         if favicon is not None:
             grid.attach(favicon, 0, 0, 1, 2)
@@ -92,9 +96,8 @@ class Row(Gtk.ListBoxRow):
 
         if item_type == Type.HISTORY:
             delete_button = Gtk.Button.new_from_icon_name(
-                "user-trash-symbolic",
-                Gtk.IconSize.MENU)
-            delete_button.get_image().set_opacity(0.5)
+                "user-trash-symbolic")
+            delete_button.get_child().set_opacity(0.5)
             delete_button.set_margin_end(5)
             delete_button.set_property("valign", Gtk.Align.CENTER)
             delete_button.connect("clicked", self.__on_delete_clicked)
@@ -104,9 +107,8 @@ class Row(Gtk.ListBoxRow):
             grid.attach(delete_button, 3, 0, 1, 2)
         elif item_type == Type.BOOKMARK:
             edit_button = Gtk.Button.new_from_icon_name(
-                "document-edit-symbolic",
-                Gtk.IconSize.MENU)
-            edit_button.get_image().set_opacity(0.5)
+                "document-edit-symbolic")
+            edit_button.get_child().set_opacity(0.5)
             edit_button.set_margin_end(5)
             edit_button.connect("clicked", self.__on_edit_clicked)
             edit_button.get_style_context().add_class("overlay-button")
@@ -124,8 +126,7 @@ class Row(Gtk.ListBoxRow):
             else:
                 icon_name = "folder-symbolic"
             open_button = Gtk.Button.new_from_icon_name(
-                icon_name,
-                Gtk.IconSize.MENU)
+                icon_name)
             open_button.connect("clicked", self.__on_open_clicked)
             open_button.get_style_context().add_class("overlay-button-alt")
             open_button.set_tooltip_text(_("Open all pages with this tag"))
@@ -167,8 +168,7 @@ class Row(Gtk.ListBoxRow):
         if favicon_path is not None:
             favicon.set_from_file(favicon_path)
         else:
-            favicon.set_from_icon_name("web-browser-symbolic",
-                                       Gtk.IconSize.LARGE_TOOLBAR)
+            favicon.set_from_icon_name("web-browser-symbolic")
         favicon.show()
 
     def __on_query_tooltip(self, widget, x, y, keyboard, tooltip):
@@ -185,7 +185,10 @@ class Row(Gtk.ListBoxRow):
         label = widget.get_text()
         if layout.is_ellipsized():
             text = "%s" % (GLib.markup_escape_text(label))
-        widget.set_tooltip_markup(text)
+        if text:
+            tooltip.set_markup(text)
+            return True
+        return False
 
     def __on_button_release_event(self, eventbox, event):
         """
@@ -263,4 +266,4 @@ class Row(Gtk.ListBoxRow):
         if App().sync_worker is not None:
             App().sync_worker.remove_from_history(guid)
         App().history.remove(history_id)
-        GLib.idle_add(self.destroy)
+        GLib.idle_add(self.unparent)

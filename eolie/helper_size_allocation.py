@@ -13,9 +13,17 @@
 from gi.repository import GLib
 
 
+class _Allocation:
+    """Simple allocation wrapper for GTK4 notify width/height signals"""
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+
+
 class SizeAllocationHelper:
     """
-        Listen to size-allocate signal and ignore unwanted allocations
+        Listen to size changes and ignore unwanted allocations
+        GTK4: size-allocate signal removed, use notify::width/height
     """
 
     def __init__(self, widget=None):
@@ -25,17 +33,16 @@ class SizeAllocationHelper:
         """
         self.__allocation_timeout_id = None
         self.__width = self.__height = 0
-        if widget is not None:
-            widget.connect("size-allocate", self.__on_size_allocate)
-        else:
-            self.connect("size-allocate", self.__on_size_allocate)
+        target = widget if widget is not None else self
+        target.connect("notify::width", self.__on_width_notify)
+        target.connect("notify::height", self.__on_height_notify)
 
 #######################
 # PROTECTED           #
 #######################
     def _handle_width_allocate(self, allocation):
         """
-            @param allocation as Gtk.Allocation
+            @param allocation as _Allocation
             @return True if allocation is valid
         """
         if allocation.width == 1 or self.__width == allocation.width:
@@ -45,7 +52,7 @@ class SizeAllocationHelper:
 
     def _handle_height_allocate(self, allocation):
         """
-            @param allocation as Gtk.Allocation
+            @param allocation as _Allocation
             @return True if allocation is valid
         """
         if allocation.height == 1 or self.__height == allocation.height:
@@ -64,12 +71,25 @@ class SizeAllocationHelper:
         self._handle_width_allocate(allocation)
         self._handle_height_allocate(allocation)
 
-    def __on_size_allocate(self, widget, allocation):
+    def __on_width_notify(self, widget, pspec):
         """
-            Filter unwanted allocations
+            Handle width change
             @param widget as Gtk.Widget
-            @param allocation as Gtk.Allocation
+            @param pspec as GObject.ParamSpec
         """
+        allocation = _Allocation(widget.get_width(), widget.get_height())
+        if self.__allocation_timeout_id is not None:
+            GLib.source_remove(self.__allocation_timeout_id)
+        self.__allocation_timeout_id = GLib.idle_add(
+            self.__handle_size_allocate, allocation)
+
+    def __on_height_notify(self, widget, pspec):
+        """
+            Handle height change
+            @param widget as Gtk.Widget
+            @param pspec as GObject.ParamSpec
+        """
+        allocation = _Allocation(widget.get_width(), widget.get_height())
         if self.__allocation_timeout_id is not None:
             GLib.source_remove(self.__allocation_timeout_id)
         self.__allocation_timeout_id = GLib.idle_add(

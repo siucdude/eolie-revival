@@ -90,7 +90,6 @@ class StackContainer:
         self.sites_manager.remove_webview(webview)
         children = self._stack.get_children()
         if children:
-            count = len(children)
             self._window.toolbar.actions.count_label.set_text(str(count))
             App().update_unity_badge()
             self.pages_manager.update_visible_child()
@@ -119,7 +118,7 @@ class StackContainer:
         """
         self.__close_timeout_id = None
         # Get children less view
-        webviews = [child for child in self._stack.get_children()]
+        webviews = list(self._stack.get_children())
         if webview not in webviews:
             return
         webviews.remove(webview)
@@ -131,7 +130,8 @@ class StackContainer:
         if not webview.is_ephemeral:
             App().pages_menu.add_action(webview.title, webview.uri)
 
-        webview.destroy()
+        webview.stop_loading()
+        webview.unparent()
         # Don't show 0 as we are going to open a new one
         if webviews_count:
             App().update_unity_badge()

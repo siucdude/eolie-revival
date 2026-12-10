@@ -2,22 +2,6 @@
 <!-- Generated with glade 3.22.1 -->
 <interface domain="eolie">
   <requires lib="gtk+" version="4.0"/>
-  <object class="GtkImage" id="image2">
-    <property name="visible">True</property>
-    <property name="can_focus">False</property>
-    <property name="icon_name">user-home-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image3">
-    <property name="visible">True</property>
-    <property name="can_focus">False</property>
-    <property name="tooltip_text" translatable="yes">Leave fullscreen</property>
-    <property name="icon_name">view-restore-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image5">
-    <property name="visible">True</property>
-    <property name="can_focus">False</property>
-    <property name="icon_name">channel-secure-symbolic</property>
-  </object>
   <object class="GtkBox" id="end">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
@@ -30,57 +14,36 @@
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
         <property name="tooltip_text" translatable="yes">Leave fullscreen</property>
-        <property name="image">image3</property>
-        <signal name="clicked" handler="_on_fullscreen_button_clicked" swapped="no"/>
+        <property name="icon-name">view-restore-symbolic</property>
       </object>
-      <packing>
-        <property name="expand">False</property>
-        <property name="fill">True</property>
-        <property name="pack_type">end</property>
-        <property name="position">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="tls_button">
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
         <property name="tooltip_text" translatable="yes">Disallow access to this site</property>
-        <property name="image">image5</property>
-        <signal name="clicked" handler="_on_tls_button_clicked" swapped="no"/>
+        <property name="icon-name">channel-secure-symbolic</property>
         <style>
           <class name="destructive-action"/>
         </style>
       </object>
-      <packing>
-        <property name="expand">False</property>
-        <property name="fill">True</property>
-        <property name="position">1</property>
-      </packing>
     </child>
     <child>
       <object class="GtkToggleButton" id="menu_button">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
         <property name="receives_default">False</property>
-        <signal name="toggled" handler="_on_menu_button_toggled" swapped="no"/>
         <child>
           <object class="GtkImage" id="settings-button-image">
             <property name="visible">True</property>
             <property name="can_focus">False</property>
             <property name="icon_name">view-more-symbolic</property>
-            <property name="icon_size">1</property>
           </object>
         </child>
         <style>
           <class name="image-button"/>
         </style>
       </object>
-      <packing>
-        <property name="expand">False</property>
-        <property name="fill">True</property>
-        <property name="pack_type">end</property>
-        <property name="position">1</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="home_button">
@@ -88,22 +51,14 @@
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
         <property name="tooltip_text" translatable="yes">Startup page</property>
-        <property name="image">image2</property>
-        <signal name="clicked" handler="_on_home_button_clicked" swapped="no"/>
+        <property name="icon-name">user-home-symbolic</property>
       </object>
-      <packing>
-        <property name="expand">False</property>
-        <property name="fill">True</property>
-        <property name="pack_type">end</property>
-        <property name="position">3</property>
-      </packing>
     </child>
     <child>
       <object class="GtkToggleButton" id="download_button">
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
         <property name="tooltip_text" translatable="yes">Downloads</property>
-        <signal name="toggled" handler="_on_download_button_toggled" swapped="no"/>
         <child>
           <object class="GtkOverlay" id="overlay">
             <property name="visible">True</property>
@@ -114,9 +69,6 @@
                 <property name="can_focus">False</property>
                 <property name="icon_name">folder-download-symbolic</property>
               </object>
-              <packing>
-                <property name="index">-1</property>
-              </packing>
             </child>
           </object>
         </child>
@@ -124,12 +76,6 @@
           <class name="download-button"/>
         </style>
       </object>
-      <packing>
-        <property name="expand">False</property>
-        <property name="fill">True</property>
-        <property name="pack_type">end</property>
-        <property name="position">4</property>
-      </packing>
     </child>
     <child>
       <placeholder/>

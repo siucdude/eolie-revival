@@ -53,7 +53,8 @@ class ReadingContainer:
                 self.__related_webview.disconnect(self.__related_webview_id)
             self.__related_webview = None
             self.__related_webview_id = None
-            self._reading_webview.destroy()
+            self._reading_webview.stop_loading()
+            self._reading_webview.unparent()
             self._reading_webview = None
             return False
 
@@ -93,7 +94,8 @@ class ReadingContainer:
             return True
         else:
             self.webview.load_uri(navigation_uri)
-            webview.destroy()
+            webview.stop_loading()
+            webview.unparent()
             return False
 
     def __on_readability_content(self, webview, result):

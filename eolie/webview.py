@@ -550,7 +550,7 @@ class WebView(WebKit.WebView):
                 settings.set_property("enable-developer-extras", True)
                 settings.set_enable_write_console_messages_to_stdout(
                     App().settings.get_value("debug"))
-            settings.set_property("enable-offline-web-application-cache", True)
+            # enable-offline-web-application-cache deprecated/removed in WebKit 6
             settings.set_property("enable-page-cache", True)
             settings.set_property("enable-resizable-text-areas", True)
             settings.set_property(
@@ -594,39 +594,22 @@ class WebView(WebKit.WebView):
             @param related as WebView
             @param navigation_action as WebKit.NavigationAction
         """
+        # WebKit 2.50 bug: after create() returns a WebView, WebKit unconditionally
+        # dereferences optional<WindowFeatures> which may be nullopt, causing a
+        # libstdc++ assertion (SIGILL / IOT). Workaround: return None so WebKit never
+        # touches WindowFeatures. Instead, open the URI in a new tab directly here.
+        uri = navigation_action.get_request().get_uri()
         webview = WebView.new_with_related_view(related, self.window)
         webview.set_atime(related.atime - 1)
-        elapsed = time() - related._last_click_time
-        uri = navigation_action.get_request().get_uri()
-        webview.connect("ready-to-show",
-                        self.__on_ready_to_show,
-                        related,
-                        navigation_action,
-                        elapsed)
-        webview.set_uri(uri)
         webview.set_parent(self)
-        webview.show()
         self.add_child(webview)
-        return webview
-
-    def __on_ready_to_show(self, webview, related, navigation_action, elapsed):
-        """
-            Add a new webview with related
-            @param webview as WebView
-            @param related as WebView
-            @param navigation_action as WebKit.NavigationAction
-            @param elapsed as float
-        """
-        # In WebKit 6.0, get_window_properties().get_toolbar_visible() crashes
-        # (C++ abort) when WindowFeatures optional is not engaged for programmatic
-        # popups. Use navigation_action.is_user_gesture() instead: user-initiated
-        # navigations open as foreground tabs; scripted popups go to popup_webview.
+        webview.show()
+        webview.load_uri(uri)
         if navigation_action.is_user_gesture():
-            self.window.container.add_webview(
-                webview,
-                LoadingType.FOREGROUND)
+            self.window.container.add_webview(webview, LoadingType.FOREGROUND)
         else:
-            self.window.container.popup_webview(webview)
+            self.window.container.add_webview(webview, LoadingType.BACKGROUND)
+        return None
 
     def __on_destroy(self, webview):
         """

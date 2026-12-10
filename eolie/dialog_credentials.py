@@ -49,7 +49,13 @@ class Row(Gtk.ListBoxRow):
             GLib.markup_escape_text(item.get_property("uri")),
             GLib.markup_escape_text(item.get_property("username"))))
         uri.set_ellipsize(Pango.EllipsizeMode.END)
-        uri.set_property("margin", MARGIN_SMALL)
+        uri.set_margin_start(MARGIN_SMALL)
+
+        uri.set_margin_end(MARGIN_SMALL)
+
+        uri.set_margin_top(MARGIN_SMALL)
+
+        uri.set_margin_bottom(MARGIN_SMALL)
         uri.set_property("halign", Gtk.Align.START)
         uri.set_hexpand(True)
         uri.set_property("has-tooltip", True)
@@ -99,7 +105,10 @@ class Row(Gtk.ListBoxRow):
         label = widget.get_text()
         if layout.is_ellipsized():
             text = "%s" % (GLib.markup_escape_text(label))
-        widget.set_tooltip_markup(text)
+        if text:
+            tooltip.set_markup(text)
+            return True
+        return False
 
 
 class CredentialsDialog(Gtk.Box):
@@ -120,12 +129,23 @@ class CredentialsDialog(Gtk.Box):
         self.__helper = PasswordsHelper()
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path('/org/gnome/Eolie/DialogCredentials.ui'))
-        builder.connect_signals(self)
         self.__search_bar = builder.get_object("search_bar")
         self.__remove_button = builder.get_object("remove_button")
         self.__listbox = builder.get_object("listbox")
         self.__listbox.set_filter_func(self.__filter_func)
         self.__listbox.set_sort_func(self.__sort_func)
+        self.__listbox.connect("row-selected", self._on_row_selected)
+        if self.__remove_button:
+            self.__remove_button.connect("clicked", self._on_remove_clicked)
+        back_button = builder.get_object("back_button")
+        if back_button:
+            back_button.connect("clicked", self._on_back_clicked)
+        search_button = builder.get_object("search_button")
+        if search_button:
+            search_button.connect("toggled", self._on_search_toggled)
+        search_entry = builder.get_object("search_entry")
+        if search_entry:
+            search_entry.connect("search-changed", self._on_search_changed)
         self.append(builder.get_object('widget'))
         self.__helper.get_all(self.__add_password)
 

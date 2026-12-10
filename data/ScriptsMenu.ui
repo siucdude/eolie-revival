@@ -6,23 +6,19 @@
     <property name="visible">True</property>
     <property name="can_focus">False</property>
     <property name="column_spacing">10</property>
-    <signal name="map" handler="_on_map" object="listbox" swapped="no"/>
     <child>
-      <object class="GtkModelButton">
+      <object class="GtkLabel">
         <property name="visible">True</property>
-        <property name="can_focus">True</property>
-        <property name="receives_default">True</property>
+        <property name="can_focus">False</property>
         <property name="hexpand">True</property>
-        <property name="text" translatable="yes">Block JavaScript</property>
-        <property name="menu_name">main</property>
-        <property name="inverted">True</property>
-        <property name="centered">True</property>
+        <property name="label" translatable="yes">Block JavaScript</property>
+        <property name="halign">center</property>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkScrolledWindow">
@@ -38,7 +34,6 @@
                 <property name="visible">True</property>
                 <property name="can_focus">False</property>
                 <property name="selection_mode">none</property>
-                <signal name="row-activated" handler="_on_row_activated" swapped="no"/>
                 <style>
                   <class name="menu-listbox"/>
                 </style>
@@ -46,12 +41,13 @@
             </child>
           </object>
         </child>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">1</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">1</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkSwitch" id="switch">
@@ -63,12 +59,12 @@
         <property name="margin_end">2</property>
         <property name="margin_top">2</property>
         <property name="margin_bottom">2</property>
-        <signal name="state-set" handler="_on_state_set" object="listbox" swapped="no"/>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkImage">
@@ -77,12 +73,12 @@
         <property name="tooltip_text" translatable="yes">Enable JavaScript blocker</property>
         <property name="halign">end</property>
         <property name="icon_name">security-high-symbolic</property>
-        <property name="icon_size">3</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">2</property>
-      </packing>
     </child>
   </object>
   <object class="GtkGrid" id="separator">
@@ -96,22 +92,24 @@
         <property name="can_focus">False</property>
         <property name="valign">center</property>
         <property name="hexpand">True</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkLabel">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
         <property name="label" translatable="yes">Block policy</property>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkSeparator">
@@ -119,11 +117,12 @@
         <property name="can_focus">False</property>
         <property name="valign">center</property>
         <property name="hexpand">True</property>
+      
+        <layout>
+          <property name="column">2</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">2</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
   </object>
   <object class="GtkGrid" id="trust_websites">
@@ -136,12 +135,13 @@
         <property name="halign">start</property>
         <property name="hexpand">True</property>
         <property name="label" translatable="yes">Trust websites</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkCheckButton" id="trust_check_button">
@@ -150,13 +150,12 @@
         <property name="receives_default">False</property>
         <property name="halign">end</property>
         <property name="hexpand">True</property>
-        <property name="draw_indicator">True</property>
-        <signal name="toggled" handler="_on_trust_website_toggled" swapped="no"/>
+      
+        <layout>
+          <property name="column">2</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">2</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
   </object>
 </interface>

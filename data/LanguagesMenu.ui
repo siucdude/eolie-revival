@@ -5,28 +5,24 @@
   <object class="GtkGrid" id="languages">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
-    <property name="margin_left">5</property>
-    <property name="margin_right">5</property>
+    <property name="margin_start">5</property>
+    <property name="margin_end">5</property>
     <property name="margin_top">5</property>
     <property name="margin_bottom">5</property>
     <property name="column_spacing">10</property>
-    <signal name="map" handler="_on_map" object="listbox" swapped="no"/>
     <child>
-      <object class="GtkModelButton">
+      <object class="GtkLabel">
         <property name="visible">True</property>
-        <property name="can_focus">True</property>
-        <property name="receives_default">True</property>
+        <property name="can_focus">False</property>
         <property name="hexpand">True</property>
-        <property name="text" translatable="yes">Spell checking</property>
-        <property name="menu_name">main</property>
-        <property name="inverted">True</property>
-        <property name="centered">True</property>
+        <property name="label" translatable="yes">Spell checking</property>
+        <property name="halign">center</property>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkScrolledWindow">
@@ -49,12 +45,13 @@
             </child>
           </object>
         </child>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">1</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">1</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkSwitch" id="switch">
@@ -66,12 +63,12 @@
         <property name="margin_end">2</property>
         <property name="margin_top">2</property>
         <property name="margin_bottom">2</property>
-        <signal name="state-set" handler="_on_state_set" object="listbox" swapped="no"/>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkImage">
@@ -80,12 +77,12 @@
         <property name="tooltip_text" translatable="yes">Enable spell checking</property>
         <property name="halign">end</property>
         <property name="icon_name">tools-check-spelling-symbolic</property>
-        <property name="icon_size">3</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">2</property>
-      </packing>
     </child>
   </object>
 </interface>

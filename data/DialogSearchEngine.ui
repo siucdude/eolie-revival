@@ -3,11 +3,6 @@
 <interface>
   <requires lib="gtk+" version="4.0"/>
   <requires lib="libadwaita" version="1.0"/>
-  <object class="GtkImage" id="image1">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">go-previous-symbolic</property>
-  </object>
   <!-- n-columns=2 n-rows=2 -->
   <object class="GtkGrid" id="widget">
     <property name="visible">True</property>
@@ -29,7 +24,6 @@
             <property name="visible">True</property>
             <property name="can-focus">True</property>
             <property name="hscrollbar-policy">never</property>
-            <property name="shadow-type">in</property>
             <child>
               <object class="GtkViewport">
                 <property name="visible">True</property>
@@ -38,17 +32,11 @@
                   <object class="GtkListBox" id="list_box">
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
-                    <signal name="row-selected" handler="_on_row_selected" swapped="no"/>
                   </object>
                 </child>
               </object>
             </child>
           </object>
-          <packing>
-            <property name="expand">True</property>
-            <property name="fill">True</property>
-            <property name="position">0</property>
-          </packing>
         </child>
         <child>
           <object class="GtkBox">
@@ -59,7 +47,6 @@
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="receives-default">True</property>
-                <signal name="clicked" handler="_on_add_button_clicked" swapped="no"/>
                 <child>
                   <object class="GtkImage">
                     <property name="visible">True</property>
@@ -68,11 +55,6 @@
                   </object>
                 </child>
               </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="fill">True</property>
-                <property name="position">0</property>
-              </packing>
             </child>
             <child>
               <object class="GtkButton" id="remove_button">
@@ -80,7 +62,6 @@
                 <property name="sensitive">False</property>
                 <property name="can-focus">True</property>
                 <property name="receives-default">True</property>
-                <signal name="clicked" handler="_on_remove_button_clicked" swapped="no"/>
                 <child>
                   <object class="GtkImage">
                     <property name="visible">True</property>
@@ -89,27 +70,13 @@
                   </object>
                 </child>
               </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="fill">True</property>
-                <property name="position">1</property>
-              </packing>
             </child>
             <style>
               <class name="linked"/>
             </style>
           </object>
-          <packing>
-            <property name="expand">False</property>
-            <property name="fill">True</property>
-            <property name="position">1</property>
-          </packing>
         </child>
       </object>
-      <packing>
-        <property name="left-attach">0</property>
-        <property name="top-attach">1</property>
-      </packing>
     </child>
     <child>
       <object class="GtkBox" id="edit_box">
@@ -135,10 +102,6 @@
                 <property name="label" translatable="yes">Name:</property>
                 <property name="justify">right</property>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">0</property>
-              </packing>
             </child>
             <child>
               <object class="GtkLabel">
@@ -148,36 +111,20 @@
                 <property name="label" translatable="yes">Address:</property>
                 <property name="justify">right</property>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">1</property>
-              </packing>
             </child>
             <child>
               <object class="GtkEntry" id="name_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="width-chars">30</property>
-                <signal name="changed" handler="_on_name_entry_changed" swapped="no"/>
               </object>
-              <packing>
-                <property name="left-attach">1</property>
-                <property name="top-attach">0</property>
-                <property name="width">3</property>
-              </packing>
             </child>
             <child>
               <object class="GtkEntry" id="uri_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="width-chars">30</property>
-                <signal name="changed" handler="_on_uri_entry_changed" swapped="no"/>
               </object>
-              <packing>
-                <property name="left-attach">1</property>
-                <property name="top-attach">1</property>
-                <property name="width">3</property>
-              </packing>
             </child>
             <child>
               <object class="GtkLabel">
@@ -187,23 +134,13 @@
                 <property name="label" translatable="yes">Default:</property>
                 <property name="justify">right</property>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">4</property>
-              </packing>
             </child>
             <child>
               <object class="GtkSwitch" id="default_switch">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="halign">start</property>
-                <signal name="state-set" handler="_on_default_switch_state_set" swapped="no"/>
               </object>
-              <packing>
-                <property name="left-attach">1</property>
-                <property name="top-attach">4</property>
-                <property name="width">3</property>
-              </packing>
             </child>
             <child>
               <object class="GtkLabel">
@@ -214,10 +151,6 @@
                 <property name="justify">right</property>
                 <property name="width-chars">2</property>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">3</property>
-              </packing>
             </child>
             <child>
               <object class="GtkEntry" id="bang_entry">
@@ -227,13 +160,7 @@
                 <property name="max-length">1</property>
                 <property name="width-chars">2</property>
                 <property name="max-width-chars">1</property>
-                <signal name="changed" handler="_on_bang_entry_changed" swapped="no"/>
-                <signal name="key-press-event" handler="_on_bang_key_press_event" swapped="no"/>
               </object>
-              <packing>
-                <property name="left-attach">1</property>
-                <property name="top-attach">3</property>
-              </packing>
             </child>
             <child>
               <object class="GtkLabel">
@@ -242,23 +169,13 @@
                 <property name="halign">start</property>
                 <property name="label" translatable="yes">Search:</property>
               </object>
-              <packing>
-                <property name="left-attach">0</property>
-                <property name="top-attach">2</property>
-              </packing>
             </child>
             <child>
               <object class="GtkEntry" id="search_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="width-chars">30</property>
-                <signal name="changed" handler="_on_search_entry_changed" swapped="no"/>
               </object>
-              <packing>
-                <property name="left-attach">1</property>
-                <property name="top-attach">2</property>
-                <property name="width">3</property>
-              </packing>
             </child>
             <child>
               <placeholder/>
@@ -267,11 +184,6 @@
               <placeholder/>
             </child>
           </object>
-          <packing>
-            <property name="expand">False</property>
-            <property name="fill">True</property>
-            <property name="position">0</property>
-          </packing>
         </child>
         <child>
           <object class="GtkBox">
@@ -281,18 +193,12 @@
               <object class="GtkImage">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="margin-left">6</property>
-                <property name="margin-right">6</property>
+                <property name="margin-start">6</property>
+                <property name="margin-end">6</property>
                 <property name="margin-start">6</property>
                 <property name="margin-end">6</property>
                 <property name="icon-name">dialog-information-symbolic</property>
-                <property name="icon_size">6</property>
               </object>
-              <packing>
-                <property name="expand">False</property>
-                <property name="fill">True</property>
-                <property name="position">0</property>
-              </packing>
             </child>
             <child>
               <object class="GtkLabel">
@@ -303,46 +209,29 @@
                 <property name="wrap">True</property>
                 <property name="max-width-chars">40</property>
               </object>
-              <packing>
-                <property name="expand">True</property>
-                <property name="fill">True</property>
-                <property name="position">1</property>
-              </packing>
             </child>
           </object>
-          <packing>
-            <property name="expand">False</property>
-            <property name="fill">True</property>
-            <property name="position">2</property>
-          </packing>
         </child>
       </object>
-      <packing>
-        <property name="left-attach">1</property>
-        <property name="top-attach">1</property>
-      </packing>
     </child>
     <child>
       <object class="AdwHeaderBar">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
-        <property name="title" translatable="yes">Search engines</property>
-        <property name="show-close-button">True</property>
+        <child type="title">
+          <object class="GtkLabel">
+            <property name="label" translatable="yes">Search engines</property>
+          </object>
+        </child>
         <child>
           <object class="GtkButton">
             <property name="visible">True</property>
             <property name="can-focus">True</property>
             <property name="receives-default">True</property>
-            <property name="image">image1</property>
-            <signal name="clicked" handler="_on_back_clicked" swapped="no"/>
+            <property name="icon-name">go-previous-symbolic</property>
           </object>
         </child>
       </object>
-      <packing>
-        <property name="left-attach">0</property>
-        <property name="top-attach">0</property>
-        <property name="width">2</property>
-      </packing>
     </child>
   </object>
 </interface>

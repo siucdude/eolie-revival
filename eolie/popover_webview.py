@@ -25,12 +25,10 @@ class WebViewPopover(Gtk.Popover):
             @param window as Window
         """
         Gtk.Popover.__init__(self)
-        self.set_modal(False)
         window.register(self, False)
         self.__window = window
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path('/org/gnome/Eolie/PopoverWebView.ui'))
-        builder.connect_signals(self)
         self.__stack = builder.get_object("stack")
         self.__title = builder.get_object("title")
         self.__prev_button = builder.get_object("prev_button")
@@ -38,7 +36,10 @@ class WebViewPopover(Gtk.Popover):
         self.__spinner = builder.get_object("spinner")
         self.__combobox = builder.get_object("combobox")
         self.__label = builder.get_object("label")
+        self.__webviews = []  # Track webviews (GTK4: no get_children())
         self.set_child(builder.get_object("widget"))
+        if self.__combobox:
+            self.__combobox.connect("changed", self._on_combobox_changed)
         self.connect("closed", self.__on_closed)
 
     def add_webview(self, webview):
@@ -46,7 +47,8 @@ class WebViewPopover(Gtk.Popover):
             Add view to popover
             @param webview as WebView
         """
-        position = len(self.__stack.get_children())
+        position = len(self.__webviews)
+        self.__webviews.append(webview)
         self.__stack.add_named(webview, str(webview))
         self.__stack.set_visible_child(webview)
         webview.connect("close", self.__on_webview_close)
@@ -78,7 +80,7 @@ class WebViewPopover(Gtk.Popover):
             @param combobox as Gtk.ComboBoxText
         """
         active_id = combobox.get_active_id()
-        for child in self.__stack.get_children():
+        for child in self.__webviews:
             if str(child) == active_id:
                 self.__stack.set_visible_child(child)
                 break
@@ -93,7 +95,7 @@ class WebViewPopover(Gtk.Popover):
         """
         current = self.__stack.get_visible_child()
         child = None
-        for webview in self.__stack:
+        for webview in self.__webviews:
             if webview == current:
                 break
             child = webview
@@ -107,7 +109,7 @@ class WebViewPopover(Gtk.Popover):
         current = self.__stack.get_visible_child()
         at_current = False
         child = None
-        for webview in self.__stack:
+        for webview in self.__webviews:
             if at_current:
                 child = webview
                 break
@@ -123,7 +125,7 @@ class WebViewPopover(Gtk.Popover):
         """
         # Search previous entry
         position = 0
-        for child in self.__stack.get_children():
+        for child in self.__webviews:
             if webview == child:
                 break
             position += 1
@@ -153,15 +155,12 @@ class WebViewPopover(Gtk.Popover):
         """
         webview.disconnect_by_func(self.__on_webview_title_changed)
         webview.disconnect_by_func(self.__on_webview_load_changed)
-        for child in self.__stack.get_children():
-            if child == webview:
-                self.__stack.remove(child)
-                break
-        if self.__stack.get_children():
-            pass
-        else:
+        if webview in self.__webviews:
+            self.__webviews.remove(webview)
+            self.__stack.remove(webview)
+        if not self.__webviews:
             self.hide()
-        child.destroy()
+        webview.stop_loading()
 
     def __on_closed(self, popover):
         """
@@ -169,5 +168,7 @@ class WebViewPopover(Gtk.Popover):
             Remove children
             @param popover as Gtk.Popover
         """
-        for webview in self.__stack.get_children():
-            webview.destroy()
+        for webview in list(self.__webviews):
+            webview.stop_loading()
+            self.__stack.remove(webview)
+        self.__webviews.clear()

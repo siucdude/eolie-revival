@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Adw
+from gi.repository import Adw
 
 from eolie.toolbar_actions import ToolbarActions
 from eolie.toolbar_title import ToolbarTitle
@@ -18,9 +18,12 @@ from eolie.toolbar_end import ToolbarEnd
 from eolie.helper_gestures import GesturesHelper
 
 
-class Toolbar(Gtk.Box):
+class Toolbar:
     """
-        Eolie toolbar — wraps Adw.HeaderBar (which is a final type).
+        Eolie toolbar controller.
+        Adw.HeaderBar is a final GObject type and cannot be subclassed.
+        This class owns an Adw.HeaderBar and exposes it via .headerbar.
+        window.py adds toolbar.headerbar directly to Adw.ToolbarView.
     """
 
     def __init__(self, window, fullscreen=False):
@@ -29,7 +32,6 @@ class Toolbar(Gtk.Box):
             @param window as Window
             @param fullscreen as bool
         """
-        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__window = window
         self.__headerbar = Adw.HeaderBar()
         self.__toolbar_actions = ToolbarActions(window, fullscreen)
@@ -42,20 +44,25 @@ class Toolbar(Gtk.Box):
         self.__headerbar.set_title_widget(self.__toolbar_title)
         self.__headerbar.pack_end(self.__toolbar_end)
         self.__headerbar.show()
-        self.append(self.__headerbar)
         self.__gesture = GesturesHelper(
             self.__headerbar,
             primary_press_callback=self.__on_press)
 
-    # --- Delegate AdwHeaderBar widget methods so callers can use Toolbar
-    #     as if it were the headerbar itself.
-
     def set_show_close_button(self, value):
-        """
-            No-op: AdwHeaderBar manages decorations via the window, not this
-            flag.  Kept for API compatibility with call sites in window.py.
-        """
+        """No-op: AdwHeaderBar manages its own decorations."""
         pass
+
+    def show(self):
+        """Show the header bar widget."""
+        self.__headerbar.show()
+
+    def hide(self):
+        """Hide the header bar widget."""
+        self.__headerbar.hide()
+
+    def get_style_context(self):
+        """Return the header bar's style context."""
+        return self.__headerbar.get_style_context()
 
     @property
     def headerbar(self):

@@ -17,6 +17,22 @@ from eolie.utils import get_resource_path, get_safe_netloc
 from eolie.logger import Logger
 
 
+def _get_flowbox_children(flowbox):
+    """
+        Get all children of a GtkFlowBox as a list (GTK4 compat)
+        @param flowbox as Gtk.FlowBox
+        @return [Gtk.FlowBoxChild]
+    """
+    children = []
+    i = 0
+    child = flowbox.get_child_at_index(i)
+    while child is not None:
+        children.append(child)
+        i += 1
+        child = flowbox.get_child_at_index(i)
+    return children
+
+
 class PagesManagerBox(Gtk.Box):
     """
         Box linked to a Gtk.Stack
@@ -35,8 +51,7 @@ class PagesManagerBox(Gtk.Box):
         self.__sort_pages = []
         self.__allow_left_right_in_entry = False
         self.get_style_context().add_class("sidebar")
-        grid = Gtk.Grid()
-        grid.set_orientation(Gtk.Orientation.VERTICAL)
+        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         grid.show()
         self.__search_entry = Gtk.SearchEntry.new()
         self.__search_entry.connect("search-changed", self.__on_search_changed)
@@ -74,8 +89,9 @@ class PagesManagerBox(Gtk.Box):
         grid.append(self.__scrolled)
         grid.append(self.__search_bar)
         self.append(grid)
-        self.__event_controller = Gtk.EventControllerMotion.new(self.__box)
+        self.__event_controller = Gtk.EventControllerMotion.new()
         self.__event_controller.connect("motion", self.__on_box_motion)
+        self.__box.add_controller(self.__event_controller)
 
     def add_webview(self, webview):
         """
@@ -92,9 +108,9 @@ class PagesManagerBox(Gtk.Box):
         """
             Remove view from pages manager
         """
-        for child in self.__box.get_children():
+        for child in _get_flowbox_children(self.__box):
             if child.webview == webview:
-                child.destroy()
+                child.unparent()
                 break
 
     def update_visible_child(self, visible=None):
@@ -105,7 +121,7 @@ class PagesManagerBox(Gtk.Box):
         """
         if visible is None:
             visible = self.__window.container.webview
-        for child in self.__box.get_children():
+        for child in _get_flowbox_children(self.__box):
             style_context = child.get_style_context()
             if child.webview == visible:
                 child.set_state_flags(Gtk.StateFlags.VISITED, False)
@@ -119,7 +135,7 @@ class PagesManagerBox(Gtk.Box):
             Update shown state for webview
             @param webview as WebView
         """
-        for child in self.__box.get_children():
+        for child in _get_flowbox_children(self.__box):
             if child.webview == webview:
                 child.indicator_label.mark(webview)
                 return
@@ -163,7 +179,7 @@ class PagesManagerBox(Gtk.Box):
             Show next webview
             @param switch as bool
         """
-        children = self.__box.get_children()
+        children = _get_flowbox_children(self.__box)
         if not children:
             return
         # Search for next child
@@ -183,7 +199,7 @@ class PagesManagerBox(Gtk.Box):
             Show previous webview
             @param switch as bool
         """
-        children = self.__box.get_children()
+        children = _get_flowbox_children(self.__box)
         if not children:
             return
         # Search for next child
@@ -220,7 +236,7 @@ class PagesManagerBox(Gtk.Box):
             Get children ordered
             @return [PagesManagerChild]
         """
-        return self.__box.get_children()
+        return _get_flowbox_children(self.__box)
 
 #######################
 # PROTECTED           #
@@ -245,7 +261,7 @@ class PagesManagerBox(Gtk.Box):
         """
         count = 0
         current_y = None
-        for child in self.__box.get_children():
+        for child in _get_flowbox_children(self.__box):
             (x, y) = child.translate_coordinates(self.__box, 0, 0)
             if current_y is not None and current_y != y:
                 break
@@ -260,7 +276,7 @@ class PagesManagerBox(Gtk.Box):
             @return int
         """
         # Search current index
-        children = self.__box.get_children()
+        children = _get_flowbox_children(self.__box)
         index = 0
         for child in children:
             if child.webview == webview:

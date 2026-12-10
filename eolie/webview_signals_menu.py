@@ -252,9 +252,10 @@ class WebViewMenuSignals:
             if surface is not None:
                 App().art.save_artwork(uri, surface, "start")
                 self.reload()
-            window = webview.get_toplevel()
-            webview.destroy()
-            window.destroy()
+            window = webview.get_root()
+            webview.stop_loading()
+            if window is not None:
+                window.destroy()
 
     def __on_snapshot(self, webview, result, first_pass):
         """

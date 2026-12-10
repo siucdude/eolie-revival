@@ -81,10 +81,15 @@ class UriPopoverContent:
             if select is None:
                 select = Type.POPULARS
             # Search for previous current row
-            for row in self._tags_box.get_children():
+            # GTK4: iterate GtkListBox by index
+            i = 0
+            row = self._tags_box.get_row_at_index(i)
+            while row is not None:
                 if row.item.get_property("id") == select:
                     self._tags_box.select_row(row)
                     break
+                i += 1
+                row = self._tags_box.get_row_at_index(i)
             self._set_bookmarks(select)
 
     def _add_history_items(self, items, date):

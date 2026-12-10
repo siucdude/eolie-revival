@@ -155,11 +155,13 @@ class ContentBlocker(GObject.Object):
             @param encoded as str
         """
         try:
-            self.__filter = store.save_finish(result)
+            self.__filter = store.load_finish(result)
             if self.enabled:
                 emit_signal(self, "set-filter", self.__filter)
         except Exception as e:
             Logger.error("ContentBlocker::__on_store_load(): %s", e)
+            # Filter not found in store yet; trigger update to build it
+            GLib.idle_add(self.update)
 
     def __on_store_save(self, store, result):
         """
@@ -168,7 +170,7 @@ class ContentBlocker(GObject.Object):
             @param result as Gio.AsyncResult
         """
         try:
-            self.__filter = store.load_finish(result)
+            self.__filter = store.save_finish(result)
             if self.enabled:
                 emit_signal(self, "set-filter", self.__filter)
         except Exception as e:

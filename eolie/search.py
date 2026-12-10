@@ -255,7 +255,7 @@ class Search:
                                      search,
                                      suggest or "",
                                      encoding)
-            popover.set_relative_to(window.toolbar.title)
+            popover.set_parent(window.toolbar.title)
             popover.popup()
         except Exception as e:
             Logger.error("Search::__on_engine_loaded(): %s", e)

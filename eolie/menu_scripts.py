@@ -38,8 +38,7 @@ class ScriptRow(Gtk.ListBoxRow, GesturesHelper):
         """
         Gtk.ListBoxRow.__init__(self)
         self.__uri = uri
-        grid = Gtk.Grid()
-        grid.set_column_spacing(5)
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         grid.show()
         label = Gtk.Label.new(uri)
         label.set_hexpand(True)
@@ -102,7 +101,7 @@ class ScriptRow(Gtk.ListBoxRow, GesturesHelper):
         emit_signal(self, "activated")
 
 
-class ScriptsMenu(Gtk.Grid):
+class ScriptsMenu(Gtk.Box):
     """
         Menu allowing user to enable scripts for URI
     """
@@ -115,27 +114,28 @@ class ScriptsMenu(Gtk.Grid):
             @param uri as str
             @param window as Window
         """
-        Gtk.Grid.__init__(self)
-        self.set_column_spacing(10)
-        self.set_orientation(Gtk.Orientation.VERTICAL)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
+        self.set_spacing(10)
         self.__uri = uri
         self.__window = window
-        self.__back_button = Gtk.ModelButton.new()
+        self.__back_button = Gtk.Label(label=_("Scripts"))
+        self.__back_button.set_halign(Gtk.Align.CENTER)
         self.__back_button.show()
-        self.__back_button.set_property("menu_name", "main")
-        self.__back_button.set_property("inverted", True)
-        self.__back_button.set_property("centered", True)
-        self.__back_button.set_property("text", _("Scripts"))
         self.__scrolled = Gtk.ScrolledWindow.new()
         self.__scrolled.show()
         self.__scrolled.set_size_request(-1, 300)
-        self.__scrolled.set_shadow_type(Gtk.ShadowType.NONE)
         self.__listbox = Gtk.ListBox.new()
         self.__listbox.show()
         self.__listbox.get_style_context().add_class("menu-listbox")
         self.__listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.__listbox.connect("map", self.__on_map)
-        self.set_property("margin", 5)
+        self.set_margin_start(5)
+
+        self.set_margin_end(5)
+
+        self.set_margin_top(5)
+
+        self.set_margin_bottom(5)
         self.__scrolled.set_child(self.__listbox)
         self.append(self.__back_button)
         self.append(self.__scrolled)
@@ -166,7 +166,7 @@ class ScriptsMenu(Gtk.Grid):
             Populate languages
             @param listbox as Gtk.ListBox
         """
-        if listbox.get_children():
+        if listbox.get_first_child() is not None:
             return
         webview = self.__window.container.webview
         webview.run_javascript_from_gresource(
@@ -215,9 +215,14 @@ class ScriptsMenu(Gtk.Grid):
         content_blocker = App().get_content_blocker("block-scripts")
         if row.uri == self.__ALLOW_ALL:
             uri = ".*"
-            for _row in self.__listbox.get_children()[1:]:
-                _row.set_active(False)
-                _row.set_sensitive(not row.is_active)
+            _child = self.__listbox.get_first_child()
+            if _child:
+                _child = _child.get_next_sibling()
+            while _child is not None:
+                _next = _child.get_next_sibling()
+                _child.set_active(False)
+                _child.set_sensitive(not row.is_active)
+                _child = _next
         else:
             script_parsed = urlparse(row.uri)
             uri = "%s%s.*" % (script_parsed.netloc, script_parsed.path)

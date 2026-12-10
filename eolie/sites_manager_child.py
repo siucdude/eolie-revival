@@ -13,9 +13,9 @@
 from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.widget_label_indicator import LabelIndicator
-from eolie.utils import (get_resource_path, resize_favicon, update_popover_internals,
+from eolie.utils import (get_resource_path, resize_favicon,
                          emit_signal, get_round_surface, get_char_surface, get_safe_netloc,
-                         image_set_from_surface, widget_forall)
+                         image_set_from_surface)
 from eolie.define import App
 from eolie.logger import Logger
 
@@ -210,12 +210,18 @@ class SitesManagerChild(Gtk.ListBoxRow):
                 sites_menu.show()
                 moveto_menu = MoveToMenu(self.__webviews, self.__window)
                 moveto_menu.show()
-                popover = Gtk.PopoverMenu.new()
-                popover.set_child(sites_menu)
-                popover.add_child(moveto_menu, "moveto")
+                stack = Gtk.Stack()
+                stack.add_named(sites_menu, "main")
+                stack.add_named(moveto_menu, "moveto")
+                stack.show()
+                sites_menu.set_switch_callback(
+                    lambda: stack.set_visible_child_name("moveto"))
+                moveto_menu.set_switch_callback(
+                    lambda: stack.set_visible_child_name("main"))
+                popover = Gtk.Popover.new()
+                popover.set_child(stack)
                 popover.set_parent(eventbox)
                 popover.set_position(Gtk.PositionType.RIGHT)
-                widget_forall(popover, update_popover_internals)
                 popover.show()
         except Exception as e:
             Logger.error("SitesManagerChild::_on_button_press_event: %s", e)
@@ -287,12 +293,13 @@ class SitesManagerChild(Gtk.ListBoxRow):
             @param keyboard as bool
             @param tooltip as Gtk.Tooltip
         """
-        tooltip = "<b>%s</b>" % GLib.markup_escape_text(self.__netloc)
+        text = "<b>%s</b>" % GLib.markup_escape_text(self.__netloc)
         for webview in self.__webviews:
             title = webview.get_title()
             if title is not None:
-                tooltip += "\n%s" % GLib.markup_escape_text(title)
-        widget.set_tooltip_markup(tooltip)
+                text += "\n%s" % GLib.markup_escape_text(title)
+        tooltip.set_markup(text)
+        return True
 
     def __on_drag_begin(self, widget, context):
         """

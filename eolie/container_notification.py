@@ -26,21 +26,17 @@ class ContainerNotification(Gtk.Revealer):
             @param action as [callback]
         """
         Gtk.Revealer.__init__(self)
-        widget = Gtk.Grid()
+        widget = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         widget.get_style_context().add_class("app-notification")
-        widget.set_column_spacing(5)
         widget.append(Gtk.Label.new(label))
         for i in range(0, len(button_labels)):
             button = Gtk.Button.new()
             button.set_label(button_labels[i])
             button.connect("clicked", self.__on_button_clicked, actions[i])
             widget.append(button)
-        button = Gtk.Button.new_from_icon_name("window-close-symbolic",
-                                               Gtk.IconSize.BUTTON)
+        button = Gtk.Button.new_from_icon_name("window-close-symbolic")
         button.connect("clicked", self.__on_button_clicked, None)
-        button.set_relief(Gtk.ReliefStyle.NONE)
         widget.append(button)
-        widget.show_all()
         self.set_child(widget)
         self.set_property("halign", Gtk.Align.CENTER)
         self.set_property("valign", Gtk.Align.START)
@@ -55,6 +51,6 @@ class ContainerNotification(Gtk.Revealer):
             @param action as callback
         """
         self.set_reveal_child(False)
-        GLib.timeout_add(1000, self.destroy)
+        GLib.timeout_add(1000, self.unparent)
         if action is not None:
             action()

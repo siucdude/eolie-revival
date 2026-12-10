@@ -127,7 +127,10 @@ class Application(Gtk.Application, NightApplication):
         self.connect("command-line", self.__on_command_line)
         self.register(None)
         if self.get_is_remote():
-            Gdk.notify_startup_complete()
+            try:
+                Gdk.notify_startup_complete()
+            except AttributeError:
+                pass  # Removed in GTK4; startup notification handled by app framework
         if GLib.environ_getenv(GLib.get_environ(), "DEBUG_LEAK") is not None:
             gc.set_debug(gc.DEBUG_LEAK)
         else:
@@ -146,7 +149,7 @@ class Application(Gtk.Application, NightApplication):
             size = active_window.size
             is_maximized = active_window.is_maximized()
         window = Window(size, is_maximized)
-        window.connect('delete-event', self.__on_delete_event)
+        window.connect('close-request', self.__on_close_request)
         window.show()
         return window
 
@@ -308,17 +311,15 @@ class Application(Gtk.Application, NightApplication):
         cssProvider = Gtk.CssProvider()
         cssProvider.load_from_file(cssProviderFile)
         display = Gdk.Display.get_default()
-        styleContext = Gtk.StyleContext()
-        styleContext.add_provider_for_display(display, cssProvider,
-                                              Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.StyleContext.add_provider_for_display(display, cssProvider,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
         # Devel version, load devel theme
         if self.__app_id is None:
             css = ".progressbar progress { background-color: red; }"
             cssProvider = Gtk.CssProvider()
             cssProvider.load_from_data(css.encode("utf-8"))
             display = Gdk.Display.get_default()
-            styleContext = Gtk.StyleContext()
-            styleContext.add_provider_for_display(
+            Gtk.StyleContext.add_provider_for_display(
                 display, cssProvider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         self.history = DatabaseHistory()
         self.bookmarks = DatabaseBookmarks()
@@ -494,12 +495,12 @@ class Application(Gtk.Application, NightApplication):
                         session = WebKit.WebViewSessionState(
                             GLib.Bytes.new(webview_state.session))
                         webview.restore_session_state(session)
-                    window.connect("delete-event", self.__on_delete_event)
+                    window.connect("close-request", self.__on_close_request)
                     window.show()
             # Add a default window
             if not self.windows:
                 window = WindowState.new_from_state(state)
-                window.connect("delete-event", self.__on_delete_event)
+                window.connect("close-request", self.__on_close_request)
                 window.show()
             # Add pinned websites
             for netloc in pinned_netlocs:
@@ -578,7 +579,7 @@ class Application(Gtk.Application, NightApplication):
                 len(active_window.container.webviews))
             active_window.container.add_webview_for_uri(self.start_page,
                                                         loading_type)
-        Gdk.notify_startup_complete()
+        # GTK4: Gdk.notify_startup_complete() removed, handled automatically
         active_window.present()
         return 0
 
@@ -657,11 +658,10 @@ class Application(Gtk.Application, NightApplication):
             self.__close_window(window)
             Logger.error("Application::__on_forms_filled(): %s", e)
 
-    def __on_delete_event(self, window, event):
+    def __on_close_request(self, window):
         """
             Exit application
             @param window as Window
-            @param event as Gdk.Event
         """
         def on_response_id(dialog, response_id, window):
             if response_id == Gtk.ResponseType.CLOSE:

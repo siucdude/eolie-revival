@@ -33,16 +33,26 @@ class ToolbarActions(Gtk.Box):
         self.__timeout_id = None
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/ToolbarActions.ui"))
-        builder.connect_signals(self)
 
         self.append(builder.get_object("actions"))
         self.set_hexpand(True)
         self.__backward_button = builder.get_object("back_button")
         self.__forward_button = builder.get_object("forward_button")
-        self.__pages_button = builder.get_object("pages_button")
+        self.__pages_button = None  # removed in GTK4 migration
         self.__view_button = builder.get_object("view_button")
         self.__close_button = builder.get_object("close_button")
         self.__count = builder.get_object("count")
+        self.__application_button = builder.get_object("application_button")
+        new_button = builder.get_object("new_button")
+        if new_button is not None:
+            new_button.connect("clicked", self._on_new_button_clicked)
+        if self.__view_button is not None:
+            self.__view_button.connect("toggled", self._on_view_button_toggled)
+        if self.__close_button is not None:
+            self.__close_button.connect("clicked", self._on_close_button_clicked)
+        if self.__application_button is not None:
+            self.__application_button.connect("toggled",
+                                              self._on_application_button_toggled)
 
         self.__gesture1 = GesturesHelper(
             self.__backward_button,
@@ -116,8 +126,8 @@ class ToolbarActions(Gtk.Box):
             return
         from eolie.menu_application import ApplicationMenu
         menu = ApplicationMenu(self.__window)
-        popover = Gtk.Popover.new_from_model(button, menu)
-        popover.set_modal(False)
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(button)
         self.__window.register(popover)
         popover.connect("closed", lambda x: button.set_active(False))
         popover.popup()
@@ -155,8 +165,8 @@ class ToolbarActions(Gtk.Box):
         if history_list:
             from eolie.menu_history import HistoryMenu
             model = HistoryMenu(history_list, self.__window)
-            popover = Gtk.Popover.new_from_model(button, model)
-            popover.set_modal(False)
+            popover = Gtk.PopoverMenu.new_from_model(model)
+            popover.set_parent(button)
             self.__window.register(popover)
             GLib.idle_add(popover.forall, update_popover_internals)
             popover.connect("closed",

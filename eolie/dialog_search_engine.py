@@ -21,6 +21,22 @@ from eolie.utils import get_resource_path, emit_signal
 from eolie.logger import Logger
 
 
+def _get_listbox_rows(listbox):
+    """
+        Get all rows in a GtkListBox as a list (GTK4 compat)
+        @param listbox as Gtk.ListBox
+        @return [Gtk.ListBoxRow]
+    """
+    rows = []
+    i = 0
+    row = listbox.get_row_at_index(i)
+    while row is not None:
+        rows.append(row)
+        i += 1
+        row = listbox.get_row_at_index(i)
+    return rows
+
+
 class Item(GObject.GObject):
     name = GObject.Property(type=str,
                             default="")
@@ -53,7 +69,13 @@ class Row(Gtk.ListBoxRow):
         self.__item = item
         self.__label = Gtk.Label.new(item.get_property("name"))
         self.__label.set_ellipsize(Pango.EllipsizeMode.END)
-        self.__label.set_property("margin", MARGIN_SMALL)
+        self.__label.set_margin_start(MARGIN_SMALL)
+
+        self.__label.set_margin_end(MARGIN_SMALL)
+
+        self.__label.set_margin_top(MARGIN_SMALL)
+
+        self.__label.set_margin_bottom(MARGIN_SMALL)
         self.__label.set_property("halign", Gtk.Align.START)
         self.__label.show()
         self.set_child(self.__label)
@@ -116,7 +138,18 @@ class SearchEngineDialog(Gtk.Box):
         self.__add_button = builder.get_object("add_button")
         self.__remove_button = builder.get_object("remove_button")
         self.__remove_button.set_sensitive(False)
-        builder.connect_signals(self)
+        # Connect signals manually (GTK4: builder.connect_signals removed)
+        self.__listbox.connect("row-selected", self._on_row_selected)
+        self.__add_button.connect("clicked", self._on_add_button_clicked)
+        self.__remove_button.connect("clicked", self._on_remove_button_clicked)
+        self.__name_entry.connect("changed", self._on_name_entry_changed)
+        self.__uri_entry.connect("changed", self._on_uri_entry_changed)
+        self.__default_switch.connect("state-set", self._on_default_switch_state_set)
+        self.__bang_entry.connect("changed", self._on_bang_entry_changed)
+        self.__search_entry.connect("changed", self._on_search_entry_changed)
+        back_button = builder.get_object("back_button")
+        if back_button:
+            back_button.connect("clicked", self._on_back_clicked)
         self.__populate()
         self.connect("destroy", self.__on_destroy)
         self.append(builder.get_object("widget"))
@@ -150,7 +183,7 @@ class SearchEngineDialog(Gtk.Box):
             @param button as Gtk.Button
         """
         # Only one New engine
-        for child in self.__listbox.get_children():
+        for child in _get_listbox_rows(self.__listbox):
             if child.item.name == _("New engine"):
                 return
 
@@ -172,7 +205,7 @@ class SearchEngineDialog(Gtk.Box):
         """
         row = self.__listbox.get_selected_row()
         if row is not None:
-            row.destroy()
+            self.__listbox.remove(row)
 
     def _on_row_selected(self, listbox, row):
         """
@@ -181,7 +214,7 @@ class SearchEngineDialog(Gtk.Box):
             @param row as Row
         """
         if row is None:
-            children = listbox.get_children()
+            children = _get_listbox_rows(listbox)
             if children:
                 GLib.idle_add(listbox.select_row, children[0])
             else:
@@ -269,7 +302,7 @@ class SearchEngineDialog(Gtk.Box):
             return
         # Get all bang
         bangs = []
-        for child in self.__listbox.get_children():
+        for child in _get_listbox_rows(self.__listbox):
             if child == row:
                 continue
             bang = child.item.get_property("bang")
@@ -310,7 +343,7 @@ class SearchEngineDialog(Gtk.Box):
         """
         # Save engines
         engines = {}
-        for child in self.__listbox.get_children():
+        for child in _get_listbox_rows(self.__listbox):
             if child.is_valid:
                 name = child.item.get_property("name")
                 uri = child.item.get_property("uri")

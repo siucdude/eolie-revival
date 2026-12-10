@@ -53,11 +53,12 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.connect("notify::maximized", self.__on_maximized_changed)
         self.connect("notify::default-width", self.__on_size_changed)
         self.connect("notify::default-height", self.__on_size_changed)
-        self.__key_event_controller = Gtk.EventControllerKey.new(self)
+        self.__key_event_controller = Gtk.EventControllerKey.new()
         self.__key_event_controller.connect("key-pressed",
                                             self.__on_key_pressed)
         self.__key_event_controller.connect("key-released",
                                             self.__on_key_released)
+        self.add_controller(self.__key_event_controller)
 
         # Set window actions
         shortcut_action = Gio.SimpleAction.new("shortcut",
@@ -97,7 +98,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__fullscreen_toolbar.show()
         self.__fullscreen_revealer = Gtk.Revealer.new()
         self.__fullscreen_revealer.set_property("valign", Gtk.Align.START)
-        self.__fullscreen_revealer.set_child(self.__fullscreen_toolbar)
+        self.__fullscreen_revealer.set_child(self.__fullscreen_toolbar.headerbar)
         self.__fullscreen_revealer.show()
         self.__container.overlay.add_overlay(self.__fullscreen_revealer)
         self.__container.sites_manager.hide()
@@ -118,8 +119,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         if self.__motion_ctrl is not None:
             self.remove_controller(self.__motion_ctrl)
             self.__motion_ctrl = None
-        GLib.idle_add(self.__fullscreen_toolbar.destroy)
-        GLib.idle_add(self.__fullscreen_revealer.destroy)
+        GLib.idle_add(self.__fullscreen_revealer.unparent)
         if App().settings.get_value("show-sidebar"):
             self.__container.sites_manager.show()
         self.__fullscreen_toolbar = None
@@ -242,22 +242,22 @@ class Window(Adw.ApplicationWindow, WindowState):
         """
             Setup window content
         """
-        grid = Gtk.Grid()
-        grid.set_orientation(Gtk.Orientation.VERTICAL)
-        grid.show()
         self.__toolbar = Toolbar(self)
         self.__fullscreen_toolbar = None
         self.__fullscreen_revealer = None
         self.__toolbar.show()
         self.__container = Container(self)
         self.__container.show()
-        self.__toolbar.set_show_close_button(True)
-        grid.append(self.__toolbar)
-        grid.append(self.__container)
-        self.set_child(grid)
-        grid.show_all()
-        self.get_style_context().connect(
-            "changed", lambda x: self.__toolbar.title.entry.update_style())
+        self.__container.set_vexpand(True)
+        # Use Adw.ToolbarView with the inner Adw.HeaderBar as the top bar.
+        # ToolbarView must receive the HeaderBar directly (not a Gtk.Box wrapper)
+        # for proper CSD integration, shadow, and title sizing.
+        toolbar_view = Adw.ToolbarView()
+        toolbar_view.add_top_bar(self.__toolbar.headerbar)
+        toolbar_view.set_content(self.__container)
+        toolbar_view.show()
+        self.set_content(toolbar_view)
+        # GTK4: style-context::changed removed; style updates handled by CSS
 
     def __setup_window(self, is_maximized):
         """
@@ -308,7 +308,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__timeout_configure = None
         self.update_zoom_level(False)
         if not self.is_maximized():
-            self.__size = self.get_size()
+            self.__size = (self.get_width(), self.get_height())
 
     def __on_fullscreen_changed(self, window, param):
         """
@@ -489,4 +489,5 @@ class Window(Adw.ApplicationWindow, WindowState):
         """
         if popover in self.__popovers:
             self.__popovers.remove(popover)
-            GLib.timeout_add(1000, popover.destroy)
+            # GTK4: destroy() removed; unparent() releases the widget
+            GLib.timeout_add(1000, popover.unparent)

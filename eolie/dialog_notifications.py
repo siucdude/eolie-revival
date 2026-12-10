@@ -35,7 +35,13 @@ class Row(Gtk.ListBoxRow):
         label = Gtk.Label.new("%s://%s" % (scheme, host))
         label.show()
         label.set_halign(Gtk.Align.START)
-        label.set_property("margin", MARGIN_SMALL)
+        label.set_margin_start(MARGIN_SMALL)
+
+        label.set_margin_end(MARGIN_SMALL)
+
+        label.set_margin_top(MARGIN_SMALL)
+
+        label.set_margin_bottom(MARGIN_SMALL)
         label.set_ellipsize(Pango.EllipsizeMode.END)
         self.set_child(label)
 
@@ -74,12 +80,23 @@ class NotificationsDialog(Gtk.Box):
         self.__helper = PasswordsHelper()
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path('/org/gnome/Eolie/DialogNotifications.ui'))
-        builder.connect_signals(self)
         self.__search_bar = builder.get_object("search_bar")
         self.__remove_button = builder.get_object("remove_button")
         self.__listbox = builder.get_object("listbox")
         self.__listbox.set_filter_func(self.__filter_func)
         self.__listbox.set_sort_func(self.__sort_func)
+        self.__listbox.connect("row-selected", self._on_row_selected)
+        if self.__remove_button:
+            self.__remove_button.connect("clicked", self._on_remove_clicked)
+        back_button = builder.get_object("back_button")
+        if back_button:
+            back_button.connect("clicked", self._on_back_clicked)
+        search_button = builder.get_object("search_button")
+        if search_button:
+            search_button.connect("toggled", self._on_search_toggled)
+        search_entry = builder.get_object("search_entry")
+        if search_entry:
+            search_entry.connect("search-changed", self._on_search_changed)
         self.append(builder.get_object('widget'))
         self.__populate()
 
@@ -109,7 +126,7 @@ class NotificationsDialog(Gtk.Box):
         values = list(App().settings.get_value("notification-domains"))
         for row in self.__listbox.get_selected_rows():
             values.remove("%s;%s" % (row.scheme, row.host))
-            row.destroy()
+            self.__listbox.remove(row)
         App().settings.set_value("notification-domains",
                                  GLib.Variant("as", values))
 

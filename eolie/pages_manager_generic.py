@@ -14,7 +14,7 @@ from gi.repository import Gtk, Pango, WebKit
 
 from eolie.widget_label_indicator import LabelIndicator
 from eolie.define import ArtSize, MARGIN_SMALL, MARGIN
-from eolie.utils import get_resource_path, on_query_tooltip, update_popover_internals, image_set_from_surface, widget_forall
+from eolie.utils import get_resource_path, on_query_tooltip, image_set_from_surface
 from eolie.helper_signals import SignalsHelper, signals
 from eolie.helper_gestures import GesturesHelper
 
@@ -153,11 +153,10 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         from eolie.menu_move_to import MoveToMenu
         moveto_menu = MoveToMenu([self.__webview], self.__window, False)
         moveto_menu.show()
-        popover = Gtk.PopoverMenu.new()
+        popover = Gtk.Popover.new()
         popover.set_parent(eventbox)
         popover.set_position(Gtk.PositionType.BOTTOM)
         popover.set_child(moveto_menu)
-        widget_forall(popover, update_popover_internals)
         popover.show()
 
     def _on_webview_is_playing_audio(self, webview, playing):
@@ -220,7 +219,7 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
             Destroy self
             @param webview as WebView
         """
-        self.destroy()
+        self.unparent()
 
 #######################
 # PRIVATE             #

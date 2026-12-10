@@ -13,12 +13,13 @@
         <property name="visible">True</property>
         <property name="can_focus">False</property>
         <property name="margin_bottom">2</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">1</property>
+          <property name="column-span">4</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">1</property>
-        <property name="width">4</property>
-      </packing>
     </child>
     <child>
       <object class="GtkScrolledWindow" id="scrolled">
@@ -43,12 +44,13 @@
             </child>
           </object>
         </child>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">2</property>
+          <property name="column-span">4</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">2</property>
-        <property name="width">4</property>
-      </packing>
     </child>
     <child>
       <object class="GtkSearchEntry" id="entry">
@@ -57,15 +59,12 @@
         <property name="halign">end</property>
         <property name="margin_end">5</property>
         <property name="margin_top">2</property>
-        <property name="primary_icon_name">edit-find-symbolic</property>
-        <property name="primary_icon_activatable">False</property>
-        <property name="primary_icon_sensitive">False</property>
-        <signal name="search-changed" handler="_on_search_changed" swapped="no"/>
+      
+        <layout>
+          <property name="column">3</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">3</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="button">
@@ -76,15 +75,15 @@
         <property name="halign">start</property>
         <property name="margin_start">2</property>
         <property name="margin_top">2</property>
-        <signal name="clicked" handler="_on_button_clicked" swapped="no"/>
         <style>
           <class name="suggested-action"/>
         </style>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkSpinner" id="spinner">
@@ -93,12 +92,13 @@
         <property name="halign">start</property>
         <property name="margin_end">2</property>
         <property name="hexpand">True</property>
-        <property name="active">True</property>
+        <property name="spinning">True</property>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkCheckButton">
@@ -108,13 +108,12 @@
         <property name="receives_default">False</property>
         <property name="halign">end</property>
         <property name="hexpand">True</property>
-        <property name="draw_indicator">True</property>
-        <signal name="toggled" handler="_on_button_toggled" swapped="no"/>
+      
+        <layout>
+          <property name="column">2</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">2</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
   </object>
 </interface>

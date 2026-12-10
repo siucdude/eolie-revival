@@ -43,9 +43,25 @@ class ToolbarMenu(Gtk.PopoverMenu):
             fullscreen_button.set_tooltip_text(_("Leave fullscreen"))
         else:
             fullscreen_button.set_tooltip_text(_("Enter fullscreen"))
-        builder.connect_signals(self)
         widget = builder.get_object("widget")
         self.set_child(widget)
+        # Connect signals manually (GTK4: builder.connect_signals removed)
+        save_button = builder.get_object("save_button")
+        if save_button:
+            save_button.connect("clicked", self._on_save_button_clicked)
+        print_button = builder.get_object("print_button")
+        if print_button:
+            print_button.connect("clicked", self._on_print_button_clicked)
+        fullscreen_button.connect("toggled", self._on_fullscreen_button_toggled)
+        unzoom_button = builder.get_object("unzoom_button")
+        if unzoom_button:
+            unzoom_button.connect("clicked", self._on_unzoom_button_clicked)
+        default_zoom = builder.get_object("default_zoom_button")
+        if default_zoom:
+            default_zoom.connect("clicked", self._on_default_zoom_button_clicked)
+        zoom_button = builder.get_object("zoom_button")
+        if zoom_button:
+            zoom_button.connect("clicked", self._on_zoom_button_clicked)
         webview = self.__window.container.webview
         builder.get_object("default_zoom_button").set_label(
             "{} %".format(int(webview.get_zoom_level() * 100)))

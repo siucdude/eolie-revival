@@ -30,6 +30,7 @@ class SitesMenu(Gtk.Grid):
         """
         self.__window = window
         self.__webviews = webviews
+        self.__switch_callback = None
         Gtk.Grid.__init__(self)
         self.set_margin_start(5)
         self.set_margin_end(5)
@@ -47,9 +48,9 @@ class SitesMenu(Gtk.Grid):
             if uri is None:
                 continue
             title = webview.title
-            item = Gtk.ModelButton.new()
+            item = Gtk.Button(label=title)
+            item.get_style_context().add_class("flat")
             item.set_hexpand(True)
-            item.set_property("text", title)
             item.set_action_name("win.switch_page")
             item.set_action_target_value(GLib.Variant("s", str(webview)))
             item.show()
@@ -59,9 +60,10 @@ class SitesMenu(Gtk.Grid):
         separator.show()
         self.append(separator)
         # Move to
-        item = Gtk.ModelButton.new()
-        item.set_property("text", _("Move to"))
-        item.set_property("menu-name", "moveto")
+        item = Gtk.Button(label=_("Move to"))
+        item.get_style_context().add_class("flat")
+        item.set_hexpand(True)
+        item.connect("clicked", self.__on_moveto_clicked)
         item.show()
         self.append(item)
         # Modify UA
@@ -69,8 +71,8 @@ class SitesMenu(Gtk.Grid):
             action = Gio.SimpleAction.new("user_agent")
             action.connect("activate", self.__on_modify_ua_activate)
             self.__window.add_action(action)
-            item = Gtk.ModelButton.new()
-            item.set_property("text", _("Modify user agent"))
+            item = Gtk.Button(label=_("Modify user agent"))
+            item.get_style_context().add_class("flat")
             item.set_action_name("win.user_agent")
             item.show()
             self.append(item)
@@ -85,8 +87,8 @@ class SitesMenu(Gtk.Grid):
                        self.__on_pinned_change_state,
                        uri)
         self.__window.add_action(action)
-        item = Gtk.ModelButton.new()
-        item.set_property("text", _("Pinned site"))
+        item = Gtk.Button(label=_("Pinned site"))
+        item.get_style_context().add_class("flat")
         item.set_action_name("win.pinned")
         item.show()
         self.append(item)
@@ -94,15 +96,30 @@ class SitesMenu(Gtk.Grid):
         action = Gio.SimpleAction.new("close_site")
         action.connect("activate", self.__on_close_activate)
         self.__window.add_action(action)
-        item = Gtk.ModelButton.new()
-        item.set_property("text", _("Close site"))
+        item = Gtk.Button(label=_("Close site"))
+        item.get_style_context().add_class("flat")
         item.set_action_name("win.close_site")
         item.show()
         self.append(item)
 
+    def set_switch_callback(self, callback):
+        """
+            Set callback for navigating to the moveto submenu
+            @param callback as callable
+        """
+        self.__switch_callback = callback
+
 #######################
 # PRIVATE             #
 #######################
+    def __on_moveto_clicked(self, button):
+        """
+            Navigate to moveto submenu
+            @param button as Gtk.Button
+        """
+        if self.__switch_callback is not None:
+            self.__switch_callback()
+
     def __on_pinned_change_state(self, action, param, uri):
         """
             Set option value

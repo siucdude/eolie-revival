@@ -32,19 +32,23 @@ class GeolocationPopover(Gtk.Popover):
             @param window as window
         """
         Gtk.Popover.__init__(self)
-        self.set_modal(False)
         window.register(self)
         self.__uri = uri
         self.__request = request
         self.__window = window
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverGeolocation.ui"))
-        builder.connect_signals(self)
         self.__switch = builder.get_object("switch")
         widget = builder.get_object("widget")
         label = builder.get_object("label")
         label.set_text(_("Grant this page access to your location?"))
         self.set_child(widget)
+        ok_button = builder.get_object("ok_button")
+        if ok_button:
+            ok_button.connect("clicked", self._on_ok_button_clicked)
+        cancel_button = builder.get_object("cancel_button")
+        if cancel_button:
+            cancel_button.connect("clicked", self._on_cancel_button_clicked)
 
 #######################
 # PROTECTED           #

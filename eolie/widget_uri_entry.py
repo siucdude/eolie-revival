@@ -63,11 +63,14 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__entry_gesture = GesturesHelper(
             self.__entry,
             primary_press_callback=self.__on_entry_press)
-        self.__entry_controller = Gtk.EventControllerKey.new(self.__entry)
-        self.__entry_controller.connect("focus-in", self.__on_entry_focus_in)
-        self.__entry_controller.connect("focus-out", self.__on_entry_focus_out)
+        self.__entry_controller = Gtk.EventControllerKey.new()
         self.__entry_controller.connect("key-pressed",
                                         self.__on_entry_key_pressed)
+        self.__entry.add_controller(self.__entry_controller)
+        self.__entry_focus_controller = Gtk.EventControllerFocus.new()
+        self.__entry_focus_controller.connect("enter", self.__on_entry_focus_in)
+        self.__entry_focus_controller.connect("leave", self.__on_entry_focus_out)
+        self.__entry.add_controller(self.__entry_focus_controller)
 
         self.__icons = UriEntryIcons(self.__entry, window)
         self.__icons.show()
@@ -80,7 +83,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__placeholder.get_style_context().add_class("placeholder")
         self.__placeholder.set_opacity(0.8)
 
-        grid = Gtk.Grid()
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         grid.show()
         grid.set_valign(Gtk.Align.CENTER)
         grid.append(self.__placeholder)
@@ -91,7 +94,6 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.set_child(self.__entry)
         self.add_overlay(grid)
         self.add_overlay(self.__progress)
-        self.set_overlay_pass_through(grid, True)
 
         # Inline completion
         self.__completion_model = Gtk.ListStore(str)
@@ -103,7 +105,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__entry.set_completion(self.__completion)
 
         self.__popover = UriPopover(window)
-        self.__popover.set_relative_to(self.__entry)
+        self.__popover.set_parent(self.__entry)
         self.__popover.connect("closed", self.__on_popover_closed)
 
         # Some on the fly css styling
@@ -183,7 +185,9 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             Focus wanted child entry
             @param child as str
         """
-        self.get_toplevel().set_focus(self.__entry)
+        root = self.get_root()
+        if root is not None:
+            root.set_focus(self.__entry)
         uri = self.__window.container.webview.uri
         parsed = urlparse(uri)
         if parsed.scheme in ["http", "https", "file"]:
@@ -399,17 +403,18 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
                                              "system-search-symbolic")
         self.__entry.set_icon_tooltip_text(Gtk.EntryIconPosition.PRIMARY, "")
 
-    def __on_entry_focus_in(self, entry, event):
+    def __on_entry_focus_in(self, controller):
         """
             Block entry on uri
-            @param entry as Gtk.Entry
-            @param event as Gdk.Event
+            @param controller as Gtk.EventControllerFocus
         """
         if self.__popover.is_visible():
             return
         webview = self.__window.container.webview
         self.__icons.show_clear_button()
-        uri = self.__window.container.webview.uri
+        if webview is None:
+            return
+        uri = webview.uri
         parsed = urlparse(uri)
         value = webview.get_current_text_entry()
         if value:
@@ -423,11 +428,10 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         clipboard = Gdk.Display.get_default().get_clipboard()
         clipboard.read_text_async(None, self.__on_clipboard_ready)
 
-    def __on_entry_focus_out(self, entry, event):
+    def __on_entry_focus_out(self, controller):
         """
             Show title
-            @param entry as Gtk.Entry
-            @param event as Gdk.Event (do not use)
+            @param controller as Gtk.EventControllerFocus
         """
         if self.__popover.is_visible():
             return
@@ -472,14 +476,14 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             self.__update_secure_content_indicator()
             from eolie.popover_credentials import CredentialsPopover
             credentials_popover = CredentialsPopover(self.__window)
-            credentials_popover.set_relative_to(self.__entry)
+            credentials_popover.set_parent(self.__entry)
             credentials_popover.set_pointing_to(
                 self.__entry.get_icon_area(Gtk.EntryIconPosition.PRIMARY))
             credentials_popover.popup()
         else:
             from eolie.popover_tls import TLSPopover
             tls_popover = TLSPopover(self.__window)
-            tls_popover.set_relative_to(self.__entry)
+            tls_popover.set_parent(self.__entry)
             tls_popover.set_pointing_to(
                 self.__entry.get_icon_area(Gtk.EntryIconPosition.PRIMARY))
             tls_popover.popup()
@@ -493,7 +497,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         """
         # 30 for primary icon
         if x > 30 and not self.__popover.get_visible():
-            self.__on_entry_focus_in(self.__entry, event)
+            self.__on_entry_focus_in(self.__entry_focus_controller)
             self.__popover.popup("bookmarks")
 
     def __on_entry_key_pressed(self, controller, keyval, keycode, state):

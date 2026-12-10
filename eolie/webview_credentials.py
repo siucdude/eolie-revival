@@ -189,8 +189,8 @@ class WebViewCredentials:
                     count > 0 or parsed.scheme == "http"):
                 menu.add_attributes(attributes, uri)
                 if index == 0:
-                    popover = Gtk.Popover.new_from_model(self, menu)
-                    popover.set_modal(False)
+                    popover = Gtk.PopoverMenu.new_from_model(menu)
+                    popover.set_parent(self)
                     self.window.register(popover)
                     rect = Gdk.Rectangle()
                     rect.x = self._last_click_event_x

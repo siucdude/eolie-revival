@@ -21,62 +21,22 @@
     <property name="step-increment">1</property>
     <property name="page-increment">10</property>
   </object>
-  <object class="GtkImage" id="image1">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">emblem-system-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image3">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">emblem-system-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image4">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">emblem-system-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image5">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">emblem-system-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image6">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">mail-send-receive-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image7">
-    <property name="visible">True</property>
-    <property name="can-focus">False</property>
-    <property name="icon-name">emblem-system-symbolic</property>
-  </object>
   <object class="AdwPreferencesWindow" id="settings_dialog">
     <property name="can-focus">False</property>
     <property name="modal">True</property>
-    <property name="window-position">center-on-parent</property>
     <property name="default-width">650</property>
     <property name="default-height">650</property>
-    <property name="skip-taskbar-hint">True</property>
-    <property name="skip-pager-hint">True</property>
-    <signal name="destroy" handler="_on_dialog_destroy" swapped="no"/>
     <child>
       <object class="AdwPreferencesPage">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
-        <property name="icon-name">applications-system-symbolic</property>
-        <property name="title" translatable="yes">General</property>
-        <child>
+        <property name="icon-name">applications-system-symbolic</property>        <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Appearance</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">False</property>
-                <property name="title" translatable="yes">Auto switch to night mode</property>
-                <property name="activatable-widget">night-mode_boolean</property>
+                <property name="can-focus">False</property>                <property name="activatable-widget">night-mode_boolean</property>
                 <property name="subtitle" translatable="yes">Follow system settings</property>
                 <child>
                   <object class="GtkSwitch" id="night-mode_boolean">
@@ -84,7 +44,6 @@
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -92,21 +51,16 @@
             <child>
               <object class="AdwExpanderRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Fonts</property>
-                <child>
+                <property name="can-focus">True</property>                <child>
                   <object class="AdwActionRow">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Use system fonts</property>
-                    <property name="activatable-widget">use-system-fonts_boolean</property>
+                    <property name="can-focus">True</property>                    <property name="activatable-widget">use-system-fonts_boolean</property>
                     <child>
                       <object class="GtkSwitch" id="use-system-fonts_boolean">
                         <property name="name">use-system-fonts</property>
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
                         <property name="valign">center</property>
-                        <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -114,9 +68,7 @@
                 <child>
                   <object class="AdwActionRow" id="sans-serif_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Sans-serif font</property>
-                    <property name="activatable-widget">font-sans-serif_button</property>
+                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-sans-serif_button</property>
                     <child>
                       <object class="GtkFontButton" id="font-sans-serif_button">
                         <property name="name">font-sans-serif</property>
@@ -127,7 +79,6 @@
                         <property name="valign">center</property>
                         <property name="hexpand">True</property>
                         <property name="font">Sans 12</property>
-                        <signal name="font-set" handler="_on_font_sans_serif_set" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -135,9 +86,7 @@
                 <child>
                   <object class="AdwActionRow" id="serif_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Serif font</property>
-                    <property name="activatable-widget">font-sans-serif_button</property>
+                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-sans-serif_button</property>
                     <child>
                       <object class="GtkFontButton" id="font-serif_button">
                         <property name="name">font-serif</property>
@@ -155,9 +104,7 @@
                 <child>
                   <object class="AdwActionRow" id="monospace_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Monospaced font</property>
-                    <property name="activatable-widget">font-monospace_button</property>
+                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-monospace_button</property>
                     <child>
                       <object class="GtkFontButton" id="font-monospace_button">
                         <property name="name">font-monospace</property>
@@ -175,16 +122,13 @@
                 <child>
                   <object class="AdwActionRow">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Minimum font size</property>
-                    <child>
+                    <property name="can-focus">True</property>                    <child>
                       <object class="GtkSpinButton" id="min-font-size_range">
                         <property name="name">min-font-size</property>
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
                         <property name="valign">center</property>
                         <property name="adjustment">adjustment1</property>
-                        <signal name="value-changed" handler="_on_range_changed" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -196,14 +140,10 @@
         <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Startup</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Restore session</property>
-                <property name="activatable-widget">remember-session_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">remember-session_boolean</property>
                 <property name="subtitle" translatable="yes">Show previously opened pages on startup</property>
                 <child>
                   <object class="GtkSwitch" id="remember-session_boolean">
@@ -211,7 +151,6 @@
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -219,9 +158,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Start page</property>
-                <child>
+                <property name="can-focus">True</property>                <child>
                   <!-- n-columns=1 n-rows=2 -->
                   <object class="GtkGrid">
                     <property name="visible">True</property>
@@ -244,24 +181,14 @@
                           <item id="blank" translatable="yes">Blank page</item>
                           <item id="address" translatable="yes">Custom</item>
                         </items>
-                        <signal name="changed" handler="_on_combo_changed" swapped="no"/>
                       </object>
-                      <packing>
-                        <property name="left-attach">0</property>
-                        <property name="top-attach">0</property>
-                      </packing>
                     </child>
                     <child>
                       <object class="GtkEntry" id="start-page-custom_entry">
                         <property name="name">start-page-custom</property>
                         <property name="can-focus">True</property>
                         <property name="placeholder-text">https://gitlab.gnome.org/World/eolie</property>
-                        <signal name="changed" handler="_on_entry_changed" swapped="no"/>
                       </object>
-                      <packing>
-                        <property name="left-attach">0</property>
-                        <property name="top-attach">1</property>
-                      </packing>
                     </child>
                   </object>
                 </child>
@@ -270,9 +197,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Shown bookmarks</property>
-                <property name="subtitle" translatable="yes">How many bookmarks on startup page</property>
+                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">How many bookmarks on startup page</property>
                 <child>
                   <object class="GtkSpinButton" id="max-popular-items_range">
                     <property name="name">max-popular-items</property>
@@ -281,7 +206,6 @@
                     <property name="valign">center</property>
                     <property name="adjustment">adjustment3</property>
                     <property name="value">5</property>
-                    <signal name="value-changed" handler="_on_range_changed" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -294,14 +218,10 @@
         <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Downloads</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Folder</property>
-                <property name="activatable-widget">download_chooser</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">download_chooser</property>
                 <child>
                   <object class="GtkButton" id="download_chooser">
                     <property name="visible">True</property>
@@ -309,7 +229,6 @@
                     <property name="halign">end</property>
                     <property name="valign">center</property>
                     <property name="label" translatable="yes">Select folder…</property>
-                    <signal name="clicked" handler="_on_download_chooser_clicked" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -317,16 +236,13 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Automatically open downloaded files</property>
-                <property name="activatable-widget">open-downloads_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">open-downloads_boolean</property>
                 <child>
                   <object class="GtkSwitch" id="open-downloads_boolean">
                     <property name="name">open-downloads</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -339,14 +255,10 @@
         <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Search</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Search engines</property>
-                <property name="activatable-widget">search_engines_button</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">search_engines_button</property>
                 <child>
                   <object class="GtkButton" id="search_engines_button">
                     <property name="name">open-downloads</property>
@@ -354,8 +266,7 @@
                     <property name="can-focus">True</property>
                     <property name="receives-default">False</property>
                     <property name="valign">center</property>
-                    <property name="image">image1</property>
-                    <signal name="clicked" handler="_on_configure_engines_clicked" swapped="no"/>
+                    <property name="icon-name">emblem-system-symbolic</property>
                   </object>
                 </child>
               </object>
@@ -363,9 +274,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Suggestions</property>
-                <property name="activatable-widget">enable-suggestions_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">enable-suggestions_boolean</property>
                 <property name="subtitle" translatable="yes">Show suggestions from search engines</property>
                 <child>
                   <object class="GtkSwitch" id="enable-suggestions_boolean">
@@ -373,7 +282,6 @@
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -386,14 +294,10 @@
         <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Others</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Default zoom level</property>
-                <property name="subtitle" translatable="yes">Zoom level for current screen</property>
+                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">Zoom level for current screen</property>
                 <child>
                   <object class="GtkSpinButton" id="default_zoom_level">
                     <property name="name">default-zoom-level</property>
@@ -410,16 +314,13 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Enable plugins</property>
-                <property name="activatable-widget">enable-plugins_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">enable-plugins_boolean</property>
                 <child>
                   <object class="GtkSwitch" id="enable-plugins_boolean">
                     <property name="name">enable-plugins</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -427,16 +328,13 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Enable developer tools</property>
-                <property name="activatable-widget">developer-extras_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">developer-extras_boolean</property>
                 <child>
                   <object class="GtkSwitch" id="developer-extras_boolean">
                     <property name="name">developer-extras</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -444,9 +342,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Notifications</property>
-                <property name="activatable-widget">notifications_button</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">notifications_button</property>
                 <property name="subtitle" translatable="yes">Sites allowed to notify you</property>
                 <child>
                   <object class="GtkButton" id="notifications_button">
@@ -455,8 +351,7 @@
                     <property name="can-focus">True</property>
                     <property name="receives-default">False</property>
                     <property name="valign">center</property>
-                    <property name="image">image7</property>
-                    <signal name="clicked" handler="_on_configure_notifications_clicked" swapped="no"/>
+                    <property name="icon-name">emblem-system-symbolic</property>
                   </object>
                 </child>
               </object>
@@ -464,9 +359,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">JavaScript</property>
-                <property name="activatable-widget">user_script_chooser</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">user_script_chooser</property>
                 <property name="subtitle" translatable="yes">Custom script</property>
                 <child>
                   <object class="GtkButton" id="user_script_chooser">
@@ -475,7 +368,6 @@
                     <property name="halign">end</property>
                     <property name="valign">center</property>
                     <property name="label" translatable="yes">Select script…</property>
-                    <signal name="clicked" handler="_on_user_script_chooser_clicked" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -491,26 +383,19 @@
       <object class="AdwPreferencesPage">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
-        <property name="icon-name">security-high-symbolic</property>
-        <property name="title" translatable="yes">Privacy</property>
-        <child>
+        <property name="icon-name">security-high-symbolic</property>        <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Tracking</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Tell websites I do not want to be tracked</property>
-                <property name="activatable-widget">do-not-track_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">do-not-track_boolean</property>
                 <child>
                   <object class="GtkSwitch" id="do-not-track_boolean">
                     <property name="name">do-not-track</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -518,16 +403,13 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Autoplay videos</property>
-                <property name="activatable-widget">autoplay-videos_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">autoplay-videos_boolean</property>
                 <child>
                   <object class="GtkSwitch" id="autoplay-videos_boolean">
                     <property name="name">autoplay-videos</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -535,9 +417,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Accept cookies</property>
-                <child>
+                <property name="can-focus">True</property>                <child>
                   <!-- n-columns=1 n-rows=1 -->
                   <object class="GtkGrid">
                     <property name="visible">True</property>
@@ -557,12 +437,7 @@
                           <item id="1" translatable="yes">Never accept</item>
                           <item id="2" translatable="yes">Only from visited sites</item>
                         </items>
-                        <signal name="changed" handler="_on_combo_changed" swapped="no"/>
                       </object>
-                      <packing>
-                        <property name="left-attach">0</property>
-                        <property name="top-attach">0</property>
-                      </packing>
                     </child>
                   </object>
                 </child>
@@ -573,14 +448,10 @@
         <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <property name="title" translatable="yes">Data</property>
-            <child>
+            <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Remember passwords</property>
-                <property name="subtitle" translatable="yes">Autocomplete credentials</property>
+                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">Autocomplete credentials</property>
                 <child>
                   <!-- n-columns=2 n-rows=1 -->
                   <object class="GtkGrid">
@@ -596,13 +467,8 @@
                         <property name="can-focus">True</property>
                         <property name="receives-default">False</property>
                         <property name="valign">center</property>
-                        <property name="image">image3</property>
-                        <signal name="clicked" handler="_on_manage_passwords_clicked" swapped="no"/>
+                        <property name="icon-name">emblem-system-symbolic</property>
                       </object>
-                      <packing>
-                        <property name="left-attach">1</property>
-                        <property name="top-attach">0</property>
-                      </packing>
                     </child>
                     <child>
                       <object class="GtkSwitch" id="remember-passwords_boolean">
@@ -611,10 +477,6 @@
                         <property name="can-focus">True</property>
                         <property name="valign">center</property>
                       </object>
-                      <packing>
-                        <property name="left-attach">0</property>
-                        <property name="top-attach">0</property>
-                      </packing>
                     </child>
                   </object>
                 </child>
@@ -623,9 +485,7 @@
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Navigation data</property>
-                <property name="subtitle" translatable="yes">How much time we keep it?</property>
+                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">How much time we keep it?</property>
                 <child>
                   <!-- n-columns=2 n-rows=1 -->
                   <object class="GtkGrid">
@@ -649,12 +509,7 @@
                           <item id="5" translatable="yes">Forever</item>
                           <item id="6" translatable="yes">Do not keep</item>
                         </items>
-                        <signal name="changed" handler="_on_combo_changed" swapped="no"/>
                       </object>
-                      <packing>
-                        <property name="left-attach">0</property>
-                        <property name="top-attach">0</property>
-                      </packing>
                     </child>
                     <child>
                       <object class="GtkButton" id="open-downloads_button4">
@@ -663,13 +518,8 @@
                         <property name="can-focus">True</property>
                         <property name="receives-default">False</property>
                         <property name="valign">center</property>
-                        <property name="image">image4</property>
-                        <signal name="clicked" handler="_on_clear_personnal_data_clicked" swapped="no"/>
+                        <property name="icon-name">emblem-system-symbolic</property>
                       </object>
-                      <packing>
-                        <property name="left-attach">1</property>
-                        <property name="top-attach">0</property>
-                      </packing>
                     </child>
                   </object>
                 </child>
@@ -683,18 +533,14 @@
       <object class="AdwPreferencesPage">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
-        <property name="icon-name">org.gnome.Eolie-firefox</property>
-        <property name="title" translatable="yes">Firefox sync</property>
-        <child>
+        <property name="icon-name">org.gnome.Eolie-firefox</property>        <child>
           <object class="AdwPreferencesGroup">
             <property name="visible">True</property>
             <property name="can-focus">False</property>
             <child>
               <object class="AdwActionRow">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Enable synchronization</property>
-                <property name="activatable-widget">do-not-track_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">do-not-track_boolean</property>
                 <property name="subtitle" translatable="yes">This will sync your history and passwords</property>
                 <child>
                   <object class="GtkSwitch" id="enable-firefox-sync_boolean">
@@ -702,7 +548,6 @@
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
-                    <signal name="state-set" handler="_on_boolean_state_set" swapped="no"/>
                   </object>
                 </child>
               </object>
@@ -712,16 +557,12 @@
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="activatable">False</property>
-                <property name="selectable">False</property>
-                <property name="title" translatable="yes">Status</property>
-              </object>
+                <property name="selectable">False</property>              </object>
             </child>
             <child>
               <object class="AdwActionRow" id="sync_row">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Sync now</property>
-                <property name="activatable-widget">send-to_button</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">send-to_button</property>
                 <child>
                   <object class="GtkButton" id="send-to_button">
                     <property name="name">open-downloads</property>
@@ -729,8 +570,7 @@
                     <property name="can-focus">True</property>
                     <property name="receives-default">False</property>
                     <property name="valign">center</property>
-                    <property name="image">image6</property>
-                    <signal name="clicked" handler="_on_sync_now_clicked" swapped="no"/>
+                    <property name="icon-name">mail-send-receive-symbolic</property>
                   </object>
                 </child>
               </object>
@@ -738,19 +578,14 @@
             <child>
               <object class="AdwExpanderRow" id="configure_row">
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="title" translatable="yes">Configure</property>
-                <child>
+                <property name="can-focus">True</property>                <child>
                   <object class="AdwActionRow" id="username_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Username</property>
-                    <child>
+                    <property name="can-focus">True</property>                    <child>
                       <object class="GtkEntry" id="username_entry">
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
                         <property name="valign">center</property>
-                        <signal name="changed" handler="_on_credentials_changed" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -758,16 +593,13 @@
                 <child>
                   <object class="AdwActionRow" id="password_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Password</property>
-                    <child>
+                    <property name="can-focus">True</property>                    <child>
                       <object class="GtkEntry" id="password_entry">
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
                         <property name="valign">center</property>
                         <property name="visibility">False</property>
                         <property name="input-purpose">password</property>
-                        <signal name="changed" handler="_on_credentials_changed" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -775,15 +607,12 @@
                 <child>
                   <object class="AdwActionRow" id="code_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="title" translatable="yes">Code</property>
-                    <property name="subtitle" translatable="yes">Two factor auth</property>
+                    <property name="can-focus">True</property>                    <property name="subtitle" translatable="yes">Two factor auth</property>
                     <child>
                       <object class="GtkEntry" id="code_entry">
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
                         <property name="valign">center</property>
-                        <signal name="changed" handler="_on_credentials_changed" swapped="no"/>
                       </object>
                     </child>
                   </object>
@@ -799,7 +628,6 @@
                         <property name="can-focus">True</property>
                         <property name="receives-default">True</property>
                         <property name="valign">start</property>
-                        <signal name="clicked" handler="_on_sync_button_clicked" swapped="no"/>
                         <style>
                           <class name="suggested-action"/>
                         </style>

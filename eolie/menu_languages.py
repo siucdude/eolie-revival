@@ -36,8 +36,7 @@ class LanguageRow(Gtk.ListBoxRow, GesturesHelper):
         Gtk.ListBoxRow.__init__(self)
         self.__uri = uri
         self.__code = code
-        grid = Gtk.Grid()
-        grid.set_column_spacing(5)
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         grid.show()
         label = Gtk.Label.new(name)
         label.set_hexpand(True)
@@ -105,9 +104,18 @@ class LanguagesMenu(Gtk.Box):
         self.__uri = uri
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/LanguagesMenu.ui"))
-        builder.connect_signals(self)
         self.__switch = builder.get_object("switch")
-        self.append(builder.get_object("languages"))
+        self.__listbox = builder.get_object("listbox")
+        languages_widget = builder.get_object("languages")
+        self.append(languages_widget)
+        # Connect signals manually (GTK4: builder.connect_signals removed)
+        # map signal was on grid with object="listbox"
+        languages_widget.connect("map", lambda w: self._on_map(self.__listbox))
+        # state-set was on switch with object="listbox"
+        if self.__switch:
+            self.__switch.connect("state-set",
+                                  lambda sw, state: self._on_state_set(
+                                      self.__listbox, state))
 
 #######################
 # PROTECTED           #
@@ -119,7 +127,7 @@ class LanguagesMenu(Gtk.Box):
         """
         enable_spell_checking = App().settings.get_value("enable-spell-check")
         self.__switch.set_active(enable_spell_checking)
-        if not listbox.get_children():
+        if listbox.get_first_child() is None:
             try:
                 checker = GtkSpell.Checker()
                 for language in checker.get_language_list():

@@ -27,6 +27,21 @@ class UriPopoverEvents:
         """
         pass
 
+    def _get_listbox_rows(self, box):
+        """
+            Get all rows in a GtkListBox as a list (GTK4 compat)
+            @param box as Gtk.ListBox
+            @return [Gtk.ListBoxRow]
+        """
+        rows = []
+        i = 0
+        row = box.get_row_at_index(i)
+        while row is not None:
+            rows.append(row)
+            i += 1
+            row = box.get_row_at_index(i)
+        return rows
+
     def forward_event(self, keyval, state):
         """
             Forward event, smart navigation between boxes
@@ -67,13 +82,13 @@ class UriPopoverEvents:
                     self._input = Input.NONE
                 box = self._get_current_input_box()
                 if box is not None:
-                    rows = box.get_children()
+                    rows = self._get_listbox_rows(box)
                     if rows:
                         box.select_row(None)
                         box.select_row(rows[0])
                 return True
             box = self._get_current_input_box()
-            rows = box.get_children()
+            rows = self._get_listbox_rows(box)
             if box is None or not rows:
                 self._input = Input.NONE
                 return False

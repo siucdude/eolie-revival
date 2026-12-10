@@ -2,16 +2,6 @@
 <!-- Generated with glade 3.20.0 -->
 <interface>
   <requires lib="gtk+" version="4.0"/>
-  <object class="GtkImage" id="image1">
-    <property name="visible">True</property>
-    <property name="can_focus">False</property>
-    <property name="icon_name">edit-clear-all-symbolic</property>
-  </object>
-  <object class="GtkImage" id="image2">
-    <property name="visible">True</property>
-    <property name="can_focus">False</property>
-    <property name="icon_name">inode-directory-symbolic</property>
-  </object>
   <object class="GtkGrid" id="widget">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
@@ -38,12 +28,13 @@
             </child>
           </object>
         </child>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">2</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">2</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton">
@@ -56,14 +47,13 @@
         <property name="margin_end">2</property>
         <property name="margin_top">2</property>
         <property name="margin_bottom">2</property>
-        <property name="image">image2</property>
-        <property name="relief">none</property>
-        <signal name="clicked" handler="_on_open_clicked" swapped="no"/>
+        <property name="icon-name">inode-directory-symbolic</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="clear_button">
@@ -76,25 +66,25 @@
         <property name="margin_end">2</property>
         <property name="margin_top">2</property>
         <property name="margin_bottom">2</property>
-        <property name="image">image1</property>
-        <property name="relief">none</property>
-        <signal name="clicked" handler="_on_clear_clicked" swapped="no"/>
+        <property name="icon-name">edit-clear-all-symbolic</property>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkSeparator">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">1</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">1</property>
-        <property name="width">2</property>
-      </packing>
     </child>
   </object>
   <object class="GtkLabel" id="placeholder">

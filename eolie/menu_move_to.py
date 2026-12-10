@@ -32,6 +32,7 @@ class MoveToMenu(Gtk.Grid):
         self.__window = window
         self.__actions = []
         self.__webviews = list(webviews)
+        self.__switch_callback = None
         Gtk.Grid.__init__(self)
         self.set_margin_start(5)
         self.set_margin_end(5)
@@ -41,16 +42,13 @@ class MoveToMenu(Gtk.Grid):
 
         # Back button
         if back:
-            item = Gtk.ModelButton.new()
+            item = Gtk.Button(label=_("← Move to"))
+            item.get_style_context().add_class("flat")
             item.set_hexpand(True)
-            item.set_property("centered", True)
-            item.set_property("text", _("Move to"))
-            item.set_property("inverted", True)
-            item.set_property("menu-name", "main")
+            item.connect("clicked", self.__on_back_clicked)
             item.show()
             self.append(item)
 
-        action = Gio.SimpleAction(name="switch_window")
         action = Gio.SimpleAction.new("switch_window",
                                       GLib.VariantType.new("s"))
         action.connect('activate',
@@ -58,9 +56,9 @@ class MoveToMenu(Gtk.Grid):
         window.add_action(action)
 
         # New window button
-        item = Gtk.ModelButton.new()
+        item = Gtk.Button(label=_("New window"))
+        item.get_style_context().add_class("flat")
         item.set_hexpand(True)
-        item.set_property("text", _("New window"))
         item.set_action_name("win.switch_window")
         item.set_action_target_value(GLib.Variant("s", "new_window"))
         item.show()
@@ -73,9 +71,9 @@ class MoveToMenu(Gtk.Grid):
         for _window in App().windows:
             if _window == window:
                 continue
-            item = Gtk.ModelButton.new()
+            item = Gtk.Button(label=_window.get_title())
+            item.get_style_context().add_class("flat")
             item.set_hexpand(True)
-            item.set_property("text", _window.get_title())
             item.set_action_name("win.switch_window")
             item.set_action_target_value(GLib.Variant("s", str(_window)))
             item.show()
@@ -89,6 +87,13 @@ class MoveToMenu(Gtk.Grid):
             item.add_controller(motion_ctrl)
             self.append(item)
 
+    def set_switch_callback(self, callback):
+        """
+            Set callback for navigating back to the main menu
+            @param callback as callable
+        """
+        self.__switch_callback = callback
+
     def do_hide(self):
         """
             Remove action on hide
@@ -99,6 +104,14 @@ class MoveToMenu(Gtk.Grid):
 #######################
 # PRIVATE             #
 #######################
+    def __on_back_clicked(self, button):
+        """
+            Navigate back to main menu
+            @param button as Gtk.Button
+        """
+        if self.__switch_callback is not None:
+            self.__switch_callback()
+
     def __on_enter_notify_event(self, ctrl, x, y, window):
         """
             Mark window

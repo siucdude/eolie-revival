@@ -34,15 +34,14 @@ class TagWidget(Gtk.FlowBoxChild):
         Gtk.FlowBoxChild.__init__(self)
         self.__bookmark_id = bookmark_id
         self.__title = title
-        grid = Gtk.Grid()
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         grid.show()
         grid.get_style_context().add_class("linked")
         self.__entry = Gtk.Entry()
         self.__entry.get_style_context().add_class("tag")
         self.__entry.show()
         self.__entry.set_text(title)
-        self.__button = Gtk.Button.new_from_icon_name("window-close-symbolic",
-                                                      Gtk.IconSize.BUTTON)
+        self.__button = Gtk.Button.new_from_icon_name("window-close-symbolic")
         self.__button.show()
         self.__button.get_style_context().add_class("tag")
         grid.append(self.__entry)
@@ -88,7 +87,7 @@ class TagWidget(Gtk.FlowBoxChild):
             if tag_id is not None:
                 App().bookmarks.del_tag_from(tag_id, self.__bookmark_id)
             App().bookmarks.clean_tags()
-            self.destroy()
+            self.unparent()
 
     def __on_entry_changed(self, entry):
         """
@@ -97,21 +96,17 @@ class TagWidget(Gtk.FlowBoxChild):
         """
         self.__button.set_sensitive(True)
         style_context = self.__button.get_style_context()
-        image = self.__button.get_image()
         title = entry.get_text()
         tag_id = App().bookmarks.get_tag_id(title)
         if title == self.__title:
             style_context.remove_class("suggested-action")
-            image.set_from_icon_name("window-close-symbolic",
-                                     Gtk.IconSize.BUTTON)
+            self.__button.set_icon_name("window-close-symbolic")
         elif tag_id is not None or not title:
             self.__button.set_sensitive(False)
-            image.set_from_icon_name("dialog-error-symbolic",
-                                     Gtk.IconSize.BUTTON)
+            self.__button.set_icon_name("dialog-error-symbolic")
         else:
             style_context.add_class("suggested-action")
-            image.set_from_icon_name("object-select-symbolic",
-                                     Gtk.IconSize.BUTTON)
+            self.__button.set_icon_name("object-select-symbolic")
 
 
 class BookmarkEditWidget(Gtk.Box):
@@ -129,7 +124,6 @@ class BookmarkEditWidget(Gtk.Box):
         self.__bookmark_id = bookmark_id
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/BookmarkEdit.ui"))
-        builder.connect_signals(self)
         self.__flowbox = builder.get_object("flowbox")
         self.__flowbox.set_sort_func(self.__sort_tags)
         self.__add_tag_button = builder.get_object("add_tag_button")
@@ -163,6 +157,20 @@ class BookmarkEditWidget(Gtk.Box):
         bookmark_rating.show()
         builder.get_object("bookmark_grid").attach(bookmark_rating, 2, 1, 1, 1)
         self.append(builder.get_object("widget"))
+        # Connect signals manually (GTK4: builder.connect_signals removed)
+        back_button = builder.get_object("back_button")
+        if back_button:
+            back_button.connect("clicked", self._on_back_clicked)
+        self.__new_tag_entry.connect("activate", self._on_new_tag_entry_activate)
+        self.__new_tag_entry.connect("icon-press", self._on_new_tag_entry_activate)
+        self.__title_entry.connect("changed", self._on_entry_changed)
+        self.__uri_entry.connect("changed", self._on_entry_changed)
+        del_button = builder.get_object("del_button")
+        if del_button:
+            del_button.connect("clicked", self._on_del_clicked)
+        startup_button = builder.get_object("startup_button")
+        if startup_button:
+            startup_button.connect("toggled", self._on_load_at_startup_toggled)
         self.connect("unmap", self.__on_unmap)
         self.__updated = False
 
@@ -175,7 +183,7 @@ class BookmarkEditWidget(Gtk.Box):
             @param button as Gtk.Button
         """
         GLib.idle_add(self.hide)
-        GLib.timeout_add(2000, self.destroy)
+        GLib.timeout_add(2000, self.unparent)
 
     def _on_del_clicked(self, button):
         """

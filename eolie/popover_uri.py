@@ -137,7 +137,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         child = self._search_box.get_first_child()
         while child is not None:
             next_child = child.get_next_sibling()
-            child.destroy()
+            child.unparent()
             child = next_child
         self.search_value(value, self.__cancellable)
         self.add_suggestions(value, self.__cancellable)
@@ -409,12 +409,12 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         child = self._tags_box.get_first_child()
         while child is not None:
             next_child = child.get_next_sibling()
-            child.destroy()
+            child.unparent()
             child = next_child
         child = self._search_box.get_first_child()
         while child is not None:
             next_child = child.get_next_sibling()
-            child.destroy()
+            child.unparent()
             child = next_child
 
     def __on_stack_visible_child_changed(self, stack, param):

@@ -84,9 +84,54 @@ class SettingsDialog:
         if script_uri:
             self.__user_script_chooser_button.set_label(
                 GLib.filename_from_uri(script_uri)[0] or script_uri)
-        builder.connect_signals(self)
+        # Connect action button signals manually (GTK4: builder.connect_signals removed)
+        self.__settings_dialog.connect("destroy", self._on_dialog_destroy)
+        if self.__download_chooser_button:
+            self.__download_chooser_button.connect("clicked",
+                                                   self._on_download_chooser_clicked)
+        if self.__user_script_chooser_button:
+            self.__user_script_chooser_button.connect("clicked",
+                                                      self._on_user_script_chooser_clicked)
+        for btn_id in ["configure-engines", "configure_engines"]:
+            btn = builder.get_object(btn_id)
+            if btn:
+                btn.connect("clicked", self._on_configure_engines_clicked)
+                break
+        for btn_id in ["configure-notifications", "configure_notifications"]:
+            btn = builder.get_object(btn_id)
+            if btn:
+                btn.connect("clicked", self._on_configure_notifications_clicked)
+                break
+        for btn_id in ["clear-personal-data", "clear_personnal_data"]:
+            btn = builder.get_object(btn_id)
+            if btn:
+                btn.connect("clicked", self._on_clear_personnal_data_clicked)
+                break
+        for btn_id in ["manage-passwords", "manage_passwords"]:
+            btn = builder.get_object(btn_id)
+            if btn:
+                btn.connect("clicked", self._on_manage_passwords_clicked)
+                break
+        if self.__sync_button:
+            self.__sync_button.connect("clicked", self._on_sync_now_clicked)
+        sync_login = builder.get_object("sync_login_button")
+        if sync_login:
+            sync_login.connect("clicked", self._on_sync_button_clicked)
+        for entry in [self.__username_entry, self.__password_entry, self.__code_entry]:
+            if entry:
+                entry.connect("changed", self._on_credentials_changed)
+        font_sans = builder.get_object("font-sans-serif_button")
+        if font_sans:
+            font_sans.connect("font-set", self._on_font_sans_serif_set)
+        font_serif = builder.get_object("font-serif_button")
+        if font_serif:
+            font_serif.connect("font-set", self._on_font_serif_set)
+        font_mono = builder.get_object("font-monospace_button")
+        if font_mono:
+            font_mono.connect("font-set", self._on_font_monospace_set)
         for setting in self.__BOOLEAN:
             button = builder.get_object("%s_boolean" % setting)
+            button.connect("state-set", self._on_boolean_state_set)
             value = App().settings.get_value(setting)
             # Only setting switch on fires a signal
             if value:
@@ -95,18 +140,22 @@ class SettingsDialog:
                 self._on_boolean_state_set(button, False)
         for setting in self.__ENTRY:
             entry = builder.get_object("%s_entry" % setting)
+            entry.connect("changed", self._on_entry_changed)
             value = App().settings.get_value(setting).get_string()
             entry.set_text(value)
         for setting in self.__RANGE:
             widget = builder.get_object("%s_range" % setting)
+            widget.connect("value-changed", self._on_range_changed)
             value = App().settings.get_value(setting).get_int32()
             widget.set_value(value)
         for setting in self.__COMBO:
             widget = builder.get_object("%s_combo" % setting)
+            widget.connect("changed", self._on_combo_changed)
             value = App().settings.get_enum(setting)
             widget.set_active(value)
-        self.__multi_press = Gtk.EventControllerKey.new(self.__settings_dialog)
+        self.__multi_press = Gtk.EventControllerKey.new()
         self.__multi_press.connect("key-released", self.__on_key_released)
+        self.__settings_dialog.add_controller(self.__multi_press)
         self.__passwords_helper.get_sync(self.__on_get_sync)
         self.__check_sync_status()
         if App().sync_worker is not None:
@@ -557,8 +606,12 @@ class SettingsDialog:
             Restore previous dialog
             @param widget as Gtk.Widget
         """
-        for child in self.stack.get_children():
+        # GTK4: use get_pages() instead of get_children()
+        pages = self.stack.get_pages()
+        for i in range(pages.get_n_items()):
+            page = pages.get_item(i)
+            child = page.get_child()
             if child != widget:
                 self.stack.set_visible_child(child)
                 break
-        GLib.timeout_add(1000, widget.destroy)
+        GLib.timeout_add(1000, widget.unparent)

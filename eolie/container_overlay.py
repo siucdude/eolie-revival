@@ -25,18 +25,18 @@ class OverlayContainer:
         """
             Init container
         """
-        grid = Gtk.Grid.new()
+        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         grid.show()
-        grid.set_orientation(Gtk.Orientation.VERTICAL)
         self.__find_widget = FindWidget(self._window)
         self.__find_widget.show()
         self._uri_label = UriLabelWidget()
         self.__overlay = Gtk.Overlay.new()
         self.__overlay.show()
+        self.__overlay.set_vexpand(True)
         self.__overlay.add_overlay(self._uri_label)
         grid.append(self.__find_widget)
         grid.append(self.__overlay)
-        self.add2(grid)
+        self.set_end_child(grid)
 
     @property
     def overlay(self):

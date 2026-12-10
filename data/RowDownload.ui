@@ -2,12 +2,6 @@
 <!-- Generated with glade 3.20.0 -->
 <interface>
   <requires lib="gtk+" version="4.0"/>
-  <object class="GtkImage" id="button_image">
-    <property name="visible">True</property>
-    <property name="can_focus">False</property>
-    <property name="icon_name">window-close-symbolic</property>
-    <property name="icon_size">1</property>
-  </object>
   <object class="GtkGrid" id="row">
     <property name="visible">True</property>
     <property name="can_focus">False</property>
@@ -24,22 +18,24 @@
         <property name="halign">start</property>
         <property name="hexpand">True</property>
         <property name="ellipsize">end</property>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">0</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">0</property>
-      </packing>
     </child>
     <child>
       <object class="GtkProgressBar" id="progress">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">2</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">2</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="button">
@@ -49,18 +45,17 @@
         <property name="tooltip_text" translatable="yes">Cancel download</property>
         <property name="halign">center</property>
         <property name="valign">center</property>
-        <property name="image">button_image</property>
-        <property name="relief">none</property>
-        <signal name="clicked" handler="_on_button_clicked" swapped="no"/>
+        <property name="icon-name">window-close-symbolic</property>
         <style>
           <class name="rounded-button"/>
         </style>
+      
+        <layout>
+          <property name="column">2</property>
+          <property name="row">0</property>
+          <property name="row-span">3</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">2</property>
-        <property name="top_attach">0</property>
-        <property name="height">3</property>
-      </packing>
     </child>
     <child>
       <object class="GtkLabel" id="sublabel">
@@ -75,22 +70,24 @@
         <style>
           <class name="dim-label"/>
         </style>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">1</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">1</property>
-      </packing>
     </child>
     <child>
       <object class="GtkImage" id="preview">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+          <property name="row-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-        <property name="height">2</property>
-      </packing>
     </child>
     <style>
       <class name="downloadrow"/>

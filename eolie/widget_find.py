@@ -43,8 +43,7 @@ class FindWidget(Gtk.SearchBar):
         self.__search_entry.add_controller(key_ctrl)
         self.__search_entry.connect("unmap", self.__on_unmap)
         self.__search_entry.show()
-        backward_button = Gtk.Button.new_from_icon_name("go-up-symbolic",
-                                                        Gtk.IconSize.BUTTON)
+        backward_button = Gtk.Button.new_from_icon_name("go-up-symbolic")
         backward_button.set_tooltip_text(_("Search previous occurrence"))
         backward_button.connect("clicked",
                                 lambda x:
@@ -52,8 +51,7 @@ class FindWidget(Gtk.SearchBar):
                                     None,
                                     GLib.Variant("s", "prev")))
         backward_button.show()
-        forward_button = Gtk.Button.new_from_icon_name("go-down-symbolic",
-                                                       Gtk.IconSize.BUTTON)
+        forward_button = Gtk.Button.new_from_icon_name("go-down-symbolic")
         forward_button.set_tooltip_text(_("Search next occurrence"))
         forward_button.connect("clicked",
                                lambda x:
@@ -66,14 +64,14 @@ class FindWidget(Gtk.SearchBar):
         self.__label.set_property("halign", Gtk.Align.START)
         self.__label.show()
 
-        linked = Gtk.Grid()
+        linked = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         linked.append(self.__search_entry)
         linked.append(backward_button)
         linked.append(forward_button)
         linked.show()
         linked.get_style_context().add_class('linked')
-        grid = Gtk.Grid()
-        grid.set_column_spacing(5)
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        grid.set_spacing(5)
         grid.append(linked)
         grid.append(self.__label)
         grid.show()

@@ -29,6 +29,7 @@ class ToolbarTitle(Gtk.Box):
             @param window as Window
         """
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.HORIZONTAL)
+        self.set_hexpand(True)
         self.__window = window
         self.__width = -1
         self.__input_warning_shown = False
@@ -52,7 +53,7 @@ class ToolbarTitle(Gtk.Box):
         if dialog.get_message():
             from eolie.popover_javascript import JavaScriptPopover
             popover = JavaScriptPopover(dialog, self.__window)
-            popover.set_relative_to(self)
+            popover.set_parent(self)
             popover.popup()
 
     def show_geolocation(self, uri, request):
@@ -67,7 +68,7 @@ class ToolbarTitle(Gtk.Box):
         else:
             from eolie.popover_geolocation import GeolocationPopover
             popover = GeolocationPopover(uri, request, self.__window)
-            popover.set_relative_to(self)
+            popover.set_parent(self)
             popover.popup()
 
     def show_message(self, message):
@@ -78,7 +79,7 @@ class ToolbarTitle(Gtk.Box):
         """
         from eolie.popover_message import MessagePopover
         popover = MessagePopover(message, self.__window)
-        popover.set_relative_to(self)
+        popover.set_parent(self)
         popover.popup()
 
     def show_input_warning(self, webview):

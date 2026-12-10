@@ -17,7 +17,7 @@ from gettext import gettext as _
 from eolie.define import App, MARGIN_SMALL
 
 
-class UriEntryIcons(Gtk.Grid):
+class UriEntryIcons(Gtk.Box):
     """
         Entry for main URI bar
     """
@@ -28,7 +28,7 @@ class UriEntryIcons(Gtk.Grid):
             @param entry as Gtk.Entry
             @param window as Window
         """
-        Gtk.Grid.__init__(self)
+        Gtk.Box.__init__(self)
         self.set_margin_end(2)
         self.set_margin_start(2)
         self.__entry = entry
@@ -41,7 +41,7 @@ class UriEntryIcons(Gtk.Grid):
         separator.set_margin_bottom(MARGIN_SMALL)
 
         self.__reload_stop_button = Gtk.Button.new_from_icon_name(
-            "view-refresh-symbolic", Gtk.IconSize.BUTTON)
+            "view-refresh-symbolic")
         self.__reload_stop_button.show()
         self.__reload_stop_button.get_style_context().add_class(
             "no-border-button")
@@ -49,7 +49,7 @@ class UriEntryIcons(Gtk.Grid):
                                           self.__on_reload_button_clicked)
 
         self.__bookmark_button = Gtk.Button.new_from_icon_name(
-            "non-starred-symbolic", Gtk.IconSize.BUTTON)
+            "non-starred-symbolic")
         self.__bookmark_button.show()
         self.__bookmark_button.get_style_context().add_class(
             "no-border-button")
@@ -62,7 +62,7 @@ class UriEntryIcons(Gtk.Grid):
         self.__spinner.set_margin_end(7)
 
         self.__readability_button = Gtk.Button.new_from_icon_name(
-            "view-dual-symbolic", Gtk.IconSize.BUTTON)
+            "view-dual-symbolic")
         self.__readability_button.show()
         self.__readability_button.get_style_context().add_class(
             "no-border-button")
@@ -70,7 +70,7 @@ class UriEntryIcons(Gtk.Grid):
                                           self.__on_readability_button_clicked)
 
         self.__geolocation_button = Gtk.Button.new_from_icon_name(
-            "mark-location-symbolic", Gtk.IconSize.BUTTON)
+            "mark-location-symbolic")
         self.__geolocation_button.get_style_context().add_class(
             "no-border-button")
         self.__geolocation_button.set_tooltip_text(_("Deny geolocation"))
@@ -89,8 +89,8 @@ class UriEntryIcons(Gtk.Grid):
             Mark readable button
             @param reading as bool
         """
-        image = self.__readability_button.get_image()
-        style_context = image.get_style_context()
+        # In GTK4, style the button itself (get_image() is removed)
+        style_context = self.__readability_button.get_style_context()
         if reading:
             style_context.add_class("selected")
         else:
@@ -101,30 +101,24 @@ class UriEntryIcons(Gtk.Grid):
             Mark current webview as loading
             @param loading as bool
         """
-        image = self.__reload_stop_button.get_image()
         if loading:
             self.__spinner.start()
             self.__spinner.show()
-            image.set_from_icon_name(
-                "process-stop-symbolic", Gtk.IconSize.BUTTON)
+            self.__reload_stop_button.set_icon_name("process-stop-symbolic")
         else:
             self.__spinner.stop()
             self.__spinner.hide()
-            image.set_from_icon_name(
-                "view-refresh-symbolic", Gtk.IconSize.BUTTON)
+            self.__reload_stop_button.set_icon_name("view-refresh-symbolic")
 
     def set_bookmarked(self, bookmarked):
         """
             Set current webview as bookmarked
             @param bookmarked as bool
         """
-        image = self.__bookmark_button.get_image()
         if bookmarked:
-            image.set_from_icon_name(
-                "starred-symbolic", Gtk.IconSize.BUTTON)
+            self.__bookmark_button.set_icon_name("starred-symbolic")
         else:
-            image.set_from_icon_name(
-                "non-starred-symbolic", Gtk.IconSize.BUTTON)
+            self.__bookmark_button.set_icon_name("non-starred-symbolic")
 
     def show_readable_button(self, show):
         """
@@ -151,10 +145,9 @@ class UriEntryIcons(Gtk.Grid):
         """
             Show clear button
         """
-        if self.__window.container.webview.uri != "about:blank":
-            image = self.__bookmark_button.get_image()
-            image.set_from_icon_name("edit-clear-symbolic",
-                                     Gtk.IconSize.BUTTON)
+        webview = self.__window.container.webview
+        if webview is not None and webview.uri != "about:blank":
+            self.__bookmark_button.set_icon_name("edit-clear-symbolic")
 
 #######################
 # PRIVATE             #
@@ -180,7 +173,7 @@ class UriEntryIcons(Gtk.Grid):
             Reload current view/Stop loading
             @param button as Gtk.Button
         """
-        icon_name = self.__reload_stop_button.get_image().get_icon_name()[0]
+        icon_name = self.__reload_stop_button.get_icon_name()
         if icon_name == 'view-refresh-symbolic':
             self.__window.container.webview.reload_bypass_cache()
         else:
@@ -193,16 +186,13 @@ class UriEntryIcons(Gtk.Grid):
         """
         def on_popover_closed(popover, webview):
             bookmark_id = App().bookmarks.get_id(webview.uri)
-            image = self.__bookmark_button.get_image()
             if bookmark_id is None:
-                image.set_from_icon_name(
-                    "non-starred-symbolic", Gtk.IconSize.BUTTON)
+                self.__bookmark_button.set_icon_name("non-starred-symbolic")
             else:
-                image.set_from_icon_name(
-                    "starred-symbolic", Gtk.IconSize.BUTTON)
+                self.__bookmark_button.set_icon_name("starred-symbolic")
 
         webview = self.__window.container.webview
-        icon_name = self.__bookmark_button.get_image().get_icon_name()[0]
+        icon_name = self.__bookmark_button.get_icon_name()
         if icon_name == "edit-clear-symbolic":
             self.__entry.delete_text(0, -1)
             webview.clear_text_entry()
@@ -210,16 +200,14 @@ class UriEntryIcons(Gtk.Grid):
         else:
             bookmark_id = App().bookmarks.get_id(webview.uri)
             if bookmark_id is None:
-                image = self.__bookmark_button.get_image()
-                image.set_from_icon_name(
-                    "starred-symbolic", Gtk.IconSize.BUTTON)
+                self.__bookmark_button.set_icon_name("starred-symbolic")
                 bookmark_id = App().bookmarks.add(webview.title,
                                                   webview.uri, None, [])
             from eolie.widget_bookmark_edit import BookmarkEditWidget
             widget = BookmarkEditWidget(bookmark_id, False)
             widget.show()
             popover = Gtk.Popover.new()
-            popover.set_relative_to(button)
+            popover.set_parent(button)
             popover.connect("closed", on_popover_closed, webview)
             popover.set_child(widget)
             popover.popup()

@@ -21,63 +21,65 @@
         <attributes>
           <attribute name="scale" value="1.2"/>
         </attributes>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">0</property>
+          <property name="column-span">2</property>
+          <property name="row-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">0</property>
-        <property name="width">2</property>
-        <property name="height">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkEntry" id="entry">
         <property name="can_focus">True</property>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">2</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">2</property>
-        <property name="width">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="ok_button">
         <property name="label" translatable="yes">OK</property>
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
-        <signal name="clicked" handler="_on_ok_button_clicked" swapped="no"/>
+      
+        <layout>
+          <property name="column">2</property>
+          <property name="row">4</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">2</property>
-        <property name="top_attach">4</property>
-      </packing>
     </child>
     <child>
       <object class="GtkImage" id="image">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
         <property name="icon_name">dialog-password-symbolic</property>
-        <property name="icon_size">6</property>
         <style>
           <class name="selected"/>
         </style>
+      
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+          <property name="row-span">2</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">0</property>
-        <property name="top_attach">0</property>
-        <property name="height">2</property>
-      </packing>
     </child>
     <child>
       <object class="GtkButton" id="cancel_button">
         <property name="label" translatable="yes">Cancel</property>
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
-        <signal name="clicked" handler="_on_cancel_button_clicked" swapped="no"/>
+      
+        <layout>
+          <property name="column">1</property>
+          <property name="row">4</property>
+        </layout>
       </object>
-      <packing>
-        <property name="left_attach">1</property>
-        <property name="top_attach">4</property>
-      </packing>
     </child>
     <child>
       <placeholder/>

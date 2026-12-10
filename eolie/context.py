@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import GLib, Gio, Gtk, WebKit
+from gi.repository import GLib, Gio, Gtk, Gdk, WebKit
 
 from urllib.parse import urlparse
 from gettext import gettext as _
@@ -26,30 +26,44 @@ class Context:
         Handle context signals
     """
 
-    def __init__(self, context):
+    def __init__(self, context, is_ephemeral=False):
         """
             Init context
             @param context as WebKit.WebContext
+            @param is_ephemeral as bool
         """
         self.__context = context
         self.__task_helper = TaskHelper()
-        if not context.is_ephemeral():
+        if not is_ephemeral:
             context.set_cache_model(WebKit.CacheModel.WEB_BROWSER)
-            context.set_favicon_database_directory(App().favicons_path)
-            cookie_manager = context.get_cookie_manager()
-            cookie_manager.set_accept_policy(
-                App().settings.get_enum("cookie-storage"))
-            path = COOKIES_PATH % (EOLIE_DATA_PATH, "default")
-            cookie_manager.set_persistent_storage(
-                path,
-                WebKit.CookiePersistentStorage.SQLITE)
+            # WebKit6: set_favicon_database_directory moved/removed
+            if hasattr(context, 'set_favicon_database_directory'):
+                context.set_favicon_database_directory(App().favicons_path)
+            # WebKit6: get_cookie_manager moved to NetworkSession
+            if hasattr(context, 'get_cookie_manager'):
+                cookie_manager = context.get_cookie_manager()
+            else:
+                try:
+                    network_session = WebKit.NetworkSession.get_default()
+                    cookie_manager = network_session.get_cookie_manager()
+                except Exception:
+                    cookie_manager = None
+            if cookie_manager is not None:
+                cookie_manager.set_accept_policy(
+                    App().settings.get_enum("cookie-storage"))
+                path = COOKIES_PATH % (EOLIE_DATA_PATH, "default")
+                cookie_manager.set_persistent_storage(
+                    path,
+                    WebKit.CookiePersistentStorage.SQLITE)
         context.set_spell_checking_enabled(
             App().settings.get_value("enable-spell-check"))
         context.register_uri_scheme("populars", self.__on_populars_scheme)
         context.register_uri_scheme("internal", self.__on_internal_scheme)
         context.register_uri_scheme("accept", self.__on_accept_scheme)
         context.get_security_manager().register_uri_scheme_as_local("populars")
-        context.set_sandbox_enabled(True)
+        # WebKit6: set_sandbox_enabled removed
+        if hasattr(context, 'set_sandbox_enabled'):
+            context.set_sandbox_enabled(True)
         values = App().settings.get_value("notification-domains")
         try:
             origins = []
@@ -59,8 +73,13 @@ class Context:
             context.initialize_notification_permissions(origins, [])
         except Exception as e:
             Logger.error("Context::__init__(): %s", e)
-        # We allow DownloadPopover to connect before default context
-        context.connect_after("download-started", self.__on_download_started)
+        # WebKit6: download-started moved from WebContext to NetworkSession
+        try:
+            network_session = WebKit.NetworkSession.get_default()
+            network_session.connect_after("download-started",
+                                          self.__on_download_started)
+        except Exception as e:
+            Logger.warning("Context: could not connect download-started: %s", e)
 
 #######################
 # PRIVATE             #
@@ -97,17 +116,10 @@ class Context:
             html_start = html_start.replace("@BACKGROUND_COLOR@",
                                             "#353535")
         else:
-            fake = Gtk.Entry.new()
-            style_context = fake.get_style_context()
-            (found, color) = style_context.lookup_color(
-                "theme_selected_bg_color")
-            if found:
-                color.alpha = 0.2
-                html_start = html_start.replace("@BACKGROUND_COLOR@",
-                                                color.to_string())
-            else:
-                html_start = html_start.replace("@BACKGROUND_COLOR@",
-                                                "rgba(74,144,217,0.2)")
+            # GTK4: get_style_context()/lookup_color() deprecated/removed.
+            # Use a static GNOME blue accent with transparency as fallback.
+            html_start = html_start.replace("@BACKGROUND_COLOR@",
+                                            "rgba(74,144,217,0.2)")
         idx = 0
         for (title, uri, netloc, count) in items:
             element_id = "element_%s" % idx
@@ -149,12 +161,21 @@ class Context:
         """
         # We use internal:// because resource:// is already used by WebKit
         icon_name = request.get_uri().replace("internal://", "")
-        icon_info = Gtk.IconTheme.get_default().lookup_icon(
-            icon_name, 22,
-            Gtk.IconLookupFlags.FORCE_SVG)
-        if icon_info is None:
+        # GTK4: Gtk.IconTheme.get_default() removed; use get_for_display()
+        # GTK4: lookup_icon() returns GtkIconPaintable, not GtkIconInfo
+        display = Gdk.Display.get_default()
+        icon_theme = Gtk.IconTheme.get_for_display(display)
+        icon_paintable = icon_theme.lookup_icon(
+            icon_name, None, 22, 1,
+            Gtk.TextDirection.NONE, Gtk.IconLookupFlags(0))
+        if icon_paintable is None:
             return
-        filename = icon_info.get_filename()
+        icon_file = icon_paintable.get_file()
+        if icon_file is None:
+            return
+        filename = icon_file.get_path()
+        if filename is None:
+            return
         if filename.endswith(".png"):
             mime = "image/png"
         else:

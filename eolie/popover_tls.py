@@ -30,12 +30,9 @@ class TLSPopover(Gtk.Popover):
         """
         Gtk.Popover.__init__(self)
         self.get_style_context().add_class("dark")
-        self.set_modal(False)
         window.register(self)
-        grid = Gtk.Grid.new()
+        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=MARGIN)
         grid.show()
-        grid.set_row_spacing(MARGIN)
-        grid.set_orientation(Gtk.Orientation.VERTICAL)
         title_label = Gtk.Label.new()
         title_label.show()
         title_label.get_style_context().add_class("bold")

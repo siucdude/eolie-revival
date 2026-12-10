@@ -31,7 +31,8 @@ class SidebarContainer:
         self.set_position(position)
         self.__sites_manager.show_labels(position > 60)
         self.connect("notify::position", self.__on_paned_notify_position)
-        self.pack1(self.__sites_manager, False, False)
+        self.set_start_child(self.__sites_manager)
+        self.set_shrink_start_child(True)
         if App().settings.get_value("show-sidebar"):
             self.__sites_manager.show()
         App().settings.connect("changed::show-sidebar",

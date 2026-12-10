@@ -25,6 +25,31 @@ class Stack(Gtk.Overlay):
         """
         Gtk.Overlay.__init__(self)
         self.__visible_child = None
+        self.__children = []
+
+    def add_named(self, webview, name):
+        """
+            Add widget with name (GTK4 Stack API compat)
+            @param webview as WebView
+            @param name as str or None
+        """
+        self.add(webview)
+
+    def get_children(self):
+        """
+            Get children (GTK3 compat wrapper)
+            @return [WebView]
+        """
+        return list(self.__children)
+
+    def remove(self, webview):
+        """
+            Remove webview from stack
+            @param webview as WebView
+        """
+        if webview in self.__children:
+            self.__children.remove(webview)
+        Gtk.Overlay.remove(self, webview)
 
     def add(self, webview):
         """
@@ -33,9 +58,12 @@ class Stack(Gtk.Overlay):
         """
         webview.connect("snapshot-changed", self.__on_webview_snapshot_changed)
         webview.connect("destroy", self.__on_webview_destroy)
+        self.__children.append(webview)
         self.add_overlay(webview)
-        self.reorder_overlay(webview, 0)
-        if self.__visible_child is None:
+        # GTK4: reorder_overlay removed; hide newly added overlays
+        if self.__visible_child is not None:
+            webview.hide()
+        else:
             self.__visible_child = webview
 
     def set_visible_child(self, webview):
@@ -43,12 +71,12 @@ class Stack(Gtk.Overlay):
             Set visible child
             @param webview as WebView
         """
-        if self.__visible_child is not None and\
+        if self.__visible_child is not None and \
+                self.__visible_child != webview and \
                 self.__visible_child.is_snapshot_valid:
             self.__visible_child.hide()
         webview.show()
         self.__visible_child = webview
-        self.reorder_overlay(webview, -1)
 
     def get_visible_child(self):
         """
@@ -67,6 +95,8 @@ class Stack(Gtk.Overlay):
         """
         if self.__visible_child == webview:
             self.__visible_child = None
+        if webview in self.__children:
+            self.__children.remove(webview)
 
     def __on_webview_snapshot_changed(self, webview, surface):
         """

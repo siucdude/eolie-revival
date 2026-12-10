@@ -30,7 +30,8 @@ class WebViewErrors:
         self.__bad_tls = None  # Keep invalid TLS certificate
         self.connect("load-failed", self.__on_load_failed)
         self.connect("load-failed-with-tls-errors", self.__on_load_failed_tls)
-        self.connect("web-process-crashed", self.__on_web_process_crashed)
+        # WebKit6: web-process-crashed renamed to web-process-terminated
+        self.connect("web-process-terminated", self.__on_web_process_crashed)
 
     def reset_bad_tls(self):
         """
@@ -165,7 +166,7 @@ class WebViewErrors:
             self.load_alternate_html(html, uri)
         return True
 
-    def __on_web_process_crashed(self, webview):
+    def __on_web_process_crashed(self, webview, reason=None):
         """
             We just crashed :-(
             @param webview as WebKit.WebView
