@@ -369,7 +369,24 @@ def s_spell_languages():
           "spell-check language list is empty")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_back_forward, s_download,
+def s_new_tab_link():
+    with open(os.path.join(SITE, "blank.html"), "w") as f:
+        f.write("<a id='b' target='_blank' href='/page2.html'>new tab</a>")
+    load(BASE + "/blank.html")
+    opener = current()
+    before = set(webviews())
+    opener.run_javascript("document.getElementById('b').click();",
+                          None, None)
+    new = wait_for(lambda: [w for w in set(webviews()) - before
+                            if (w.get_uri() or "").endswith("page2.html")], 10)
+    check(new, "target=_blank link did not open page2 in a new tab")
+    # Same WebContext as the opener: Eolie's URI schemes, spell checking
+    # and settings are registered on it (GTK3 used new_with_related_view)
+    check(new[0].get_context() == opener.get_context(),
+          "new tab got a bare WebContext, not the opener's")
+
+
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
              s_redownload, s_private_download, s_external_link, s_spell_languages, s_clear_data, s_content_blockers]
 
 

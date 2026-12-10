@@ -87,15 +87,12 @@ class WebView(WebKit.WebView):
             @param window as Window
             @return WebView
         """
-        # WebKit6: new_with_related_view removed; use same context/network_session
-        related_context = related.get_web_context() if hasattr(related, 'get_web_context') else None
-        related_ns = related.get_network_session() if hasattr(related, 'get_network_session') else None
-        kwargs = {}
-        if related_context is not None:
-            kwargs['web_context'] = related_context
-        if related_ns is not None:
-            kwargs['network_session'] = related_ns
-        webview = WebKit.WebView(**kwargs)
+        # WebKit6: the "related-view" construct property replaces
+        # new_with_related_view(): shares the web process, WebContext (Eolie's
+        # URI schemes, spell checking), network session and settings.
+        # (The old hasattr(related, 'get_web_context') check was always False
+        # on WebKit 6, so new tabs got a bare default context.)
+        webview = WebKit.WebView(related_view=related)
         webview.__class__ = WebViewMeta
         webview.__init(related, window)
         return webview
