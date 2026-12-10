@@ -472,8 +472,12 @@ class Application(Gtk.Application, NightApplication):
             startup_uris = self.bookmarks.get_startup_uris()
             # Add saved webviews
             from eolie.window_state import WindowState, WindowStateStruct
-            window_states = load(
-                open(EOLIE_DATA_PATH + "/session_states.bin", "rb"))
+            # No saved session (first run): still open pinned/startup pages
+            try:
+                with open(EOLIE_DATA_PATH + "/session_states.bin", "rb") as f:
+                    window_states = load(f)
+            except FileNotFoundError:
+                window_states = []
             state = WindowStateStruct()
             for state in window_states:
                 # If webview to restore
