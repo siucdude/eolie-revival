@@ -261,10 +261,22 @@ def s_clear_data():
     listbox = dialog._ClearDataDialog__listbox
     rows = wait_for(lambda: listbox.get_first_child(), 10)
     check(rows, "clear-data dialog listed no website data")
+    check(wait_for(lambda: any(
+        "127.0.0.1" in (listbox.get_row_at_index(i).item.get_name())
+        for i in range(50) if listbox.get_row_at_index(i)), 5),
+        "test site not listed before clearing")
     listbox.select_all()
     dialog._on_remove_clicked(None)
     check(wait_for(lambda: listbox.get_first_child() is None, 5),
           "rows not removed after clear")
+    # Ask WebKit again: the data itself must be gone, not just the rows
+    manager = WebKit.NetworkSession.get_default().get_website_data_manager()
+    fetched = []
+    manager.fetch(WebKit.WebsiteDataTypes.ALL, None,
+                  lambda m, r: fetched.append(m.fetch_finish(r)))
+    check(wait_for(lambda: fetched, 10), "website data fetch never returned")
+    left = [d.get_name() for d in fetched[0] if "127.0.0.1" in d.get_name()]
+    check(not left, "data still stored after clear: %s" % left)
 
 
 def s_content_blockers():

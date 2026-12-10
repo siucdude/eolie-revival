@@ -112,8 +112,9 @@ class ClearDataDialog(Gtk.Box):
             Clear data
             @param button as Gtk.Button
         """
-        context = WebKit.WebContext.get_default()
-        data_manager = context.get_property("website-data-manager")
+        # WebKit 6: the data manager belongs to the NetworkSession
+        data_manager = \
+            WebKit.NetworkSession.get_default().get_website_data_manager()
         rows = self.__listbox.get_selected_rows()
         items = [row.item for row in rows]
         data_manager.remove(WebKit.WebsiteDataTypes.ALL, items, None)
@@ -160,8 +161,9 @@ class ClearDataDialog(Gtk.Box):
         """
             Populate treeview
         """
-        context = WebKit.WebContext.get_default()
-        data_manager = context.get_property("website-data-manager")
+        # WebKit 6: the data manager belongs to the NetworkSession
+        data_manager = \
+            WebKit.NetworkSession.get_default().get_website_data_manager()
         data_manager.fetch(WebKit.WebsiteDataTypes.ALL,
                            None,
                            self.__on_data_manager_fetch)
