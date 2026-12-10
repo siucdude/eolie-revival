@@ -36,9 +36,10 @@ class Context:
         self.__task_helper = TaskHelper()
         if not is_ephemeral:
             context.set_cache_model(WebKit.CacheModel.WEB_BROWSER)
-            # WebKit6: set_favicon_database_directory moved/removed
-            if hasattr(context, 'set_favicon_database_directory'):
-                context.set_favicon_database_directory(App().favicons_path)
+            # WebKit6: the favicon database lives in the network session's
+            # data manager and is disabled by default
+            WebKit.NetworkSession.get_default().get_website_data_manager(
+                ).set_favicons_enabled(True)
             # WebKit6: get_cookie_manager moved to NetworkSession
             if hasattr(context, 'get_cookie_manager'):
                 cookie_manager = context.get_cookie_manager()

@@ -88,10 +88,10 @@ class DownloadRow(Gtk.ListBoxRow):
             Cancel download or restart download
             @param button as Gtk.Button
         """
-        if self.__button_image.get_icon_name()[0] == "window-close-symbolic":
+        if self.__button_image.get_icon_name() == "window-close-symbolic":
             self.__download.cancel()
             self.get_style_context().add_class("download-failed")
-        elif self.__button_image.get_icon_name()[0] == "view-refresh-symbolic":
+        elif self.__button_image.get_icon_name() == "view-refresh-symbolic":
             webview = self.__download.get_web_view()
             App().download_manager.remove(self.__download)
             if webview is None:
@@ -266,7 +266,7 @@ class DownloadRow(Gtk.ListBoxRow):
         parent = self.get_parent()
         if parent is not None:
             parent.invalidate_sort()
-        if self.__button_image.get_icon_name()[0] == "view-refresh-symbolic":
+        if self.__button_image.get_icon_name() == "view-refresh-symbolic":
             return True
         else:
             self.__button.hide()

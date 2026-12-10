@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from eolie.define import App, LoadingState
 from eolie.helper_task import TaskHelper
 from eolie.utils import get_resource_path, get_snapshot, resize_favicon, emit_signal
+from eolie.utils import texture_to_surface
 from eolie.utils import get_resource_path, get_round_surface, get_char_surface, get_safe_netloc
 
 
@@ -96,7 +97,9 @@ class WebViewArtwork:
         parsed = urlparse(self.uri)
         if self.is_ephemeral or parsed.scheme not in ["http", "https"]:
             return
-        surface = self.get_favicon()
+        texture = self.get_favicon()
+        # WebKit 6 returns a Gdk.Texture, the code below draws with cairo
+        surface = None if texture is None else texture_to_surface(texture)
         if surface is not None:
             surface = get_round_surface(surface,
                                         self.get_scale_factor(),

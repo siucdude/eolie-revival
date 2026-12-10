@@ -198,6 +198,18 @@ def on_query_tooltip(label, x, y, keyboard, tooltip):
         return True
 
 
+def texture_to_surface(texture):
+    """
+        Convert a Gdk.Texture (what WebKit 6 returns for favicons and
+        snapshots) to a cairo.ImageSurface
+        @param texture as Gdk.Texture
+        @return cairo.ImageSurface
+    """
+    from io import BytesIO
+    png = texture.save_to_png_bytes().get_data()
+    return cairo.ImageSurface.create_from_png(BytesIO(png))
+
+
 def resize_favicon(favicon):
     """
         Resize surface to match favicon size

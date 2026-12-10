@@ -13,7 +13,7 @@
 from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.widget_label_indicator import LabelIndicator
-from eolie.utils import (get_resource_path, resize_favicon,
+from eolie.utils import (get_resource_path, resize_favicon, texture_to_surface,
                          emit_signal, get_round_surface, get_char_surface, get_safe_netloc,
                          image_set_from_surface)
 from eolie.define import App
@@ -256,11 +256,12 @@ class SitesManagerChild(Gtk.ListBoxRow):
                 self.__image.set_from_icon_name(
                     artwork)
             else:
-                surface = webview.get_favicon()
-                if surface is not None:
-                    surface = get_round_surface(surface,
+                texture = webview.get_favicon()
+                if texture is not None:
+                    # WebKit 6 returns a Gdk.Texture
+                    surface = get_round_surface(texture_to_surface(texture),
                                                 webview.get_scale_factor(),
-                                                surface.get_width() / 4)
+                                                texture.get_width() / 4)
                     image_set_from_surface(self.__image, resize_favicon(surface))
                 else:
                     surface = get_char_surface(get_safe_netloc(webview.uri)[0])
@@ -279,7 +280,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
             Set favicon
             @param webview as WebView
         """
-        if self.__image.get_icon_name()[0] == "emblem-synchronizing-symbolic":
+        if self.__image.get_icon_name() == "emblem-synchronizing-symbolic":
             return
         if webview.get_favicon() is not None:
             self.__set_favicon(webview)
