@@ -175,7 +175,9 @@ class WebViewContainer:
             self._window.toolbar.title.entry.icons.set_loading(False)
             self._window.toolbar.title.entry.progress.set_fraction(1.0)
             if wanted_scheme:
-                GLib.idle_add(webview.grab_focus)
+                # GTK4 grab_focus() returns True, which would make the idle
+                # source repeat forever: run it exactly once.
+                GLib.idle_add(lambda: webview.grab_focus() and False)
             webview.check_readability()
 
     def __on_enter_fullscreen(self, webview):
