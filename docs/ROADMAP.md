@@ -97,15 +97,24 @@ nothing). Run `python3 tools/gtk4_audit.py` to see what is left.
 - [x] About dialog: `Adw.AboutDialog`, revival credits, GitHub links, Troubleshooting info for bug reports
 - [x] `tools/gtk4_audit.py` sections 1–3 and 6–8 report 0 (unknown methods/signals, .ui load, unhooked handlers, missing builder ids, handler arity)
 
-**B. Deprecated in GTK4, removed in GTK5 (works today)**
-- [ ] `get_style_context().add_class/remove_class/has_class` (~100 places) → `add_css_class` etc.
-- [ ] `Gtk.StyleContext.add_provider_for_display` → `Gtk.style_context_add_provider_for_display`
-- [ ] `get_allocated_width/height` → `get_width/height`; StyleContext margin/padding lookups
-- [ ] `FileChooserDialog` / `FileChooserNative` → `Gtk.FileDialog`
-- [ ] `FontButton` (.ui) → `FontDialogButton`; `ComboBoxText` (.ui, popover_webview) → `DropDown`
-- [ ] `Gtk.Dialog` (.ui: import bookmarks, modify UA, quit) → `Adw.Dialog`/`Adw.AlertDialog`
-- [ ] TreeView/ListStore in the user-agent dialog → `ListBox`/`ListView`
-- [ ] `EntryCompletion` for bookmark tags → own popover
+**B. Deprecated in GTK4, removed in GTK5** — done 2026-12-11 (audit section 4 reports nothing)
+- [x] `get_style_context().add_class/remove_class/has_class` (94 places) → `add_css_class` etc.
+- [x] `get_allocated_width/height` → `get_width/height`; StyleContext border/padding/margin lookups
+      gone with the address-bar overlay layout (it never ran: `notify::width` does not exist)
+- [x] `FileChooserDialog` / `FileChooserNative` → `Gtk.FileDialog` (settings, bookmarks import, save page)
+- [x] `FontButton` → `FontDialogButton`; `ComboBoxText` → `DropDown` (settings, page popover)
+- [x] `Gtk.Dialog` → `Adw.AlertDialog` (quit/close confirmations) and `Adw.Dialog`
+      (user agent, bookmarks import)
+- [x] TreeView/ListStore in the user-agent dialog → libadwaita rows; presets updated (were 2017 versions)
+- [x] `EntryCompletion` for bookmark tags → own suggestion popover
+- [x] Private `GtkModelButton` in the page menu → `Gio.Menu` model
+- Kept on purpose: `Gtk.StyleContext.add_provider_for_display` (not deprecated)
+
+Found on the way (also fixed): history retention mixed up enum numbers (upstream bug:
+"Forever" deleted history older than a year on quit, "Do not keep" kept everything);
+per-site user agent applied only after navigating away; Shift+click "open in popover"
+crashed; Chrome bookmarks path was wrong (Brave and Snap Firefox import added);
+bookmark `add()` with tags could deadlock.
 
 ## Tier 2: installable app (est. 1–2 sessions)
 

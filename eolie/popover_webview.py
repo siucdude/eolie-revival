@@ -38,8 +38,11 @@ class WebViewPopover(Gtk.Popover):
         self.__label = builder.get_object("label")
         self.__webviews = []  # Track webviews (GTK4: no get_children())
         self.set_child(builder.get_object("widget"))
-        if self.__combobox:
-            self.__combobox.connect("changed", self._on_combobox_changed)
+        # GTK3 ComboBoxText -> DropDown over the pages' titles
+        self.__titles = Gtk.StringList.new([])
+        self.__combobox.set_model(self.__titles)
+        self.__selected_id = self.__combobox.connect(
+            "notify::selected", self._on_combobox_changed)
         self.connect("closed", self.__on_closed)
 
     def add_webview(self, webview):
@@ -55,7 +58,7 @@ class WebViewPopover(Gtk.Popover):
         webview.connect("title-changed", self.__on_webview_title_changed)
         webview.connect("load-changed", self.__on_webview_load_changed)
         title = webview.title or webview.uri or ""
-        self.__combobox.append(str(webview), title)
+        self.__titles.append(title)
 
         width = int(min(800, self.__window.get_width() * 0.8))
         height = int(min(800, self.__window.get_height() * 0.6))
@@ -64,29 +67,38 @@ class WebViewPopover(Gtk.Popover):
         if position == 0:
             self.__label.set_text(title)
             self.__label.show()
-            self.__combobox.set_active_id(str(webview))
             self.__combobox.hide()
         else:
             self.__label.hide()
             self.__combobox.show()
+        self.__select(webview)
 
 #######################
 # PROTECTED           #
 #######################
-    def _on_combobox_changed(self, combobox):
+    def _on_combobox_changed(self, combobox, pspec):
         """
             Update visible webview
-            @param combobox as Gtk.ComboBoxText
+            @param combobox as Gtk.DropDown
+            @param pspec as GObject.ParamSpec
         """
-        active_id = combobox.get_active_id()
-        for child in self.__webviews:
-            if str(child) == active_id:
-                self.__stack.set_visible_child(child)
-                break
+        position = combobox.get_selected()
+        if position < len(self.__webviews):
+            self.__stack.set_visible_child(self.__webviews[position])
 
 #######################
 # PRIVATE             #
 #######################
+    def __select(self, webview):
+        """
+            Show webview's title in the drop down, without switching
+            @param webview as WebView
+        """
+        if webview in self.__webviews:
+            self.__combobox.handler_block(self.__selected_id)
+            self.__combobox.set_selected(self.__webviews.index(webview))
+            self.__combobox.handler_unblock(self.__selected_id)
+
     def __get_prev_child(self):
         """
             Get previous child
@@ -122,18 +134,15 @@ class WebViewPopover(Gtk.Popover):
             @param webview as WebView
             @param title as str
         """
-        # Search previous entry
-        position = 0
-        for child in self.__webviews:
-            if webview == child:
-                break
-            position += 1
-        self.__combobox.remove(position)
-        self.__combobox.insert(position, str(webview), title)
+        if webview not in self.__webviews:
+            return
+        position = self.__webviews.index(webview)
+        self.__combobox.handler_block(self.__selected_id)
+        self.__titles.splice(position, 1, [title])
+        self.__combobox.handler_unblock(self.__selected_id)
         self.__label.set_text(title)
-        visible = self.__stack.get_visible_child()
-        if visible == webview:
-            self.__combobox.set_active_id(str(visible))
+        # Replacing the selected title can move the selection
+        self.__select(self.__stack.get_visible_child())
 
     def __on_webview_load_changed(self, webview, event):
         """
@@ -155,8 +164,17 @@ class WebViewPopover(Gtk.Popover):
         webview.disconnect_by_func(self.__on_webview_title_changed)
         webview.disconnect_by_func(self.__on_webview_load_changed)
         if webview in self.__webviews:
+            position = self.__webviews.index(webview)
             self.__webviews.remove(webview)
             self.__stack.remove(webview)
+            self.__combobox.handler_block(self.__selected_id)
+            self.__titles.remove(position)
+            self.__combobox.handler_unblock(self.__selected_id)
+            self.__select(self.__stack.get_visible_child())
+        if len(self.__webviews) == 1:
+            self.__label.set_text(self.__titles.get_string(0))
+            self.__label.show()
+            self.__combobox.hide()
         if not self.__webviews:
             self.hide()
         webview.stop_loading()
@@ -171,3 +189,4 @@ class WebViewPopover(Gtk.Popover):
             webview.stop_loading()
             self.__stack.remove(webview)
         self.__webviews.clear()
+        self.__titles.splice(0, self.__titles.get_n_items(), [])

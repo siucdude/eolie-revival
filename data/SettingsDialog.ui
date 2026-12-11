@@ -168,19 +168,23 @@
                     <property name="row-spacing">5</property>
                     <property name="column-spacing">5</property>
                     <child>
-                      <object class="GtkComboBoxText" id="start-page_combo">
+                      <object class="GtkDropDown" id="start-page_combo">
                         <property name="name">start-page</property>
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
                         <property name="halign">end</property>
                         <property name="valign">center</property>
-                        <items>
-                          <item id="search" translatable="yes">Search engine</item>
-                          <item id="popular_hist" translatable="yes">Popular pages</item>
-                          <item id="popular_book" translatable="yes">Popular bookmarks</item>
-                          <item id="blank" translatable="yes">Blank page</item>
-                          <item id="address" translatable="yes">Custom</item>
-                        </items>
+                        <property name="model">
+                          <object class="GtkStringList">
+                            <items>
+                              <item translatable="yes">Search engine</item>
+                              <item translatable="yes">Popular pages</item>
+                              <item translatable="yes">Popular bookmarks</item>
+                              <item translatable="yes">Blank page</item>
+                              <item translatable="yes">Custom</item>
+                            </items>
+                          </object>
+                        </property>
                       </object>
                     </child>
                     <child>
@@ -426,17 +430,21 @@
                     <property name="row-spacing">5</property>
                     <property name="column-spacing">5</property>
                     <child>
-                      <object class="GtkComboBoxText" id="cookie-storage_combo">
+                      <object class="GtkDropDown" id="cookie-storage_combo">
                         <property name="name">cookie-storage</property>
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
                         <property name="halign">end</property>
                         <property name="valign">center</property>
-                        <items>
-                          <item id="0" translatable="yes">Always accept</item>
-                          <item id="1" translatable="yes">Never accept</item>
-                          <item id="2" translatable="yes">Only from visited sites</item>
-                        </items>
+                        <property name="model">
+                          <object class="GtkStringList">
+                            <items>
+                              <item translatable="yes">Always accept</item>
+                              <item translatable="yes">Never accept</item>
+                              <item translatable="yes">Only from visited sites</item>
+                            </items>
+                          </object>
+                        </property>
                       </object>
                     </child>
                   </object>
@@ -495,20 +503,24 @@
                     <property name="row-spacing">5</property>
                     <property name="column-spacing">5</property>
                     <child>
-                      <object class="GtkComboBoxText" id="history-storage_combo">
+                      <object class="GtkDropDown" id="history-storage_combo">
                         <property name="name">history-storage</property>
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
                         <property name="halign">end</property>
                         <property name="valign">center</property>
-                        <items>
-                          <item id="1" translatable="yes">One day</item>
-                          <item id="2" translatable="yes">One week</item>
-                          <item id="3" translatable="yes">Four weeks</item>
-                          <item id="4" translatable="yes">A year</item>
-                          <item id="5" translatable="yes">Forever</item>
-                          <item id="6" translatable="yes">Do not keep</item>
-                        </items>
+                        <property name="model">
+                          <object class="GtkStringList">
+                            <items>
+                              <item translatable="yes">One day</item>
+                              <item translatable="yes">One week</item>
+                              <item translatable="yes">Four weeks</item>
+                              <item translatable="yes">A year</item>
+                              <item translatable="yes">Forever</item>
+                              <item translatable="yes">Do not keep</item>
+                            </items>
+                          </object>
+                        </property>
                       </object>
                     </child>
                     <child>

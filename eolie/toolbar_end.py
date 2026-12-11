@@ -128,13 +128,14 @@ class ToolbarEnd(Gtk.Box):
         """
             Show a dialog allowing user to save current page
         """
-        filechooser = Gtk.FileChooserNative.new(_("Save page"),
-                                                self.__window,
-                                                Gtk.FileChooserAction.SAVE,
-                                                _("Save"),
-                                                _("Cancel"))
-        filechooser.connect("response", self.__on_save_response)
-        filechooser.show()
+        filechooser = Gtk.FileDialog.new()
+        filechooser.set_title(_("Save page"))
+        title = self.__window.container.webview.get_title() or _("Page")
+        # MHTML: the page and its resources in one file
+        filechooser.set_initial_name(
+            "".join(c for c in title if c not in '/\\:*?"<>|')[:100] +
+            ".mht")
+        filechooser.save(self.__window, None, self.__on_save_chosen)
 
     @property
     def home_button(self):
@@ -244,18 +245,19 @@ class ToolbarEnd(Gtk.Box):
             App().update_unity_badge(value)
         return True
 
-    def __on_save_response(self, dialog, response_id):
+    def __on_save_chosen(self, dialog, result):
         """
             Tell WebKit to save current page
-            @param dialog as Gtk.NativeDialog
-            @param response_id as int
+            @param dialog as Gtk.FileDialog
+            @param result as Gio.AsyncResult
         """
-        if response_id == Gtk.ResponseType.ACCEPT:
+        try:
+            f = dialog.save_finish(result)
+        except GLib.Error:
+            return   # dismissed
+        if f is not None:
             self.__window.container.webview.save_to_file(
-                dialog.get_file(),
-                WebKit.SaveMode.MHTML,
-                None,
-                None)
+                f, WebKit.SaveMode.MHTML, None, None)
 
     def __on_download(self, download_manager, name=""):
         """

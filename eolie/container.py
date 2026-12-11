@@ -71,7 +71,10 @@ class Container(Gtk.Paned,
         """
         self.__popover.add_webview(webview)
         if not self.__popover.is_visible():
-            self.__popover.set_parent(self._window.toolbar)
+            # (Toolbar is not a widget: its header bar is; the popover is
+            # reused, so only parent it once)
+            if self.__popover.get_parent() is None:
+                self.__popover.set_parent(self._window.toolbar.headerbar)
             self.__popover.set_position(Gtk.PositionType.BOTTOM)
             self.__popover.popup()
 

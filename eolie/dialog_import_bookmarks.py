@@ -10,18 +10,79 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gio
+from gi.repository import Gtk, GLib, Gio, Adw
 
 from gettext import gettext as _
+import configparser
+import glob
+import os
 
 from eolie.define import App
-from eolie.utils import get_resource_path
 from eolie.logger import Logger
+
+# Chromium-family browsers: (name, config dir relative to home)
+CHROMIUM_BROWSERS = [
+    ("Brave", ".config/BraveSoftware/Brave-Browser"),
+    ("Google Chrome", ".config/google-chrome"),
+    ("Chromium", ".config/chromium"),
+    ("Chromium (Snap)", "snap/chromium/common/chromium"),
+    ("Vivaldi", ".config/vivaldi"),
+    ("Microsoft Edge", ".config/microsoft-edge"),
+]
+
+# Firefox installs: (suffix, profiles.ini relative to home)
+FIREFOX_INSTALLS = [
+    ("", ".mozilla/firefox/profiles.ini"),
+    (" (Snap)", "snap/firefox/common/.mozilla/firefox/profiles.ini"),
+    (" (Flatpak)", ".var/app/org.mozilla.firefox/.mozilla/firefox/"
+                   "profiles.ini"),
+]
+
+
+def bookmark_sources(home=None):
+    """
+        Browsers with bookmarks on this computer
+        @param home as str (tests)
+        @return [(label, function, arg)]
+    """
+    home = home or GLib.get_home_dir()
+    sources = []
+    for (suffix, ini) in FIREFOX_INSTALLS:
+        ini = os.path.join(home, ini)
+        if not os.path.exists(ini):
+            continue
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read(ini)
+        except configparser.Error as e:
+            Logger.warning("bookmark_sources(%s): %s", ini, e)
+            continue
+        for section in parser.sections():
+            if not section.startswith("Profile") or \
+                    "Path" not in parser[section]:
+                continue
+            path = parser[section]["Path"]
+            if parser[section].get("IsRelative", "1") == "1":
+                path = os.path.join(os.path.dirname(ini), path)
+            if os.path.exists(os.path.join(path, "places.sqlite")):
+                name = parser[section].get("Name", section)
+                sources.append(("Firefox%s: %s" % (suffix, name),
+                                App().bookmarks.import_firefox, path))
+    for (name, config) in CHROMIUM_BROWSERS:
+        profiles = sorted(glob.glob(os.path.join(home, config, "*",
+                                                 "Bookmarks")))
+        for path in profiles:
+            profile = os.path.basename(os.path.dirname(path))
+            label = name if profile == "Default" else \
+                "%s: %s" % (name, profile)
+            sources.append((label, App().bookmarks.import_chromium, path))
+    return sources
 
 
 class ImportBookmarksDialog:
     """
-        Import bookarks dialog
+        Import bookmarks dialog
+        (GTK3: Gtk.Dialog, deprecated in GTK4)
     """
 
     def __init__(self, window):
@@ -30,107 +91,108 @@ class ImportBookmarksDialog:
             @param window as Gtk.Window
         """
         self.__window = window
-        builder = Gtk.Builder()
-        builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogImportBookmarks.ui"))
-        self.__dialog = builder.get_object("dialog")
-        self.__dialog.set_transient_for(window)
-        self.__listbox = builder.get_object("listbox")
-        self.__firefox_items = self.__get_firefox_profiles()
-        items = []
-        for (name, path) in self.__firefox_items:
-            items.append("Firefox: %s" % name)
-        items += ["Chromium", "Chrome"]
+        self.__checks = []
+        self.__dialog = Adw.Dialog.new()
+        self.__dialog.set_title(_("Import bookmarks"))
+        self.__dialog.set_content_width(420)
+
+        headerbar = Adw.HeaderBar.new()
+        headerbar.set_show_start_title_buttons(False)
+        headerbar.set_show_end_title_buttons(False)
+        cancel = Gtk.Button.new_with_mnemonic(_("_Cancel"))
+        cancel.connect("clicked", lambda b: self.__dialog.close())
+        headerbar.pack_start(cancel)
+        self.__import_button = Gtk.Button.new_with_mnemonic(_("_Import"))
+        self.__import_button.add_css_class("suggested-action")
+        self.__import_button.connect("clicked", self.__on_import_clicked)
+        headerbar.pack_end(self.__import_button)
+
+        group = Adw.PreferencesGroup.new()
+        group.set_title(_("Import bookmarks from"))
+        sources = bookmark_sources()
         try:
             from bs4 import BeautifulSoup
             BeautifulSoup
-            items.append(_("Others"))
+            sources.append((_("HTML file…"), self.__choose_html, None))
         except Exception as e:
-            Logger.error("ImportBookmarksDialog::__init__(): %s", e)
-        for item in items:
-            label = Gtk.Label.new(item)
-            label.show()
-            self.__listbox.append(label)
-        headerbar = builder.get_object("headerbar")
-        self.__dialog.set_titlebar(headerbar)
-        self.__dialog.connect("response", self._on_dialog_response)
+            Logger.info("No HTML bookmarks import: %s", e)
+        first = None
+        for (label, function, arg) in sources:
+            check = Gtk.CheckButton.new()
+            check.set_group(first)
+            check.set_active(first is None)
+            first = first or check
+            check.source = (function, arg)
+            row = Adw.ActionRow.new()
+            row.set_title(label)
+            if arg is not None:
+                row.set_subtitle(arg.replace(GLib.get_home_dir(), "~"))
+                row.set_subtitle_lines(1)
+            row.add_prefix(check)
+            row.set_activatable_widget(check)
+            group.add(row)
+            self.__checks.append(check)
+        if not sources:
+            group.set_description(_("No other browser found"))
+            self.__import_button.set_sensitive(False)
+
+        page = Adw.PreferencesPage.new()
+        page.add(group)
+        view = Adw.ToolbarView.new()
+        view.add_top_bar(headerbar)
+        view.set_content(page)
+        self.__dialog.set_child(view)
 
     def show(self):
         """
             Show dialog
         """
-        self.__dialog.present()
-
-#######################
-# PROTECTED           #
-#######################
-    def _on_dialog_response(self, dialog, response_id):
-        """
-            Import bookmarks
-            @param dialog as Gtk.Dialog
-            @param response_id as int
-        """
-        if response_id == Gtk.ResponseType.DELETE_EVENT:
-            dialog.destroy()
-            return
-        label = self.__listbox.get_selected_row().get_child().get_label()
-        if label.startswith("Firefox: "):
-            profile = label.replace("Firefox: ", "")
-            for item in self.__firefox_items:
-                if item[0] == profile:
-                    App().bookmarks.import_firefox(item[1])
-                    break
-        elif label == "Chrome":
-            App().bookmarks.import_chromium(True)
-        elif label == "Chromium":
-            App().bookmarks.import_chromium(False)
-        else:
-            filechooser = Gtk.FileChooserNative.new(
-                _("Import HTML bookmarks"), self.__window,
-                Gtk.FileChooserAction.OPEN,
-                _("Import"),
-                _("Cancel"))
-            filechooser.connect("response", self.__on_file_chooser_response)
-            filechooser.show()
-        dialog.destroy()
-        self.__window.close_popovers()
+        self.__dialog.present(self.__window)
 
 #######################
 # PRIVATE             #
 #######################
-    def __get_firefox_profiles(self):
+    def __on_import_clicked(self, button):
         """
-            Get available firefox profiles
-            @return [(str, str)]
+            Import from the chosen source
+            @param button as Gtk.Button
         """
-        profiles = []
-        try:
-            firefox_path = GLib.get_home_dir() +\
-                "/.mozilla/firefox/profiles.ini"
-            f = Gio.File.new_for_path(firefox_path)
-            (status, contents, tags) = f.load_contents()
-            data = contents.decode("utf-8")
-            name = path = None
-            for item in data.split("\n"):
-                if item.startswith("Name="):
-                    name = item.split("=")[1]
-                if item.startswith("Path="):
-                    path = item.split("=")[1]
-                if path is not None and name is not None:
-                    profiles.append((name, path))
-                    name = path = None
-        except Exception as e:
-            Logger.error(
-                "ImportBookmarksDialog::__get_firefox_profiles(): %s", e)
-        return profiles
+        for check in self.__checks:
+            if check.get_active():
+                (function, arg) = check.source
+                if arg is None:
+                    function()
+                else:
+                    function(arg)
+                break
+        self.__dialog.close()
+        self.__window.close_popovers()
 
-    def __on_file_chooser_response(self, dialog, response_id):
+    def __choose_html(self):
+        """
+            Ask for an HTML bookmarks file
+        """
+        filechooser = Gtk.FileDialog.new()
+        filechooser.set_title(_("Import HTML bookmarks"))
+        filechooser.set_accept_label(_("Import"))
+        html = Gtk.FileFilter.new()
+        html.set_name(_("HTML bookmarks"))
+        html.add_mime_type("text/html")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(html)
+        filechooser.set_filters(filters)
+        filechooser.open(self.__window, None, self.__on_file_chosen)
+
+    def __on_file_chosen(self, dialog, result):
         """
             Import file
-            @param dialog as GtkFileChooserDialog
-            @param response_id as int
+            @param dialog as Gtk.FileDialog
+            @param result as Gio.AsyncResult
         """
-        if response_id == Gtk.ResponseType.ACCEPT:
-            f = dialog.get_file()
-            path = f.get_path() if f is not None else None
-            if path is not None:
-                App().bookmarks.import_html(path)
+        try:
+            f = dialog.open_finish(result)
+        except GLib.Error:
+            return   # dismissed
+        path = f.get_path() if f is not None else None
+        if path is not None:
+            App().bookmarks.import_html(path)

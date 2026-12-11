@@ -13,6 +13,9 @@
 from gi.repository import GLib, Gio
 
 import sqlite3
+import os
+import shutil
+import tempfile
 import itertools
 from urllib.parse import urlparse
 from threading import Lock
@@ -100,18 +103,24 @@ class DatabaseBookmarks:
             if self.exists_guid(guid):
                 guid = None
 
+        # Tags first: add_tag() inside the INSERT below waited for this
+        # uncommitted write on another connection (deadlock, unless the
+        # caller shared a cursor with SqlCursor.add)
+        tag_ids = []
+        for tag in tags:
+            if not tag:
+                continue
+            tag_id = self.get_tag_id(tag)
+            if tag_id is None:
+                tag_id = self.add_tag(tag)
+            tag_ids.append(tag_id)
         with SqlCursor(self, True) as sql:
             result = sql.execute("INSERT INTO bookmarks\
                                   (title, uri, popularity, guid, atime, mtime)\
                                   VALUES (?, ?, ?, ?, ?, ?)",
                                  (title, uri.rstrip('/'), 0, guid, atime, 0))
             bookmarks_id = result.lastrowid
-            for tag in tags:
-                if not tag:
-                    continue
-                tag_id = self.get_tag_id(tag)
-                if tag_id is None:
-                    tag_id = self.add_tag(tag)
+            for tag_id in tag_ids:
                 sql.execute("INSERT INTO bookmarks_tags\
                              (bookmark_id, tag_id) VALUES (?, ?)",
                             (bookmarks_id, tag_id))
@@ -824,21 +833,16 @@ class DatabaseBookmarks:
         except Exception as e:
             Logger.error("DatabaseBookmarks::import_html(): %s", e)
 
-    def import_chromium(self, chrome):
+    def import_chromium(self, path):
         """
-            Chromium/Chrome importer
+            Chromium-family importer (Chromium, Chrome, Brave, Vivaldi...)
             As Eolie doesn't sync with Chromium, we do not handle parent
             guid and just import parents as tags
-            @param chrome as bool
+            @param path as str, the profile's "Bookmarks" JSON file
         """
         try:
             SqlCursor.add(self)
             import json
-            homedir = GLib.get_home_dir()
-            if chrome:
-                path = homedir + "/.config/chrome/Default/Bookmarks"
-            else:
-                path = homedir + "/.config/chromium/Default/Bookmarks"
             status = False
             f = Gio.File.new_for_path(path)
             if f.query_exists():
@@ -880,19 +884,24 @@ class DatabaseBookmarks:
         except Exception as e:
             Logger.error("DatabaseBookmarks::import_chromium(): %s", e)
 
-    def import_firefox(self, profile):
+    def import_firefox(self, profile_dir):
         """
             Mozilla Firefox importer
-            @param profile as str
+            @param profile_dir as str, absolute path of the profile
         """
+        copy_dir = None
         try:
             SqlCursor.add(self)
-            path = "%s/.mozilla/firefox/%s/places.sqlite" % \
-                (GLib.get_home_dir(),
-                 profile)
-            f = Gio.File.new_for_path(path)
-            if f.query_exists():
-                c = sqlite3.connect(path, 600.0)
+            path = os.path.join(profile_dir, "places.sqlite")
+            if os.path.exists(path):
+                # A running Firefox locks its database: read a copy
+                copy_dir = tempfile.mkdtemp(prefix="eolie-import-")
+                for suffix in ("", "-wal"):
+                    if os.path.exists(path + suffix):
+                        shutil.copy(path + suffix, os.path.join(
+                            copy_dir, "places.sqlite" + suffix))
+                c = sqlite3.connect(
+                    os.path.join(copy_dir, "places.sqlite"), 600.0)
                 # Add bookmarks
                 bookmarks = self.__get_firefox_bookmarks(c)
                 for (title, uri, parent_name, bookmark_guid,
@@ -933,9 +942,13 @@ class DatabaseBookmarks:
                         self.set_parent(bookmark_id, parent_guid,
                                         parent_name)
                         self.set_position(bookmark_id, position)
+                c.close()
             SqlCursor.remove(self)
         except Exception as e:
             Logger.error("DatabaseBookmarks::import_firefox(): %s", e)
+        finally:
+            if copy_dir is not None:
+                shutil.rmtree(copy_dir, ignore_errors=True)
 
     def exists_guid(self, guid):
         """

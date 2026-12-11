@@ -10,15 +10,32 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Pango
+from gi.repository import Gtk, Adw
+
+from gettext import gettext as _
+from urllib.parse import urlparse
 
 from eolie.define import App
-from eolie.utils import get_resource_path
+from eolie.utils import get_safe_netloc
+
+# (name, user agent); "" is WebKit's own, with "Eolie" appended.
+# Sites sniff these: keep the versions reasonably recent.
+PRESETS = [
+    ("Eolie", ""),
+    ("Firefox", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) "
+                "Gecko/20100101 Firefox/140.0"),
+    ("Chrome", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"),
+    ("Safari (macOS)", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                       "AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                       "Version/18.5 Safari/605.1.15"),
+]
 
 
 class ModifyUADialog:
     """
         Modify user agent for uri
+        (GTK3: Gtk.Dialog with a TreeView, both deprecated in GTK4)
     """
 
     def __init__(self, uri, window):
@@ -29,86 +46,118 @@ class ModifyUADialog:
         """
         self.__uri = uri
         self.__window = window
-        builder = Gtk.Builder()
-        builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogModifyUA.ui"))
-        self.__dialog = builder.get_object("dialog")
-        self.__dialog.set_transient_for(window)
-        headerbar = builder.get_object("headerbar")
-        view = builder.get_object("view")
-        self.__model = builder.get_object("model")
-        self.__selection = builder.get_object("selection")
-        self.__entry = builder.get_object("entry")
-        self.__entry.connect("changed", self.__on_entry_changed)
-        self.__dialog.set_titlebar(headerbar)
-        self.__dialog.connect("response", self._on_dialog_response)
-        if self.__selection:
-            self.__selection.connect("changed", self._on_selection_changed)
-        renderer0 = Gtk.CellRendererText()
-        renderer0.set_property("ellipsize-set", True)
-        renderer0.set_property("ellipsize", Pango.EllipsizeMode.END)
-        column = Gtk.TreeViewColumn("")
-        column.set_expand(True)
-        column.pack_start(renderer0, True)
-        column.add_attribute(renderer0, "text", 0)
-        view.append_column(column)
-        user_agent = App().websettings.get("user_agent", self.__uri)
-        if user_agent is not None:
-            self.__select_matching(user_agent)
-            self.__entry.set_text(user_agent)
+        self.__checks = []
+        self.__dialog = Adw.Dialog.new()
+        self.__dialog.set_title(_("User agent"))
+        self.__dialog.set_content_width(520)
+
+        headerbar = Adw.HeaderBar.new()
+        headerbar.set_show_start_title_buttons(False)
+        headerbar.set_show_end_title_buttons(False)
+        cancel = Gtk.Button.new_with_mnemonic(_("_Cancel"))
+        cancel.connect("clicked", lambda b: self.__dialog.close())
+        headerbar.pack_start(cancel)
+        save = Gtk.Button.new_with_mnemonic(_("_Save"))
+        save.add_css_class("suggested-action")
+        save.connect("clicked", self.__on_save_clicked)
+        headerbar.pack_end(save)
+
+        group = Adw.PreferencesGroup.new()
+        group.set_description(
+            _("How %s sees this browser") % (urlparse(uri).hostname or uri))
+        first = None
+        for (name, user_agent) in PRESETS:
+            check = Gtk.CheckButton.new()
+            check.set_group(first)
+            first = first or check
+            check.user_agent = user_agent
+            check.connect("toggled", self.__on_check_toggled)
+            row = Adw.ActionRow.new()
+            row.set_title(name)
+            row.set_subtitle(user_agent or _("WebKitGTK default"))
+            row.set_subtitle_lines(1)
+            row.add_prefix(check)
+            row.set_activatable_widget(check)
+            group.add(row)
+            self.__checks.append(check)
+        self.__entry = Adw.EntryRow.new()
+        self.__entry.set_title(_("Custom user agent"))
+        self.__entry_changed_id = self.__entry.connect(
+            "changed", self.__on_entry_changed)
+        custom = Adw.PreferencesGroup.new()
+        custom.add(self.__entry)
+
+        page = Adw.PreferencesPage.new()
+        page.add(group)
+        page.add(custom)
+        view = Adw.ToolbarView.new()
+        view.add_top_bar(headerbar)
+        view.set_content(page)
+        self.__dialog.set_child(view)
+
+        user_agent = App().websettings.get("user_agent", self.__uri) or ""
+        self.__set_entry(user_agent)
+        self.__select_matching(user_agent)
 
     def show(self):
         """
             Show dialog
         """
-        self.__dialog.present()
-
-#######################
-# PROTECTED           #
-#######################
-    def _on_selection_changed(self, selection):
-        """
-            Update entry
-            @param selection as Gtk.TreeSelection
-        """
-        (model, items) = selection.get_selected_rows()
-        if items:
-            value = model[items[0]][1]
-            # Can't set a null value in glade :-/
-            if value == "None":
-                value = ""
-            self.__entry.disconnect_by_func(self.__on_entry_changed)
-            self.__entry.set_text(value)
-            self.__entry.connect("changed", self.__on_entry_changed)
-
-    def _on_dialog_response(self, dialog, response_id):
-        """
-            Save user agent and destroy dialog
-            @param dialog as Gtk.Dialog
-            @param response_id as int
-        """
-        if response_id != Gtk.ResponseType.DELETE_EVENT:
-            user_agent = self.__entry.get_text()
-            App().websettings.set("user_agent", self.__uri, user_agent)
-        dialog.destroy()
+        self.__dialog.present(self.__window)
 
 #######################
 # PRIVATE             #
 #######################
+    def __set_entry(self, text):
+        """
+            Set entry text without matching presets again
+            @param text as str
+        """
+        self.__entry.handler_block(self.__entry_changed_id)
+        self.__entry.set_text(text)
+        self.__entry.handler_unblock(self.__entry_changed_id)
+
     def __select_matching(self, user_agent):
         """
-            Select matching element
+            Check the preset with this user agent, if any
             @param user_agent as str
         """
-        for item in self.__model:
-            value = "" if item[1] == "None" else item[1]
-            if value == user_agent:
-                self.__selection.select_iter(item.iter)
+        for check in self.__checks:
+            if check.user_agent == user_agent:
+                check.set_active(True)
                 return
-        self.__selection.unselect_all()
+        for check in self.__checks:
+            check.set_active(False)
+
+    def __on_check_toggled(self, check):
+        """
+            Show the chosen preset in the entry
+            @param check as Gtk.CheckButton
+        """
+        if check.get_active():
+            self.__set_entry(check.user_agent)
 
     def __on_entry_changed(self, entry):
         """
-            Update matching
-            @param entry as Gtk.Entry
+            Check the matching preset, if any
+            @param entry as Adw.EntryRow
         """
         self.__select_matching(entry.get_text())
+
+    def __on_save_clicked(self, button):
+        """
+            Save user agent for site, apply it on next load
+            @param button as Gtk.Button
+        """
+        App().websettings.set("user_agent", self.__uri,
+                              self.__entry.get_text())
+        self.__dialog.close()
+        # Applied on URI changes only: apply to open pages of this site now
+        netloc = get_safe_netloc(self.__uri)
+        for window in App().windows:
+            for webview in window.container.webviews:
+                if webview.uri and get_safe_netloc(webview.uri) == netloc:
+                    webview._set_user_agent(webview.uri)
+        current = self.__window.container.webview
+        if current.uri and get_safe_netloc(current.uri) == netloc:
+            current.reload()

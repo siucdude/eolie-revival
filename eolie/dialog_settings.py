@@ -151,10 +151,12 @@ class SettingsDialog:
             value = App().settings.get_value(setting).get_int32()
             widget.set_value(value)
         for setting in self.__COMBO:
+            # GTK3 ComboBoxText -> DropDown; item index = enum value
             widget = builder.get_object("%s_combo" % setting)
-            widget.connect("changed", self._on_combo_changed)
-            value = App().settings.get_enum(setting)
-            widget.set_active(value)
+            widget.set_selected(App().settings.get_enum(setting))
+            widget.connect("notify::selected", self._on_combo_changed)
+        self.__start_page_custom_entry.set_visible(
+            App().settings.get_enum("start-page") == 4)
         self.__multi_press = Gtk.EventControllerKey.new()
         self.__multi_press.connect("key-released", self.__on_key_released)
         self.__settings_dialog.add_controller(self.__multi_press)
@@ -222,13 +224,14 @@ class SettingsDialog:
         value = widget.get_text()
         App().settings.set_value(setting, GLib.Variant("s", value))
 
-    def _on_combo_changed(self, widget):
+    def _on_combo_changed(self, widget, pspec=None):
         """
             Save value
-            @param widget as Gtk.ComboBoxText
+            @param widget as Gtk.DropDown
+            @param pspec as GObject.ParamSpec
         """
         setting = widget.get_name()
-        value = widget.get_active()
+        value = widget.get_selected()
         App().settings.set_enum(setting, value)
         if setting == "start-page":
             if value == 4:

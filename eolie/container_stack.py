@@ -16,7 +16,7 @@ from gettext import gettext as _
 
 from eolie.logger import Logger
 from eolie.define import App, LoadingType
-from eolie.utils import get_resource_path
+from eolie.utils import ask_confirmation
 from eolie.widget_stack import Stack
 from eolie.webview_state import WebViewState, WebViewStateStruct
 
@@ -220,17 +220,6 @@ class StackContainer:
             @param result as Gio.AsyncResult
             @param webview as WebView
         """
-        def on_response_id(dialog, response_id, webview, self):
-            if response_id == Gtk.ResponseType.CLOSE:
-                self.close_webview(webview)
-            dialog.destroy()
-
-        def on_close(widget, dialog):
-            dialog.response(Gtk.ResponseType.CLOSE)
-
-        def on_cancel(widget, dialog):
-            dialog.response(Gtk.ResponseType.CANCEL)
-
         try:
             if self.__close_timeout_id is not None:
                 GLib.source_remove(self.__close_timeout_id)
@@ -238,18 +227,10 @@ class StackContainer:
             data = source.run_javascript_finish(result)
             name = data.get_js_value().to_string()
             if name == "TEXTAREA":
-                builder = Gtk.Builder()
-                builder.add_from_file(get_resource_path("/org/gnome/Eolie/QuitDialog.ui"))
-                dialog = builder.get_object("dialog")
-                label = builder.get_object("label")
-                close = builder.get_object("close")
-                cancel = builder.get_object("cancel")
-                label.set_text(_("Do you really want to close this page?"))
-                dialog.set_transient_for(self._window)
-                dialog.connect("response", on_response_id, webview, self)
-                close.connect("clicked", on_close, dialog)
-                cancel.connect("clicked", on_cancel, dialog)
-                dialog.present()
+                # The user may be typing something
+                ask_confirmation(self._window,
+                                 _("Do you really want to close this page?"),
+                                 _("_Close"), self.close_webview, webview)
             else:
                 self.close_webview(webview)
         except Exception as e:

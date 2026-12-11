@@ -734,6 +734,178 @@ def s_save_as_image():
     os.unlink(path)
 
 
+def s_save_page():
+    # Menu > Save page: FileDialog (was FileChooserNative), MHTML written
+    target = os.path.join(TMP, "saved.mht")
+    names = []
+    orig = Gtk.FileDialog.save, Gtk.FileDialog.save_finish
+
+    def fake_save(dialog, parent, cancellable, callback, *args):
+        names.append(dialog.get_initial_name())
+        GLib.idle_add(lambda: callback(dialog, None, *args) and False)
+    Gtk.FileDialog.save = fake_save
+    Gtk.FileDialog.save_finish = lambda d, r: Gio.File.new_for_path(target)
+    try:
+        load(BASE + "/index.html")
+        window().toolbar.end.save_page()
+        check(wait_for(lambda: names, 5), "save dialog never opened")
+        check(names[0] == "index.mht",
+              "suggested name %r, not from the title" % names[0])
+        check(wait_for(lambda: os.path.exists(target) and
+                       os.path.getsize(target) > 0, 10),
+              "page not saved to the chosen file")
+        with open(target, "rb") as f:
+            check(b"MIME-Version" in f.read(2000), "saved file is not MHTML")
+    finally:
+        Gtk.FileDialog.save, Gtk.FileDialog.save_finish = orig
+
+
+def s_close_typing_page():
+    # Closing a page while typing in a textarea asks first (Adw.AlertDialog;
+    # GTK3 Gtk.Dialog from QuitDialog.ui): Cancel keeps it, Close closes it.
+    with open(os.path.join(SITE, "typing.html"), "w") as f:
+        f.write("<title>typing</title><textarea id='t'></textarea>")
+    window().container.add_webview_for_uri(BASE + "/typing.html",
+                                           LoadingType.FOREGROUND)
+    check(wait_for(lambda: current().get_title() == "typing" and
+                   not current().is_loading(), 10), "typing page not loaded")
+    page = current()
+    page.run_javascript("document.getElementById('t').focus();", None, None)
+    wait_for(lambda: False, 0.3)
+
+    def alert():
+        return [w for w in walk_widgets(window())
+                if isinstance(w, Adw.AlertDialog)]
+    for answer in ("cancel", "confirm"):
+        window().container.try_close_webview(page)
+        dialogs = wait_for(alert, 5)
+        check(dialogs, "no confirmation when closing a page being typed in")
+        dialogs[0].emit("response", answer)
+        dialogs[0].close()
+        wait_for(lambda: False, 0.3)
+        if answer == "cancel":
+            check(page in webviews(), "Cancel closed the page anyway")
+    check(wait_for(lambda: page not in webviews(), 5),
+          "confirmed close did not close the page")
+
+
+def _js(script):
+    out = []
+    current().evaluate_javascript(
+        script, -1, None, None, None,
+        lambda w, r: out.append(w.evaluate_javascript_finish(r).to_string()))
+    wait_for(lambda: out, 3)
+    return out[0] if out else None
+
+
+def s_user_agent():
+    # Per-site user agent dialog (Adw.Dialog; GTK3 Gtk.Dialog + TreeView):
+    # choose the Firefox preset, save, and the page sees it after reload
+    from eolie.dialog_modify_ua import ModifyUADialog
+    load(BASE + "/index.html")
+    uri = current().get_uri()
+    dialog = ModifyUADialog(uri, window())
+    dialog.show()
+    adw = dialog._ModifyUADialog__dialog
+    try:
+        checks = dialog._ModifyUADialog__checks
+        entry = dialog._ModifyUADialog__entry
+        check(checks[0].get_active(), "default preset not selected")
+        wait_for(lambda: False, 0.5)
+        shot(adw, "user_agent")
+        checks[1].set_active(True)
+        check("Firefox/" in entry.get_text(), "preset did not fill the entry")
+        entry.set_text("custom/1.0")
+        check(not any(c.get_active() for c in checks),
+              "a preset stayed checked for a custom user agent")
+        checks[1].set_active(True)
+        dialog._ModifyUADialog__on_save_clicked(None)
+        wait_for(lambda: current().is_loading(), 2)
+        wait_for(lambda: not current().is_loading(), 10)
+        ua = _js("navigator.userAgent")
+        check(ua and "Firefox/" in ua, "page sees user agent %r" % ua)
+    finally:
+        App().websettings.set("user_agent", uri, "")
+        adw.close()
+        wait_for(lambda: False, 0.3)
+
+
+def s_import_bookmarks():
+    # Import dialog (Adw.Dialog; GTK3 Gtk.Dialog) lists the browsers found,
+    # including Brave and Snap Firefox; a Brave import adds the bookmarks.
+    # Uses a fake home: never reads the real browsers' data.
+    import json
+    from eolie.dialog_import_bookmarks import (bookmark_sources,
+                                               ImportBookmarksDialog)
+    home = os.path.join(TMP, "fake-home")
+    brave = os.path.join(home, ".config/BraveSoftware/Brave-Browser")
+    for profile in ("Default", "Profile 1"):
+        os.makedirs(os.path.join(brave, profile), exist_ok=True)
+        with open(os.path.join(brave, profile, "Bookmarks"), "w") as f:
+            json.dump({"roots": {"bookmark_bar": {"children": [
+                {"type": "folder", "name": "News", "children": [
+                    {"type": "url", "name": "Brave %s" % profile,
+                     "url": "https://brave-%s.example/" %
+                     profile.replace(" ", "")}]}]}}}, f)
+    snap_ff = os.path.join(home, "snap/firefox/common/.mozilla/firefox")
+    os.makedirs(os.path.join(snap_ff, "abc.default"), exist_ok=True)
+    open(os.path.join(snap_ff, "abc.default", "places.sqlite"), "w").close()
+    with open(os.path.join(snap_ff, "profiles.ini"), "w") as f:
+        f.write("[Profile0]\nName=default\nIsRelative=1\n"
+                "Path=abc.default\n")
+    labels = [label for (label, function, arg) in bookmark_sources(home)]
+    check(labels == ["Firefox (Snap): default", "Brave", "Brave: Profile 1"],
+          "sources found: %s" % labels)
+    source = [s for s in bookmark_sources(home) if s[0] == "Brave"][0]
+    source[1](source[2])
+    check(App().bookmarks.get_id("https://brave-Default.example"),
+          "Brave bookmark not imported")
+    check(not App().bookmarks.get_id("https://brave-Profile1.example"),
+          "imported from the wrong profile")
+    dialog = ImportBookmarksDialog(window())
+    dialog.show()
+    adw = dialog._ImportBookmarksDialog__dialog
+    wait_for(lambda: False, 0.5)
+    check(adw.get_mapped(), "import dialog did not open")
+    adw.close()
+    wait_for(lambda: False, 0.3)
+
+
+def s_page_popover():
+    # Pages opened as a popover (LoadingType.POPOVER) with a title drop
+    # down to switch between them (GTK3 ComboBoxText -> DropDown)
+    from eolie.webview import WebView
+    container = window().container
+    popover = container._Container__popover
+    pages = []
+    for name in ("page2", "page3"):
+        webview = WebView.new(window())
+        webview.load_uri(BASE + "/%s.html" % name)
+        container.popup_webview(webview)
+        pages.append(webview)
+    try:
+        check(wait_for(lambda: popover.get_mapped(), 5),
+              "page popover did not open")
+        titles = popover._WebViewPopover__titles
+        dropdown = popover._WebViewPopover__combobox
+        stack = popover._WebViewPopover__stack
+        check(wait_for(lambda: [titles.get_string(i).split(": ")[-1]
+                                for i in range(titles.get_n_items())] ==
+                       ["page2", "page3"], 10),
+              "drop down titles: %s" % [titles.get_string(i) for i in
+                                        range(titles.get_n_items())])
+        check(stack.get_visible_child() is pages[1] and
+              dropdown.get_selected() == 1, "newest page not shown")
+        dropdown.set_selected(0)
+        check(stack.get_visible_child() is pages[0],
+              "choosing a title did not switch page")
+        pages[1].emit("close")
+        check(titles.get_n_items() == 1, "closed page still listed")
+    finally:
+        popover.popdown()
+        wait_for(lambda: False, 0.3)
+
+
 def s_security_icon():
     # Clicking the address bar's security icon opens the TLS popover
     # (GTK3 handler signature took an extra event: TypeError on click).
@@ -765,6 +937,49 @@ def s_bookmarks():
     App().bookmarks.remove(bookmark_id)
     check(wait_for(lambda: App().bookmarks.get_id(uri) is None, 5),
           "bookmark not removed")
+
+
+def s_bookmark_tags():
+    # Tag suggestions while typing a new tag (GTK3 EntryCompletion):
+    # existing tags containing the text, picking one adds that tag
+    from eolie.widget_bookmark_edit import BookmarkEditWidget
+    uri = BASE + "/tags.html"
+    App().bookmarks.add("tags", uri, None, ["Networking", "Cooking"])
+    bookmark_id = wait_for(lambda: App().bookmarks.get_id(uri), 5)
+    App().bookmarks.add_tag("Network news")
+    host = Gtk.Window(transient_for=window())
+    widget = BookmarkEditWidget(bookmark_id, False)
+    host.set_child(widget)
+    host.present()
+    try:
+        entry = widget._BookmarkEditWidget__new_tag_entry
+        popover = widget._BookmarkEditWidget__suggestions_popover
+        suggestions = widget._BookmarkEditWidget__suggestions
+        check(wait_for(lambda: entry.get_mapped(), 5), "editor not shown")
+        entry.grab_focus()
+        wait_for(lambda: False, 0.2)
+        entry.set_text("netw")
+
+        def titles():
+            return [r.get_child().get_label() for r in
+                    walk_widgets(suggestions) if isinstance(r, Gtk.ListBoxRow)]
+        check(wait_for(lambda: popover.get_mapped(), 3),
+              "no suggestions shown while typing")
+        check(sorted(titles()) == ["Network news", "Networking"],
+              "suggestions: %s" % titles())
+        row = [r for r in walk_widgets(suggestions)
+               if isinstance(r, Gtk.ListBoxRow) and
+               r.get_child().get_label() == "Network news"][0]
+        suggestions.emit("row-activated", row)
+        check(entry.get_text() == "Network news" and
+              not popover.get_visible(), "choosing did not fill the entry")
+        entry.emit("activate")
+        check(App().bookmarks.has_tag(bookmark_id, "Network news"),
+              "chosen tag not added to the bookmark")
+    finally:
+        host.destroy()
+        App().bookmarks.remove(bookmark_id)
+        wait_for(lambda: False, 0.3)
 
 
 def s_cookies():
@@ -836,6 +1051,9 @@ def s_toolbar_menu():
     load(BASE + "/index.html")
     menu = ToolbarMenu(current().get_uri(), window())
     menu.set_parent(window().toolbar.title.entry.widget)
+    # A grabbing popup opened without real input can be dismissed by the
+    # compositor at once (a click opens it in the app): not what is tested
+    menu.set_autohide(False)
     try:
         menu.popup()
         check(wait_for(lambda: menu.get_mapped(), 5), "menu did not open")
@@ -1020,6 +1238,45 @@ def s_search_engines():
         wait_for(lambda: False, 0.5)
 
 
+def s_settings_dropdowns():
+    # Start page / cookies / history drop downs (GTK3 ComboBoxText) show
+    # and save the GSettings enums; "Custom" start page shows its entry
+    from eolie.dialog_settings import SettingsDialog
+    settings = SettingsDialog(window())
+    root = settings._SettingsDialog__settings_dialog
+    try:
+        widgets = {w.get_name(): w for w in walk_widgets(root)
+                   if isinstance(w, Gtk.DropDown)}
+        for key in ("start-page", "cookie-storage", "history-storage"):
+            check(key in widgets, "no drop down for %s" % key)
+            check(widgets[key].get_selected() ==
+                  App().settings.get_enum(key),
+                  "%s drop down does not show the setting" % key)
+        widgets["history-storage"].set_selected(1)
+        check(App().settings.get_string("history-storage") == "week",
+              "history drop down not saved")
+        # What quitting clears (upstream mixed up the enum numbers)
+        now = int(time.time())
+        week = App().history_clear_time()
+        check(week is not None and abs(now - 7 * 86400 - week) < 5,
+              "'One week' clears up to %s, not a week ago" % week)
+        widgets["history-storage"].set_selected(4)
+        check(App().history_clear_time() is None, "'Forever' clears history")
+        widgets["history-storage"].set_selected(5)
+        check(abs(App().history_clear_time() - now) < 5,
+              "'Do not keep' keeps history")
+        entry = settings._SettingsDialog__start_page_custom_entry
+        widgets["start-page"].set_selected(4)
+        check(entry.get_visible(), "custom start page entry not shown")
+        widgets["start-page"].set_selected(0)
+        check(not entry.get_visible(), "custom start page entry still shown")
+    finally:
+        for key in ("start-page", "history-storage"):
+            App().settings.reset(key)
+        root.close()
+        wait_for(lambda: False, 0.3)
+
+
 def s_settings_subpages():
     # Every Settings sub-page opens and its Back button returns (they used a
     # GTK3 Gtk.Stack that the libadwaita window does not have: crashed).
@@ -1041,6 +1298,7 @@ def s_settings_subpages():
                         w.get_buildable_id() == "back_button"]
             back = wait_for(back_buttons, 5)
             check(back, "%s: no sub-page with a back button shown" % method)
+            wait_for(lambda: False, 0.5)   # let the slide-in finish
             back[0].emit("clicked")
             check(wait_for(lambda: not back[0].get_mapped(), 5),
                   "%s: back button did not return" % method)
@@ -1081,10 +1339,10 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

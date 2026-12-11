@@ -133,16 +133,24 @@ class BookmarkEditWidget(Gtk.Box):
         builder.get_object("startup_button").set_active(
             App().bookmarks.get_startup(bookmark_id))
         self.__new_tag_entry = builder.get_object("new_tag_entry")
-        # Init new tag completion model
-        self.__completion_model = Gtk.ListStore(str)
-        self.__completion = Gtk.EntryCompletion.new()
-        self.__completion.set_model(self.__completion_model)
-        self.__completion.set_text_column(0)
-        self.__completion.set_inline_completion(False)
-        self.__completion.set_popup_completion(True)
-        self.__new_tag_entry.set_completion(self.__completion)
-        for (tag_id, title) in App().bookmarks.get_all_tags():
-            self.__completion_model.append([title])
+        # Existing tags matching the typed text (GTK3: EntryCompletion,
+        # deprecated in GTK4)
+        self.__all_tags = [title for (tag_id, title)
+                           in App().bookmarks.get_all_tags()]
+        self.__suggestions = Gtk.ListBox.new()
+        self.__suggestions.add_css_class("navigation-sidebar")
+        self.__suggestions.connect("row-activated",
+                                   self.__on_suggestion_activated)
+        self.__suggestions_popover = Gtk.Popover.new()
+        # Shown while typing: must not take the keyboard from the entry
+        self.__suggestions_popover.set_autohide(False)
+        self.__suggestions_popover.set_has_arrow(False)
+        self.__suggestions_popover.set_position(Gtk.PositionType.BOTTOM)
+        self.__suggestions_popover.set_child(self.__suggestions)
+        self.__suggestions_popover.set_parent(self.__new_tag_entry)
+        self.__new_tag_entry.connect(
+            "destroy", lambda e: self.__suggestions_popover.unparent())
+        self.__new_tag_entry.connect("changed", self.__on_new_tag_changed)
 
         for title in App().bookmarks.get_tags(bookmark_id):
             tag = TagWidget(title, bookmark_id)
@@ -202,9 +210,12 @@ class BookmarkEditWidget(Gtk.Box):
             Add new tag
             @param entry as Gtk.Entry
         """
+        self.__suggestions_popover.popdown()
         tag_title = self.__new_tag_entry.get_text()
         if not tag_title:
             return
+        if tag_title not in self.__all_tags:
+            self.__all_tags.append(tag_title)
         if not App().bookmarks.has_tag(self.__bookmark_id, tag_title):
             tag_id = App().bookmarks.get_tag_id(tag_title)
             if tag_id is None:
@@ -214,6 +225,38 @@ class BookmarkEditWidget(Gtk.Box):
             tag.show()
             self.__flowbox.append(tag)
         entry.set_text("")
+
+    def __on_new_tag_changed(self, entry):
+        """
+            Suggest existing tags containing the text
+            @param entry as Gtk.Entry
+        """
+        text = entry.get_text().strip().lower()
+        while (row := self.__suggestions.get_row_at_index(0)) is not None:
+            self.__suggestions.remove(row)
+        matches = [t for t in self.__all_tags
+                   if text and text in t.lower() and t.lower() != text][:8]
+        for title in matches:
+            label = Gtk.Label.new(title)
+            label.set_halign(Gtk.Align.START)
+            self.__suggestions.append(label)
+        # Only typing changes the text to a partial match (we clear it or
+        # set a whole tag), so no focus check
+        if matches and entry.get_mapped():
+            self.__suggestions_popover.popup()
+        else:
+            self.__suggestions_popover.popdown()
+
+    def __on_suggestion_activated(self, listbox, row):
+        """
+            Use the chosen tag
+            @param listbox as Gtk.ListBox
+            @param row as Gtk.ListBoxRow
+        """
+        self.__suggestions_popover.popdown()
+        self.__new_tag_entry.set_text(row.get_child().get_label())
+        self.__new_tag_entry.grab_focus()
+        self.__new_tag_entry.set_position(-1)
 
     def _on_entry_changed(self, entry):
         """
@@ -245,6 +288,7 @@ class BookmarkEditWidget(Gtk.Box):
             Save uri and title
             @param widget as Gtk.Widget
         """
+        self.__suggestions_popover.popdown()
         if self.__updated:
             App().bookmarks.set_title(self.__bookmark_id,
                                       self.__title_entry.get_text())

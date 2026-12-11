@@ -86,6 +86,12 @@ known.update({
     "HTTPError", "check_session_status", "fetch_keys", "totp_verify",
     "get_identity_assertion", "encrypt", "decrypt"})
 
+# Python standard library modules Eolie uses
+import configparser as _cp, glob as _glob, platform as _platform, \
+    shutil as _shutil, tempfile as _tempfile  # noqa: E401
+for _mod in (_cp, _cp.ConfigParser, _glob, _platform, _shutil, _tempfile):
+    known.update(dir(_mod))
+
 # names defined in eolie itself (methods, functions, attributes)
 sources = {}
 for dirpath, _, files in os.walk(SRC):

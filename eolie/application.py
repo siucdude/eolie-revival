@@ -49,7 +49,7 @@ from eolie.helper_task import TaskHelper
 from eolie.define import EOLIE_DATA_PATH, TimeSpan, TimeSpanValues, LoadingType
 from eolie.define import StartPage
 from eolie.utils import get_resource_path, set_data_dir, is_unity
-from eolie.utils import wanted_loading_type
+from eolie.utils import wanted_loading_type, ask_confirmation
 from eolie.logger import Logger
 from eolie.webview_state import WebViewState
 
@@ -130,6 +130,24 @@ class Application(Gtk.Application, NightApplication):
         else:
             gc.disable()
 
+    def history_clear_time(self):
+        """
+            Time before which history goes on quit (setting history-storage)
+            @return int (seconds since epoch) or None to keep everything
+        """
+        # By nick: the enum's numbers (day=0...) are not TimeSpan's
+        # (HOUR=0, DAY=1...); upstream compared them, so "forever" cleared
+        # everything older than a year and "never" kept everything
+        span = {"day": TimeSpan.DAY, "week": TimeSpan.WEEK,
+                "4week": TimeSpan.FOUR_WEEK, "year": TimeSpan.YEAR,
+                "never": TimeSpan.NEVER}.get(
+                    self.settings.get_string("history-storage"))
+        if span is None:
+            return None   # forever
+        if span == TimeSpan.NEVER:
+            return int(time())
+        return int(time() - TimeSpanValues[span] / 1000000)
+
     @property
     def version(self):
         """
@@ -194,12 +212,9 @@ class Application(Gtk.Application, NightApplication):
         for content_blocker in self.__content_blockers:
             content_blocker.stop()
         # Clear history
-        active_id = str(self.settings.get_enum("history-storage"))
-        if active_id != TimeSpan.FOREVER:
-            atime = time()
-            if active_id != TimeSpan.NEVER:
-                atime -= TimeSpanValues[active_id] / 1000000
-            self.history.clear_to(int(atime))
+        clear_to = self.history_clear_time()
+        if clear_to is not None:
+            self.history.clear_to(clear_to)
 
         if self.sync_worker is not None:
             self.sync_worker.stop()
@@ -623,37 +638,20 @@ class Application(Gtk.Application, NightApplication):
             @param webviews as [WebView]
             @param window as Window
         """
-        def on_response_id(dialog, response_id, window, webviews, self):
-            if response_id == Gtk.ResponseType.CLOSE:
-                if webviews:
-                    self.__try_closing(window, webviews)
-                else:
-                    self.__close_window(window)
-            dialog.destroy()
-
-        def on_close(widget, dialog):
-            dialog.response(Gtk.ResponseType.CLOSE)
-
-        def on_cancel(widget, dialog):
-            dialog.response(Gtk.ResponseType.CANCEL)
+        def close():
+            if webviews:
+                self.__try_closing(window, webviews)
+            else:
+                self.__close_window(window)
 
         try:
             data = source.run_javascript_finish(result)
             name = data.get_js_value().to_string()
             if name == "TEXTAREA":
-                builder = Gtk.Builder()
-                builder.add_from_file(get_resource_path("/org/gnome/Eolie/QuitDialog.ui"))
-                dialog = builder.get_object("dialog")
-                label = builder.get_object("label")
-                close = builder.get_object("close")
-                cancel = builder.get_object("cancel")
-                label.set_text(_("Do you really want to quit Eolie?"))
-                dialog.set_transient_for(window)
-                dialog.connect("response", on_response_id,
-                               window, webviews, self)
-                close.connect("clicked", on_close, dialog)
-                cancel.connect("clicked", on_cancel, dialog)
-                dialog.present()
+                # The user may be typing something
+                ask_confirmation(window,
+                                 _("Do you really want to quit Eolie?"),
+                                 _("_Quit"), close)
             else:
                 if webviews:
                     self.__try_closing(window, webviews)
@@ -668,31 +666,14 @@ class Application(Gtk.Application, NightApplication):
             Exit application
             @param window as Window
         """
-        def on_response_id(dialog, response_id, window):
-            if response_id == Gtk.ResponseType.CLOSE:
-                self.__try_closing(window, window.container.webviews)
-            dialog.destroy()
-
-        def on_close(widget, dialog):
-            dialog.response(Gtk.ResponseType.CLOSE)
-
-        def on_cancel(widget, dialog):
-            dialog.response(Gtk.ResponseType.CANCEL)
         # Ask for user if needed
         if len(self.get_windows()) == 1 and self.download_manager.active:
-            builder = Gtk.Builder()
-            builder.add_from_file(get_resource_path("/org/gnome/Eolie/QuitDialog.ui"))
-            dialog = builder.get_object("dialog")
-            label = builder.get_object("label")
-            close = builder.get_object("close")
-            cancel = builder.get_object("cancel")
-            label.set_text(_("Downloads running,"
-                             " are you sure you want quit?"))
-            dialog.set_transient_for(window)
-            dialog.connect("response", on_response_id, window)
-            close.connect("clicked", on_close, dialog)
-            cancel.connect("clicked", on_cancel, dialog)
-            dialog.present()
+            ask_confirmation(window,
+                             _("Downloads running,"
+                               " are you sure you want quit?"),
+                             _("_Quit"),
+                             lambda: self.__try_closing(
+                                 window, window.container.webviews))
         else:
             self.__try_closing(window, window.container.webviews)
         return True

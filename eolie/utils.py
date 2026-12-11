@@ -453,3 +453,28 @@ def debug_info():
         "PyGObject %s" % ".".join(str(v) for v in gi.version_info),
     ]
     return "\n".join(lines) + "\n"
+
+
+def ask_confirmation(window, heading, confirm_label, callback, *args):
+    """
+        Ask before doing something that loses data (GTK3 used a Gtk.Dialog
+        from QuitDialog.ui); callback(*args) runs only if the user agrees
+        @param window as Gtk.Window
+        @param heading as str
+        @param confirm_label as str
+        @param callback as function
+    """
+    from gi.repository import Adw
+    from gettext import gettext as _
+    dialog = Adw.AlertDialog.new(heading, None)
+    dialog.add_response("cancel", _("_Cancel"))
+    dialog.add_response("confirm", confirm_label)
+    dialog.set_response_appearance("confirm",
+                                   Adw.ResponseAppearance.DESTRUCTIVE)
+    dialog.set_default_response("cancel")
+    dialog.set_close_response("cancel")
+    dialog.connect("response",
+                   lambda d, response: callback(*args)
+                   if response == "confirm" else None)
+    dialog.present(window)
+    return dialog
