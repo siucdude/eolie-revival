@@ -182,9 +182,20 @@ def webviews():
 
 
 def load(uri):
+    # Wait for this load's FINISHED (and Eolie's idle focus grab after it):
+    # with the same URI already shown, "not loading" was true before the
+    # load even started, and the late focus grab hit the next steps
+    done = []
+    webview = current()
+    handler = webview.connect(
+        "load-changed",
+        lambda w, event: done.append(1)
+        if event == WebKit.LoadEvent.FINISHED else None)
     window().container.load_uri(uri)
-    return wait_for(lambda: current().get_uri() == uri and
-                    not current().is_loading(), 15)
+    ok = wait_for(lambda: done and current().get_uri() == uri, 15)
+    webview.disconnect(handler)
+    wait_for(lambda: False, 0.1)
+    return ok
 
 
 class Fail(Exception):
@@ -235,6 +246,17 @@ def s_uribar_layout():
     check(text_end.x <= icons_start.x + 1,
           "address text area (ends at %d) runs under the icons (start at %d)"
           % (text_end.x, icons_start.x))
+
+
+def close_dialog(dialog):
+    """Close an Adw.Dialog and wait until it is gone: it gives keyboard
+    focus back when its close animation ends, which must not land in the
+    next scenario"""
+    done = []
+    dialog.connect("closed", lambda d: done.append(1))
+    dialog.close()
+    wait_for(lambda: done, 3)
+    wait_for(lambda: False, 0.1)
 
 
 def s_startup():
@@ -774,15 +796,26 @@ def s_close_typing_page():
     wait_for(lambda: False, 0.3)
 
     def alert():
+        # mapped: a response before the dialog is shown does not close it
         return [w for w in walk_widgets(window())
-                if isinstance(w, Adw.AlertDialog)]
+                if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
     for answer in ("cancel", "confirm"):
         window().container.try_close_webview(page)
         dialogs = wait_for(alert, 5)
         check(dialogs, "no confirmation when closing a page being typed in")
-        dialogs[0].emit("response", answer)
-        dialogs[0].close()
-        wait_for(lambda: False, 0.3)
+        # Click the button, as the user does
+        label = "_Cancel" if answer == "cancel" else "_Close"
+        # wait until the user could see it (a click before does nothing)
+        button = wait_for(lambda: [w for w in walk_widgets(dialogs[0])
+                                   if isinstance(w, Gtk.Button) and
+                                   w.get_label() == label and
+                                   w.get_mapped()], 5)
+        check(button, "dialog button %s never shown" % label)
+        closed = []
+        dialogs[0].connect("closed", lambda d: closed.append(1))
+        button[0].emit("clicked")
+        check(wait_for(lambda: closed, 3), "dialog did not close on %s" %
+              label)
         if answer == "cancel":
             check(page in webviews(), "Cancel closed the page anyway")
     check(wait_for(lambda: page not in webviews(), 5),
@@ -826,8 +859,8 @@ def s_user_agent():
         check(ua and "Firefox/" in ua, "page sees user agent %r" % ua)
     finally:
         App().websettings.set("user_agent", uri, "")
-        adw.close()
-        wait_for(lambda: False, 0.3)
+        if adw.get_mapped():
+            close_dialog(adw)
 
 
 def s_import_bookmarks():
@@ -867,8 +900,7 @@ def s_import_bookmarks():
     adw = dialog._ImportBookmarksDialog__dialog
     wait_for(lambda: False, 0.5)
     check(adw.get_mapped(), "import dialog did not open")
-    adw.close()
-    wait_for(lambda: False, 0.3)
+    close_dialog(adw)
 
 
 def s_page_popover():
@@ -1327,8 +1359,7 @@ def s_about():
         for needle in ("GTK 4.", "WebKitGTK", "libadwaita", "Session:"):
             check(needle in info, "debug info lacks %r" % needle)
     finally:
-        about.close()
-        wait_for(lambda: False, 0.3)
+        close_dialog(about)
 
 
 def s_fullscreen():
@@ -1351,6 +1382,10 @@ RESULTS = []
 
 def run_all(app):
     wanted = sys.argv[1:]
+    # No animations: dialogs, popovers and pages open and close at once, so
+    # scenarios race them less (dialog contents still map a little after
+    # the dialog: wait for the button to be mapped before clicking)
+    Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
     for scenario in SCENARIOS:
         name = scenario.__name__[2:]
         if wanted and name != "startup" and \
