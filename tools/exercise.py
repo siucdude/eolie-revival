@@ -1794,8 +1794,12 @@ def s_fullscreen():
     # The address bar fills the header bar's middle when maximized and in
     # fullscreen (it stayed at its natural ~270 px)
     def bar_width(toolbar):
-        wait_for(lambda: False, 0.8)
-        return toolbar.title.entry.get_width() / window().get_width()
+        # Poll: on a real compositor (COSMIC) the resize lands later than
+        # under headless mutter, and a fixed 0.8 s wait read 0%
+        def ratio():
+            return toolbar.title.entry.get_width() / window().get_width()
+        wait_for(lambda: ratio() > 0.45, 3)
+        return ratio()
     window().maximize()
     try:
         if wait_for(lambda: window().is_maximized(), 3):
