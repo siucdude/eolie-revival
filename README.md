@@ -1,23 +1,59 @@
-# Eolie Revival
+<div align="center">
 
-A revival of [Eolie](https://gitlab.gnome.org/World/eolie), the lightweight GNOME
-web browser by Cédric Bellegarde, ported to **GTK 4, libadwaita and WebKitGTK 6.0**
-so it runs on current Linux desktops.
+<img src="data/icons/hicolor/scalable/apps/org.gnome.Eolie.svg" width="128" alt="Eolie icon">
 
-> **Status: testing.** It works for everyday browsing, but bugs are still being
-> found and fixed. Please keep your usual browser as the default for now, and
-> report anything odd (see [Reporting bugs](#reporting-bugs)).
+# Eolie
 
-## What you need
+**A simple, fast web browser for the Linux desktop.**
 
-A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**, for example:
+The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 
-- Ubuntu 24.04 or newer, Zorin OS 18 (tested), Linux Mint 22, Pop!_OS 24.04
-- Debian 13, Fedora 40+, Arch (should work, not tested yet)
+![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
+![GTK 4](https://img.shields.io/badge/GTK-4-4a86cf)
+![libadwaita](https://img.shields.io/badge/libadwaita-1.5%2B-3584e4)
+![WebKitGTK 6.0](https://img.shields.io/badge/WebKitGTK-6.0-62a0ea)
+![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
+![Status: testing](https://img.shields.io/badge/status-testing-orange)
 
-Debian 12 and Ubuntu 22.04 are too old: their libadwaita lacks what Eolie needs.
+<img src="docs/screenshots/eolie.png" alt="Eolie showing a Wikipedia article" width="860">
 
-## Install
+</div>
+
+---
+
+> [!NOTE]
+> **Eolie Revival is in testing.** It works for everyday browsing, but bugs are
+> still being found and fixed. Keep your usual browser as the default for now, and
+> please [report anything odd](#-reporting-bugs).
+
+## ✨ Features
+
+- **Clean, native design.** Built with GTK 4 and libadwaita, so it fits right in on GNOME and other modern Linux desktops.
+- **Fast, modern engine.** WebKitGTK 6.0, the same engine family as GNOME Web and Safari.
+- **Sites sidebar and page overview.** Keep pages grouped by site; see all open pages at a glance (<kbd>Alt</kbd>+<kbd>E</kbd>).
+- **Ad and popup blocking.** Built-in content blocking, adjustable per site.
+- **Per-site control.** Choose per site whether to allow scripts, images, media and popups, or set a custom user agent.
+- **Reader mode and night mode.** Comfortable reading, day or night.
+- **Private browsing.** Private pages keep no history, cookies or cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
+- **Bookmarks with tags.** Import them from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file.
+- **Password manager.** Saved in your system keyring.
+- **Downloads, history calendar, spell checking, find in page** and more.
+
+## 🐧 Requirements
+
+A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
+
+| Distribution | Status |
+|---|---|
+| Ubuntu 24.04+, Zorin OS 18 | ✅ Tested |
+| Linux Mint 22, Pop!_OS 24.04, Debian 13 | Should work |
+| Fedora 40+, Arch Linux | Should work, not tested yet |
+| Debian 12, Ubuntu 22.04 and older | ❌ Too old (libadwaita lacks what Eolie needs) |
+
+## 📦 Installation
+
+Eolie installs for your user only, in `~/.local`. No root is needed except to install
+the dependencies.
 
 ### 1. Install the dependencies
 
@@ -30,7 +66,8 @@ sudo apt install git meson ninja-build libglib2.0-bin \
   gir1.2-secret-1 gir1.2-graphene-1.0
 ```
 
-**Fedora** (not tested yet)
+<details>
+<summary><b>Fedora</b> (not tested yet)</summary>
 
 ```bash
 sudo dnf install git meson ninja-build python3-gobject python3-cairo \
@@ -38,14 +75,19 @@ sudo dnf install git meson ninja-build python3-gobject python3-cairo \
   gtk4 libadwaita webkitgtk6.0 libsoup3 libsecret
 ```
 
-**Arch** (not tested yet)
+</details>
+
+<details>
+<summary><b>Arch Linux</b> (not tested yet)</summary>
 
 ```bash
 sudo pacman -S git meson ninja python-gobject python-cairo python-dateutil \
   python-beautifulsoup4 python-pyopenssl gtk4 libadwaita webkitgtk-6.0 libsoup3 libsecret
 ```
 
-### 2. Download, build and install (no root needed)
+</details>
+
+### 2. Download, build and install
 
 ```bash
 git clone https://github.com/siucdude/eolie-revival.git
@@ -54,14 +96,14 @@ meson setup _build --prefix=$HOME/.local
 meson install -C _build
 ```
 
-This installs Eolie for your user only, in `~/.local`. **Eolie** then appears in your
-app menu (log out and back in if it doesn't show up straight away). You can also start
-it from a terminal with `~/.local/bin/eolie`.
+That's it: **Eolie** now appears in your app menu. If it doesn't show up straight away,
+log out and back in. You can also start it from a terminal with `~/.local/bin/eolie`.
 
-If `meson setup` stops with an error mentioning `gi.require_version`, one of the
-`gir1.2-…` packages from step 1 is missing.
+> [!TIP]
+> If `meson setup` stops with an error mentioning `gi.require_version`, one of the
+> `gir1.2-…` packages from step 1 is missing.
 
-## Update to the latest version
+### Update
 
 ```bash
 cd eolie-revival
@@ -71,17 +113,17 @@ meson install -C _build
 
 Then quit Eolie completely (close all its windows) and start it again.
 
-## Uninstall
+### Uninstall
 
 ```bash
 cd eolie-revival
 ninja -C _build uninstall
 ```
 
-Your browsing data (history, bookmarks, cookies) stays in `~/.local/share/eolie`;
-delete that folder too if you want it gone.
+Your browsing data (history, bookmarks, cookies) stays in `~/.local/share/eolie`.
+Delete that folder too if you want it gone.
 
-## Try it without installing
+### Try it without installing
 
 ```bash
 cd eolie-revival
@@ -91,31 +133,52 @@ python3 run_local.py
 This runs straight from the source folder with a separate test profile, so it never
 touches an installed Eolie's data.
 
-## Reporting bugs
+## ⌨️ Keyboard shortcuts
+
+| Action | Shortcut |
+|---|---|
+| Go to address bar | <kbd>Ctrl</kbd>+<kbd>L</kbd> |
+| New page / private page | <kbd>Ctrl</kbd>+<kbd>T</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> |
+| Close page / reopen last closed | <kbd>Ctrl</kbd>+<kbd>W</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> |
+| View all pages | <kbd>Alt</kbd>+<kbd>E</kbd> |
+| Show or hide the sidebar | <kbd>F9</kbd> |
+| Find in page / next match | <kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>F3</kbd> |
+| History | <kbd>Ctrl</kbd>+<kbd>H</kbd> |
+| Reload | <kbd>Ctrl</kbd>+<kbd>R</kbd> or <kbd>F5</kbd> |
+| Zoom in / out / reset | <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd> |
+| Fullscreen | <kbd>F11</kbd> |
+| Settings | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
+
+The full list is in the main menu under **Keyboard Shortcuts**.
+
+## 🐞 Reporting bugs
 
 Open an issue at <https://github.com/siucdude/eolie-revival/issues> and include:
 
-- what you did, what you expected, and what happened instead
-- your system details: in Eolie, open the main menu → **About** → **Troubleshooting**
-  → **Debugging Information** → **Copy Text**, and paste it into the issue
+1. What you did, what you expected, and what happened instead.
+2. Your system details: in Eolie, open the main menu → **About** → **Troubleshooting** →
+   **Debugging Information** → **Copy Text**, and paste it into the issue.
 
-If Eolie crashes or misbehaves, start it from a terminal with `~/.local/bin/eolie`
-and include what the terminal prints.
+If Eolie crashes or misbehaves, start it from a terminal with `~/.local/bin/eolie` and
+include what the terminal prints.
 
-## Support
+## 💙 Support
 
 Eolie is free software. If you'd like to give something back, please consider a
 donation to the [Linux Foundation](https://www.linuxfoundation.org/about/donate).
 
-## For contributors (human or AI)
+## 🛠️ Contributing
 
-- [AGENTS.md](AGENTS.md): setup, architecture, GTK 4 / WebKit 6 porting rules, tests. **Start here.**
+Contributions are welcome, from humans and AI assistants alike. Start with:
+
+- [AGENTS.md](AGENTS.md): setup, architecture, GTK 4 / WebKit 6 porting rules and the test suite
 - [docs/ROADMAP.md](docs/ROADMAP.md): feature status and task list
 - [MAINTAINER_NOTES.md](MAINTAINER_NOTES.md): technical log of the port and the bugs fixed
 
-## Credits and license
+## 📜 Credits and license
 
-Original Eolie by Cédric Bellegarde. Revival and GTK 4 port by
-[siucdude](https://github.com/siucdude).
+Eolie was created by **Cédric Bellegarde**
+([original project](https://gitlab.gnome.org/World/eolie)).
+Revival and GTK 4 port by **[siucdude](https://github.com/siucdude)**.
 
-GPL-3.0-or-later (see `COPYING`).
+Licensed under the [GNU General Public License v3.0 or later](COPYING).
