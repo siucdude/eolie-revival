@@ -72,11 +72,11 @@ class PagesManagerList(Gtk.ScrolledWindow):
         while self.__listbox.get_row_at_index(i) is not None:
             height += ArtSize.START_HEIGHT + 8 + MARGIN * 2
             i += 1
-        size = self.__window.get_size()
         # 8 for child padding/border, 10 for scrolled padding + MARGIN
         # TODO: Use style context to get this
         self.set_size_request(ArtSize.START_WIDTH + 8 + 10 + MARGIN * 2,
-                              min(size[1] - 100, height + 10))
+                              min(self.__window.get_height() - 100,
+                                  height + 10))
 
     def __sort_func(self, row1, row2):
         """

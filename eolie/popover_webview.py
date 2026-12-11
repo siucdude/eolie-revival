@@ -57,9 +57,8 @@ class WebViewPopover(Gtk.Popover):
         title = webview.title or webview.uri or ""
         self.__combobox.append(str(webview), title)
 
-        size = self.__window.get_size()
-        width = min(800, size[0] * 0.8)
-        height = min(800, size[1] * 0.6)
+        width = int(min(800, self.__window.get_width() * 0.8))
+        height = int(min(800, self.__window.get_height() * 0.6))
         self.set_size_request(width, height)
 
         if position == 0:

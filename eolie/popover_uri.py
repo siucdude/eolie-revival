@@ -393,11 +393,11 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         self._search_box.get_style_context().remove_class("kbd-input")
         self._bookmarks_box.get_style_context().remove_class("kbd-input")
         self._tags_box.get_style_context().remove_class("kbd-input")
-        size = self._window.get_size()
-        width = min(800, size[0])
-        height = min(700, size[1] * 0.9)
+        # GTK4: Window.get_size() is gone; use the current allocation
+        width = min(800, self._window.get_width())
+        height = int(min(700, self._window.get_height() * 0.9))
         self.set_size_request(width, height)
-        self.__scrolled_bookmarks.set_size_request(width * 0.4, -1)
+        self.__scrolled_bookmarks.set_size_request(int(width * 0.4), -1)
 
     def __on_unmap(self, widget):
         """

@@ -381,9 +381,9 @@ class DownloadsPopover(Gtk.Popover):
                 height += row.get_allocated_height()
             i += 1
             row = self.__listbox.get_row_at_index(i)
-        size = self.get_ancestor(Gtk.Window).get_size()
-        if height > size[1] * 0.6:
-            height = size[1] * 0.6
+        max_height = int(self.get_ancestor(Gtk.Window).get_height() * 0.6)
+        if height > max_height:
+            height = max_height
         self.__scrolled.set_size_request(400, height)
 
     def __on_row_activated(self, listbox, row):
