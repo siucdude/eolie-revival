@@ -27,6 +27,8 @@ browser the owner can use every day on their Linux desktop.
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
+| `packaging/` | `.deb` and Flatpak build scripts and the Flatpak manifest (see "Releases") |
+| `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
 | `docs/superpowers/plans/2026-03-28-gtk4-migration.md` | The original GTK4 migration plan |
 | `CLAUDE.md`, `GEMINI.md` | Thin pointers to this file for tools that look for those names |
 
@@ -80,6 +82,49 @@ when you edit the source: reinstall to update it. Needs `meson` and `ninja-build
 (no -dev packages: configure only checks the GI typelibs). Translations and the
 GNOME Shell search provider (`-Dsearch-provider=enabled`, still GTK3) are not
 installed yet.
+
+### Releases and packages
+
+Current release: **0.10.1** (2026-12-11). Versions continue upstream's numbering:
+upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
+parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
+
+1. Bump `version:` in `meson.build`, add a `<release>` (newest first) to
+   `data/org.gnome.Eolie.appdata.xml.in`, update the file names in `README.md`.
+2. Full suite + smoke test, commit, fast-forward `master` and `gtk4-migration`.
+3. `git tag -a vX.Y.Z` **before** building: a build from the tag reports the plain
+   version; otherwise it is `X.Y.Z+<commit>[-dirty]` (About dialog, user agent).
+4. `packaging/build-deb.sh` → `dist/eolie_X.Y.Z_all.deb` (needs only meson and
+   dpkg-deb; maintainer `Excolo LLC <hello@eolie.io>`, override with `DEB_MAINTAINER`).
+   Check it without root: `apt-get install --simulate ./dist/eolie_X.Y.Z_all.deb`.
+5. `packaging/build-flatpak.sh` → `dist/eolie-X.Y.Z.flatpak` (GNOME 51 runtime). Once:
+   `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
+   runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data
+   dir and reports the SDK "not installed") and `--no-documents-portal`.
+6. Push the tag, then `gh release create vX.Y.Z dist/*.deb dist/*.flatpak` with
+   SHA-256 checksums in the notes. A fixed release gets a new version, never
+   replaced files: apt won't reinstall the same version.
+
+Testing a Flatpak while the owner's Eolie is running: `flatpak run org.gnome.Eolie`
+hands over to the running instance and exits 0. Run the bundled launcher with another
+app id instead (`flatpak run --command=sh org.gnome.Eolie -c 'sed "s/app_id = None
+if .*/app_id = \"org.gnome.Eolie.FlatpakTest\"/" /app/bin/eolie > /tmp/t.py &&
+python3 /tmp/t.py'`), then `flatpak uninstall --user --delete-data org.gnome.Eolie`.
+
+**Don't start the app under `dbus-run-session` on the owner's desktop** (outside
+`--headless`): on 2026-12-11 the owner's `/run/user/1000/doc` document-portal mount
+was gone right after such a run, which stops every Flatpak app from starting
+(`bwrap: Can't find source path /run/user/1000/doc/...`). Fix:
+`systemctl --user restart xdg-document-portal.service` (ask the owner first).
+
+Branding (owner's decisions, 0.10.x): tagline **"The web, on a lighter breeze."**
+(shown under the name in About: `Adw.AboutDialog` developer-name), maintained by
+**Excolo LLC**, website **https://eolie.io**, contact **hello@eolie.io**. GitHub
+stays the source and issue tracker. Cédric Bellegarde stays credited as original
+author. Default user agent `Mozilla/5.0 (X11; Ubuntu; Linux x86_64)
+AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Eolie/<version>
+Safari/605.1.15` (`define.py` `default_user_agent()`), to count Eolie in site
+statistics until opt-in telemetry exists.
 
 ### Smoke test (do this after every change)
 

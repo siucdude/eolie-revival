@@ -1,0 +1,181 @@
+# Brief: the eolie.io website
+
+For the agent or person building **https://eolie.io**. Everything here is checked
+against the code and the releases as of **Eolie 0.10.1 (2026-12-11)**. When this file
+and the code disagree, the code wins. Ask the owner before you publish anything that
+isn't covered here.
+
+## 1. What Eolie is
+
+- **Eolie** is a web browser for Linux. It was created by **Cédric Bellegarde**
+  (2016–2021) and abandoned upstream in 2021.
+- **Eolie Revival** brings it back: it is ported to **GTK 4, libadwaita and
+  WebKitGTK 6.0**, so it runs on current Linux desktops. It is maintained by
+  **Excolo LLC**.
+- It is free software under the **GPL-3.0-or-later** licence.
+- Its engine is **WebKitGTK**, the same engine family as GNOME Web and Safari. It is
+  not based on Chromium or Firefox.
+- **Status: in testing.** It works for everyday browsing, but bugs are still being
+  fixed. Say so on the site.
+
+## 2. Wording
+
+- **Tagline (owner's choice): "The web, on a lighter breeze."** Use it exactly like
+  that: with the comma and the full stop, and in sentence case.
+- Possible second line: *"Native to your desktop. Free from Chromium."*
+- Story behind the tagline (optional): the name recalls Aeolus, the keeper of the
+  winds in Greek myth, and the Aeolian (Éoliennes) islands. Present this as a story,
+  not as a fact: the original author never documented why he chose the name.
+- Tone: plain and short, with no hype. The audience is Linux desktop users who want a
+  light, native browser that isn't Chromium.
+- Write **Eolie**, not "EOLIE" or "Eolie Browser". **Excolo LLC** has that exact
+  capitalisation.
+
+## 3. Facts the site may state
+
+### Features (all present in 0.10.1)
+
+- Clean, native design: GTK 4 and libadwaita, so it fits GNOME, COSMIC and other
+  modern Linux desktops.
+- WebKitGTK 6.0 engine.
+- A sites sidebar that groups pages by website, and a page overview (Alt+E).
+- Ad and popup blocking, adjustable per site.
+- Per-site control of scripts, images, media, popups and the user agent.
+- Reader mode and night mode.
+- Private browsing (no history, cookies or cache kept), opened with Ctrl+Shift+P.
+- Bookmarks with tags. They can be imported from Firefox, Chrome, Brave, Chromium,
+  Vivaldi, Edge or an HTML file.
+- A password manager that stores passwords in the system keyring.
+- Downloads, a history calendar, spell checking and find in page.
+
+### Requirements
+
+A Linux desktop with GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0.
+
+| Distribution | Status |
+|---|---|
+| Ubuntu 24.04+, Zorin OS 18 | Tested |
+| Pop!_OS 26.04 (COSMIC desktop) | Tested |
+| Linux Mint 22, Pop!_OS 24.04, Debian 13 | Should work |
+| Fedora 40+, Arch Linux | Should work, not tested yet |
+| Debian 12, Ubuntu 22.04 and older | Too old |
+
+There are no Windows, macOS or mobile versions, and none are planned. Don't suggest
+there are.
+
+### Install
+
+The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
+`eolie-<version>.flatpak`. The current version is **0.10.1**.
+
+**Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
+
+```bash
+sudo apt install ./eolie_0.10.1_all.deb
+```
+
+apt installs the dependencies. To update, install the newer .deb the same way. To
+remove Eolie: `sudo apt remove eolie`.
+
+**Any distribution (Flatpak):** Flathub must be set up first
+(https://flathub.org/setup).
+
+```bash
+flatpak install --user eolie-0.10.1.flatpak
+flatpak run org.gnome.Eolie
+```
+
+The Flatpak has no spell-checking dictionaries yet. To remove it:
+`flatpak uninstall org.gnome.Eolie`.
+
+**From source:** the README has the steps (git clone, `meson setup`,
+`meson install`). Link to it rather than copying it.
+
+**COSMIC note:** after a first install, the app icon can be missing from the dock and
+app library until the user logs out completely or restarts once.
+
+### Contact and links
+
+- Website: https://eolie.io
+- Email: **hello@eolie.io**
+- Source code and bug reports: https://github.com/siucdude/eolie-revival (issues)
+- The original project: https://gitlab.gnome.org/World/eolie
+
+## 4. Must and must not
+
+**Must:**
+- Credit **Cédric Bellegarde** as Eolie's original author, with a link to the
+  original project, and state that it's GPL-3.0-or-later with a link to the source.
+- Show the testing status.
+
+**Must not:**
+- Imply that **GNOME** endorses Eolie or that it's a GNOME project. The app ID
+  `org.gnome.Eolie` is a leftover from upstream. Don't use the GNOME foot logo.
+  "Works great on GNOME" is fine.
+- Claim **"no tracking" or "no telemetry"** without the owner's OK:
+  - Eolie's user agent includes `Eolie/<version>` on purpose, so websites can count
+    Eolie users.
+  - Opt-in, anonymous usage statistics and crash reports are planned (off by
+    default).
+  - What can be said: Eolie sends no browsing history, page addresses or searches
+    to Excolo LLC.
+- Invent features, benchmarks, user numbers or reviews.
+- Use Firefox, Chrome, Brave or Safari logos.
+
+## 5. Downloads: decision needed from the owner
+
+The GitHub repository is **private**, so release downloads on GitHub only work for
+collaborators. Before launch, choose one of these:
+1. Make the repository public and link to
+   `https://github.com/siucdude/eolie-revival/releases/latest`.
+2. Host the `.deb` and `.flatpak` files on eolie.io itself, with their SHA-256
+   checksums (they're in each GitHub release's notes).
+
+Don't publish download links that return 404.
+
+## 6. Assets in this repository
+
+| Asset | Path | Notes |
+|---|---|---|
+| App icon (SVG) | `data/icons/hicolor/scalable/apps/org.gnome.Eolie.svg` | Use it as the logo and favicon |
+| App icon (PNG) | `data/icons/hicolor/{16x16,…,512x512}/apps/org.gnome.Eolie.png` | |
+| Monochrome icon | `data/icons/hicolor/scalable/apps/org.gnome.Eolie-symbolic.svg` | For small or one-colour uses |
+| Screenshot | `docs/screenshots/eolie.png` | The only one so far. Ask the owner for more (sidebar, reader mode, dark style) |
+
+Colours taken from the icon (GNOME palette blues):
+
+| Use | Hex |
+|---|---|
+| Light blue (main) | `#62a0ea` |
+| Blue | `#3584e4` |
+| Dark blue | `#1a5fb4` |
+| Charcoal | `#3d3846` |
+| White | `#ffffff` |
+
+The app follows the system's light or dark style, so the site can support both.
+
+## 7. Suggested pages
+
+1. **Home:** tagline, screenshot, three or four key features, a download button, and
+   the testing notice.
+2. **Download / Install:** the commands from section 3, by distribution, plus
+   update, uninstall and the COSMIC note.
+3. **Features:** the list in section 3, with screenshots once they exist.
+4. **FAQ:**
+   - Why another browser?
+   - Is it Chromium? (No: WebKitGTK.)
+   - Does it have extensions? (Not yet: WebKitGTK is adding support.)
+   - Can I import my bookmarks? (Yes, see the list in section 3.)
+   - Where are my passwords stored? (In the system keyring.)
+   - How do I report a bug?
+5. **About:** the revival story, credit to Cédric Bellegarde, Excolo LLC, the
+   licence.
+6. **Privacy:** what the site itself collects, and the browser facts from section 4.
+   Have the owner review this page before it goes live.
+
+## 8. Keeping the site current
+
+- The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
+- `docs/ROADMAP.md` lists what's done and what's planned. Only "done" items count as
+  features.
+- `README.md` has the same install steps for testers. Keep the two in step.
