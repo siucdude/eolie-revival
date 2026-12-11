@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gdk, Gio
+from gi.repository import Gtk, GLib, Gdk, Gio, Pango
 
 from gettext import gettext as _
 
@@ -32,6 +32,10 @@ class SettingsDialog:
                  "enable-firefox-sync", "enable-suggestions"]
 
     __RANGE = ["min-font-size", "max-popular-items"]
+    # (GSettings key, WebKit.Settings property)
+    __FONTS = [("font-sans-serif", "sans-serif-font-family"),
+               ("font-serif", "serif-font-family"),
+               ("font-monospace", "monospace-font-family")]
     __COMBO = ["start-page", "cookie-storage", "history-storage"]
     __ENTRY = ["start-page-custom"]
     __LOCKED_ON = {"use-system-fonts": ["sans-serif_row",
@@ -121,15 +125,13 @@ class SettingsDialog:
         for entry in [self.__username_entry, self.__password_entry, self.__code_entry]:
             if entry:
                 entry.connect("changed", self._on_credentials_changed)
-        font_sans = builder.get_object("font-sans-serif_button")
-        if font_sans:
-            font_sans.connect("font-set", self._on_font_sans_serif_set)
-        font_serif = builder.get_object("font-serif_button")
-        if font_serif:
-            font_serif.connect("font-set", self._on_font_serif_set)
-        font_mono = builder.get_object("font-monospace_button")
-        if font_mono:
-            font_mono.connect("font-set", self._on_font_monospace_set)
+        # GTK4: FontDialogButton (family level) replaces GTK3 FontButton
+        for key, webkit_key in self.__FONTS:
+            button = builder.get_object("%s_button" % key)
+            family = App().settings.get_value(key).get_string()
+            button.set_font_desc(Pango.FontDescription.from_string(family))
+            button.connect("notify::font-desc", self.__on_font_desc_changed,
+                           key, webkit_key)
         for setting in self.__BOOLEAN:
             button = builder.get_object("%s_boolean" % setting)
             button.connect("state-set", self._on_boolean_state_set)
@@ -286,33 +288,6 @@ class SettingsDialog:
                 pass
         dialog.connect("response", self.__on_user_script_dialog_response)
         dialog.present()
-
-    def _on_font_sans_serif_set(self, fontbutton):
-        """
-            Save font setting
-            @param fontchooser as Gtk.FontButton
-        """
-        value = GLib.Variant("s", fontbutton.get_font_name())
-        App().settings.set_value("font-sans-serif", value)
-        App().set_setting("sans-serif-font-family", fontbutton.get_font_name())
-
-    def _on_font_serif_set(self, fontbutton):
-        """
-            Save font setting
-            @param fontchooser as Gtk.FontButton
-        """
-        value = GLib.Variant("s", fontbutton.get_font_name())
-        App().settings.set_value("font-serif", value)
-        App().set_setting("serif-font-family", fontbutton.get_font_name())
-
-    def _on_font_monospace_set(self, fontbutton):
-        """
-            Save font setting
-            @param fontchooser as Gtk.FontButton
-        """
-        value = GLib.Variant("s", fontbutton.get_font_name())
-        App().settings.set_value("font-monospace", value)
-        App().set_setting("monospace-font-family", fontbutton.get_font_name())
 
     def _on_configure_engines_clicked(self, button):
         """
@@ -616,3 +591,18 @@ class SettingsDialog:
                 self.stack.set_visible_child(child)
                 break
         GLib.timeout_add(1000, remove_widget, widget)
+
+    def __on_font_desc_changed(self, button, pspec, key, webkit_key):
+        """
+            Save the chosen font family and apply it to all pages
+            @param button as Gtk.FontDialogButton
+            @param pspec as GObject.ParamSpec
+            @param key as str (GSettings key)
+            @param webkit_key as str (WebKit.Settings property)
+        """
+        desc = button.get_font_desc()
+        family = desc.get_family() if desc is not None else None
+        if not family:
+            return
+        App().settings.set_value(key, GLib.Variant("s", family))
+        App().set_setting(webkit_key, family)

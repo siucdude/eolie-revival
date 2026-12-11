@@ -621,6 +621,49 @@ def s_settings_dialog():
     dialog._SettingsDialog__settings_dialog.close()
 
 
+def s_settings_fonts():
+    # Font buttons (GTK4 FontDialogButton) save a family name and apply it
+    # to open pages. GTK3 FontButton.get_font_name() is gone, and it gave
+    # "Family Size", which WebKit cannot use as a family.
+    from gi.repository import Pango
+    from eolie.dialog_settings import SettingsDialog
+    App().settings.set_value("use-system-fonts", GLib.Variant("b", False))
+    App().settings.set_value("font-serif", GLib.Variant("s", "Sans"))
+    dialog = SettingsDialog(window())
+    dialog.show()
+    wait_for(lambda: False, 0.5)
+    root = dialog._SettingsDialog__settings_dialog
+
+    def walk(widget):
+        yield widget
+        child = widget.get_first_child()
+        while child is not None:
+            yield from walk(child)
+            child = child.get_next_sibling()
+    try:
+        buttons = [w for w in walk(root)
+                   if isinstance(w, Gtk.FontDialogButton)]
+        check(len(buttons) == 3, "expected 3 font buttons, found %d" %
+              len(buttons))
+        serif = [b for b in buttons
+                 if b.get_buildable_id() == "font-serif_button"]
+        check(serif, "serif font button not found")
+        check(serif[0].get_font_desc().get_family() == "Sans",
+              "button does not show the saved font")
+        serif[0].set_font_desc(
+            Pango.FontDescription.from_string("DejaVu Serif 14"))
+        check(wait_for(lambda: App().settings.get_value(
+            "font-serif").get_string() == "DejaVu Serif", 3),
+              "serif family not saved (got %r)" %
+              App().settings.get_value("font-serif").get_string())
+        check(current().get_settings().get_property("serif-font-family") ==
+              "DejaVu Serif", "page font not updated (got %r)" %
+              current().get_settings().get_property("serif-font-family"))
+    finally:
+        root.close()
+        wait_for(lambda: False, 0.5)
+
+
 def s_fullscreen():
     window().fullscreen()
     check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
@@ -632,7 +675,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
              s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
-             s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

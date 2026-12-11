@@ -27,7 +27,7 @@ from eolie.webview_credentials import WebViewCredentials
 from eolie.webview_helpers import WebViewHelpers
 from eolie.webview_night_mode import WebViewNightMode
 from eolie.list import LinkedList
-from eolie.utils import get_resource_path, emit_signal
+from eolie.utils import get_resource_path, emit_signal, font_family
 from eolie.logger import Logger
 
 
@@ -514,15 +514,11 @@ class WebView(WebKit.WebView):
             if App().settings.get_value("use-system-fonts"):
                 self.__set_system_fonts(settings)
             else:
-                settings.set_property("monospace-font-family",
-                                      App().settings.get_value(
-                                          "font-monospace").get_string())
-                settings.set_property("sans-serif-font-family",
-                                      App().settings.get_value(
-                                          "font-sans-serif").get_string())
-                settings.set_property("serif-font-family",
-                                      App().settings.get_value(
-                                          "font-serif").get_string())
+                for key, prop in [("font-monospace", "monospace-font-family"),
+                                  ("font-sans-serif", "sans-serif-font-family"),
+                                  ("font-serif", "serif-font-family")]:
+                    settings.set_property(prop, font_family(
+                        App().settings.get_value(key).get_string()))
             settings.set_property("auto-load-images", True)
             # settings.set_hardware_acceleration_policy(
             #    WebKit.HardwareAccelerationPolicy.NEVER)
@@ -569,16 +565,18 @@ class WebView(WebKit.WebView):
             @param settings as WebKit.Settings
             @param system as Gio.Settings("org.gnome.desktop.interface")
         """
+        # GNOME stores "Family Size" (e.g. "Cantarell 11"); WebKit wants a
+        # family name only
         system = Gio.Settings.new("org.gnome.desktop.interface")
         settings.set_property(
             "monospace-font-family",
-            system.get_value("monospace-font-name").get_string())
+            font_family(system.get_value("monospace-font-name").get_string()))
         settings.set_property(
             "sans-serif-font-family",
-            system.get_value("document-font-name").get_string())
+            font_family(system.get_value("document-font-name").get_string()))
         settings.set_property(
             "serif-font-family",
-            system.get_value("font-name").get_string())
+            font_family(system.get_value("font-name").get_string()))
 
     def __on_create(self, related, navigation_action):
         """

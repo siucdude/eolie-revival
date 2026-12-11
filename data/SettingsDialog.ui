@@ -70,15 +70,15 @@
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="activatable-widget">font-sans-serif_button</property>
                     <child>
-                      <object class="GtkFontButton" id="font-sans-serif_button">
-                        <property name="name">font-sans-serif</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
-                        <property name="receives-default">True</property>
+                      <object class="GtkFontDialogButton" id="font-sans-serif_button">
                         <property name="halign">end</property>
                         <property name="valign">center</property>
                         <property name="hexpand">True</property>
-                        <property name="font">Sans 12</property>
+                        <property name="level">family</property>
+                        <property name="use-font">True</property>
+                        <property name="dialog">
+                          <object class="GtkFontDialog"/>
+                        </property>
                       </object>
                     </child>
                   </object>
@@ -86,17 +86,17 @@
                 <child>
                   <object class="AdwActionRow" id="serif_row">
                     <property name="visible">True</property>
-                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-sans-serif_button</property>
+                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-serif_button</property>
                     <child>
-                      <object class="GtkFontButton" id="font-serif_button">
-                        <property name="name">font-serif</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
-                        <property name="receives-default">True</property>
+                      <object class="GtkFontDialogButton" id="font-serif_button">
                         <property name="halign">end</property>
                         <property name="valign">center</property>
                         <property name="hexpand">True</property>
-                        <property name="font">Sans 12</property>
+                        <property name="level">family</property>
+                        <property name="use-font">True</property>
+                        <property name="dialog">
+                          <object class="GtkFontDialog"/>
+                        </property>
                       </object>
                     </child>
                   </object>
@@ -106,15 +106,15 @@
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="activatable-widget">font-monospace_button</property>
                     <child>
-                      <object class="GtkFontButton" id="font-monospace_button">
-                        <property name="name">font-monospace</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
-                        <property name="receives-default">True</property>
+                      <object class="GtkFontDialogButton" id="font-monospace_button">
                         <property name="halign">end</property>
                         <property name="valign">center</property>
                         <property name="hexpand">True</property>
-                        <property name="font">Sans 12</property>
+                        <property name="level">family</property>
+                        <property name="use-font">True</property>
+                        <property name="dialog">
+                          <object class="GtkFontDialog"/>
+                        </property>
                       </object>
                     </child>
                   </object>

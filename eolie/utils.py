@@ -142,6 +142,16 @@ def emit_signal(obj, signal, *args):
         GLib.idle_add(obj.emit, signal, *args)
 
 
+def font_family(value):
+    """
+        Family part of a font description ("Cantarell 11" -> "Cantarell")
+        @param value as str
+        @return str
+    """
+    family = Pango.FontDescription.from_string(value or "").get_family()
+    return family or value
+
+
 def get_round_surface(image, scale_factor, radius):
     """
         Get rounded surface
