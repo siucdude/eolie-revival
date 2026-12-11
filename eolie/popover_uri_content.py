@@ -227,5 +227,3 @@ class UriPopoverContent:
             App().bookmarks.add_tag_to(item[1], item[0])
         self.__on_row_activated(tag_row)
         App().bookmarks.clean_tags()
-        if App().sync_worker is not None:
-            App().sync_worker.push_bookmark(item[0])

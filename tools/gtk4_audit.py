@@ -77,8 +77,8 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
     known.update(dir(obj))
 
 # Non-GObject libraries Eolie calls (pyOpenSSL certificates, ElementTree,
-# BeautifulSoup, logging, gc, Unity launcher, Firefox Sync's requests/
-# fxa/crypto): not GTK, so not GTK3 leftovers.
+# BeautifulSoup, logging, gc, Unity launcher): not GTK, so not GTK3
+# leftovers.
 known.update({
     "load_certificate", "get_subject", "get_notAfter", "get_notBefore",
     "get_serial_number", "fromstring", "iter", "findAll", "setFormatter",
@@ -284,8 +284,7 @@ for path, text in sorted(sources.items()):
             with open(ui_path) as fh:
                 ids.update(re.findall(r'id="([^"]+)"', fh.read()))
     for m in re.finditer(r'get_object\(\s*["\']([^"\']+)["\']\s*\)', text):
-        # Firefox Sync UI: disabled, to be removed with the feature
-        if m.group(1) not in ids and m.group(1) != "sync_login_button":
+        if m.group(1) not in ids:
             line = text.count("\n", 0, m.start()) + 1
             print("%s:%d  \"%s\" not in %s" % (os.path.relpath(path, ROOT),
                                              line, m.group(1), ", ".join(uis)))

@@ -100,7 +100,6 @@ class Application(Gtk.Application, NightApplication):
             # Set /tmp for GLib, /tmp not accessible in flatpak
             tmp = GLib.environ_getenv(GLib.get_environ(), "XDG_RUNTIME_DIR")
             GLib.setenv("TMPDIR", "%s/app/org.gnome.Eolie" % tmp, True)
-        self.sync_worker = None  # Not initialised
         self.show_tls = False
         self.cursors = {}
         GLib.set_application_name('Eolie')
@@ -216,9 +215,6 @@ class Application(Gtk.Application, NightApplication):
         if clear_to is not None:
             self.history.clear_to(clear_to)
 
-        if self.sync_worker is not None:
-            self.sync_worker.stop()
-            self.sync_worker.save_pendings()
         if GLib.environ_getenv(GLib.get_environ(), "DEBUG_LEAK") is not None:
             gc.collect()
             for x in gc.garbage:
@@ -315,13 +311,6 @@ class Application(Gtk.Application, NightApplication):
         self.settings = Settings.new()
         NightApplication.__init__(self)
 
-        # First init sync worker
-        from eolie.firefox_sync import SyncWorker
-        if SyncWorker.check_modules():
-            self.sync_worker = SyncWorker()
-            self.sync_worker.pull_loop()
-        else:
-            self.sync_worker = None
         cssProviderFile = Gio.File.new_for_path(
             get_resource_path("/org/gnome/Eolie/application.css"))
         cssProvider = Gtk.CssProvider()

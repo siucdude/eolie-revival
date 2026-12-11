@@ -70,8 +70,6 @@ class Row(Gtk.ListBoxRow):
         self.hide()
         uuid = self.__item.get_property("uuid")
         self.__helper.clear(uuid)
-        if App().sync_worker is not None:
-            App().sync_worker.remove_from_passwords(uuid)
 
     @property
     def item(self):

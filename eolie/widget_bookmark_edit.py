@@ -70,15 +70,6 @@ class TagWidget(Gtk.FlowBoxChild):
         if button.has_css_class("suggested-action"):
             title = self.__entry.get_text()
             App().bookmarks.rename_tag(self.__title, title)
-            # Update mtime for all tagged bookmarks
-            if App().sync_worker is not None:
-                mtime = round(time(), 2)
-                tag_id = App().bookmarks.get_tag_id(title)
-                if tag_id is not None:
-                    for (bookmark_id, bookmark_uri, bookmark_title) in\
-                            App().bookmarks.get_bookmarks(tag_id):
-                        App().bookmarks.set_mtime(bookmark_id, mtime + 1)
-                        App().sync_worker.push_bookmark(bookmark_id)
             self.__entry.set_text(title)
             self.__title = title
             self.__on_entry_changed(self.__entry)
@@ -196,9 +187,6 @@ class BookmarkEditWidget(Gtk.Box):
             @param button as Gtk.Button
         """
         self.disconnect_by_func(self.__on_unmap)
-        if App().sync_worker is not None:
-            guid = App().bookmarks.get_guid(self.__bookmark_id)
-            App().sync_worker.remove_from_bookmarks(guid)
         App().bookmarks.remove(self.__bookmark_id)
         if isinstance(self.get_parent(), Gtk.Popover):
             self.get_parent().hide()
@@ -295,7 +283,3 @@ class BookmarkEditWidget(Gtk.Box):
             App().bookmarks.set_uri(self.__bookmark_id,
                                     self.__uri_entry.get_text())
             App().bookmarks.clean_tags()
-            if App().sync_worker is not None:
-                App().bookmarks.set_mtime(self.__bookmark_id,
-                                          round(time(), 2) + 1)
-                App().sync_worker.push_bookmark(self.__bookmark_id)

@@ -1704,7 +1704,8 @@ def s_settings_page():
         pages = [w for w in walk_widgets(root)
                  if isinstance(w, Adw.PreferencesPage) and
                  isinstance(w.get_parent(), Adw.ViewStack)]
-        check(len(pages) == 3, "%d Settings pages, not 3" % len(pages))
+        # General, Web (the Firefox Sync page was removed)
+        check(len(pages) == 2, "%d Settings pages, not 2" % len(pages))
         check(pages and all(p.get_title() for p in pages),
               "Settings pages without a title")
         groups = [w for p in pages for w in walk_widgets(p)
@@ -1712,8 +1713,8 @@ def s_settings_page():
         check(sum(1 for g in groups if not g.get_title()) <= 1,
               "Settings sections without a title: %d of %d" %
               (sum(1 for g in groups if not g.get_title()), len(groups)))
-        # (a row holding just a labelled button, like "Start syncing", is
-        # untitled in the original too)
+        # (a row holding just a labelled button is untitled in the
+        # original too)
         untitled = [type(w).__name__ for p in pages for w in walk_widgets(p)
                     if isinstance(w, Adw.PreferencesRow) and
                     not w.get_title() and

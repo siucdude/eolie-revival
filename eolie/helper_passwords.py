@@ -134,32 +134,6 @@ class PasswordsHelper:
         except Exception as e:
             Logger.debug("PasswordsHelper::get_by_uuid(): %s", e)
 
-    def get_sync(self, callback, *args):
-        """
-            Get sync password
-            @param callback as function
-        """
-        try:
-            SecretSchema = {
-                "sync": Secret.SchemaAttributeType.STRING
-            }
-            SecretAttributes = {
-                "sync": "mozilla"
-            }
-            schema = Secret.Schema.new("org.gnome.Eolie",
-                                       Secret.SchemaFlags.NONE,
-                                       SecretSchema)
-            Secret.password_search(schema, SecretAttributes,
-                                   Secret.SearchFlags.UNLOCK |
-                                   Secret.SearchFlags.LOAD_SECRETS,
-                                   None,
-                                   self.__on_secret_search,
-                                   None,
-                                   callback,
-                                   *args)
-        except Exception as e:
-            Logger.debug("PasswordsHelper::get_sync(): %s", e)
-
     def store(self, user_form_name, user_form_value, pass_form_name,
               pass_form_value, hostname_uri, uri, uuid, callback, *args):
         """
@@ -237,37 +211,6 @@ class PasswordsHelper:
         except Exception as e:
             Logger.debug("PasswordsHelper::store(): %s", e)
 
-    def store_sync(self, login, password, callback=None, *args):
-        """
-            Store Firefox Sync password
-            @param login as str
-            @param password as str
-            @param callback as function
-            @param data
-        """
-        try:
-            schema_string = "org.gnome.Eolie.sync"
-            SecretSchema = {
-                "sync": Secret.SchemaAttributeType.STRING,
-                "login": Secret.SchemaAttributeType.STRING,
-            }
-            schema = Secret.Schema.new("org.gnome.Eolie",
-                                       Secret.SchemaFlags.NONE,
-                                       SecretSchema)
-            SecretAttributes = {
-                "sync": "mozilla",
-                "login": login,
-            }
-            Secret.password_store(schema, SecretAttributes,
-                                  Secret.COLLECTION_DEFAULT,
-                                  schema_string,
-                                  password,
-                                  None,
-                                  callback,
-                                  *args)
-        except Exception as e:
-            Logger.debug("PasswordsHelper::store_sync(): %s", e)
-
     def clear(self, uuid, callback=None, *args):
         """
             Clear password
@@ -294,30 +237,6 @@ class PasswordsHelper:
                                   *args)
         except Exception as e:
             Logger.debug("PasswordsHelper::clear(): %s", e)
-
-    def clear_sync(self, callback, *args):
-        """
-            Clear sync secrets
-            @param callback as function
-        """
-        try:
-            SecretSchema = {
-                "sync": Secret.SchemaAttributeType.STRING
-            }
-            SecretAttributes = {
-                "sync": "mozilla"
-            }
-            schema = Secret.Schema.new("org.gnome.Eolie",
-                                       Secret.SchemaFlags.NONE,
-                                       SecretSchema)
-            Secret.password_clear(schema,
-                                  SecretAttributes,
-                                  None,
-                                  self.__on_clear_search,
-                                  callback,
-                                  *args)
-        except Exception as e:
-            Logger.debug("PasswordsHelper::clear_sync(): %s", e)
 
     def clear_all(self):
         """

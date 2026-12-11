@@ -91,14 +91,6 @@ class WebViewCredentials:
                                     self.__form_uri,
                                     self.__uuid,
                                     None)
-            if App().sync_worker is not None:
-                App().sync_worker.push_password(self.__user_form_name,
-                                                self.__user_form_value,
-                                                self.__pass_form_name,
-                                                self.__pass_form_value,
-                                                self.__hostname,
-                                                self.__form_uri,
-                                                self.__uuid)
         except Exception as e:
             Logger.error("WebViewCredentials::save_credentials(): %s", e)
         self.__in_secrets_login = ""

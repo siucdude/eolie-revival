@@ -1,29 +1,6 @@
-beautifulsoup4
+# Only for running from a pip/venv setup; distro packages are preferred
+# (see README). gi = PyGObject, cairo = pycairo, OpenSSL = pyOpenSSL
 PyGObject
 pycairo
-PyFxA
-requests
-requests-hawk >= 1.1.0
-pycrypto
-cryptography
-setuptools
-wheel
-six
-mohawk
-hawkauthlib
-cffi
-pycparser
-PyYAML
-PyBrowserID
-pyparsing
-packaging
-WebOb
-idna
-Naked
-shellescape
-python-dateutil
-setuptools_scm
-chardet
-certifi
-soupsieve
+beautifulsoup4
 pyopenssl

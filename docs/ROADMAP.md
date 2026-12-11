@@ -9,7 +9,7 @@ Nothing has been clicked through by hand yet.
 
 Keep this file current: tick items when they're done, and add what you find.
 Status values: ✅ verified by hand · 🤖 passes its `tools/exercise.py` scenario,
-not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ untested
+not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ untested · ➖ removed
 
 ## Feature status
 
@@ -36,7 +36,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Fullscreen | 🤖 | `fullscreen` |
 | Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. Underlining in pages ❓ |
 | Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
-| Firefox Sync | ❌ | Abandoned dependencies (`pycrypto`, PyFxA). Plan: remove |
+| Firefox Sync | ➖ | Removed 2026-12-11 (Mozilla login changes, abandoned `pycrypto`/PyFxA). Replaced by planned floccus bookmark sync |
 | Popover warnings | ⚠️ | `Tried to map a grabbing popup with a non-top most parent` when the app opens a popover by itself (download notice, reader button) while another popup is open. Cosmetic so far. Also: the address-bar suggestions popover is a grabbing popup, so Wayland only shows it after real keyboard input; scripted typing gets it dismissed. Check by hand that typing in the address bar shows suggestions and keeps your text |
 
 ## Tier 1: daily driver
@@ -98,7 +98,7 @@ nothing). Run `python3 tools/gtk4_audit.py` to see what is left.
 - [x] Page menu: Spell checking and Scripts submenus could not open (private `GtkModelButton` + `menu-name`) → `Gio.Menu` with custom widgets
 - [x] Find bar: controller bound only on map (crash / stale after page switch)
 - [x] Geolocation "remember": called a `show_indicator()` that never existed (upstream bug)
-- [x] Silent `except: pass` handlers reviewed (left: optional Unity launcher, legacy password entries, Firefox Sync)
+- [x] Silent `except: pass` handlers reviewed (left: optional Unity launcher, legacy password entries)
 - [x] About dialog: `Adw.AboutDialog`, revival credits, GitHub links, Troubleshooting info for bug reports
 - [x] `tools/gtk4_audit.py` sections 1–3 and 6–8 report 0 (unknown methods/signals, .ui load, unhooked handlers, missing builder ids, handler arity)
 
@@ -132,13 +132,28 @@ bookmark `add()` with tags could deadlock.
 - [x] Separate the dev profile from the installed profile: `run_local.py` uses
       `~/.local/share/eolie-dev` and WebKit dir `org.gnome.Eolie.Local`; GSettings
       and libsecret passwords are still shared
-- [ ] Package: `.deb` and/or Flatpak (update `org.gnome.Eolie.json` to a current GNOME runtime)
+- [ ] Package: `.deb` and/or Flatpak (update `org.gnome.Eolie.json` to a current GNOME runtime;
+      it still pip-installs the old Firefox Sync libraries: drop them)
 - [ ] Translations: `po/` was never imported (git-ignored); bring back from upstream
 - [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
+## Next: telemetry, then sync
+
+- [ ] **Telemetry server** (owner's own server): self-hosted Aptabase (usage stats) and
+      GlitchTip (crash reports), on two subdomains, behind HTTPS, with backups
+- [ ] **Opt-in telemetry in Eolie**: switch in Settings, off by default, asked once on
+      first start. Sends only version, distro, desktop, GTK/WebKit versions and feature
+      counts (never URLs, titles, searches or IPs). Crash reports via `sentry-sdk`
+      with `send_default_pii=False`. Aptabase App Key and GlitchTip DSN from the server
+- [ ] **Bookmark sync, floccus-compatible** (after telemetry): read/write floccus' XBEL
+      file on WebDAV (e.g. the owner's server or Nextcloud), so bookmarks sync with
+      Firefox/Chrome/Edge (floccus add-on) and phones. First study floccus' file details
+      (lock file, id numbering, encryption). Open tabs later; history not planned
+
 ## Tier 3: polish (est. 1–3 weeks, part-time)
 
-- [ ] Remove Firefox Sync code and its dependencies
+- [x] Remove Firefox Sync code and its dependencies (2026-12-11). Found on the way: clearing
+      history left the pages in address-bar suggestions; only the sync code cleaned them up
 - [ ] Session restore and crash recovery
 - [ ] Media and WebRTC testing (video calls)
 - [ ] Basic automated tests (at least: app starts, opens a page, opens/closes a tab)

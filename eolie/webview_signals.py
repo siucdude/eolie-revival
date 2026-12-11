@@ -239,5 +239,3 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
             mtime = round(time(), 2)
             history_id = App().history.add(self.__title, self.__uri, mtime)
             App().history.set_page_state(self.__uri, mtime)
-            if App().sync_worker is not None:
-                App().sync_worker.push_history(history_id)

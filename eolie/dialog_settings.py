@@ -28,7 +28,7 @@ class SettingsDialog:
     __BOOLEAN = ["night-mode", "use-system-fonts", "remember-session",
                  "open-downloads", "enable-plugins", "developer-extras",
                  "do-not-track", "autoplay-videos", "remember-passwords",
-                 "enable-firefox-sync", "enable-suggestions"]
+                 "enable-suggestions"]
 
     __RANGE = ["min-font-size", "max-popular-items"]
     # (GSettings key, WebKit.Settings property)
@@ -40,9 +40,7 @@ class SettingsDialog:
     __LOCKED_ON = {"use-system-fonts": ["sans-serif_row",
                                         "serif_row",
                                         "monospace_row"]}
-    __LOCKED_OFF = {"enable-firefox-sync": ["status_row",
-                                            "sync_row",
-                                            "configure_row"]}
+    __LOCKED_OFF = {}
 
     def __init__(self, window):
         """
@@ -55,16 +53,8 @@ class SettingsDialog:
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/SettingsDialog.ui"))
         self.__settings_dialog = builder.get_object("settings_dialog")
-        self.__firefox_sync_button = builder.get_object(
-            "enable-firefox-sync_boolean")
         self.__start_page_custom_entry = builder.get_object(
             "start-page-custom_entry")
-        # Firefox sync
-        self.__status_row = builder.get_object("status_row")
-        self.__sync_button = builder.get_object("sync_button")
-        self.__username_entry = builder.get_object("username_entry")
-        self.__password_entry = builder.get_object("password_entry")
-        self.__code_entry = builder.get_object("code_entry")
         for dic in [self.__LOCKED_ON, self.__LOCKED_OFF]:
             for key in dic.keys():
                 for locked in dic[key]:
@@ -89,7 +79,6 @@ class SettingsDialog:
             self.__user_script_chooser_button.set_label(
                 GLib.filename_from_uri(script_uri)[0] or script_uri)
         # Connect action button signals manually (GTK4: builder.connect_signals removed)
-        self.__settings_dialog.connect("destroy", self._on_dialog_destroy)
         if self.__download_chooser_button:
             self.__download_chooser_button.connect("clicked",
                                                    self._on_download_chooser_clicked)
@@ -104,13 +93,8 @@ class SettingsDialog:
                  self._on_configure_notifications_clicked),
                 ("open-downloads_button3", self._on_manage_passwords_clicked),
                 ("open-downloads_button4",
-                 self._on_clear_personnal_data_clicked),
-                ("send-to_button", self._on_sync_now_clicked),
-                ("sync_button", self._on_sync_button_clicked)):
+                 self._on_clear_personnal_data_clicked)):
             builder.get_object(btn_id).connect("clicked", handler)
-        for entry in [self.__username_entry, self.__password_entry, self.__code_entry]:
-            if entry:
-                entry.connect("changed", self._on_credentials_changed)
         # GTK4: FontDialogButton (family level) replaces GTK3 FontButton
         for key, webkit_key in self.__FONTS:
             button = builder.get_object("%s_button" % key)
@@ -148,10 +132,6 @@ class SettingsDialog:
         self.__multi_press = Gtk.EventControllerKey.new()
         self.__multi_press.connect("key-released", self.__on_key_released)
         self.__settings_dialog.add_controller(self.__multi_press)
-        self.__passwords_helper.get_sync(self.__on_get_sync)
-        self.__check_sync_status()
-        if App().sync_worker is not None:
-            App().sync_worker.connect("syncing", self.__on_syncing)
 
     def show(self):
         """
@@ -162,14 +142,6 @@ class SettingsDialog:
 #######################
 # PROTECTED           #
 #######################
-    def _on_dialog_destroy(self, widget):
-        """
-            Clean up
-            @param widget as Gtk.Widget
-        """
-        if App().sync_worker is not None:
-            App().sync_worker.disconnect_by_func(self.__on_syncing)
-
     def _on_boolean_state_set(self, widget, state):
         """
             Save setting
@@ -183,16 +155,6 @@ class SettingsDialog:
             self.__lock_for_setting(setting, not state)
         elif setting in self.__LOCKED_OFF.keys():
             self.__lock_for_setting(setting, state)
-        if setting == "enable-firefox-sync" and\
-                App().sync_worker is not None:
-            if state:
-                App().sync_worker.set_credentials()
-                App().sync_worker.pull_loop()
-                self.__status_row.set_subtitle(_("Connecting…"))
-                GLib.timeout_add(5000, self.__check_sync_status)
-            else:
-                App().sync_worker.stop(True)
-                self.__status_row.set_subtitle(_("Not running"))
 
     def _on_range_changed(self, widget):
         """
@@ -287,83 +249,9 @@ class SettingsDialog:
         from eolie.dialog_credentials import CredentialsDialog
         self.__push_subpage(CredentialsDialog(), _("Passwords"))
 
-    def _on_sync_now_clicked(self, button):
-        """
-            Sync now with Firefox Sync
-            @param button as Gtk.Button
-        """
-        if App().sync_worker is not None:
-            App().sync_worker.pull(True)
-            App().sync_worker.push()
-
-    def _on_sync_button_clicked(self, button):
-        """
-            Connect to Firefox Sync to get tokens
-            @param button as Gtk.Button
-        """
-        if button.has_css_class("suggested-action"):
-            button.remove_css_class("destructive-action")
-            self.__status_row.set_subtitle(_("Connecting…"))
-            App().task_helper.run(self.__connect_firefox_sync,
-                                  self.__username_entry.get_text(),
-                                  self.__password_entry.get_text(),
-                                  self.__code_entry.get_text(),
-                                  callback=(self.__on_sync_result,))
-        else:
-            App().sync_worker.stop(True)
-            App().sync_worker.delete_secret()
-            button.remove_css_class("suggested-action")
-            button.add_css_class("destructive-action")
-            self.__status_row.set_subtitle(_("Stopped…"))
-
-    def _on_credentials_changed(self, entry):
-        """
-            Update widgets state
-            @param entry as Gtk.Entry
-        """
-        credentials_ok = self.__username_entry.get_text() != "" and (
-            self.__password_entry.get_text() != "" or
-            self.__code_entry.get_text() != "")
-        self.__sync_button.set_sensitive(credentials_ok)
-        if self.__password_entry.get_text() != "":
-            self.__password_entry.set_sensitive(True)
-            self.__code_entry.set_sensitive(False)
-        elif self.__code_entry.get_text() != "":
-            self.__password_entry.set_sensitive(False)
-            self.__code_entry.set_sensitive(True)
-        else:
-            self.__password_entry.set_sensitive(True)
-            self.__code_entry.set_sensitive(True)
-
 #######################
 # PRIVATE             #
 #######################
-    def __get_sync_status(self):
-        """
-            Get sync status
-            return int
-        """
-        return App().sync_worker.status
-
-    def __check_sync_status(self):
-        """
-            Check worker status
-        """
-        if App().sync_worker is not None:
-            App().task_helper.run(self.__get_sync_status,
-                                  callback=(self.__on_get_sync_status,))
-        else:
-            App().settings.set_value("enable-firefox-sync",
-                                     GLib.Variant("b", False))
-            self.__firefox_sync_button.set_sensitive(False)
-            from eolie.firefox_sync import SyncWorker
-            if not SyncWorker.check_modules():
-                cmd =\
-                 "$ pip3 install requests-hawk PyFxA pycrypto cryptography"
-                self.__status_row.set_subtitle(cmd)
-            else:
-                self.__status_row.set_subtitle(_("Not running"))
-
     def __lock_for_setting(self, setting, sensitive):
         """
             Lock widgets for setting
@@ -373,24 +261,6 @@ class SettingsDialog:
         for locked in self.__locked:
             if locked.get_name() == setting:
                 locked.set_sensitive(sensitive)
-
-    def __connect_firefox_sync(self, username, password, code):
-        """
-            Connect to firefox sync
-            @param username as str
-            @param password as str
-            @param code as str
-            @return bool
-        """
-        try:
-            App().sync_worker.new_session()
-            App().sync_worker.login({"login": username}, password, code)
-            return True
-        except Exception as e:
-            Logger.error("SettingsDialog::__connect_firefox_sync(): %s", e)
-            if str(e) == "Unverified account":
-                return -1
-        return False
 
     def __set_default_zoom_level(self, widget):
         """
@@ -449,52 +319,6 @@ class SettingsDialog:
         """
         if keyval == Gdk.KEY_Escape:
             self.__settings_dialog.destroy()
-
-    def __on_sync_result(self, result):
-        """
-            Show result to user
-            @param result as bool
-        """
-        if result is True:
-            self.__status_row.set_subtitle(_("Connected"))
-        elif result == -1:
-            self.__status_row.set_subtitle(
-                _("Check your email and connect again"))
-        else:
-            self.__status_row.set_subtitle(_("Failed"))
-
-    def __on_get_sync(self, attributes, password, uri, index, count):
-        """
-            Set username and password
-            @param attributes as {}
-            @param password as str
-            @param uri as None
-            @param index as int
-            @param count as int
-        """
-        if attributes is None:
-            return
-        try:
-            self.__username_entry.set_text(attributes["login"])
-        except Exception as e:
-            Logger.error("SettingsDialog::__on_get_sync(): %s", e)
-
-    def __on_get_sync_status(self, status):
-        """
-            Show a message about missing fxa module
-            @param status as bool
-        """
-        if status:
-            self.__status_row.set_subtitle(_("Connected"))
-            App().sync_worker.pull_loop()
-
-    def __on_syncing(self, worker, message):
-        """
-            Show message as status
-            @param worker as SyncWorker
-            @param message as str
-        """
-        self.__status_row.set_subtitle(_("Syncing %s") % message)
 
     def __on_file_chosen(self, dialog, result, key, button):
         """

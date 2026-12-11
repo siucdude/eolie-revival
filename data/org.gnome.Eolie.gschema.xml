@@ -26,11 +26,6 @@
          <summary>Show debug messages</summary>
          <description />
       </key>
-      <key type="b" name="debug-sync">
-         <default>false</default>
-         <summary>Show Firefox Sync debug messages</summary>
-         <description />
-      </key>
       <key type="i" name="donation">
             <default>0</default>
             <summary>INTERNAL</summary>
@@ -146,11 +141,6 @@
          <summary>Monospace font</summary>
          <description />
       </key>
-      <key type="s" name="firefox-sync-server">
-         <default>"token.services.mozilla.com"</default>
-         <summary>Firefox server FQDN</summary>
-         <description />
-      </key>
       <key type="i" name="min-font-size">
          <default>5</default>
          <summary>Minimum font size</summary>
@@ -199,11 +189,6 @@
       <key type="b" name="do-not-track">
          <default>true</default>
          <summary>Tell websites I do not want to be tracked</summary>
-         <description />
-      </key>
-      <key type="b" name="enable-firefox-sync">
-         <default>false</default>
-         <summary>Enable Firefox Sync</summary>
          <description />
       </key>
       <key type="b" name="autoplay-videos">

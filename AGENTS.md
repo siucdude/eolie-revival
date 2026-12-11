@@ -41,8 +41,11 @@ sudo apt install python3-gi python3-gi-cairo python3-cairo python3-dateutil pyth
   gir1.2-secret-1 gir1.2-graphene-1.0 libglib2.0-bin
 ```
 
-No pip installs are needed to run. `requirements.txt` is legacy and only matters
-for Firefox Sync, which is disabled and planned for removal.
+No pip installs are needed to run. `requirements.txt` lists the same four Python
+libraries for anyone using a venv. Firefox Sync was removed (2026-12-11): Mozilla's
+login keeps changing (GNOME Web disabled theirs in 2024) and the code relied on
+abandoned libraries. Bookmark sync is planned via floccus' XBEL format instead
+(`docs/ROADMAP.md`).
 
 ## Run
 
@@ -76,7 +79,6 @@ when you edit the source: reinstall to update it. Needs `meson` and `ninja-build
 (no -dev packages: configure only checks the GI typelibs). Translations and the
 GNOME Shell search provider (`-Dsearch-provider=enabled`, still GTK3) are not
 installed yet.
-- Expected harmless startup lines: `PyFxA missing`, `Hawk missing`, `Cyrpto missing`.
 
 ### Smoke test (do this after every change)
 

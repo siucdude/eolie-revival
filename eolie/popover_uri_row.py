@@ -280,8 +280,5 @@ class Row(Gtk.ListBoxRow):
             @param button as Gtk.Button
         """
         history_id = self.__item.get_property("id")
-        guid = App().history.get_guid(history_id)
-        if App().sync_worker is not None:
-            App().sync_worker.remove_from_history(guid)
         App().history.remove(history_id)
         GLib.idle_add(remove_widget, self)
