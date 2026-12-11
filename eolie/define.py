@@ -24,6 +24,7 @@ PROXY_INTERFACE = 'org.gnome.Eolie.Proxy'
 # app; run_local.py sets EOLIE_PROFILE=eolie-dev so development runs never
 # touch the real profile (history, bookmarks, cookies, session).
 PROFILE = os.environ.get("EOLIE_PROFILE", "eolie")
+REVIVAL_URL = "https://github.com/siucdude/eolie-revival"
 EOLIE_DATA_PATH = GLib.get_user_data_dir() + "/" + PROFILE
 EOLIE_CACHE_PATH = GLib.get_user_cache_dir() + "/" + PROFILE
 

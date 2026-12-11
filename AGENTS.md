@@ -57,7 +57,6 @@ python3 run_local.py
   `~/.local/share/org.gnome.Eolie.Local`. It never touches the installed browser's
   profile (`~/.local/share/eolie` + `~/.local/share/org.gnome.Eolie`). Settings
   (GSettings `org.gnome.Eolie`) and saved passwords (libsecret) are still shared.
-- It generates `data/AboutDialog.ui` from `AboutDialog.ui.in` when missing (git-ignored).
 
 ### Install (the real browser)
 

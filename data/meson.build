@@ -45,13 +45,6 @@ install_data(
 
 install_subdir('javascript', install_dir: DATA_DIR)
 
-configure_file(
-  input: 'AboutDialog.ui.in',
-  output: 'AboutDialog.ui',
-  configuration: conf,
-  install_dir: DATA_DIR,
-)
-
 install_data(
   project_id + '.gschema.xml',
   install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),

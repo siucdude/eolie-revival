@@ -10,12 +10,12 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gio, GLib, Gtk, Adw
 
 from gettext import gettext as _
 
-from eolie.define import App, LoadingType
-from eolie.utils import get_resource_path
+from eolie.define import App, LoadingType, REVIVAL_URL
+from eolie.utils import get_resource_path, debug_info
 
 
 class ApplicationMenu(Gio.Menu):
@@ -110,15 +110,36 @@ class ApplicationMenu(Gio.Menu):
 
     def __on_about_activate(self, action, param):
         """
-            Setup about dialog
+            Show about dialog
             @param action as Gio.SimpleAction
             @param param as GLib.Variant
         """
-        builder = Gtk.Builder()
-        builder.add_from_file(get_resource_path('/org/gnome/Eolie/AboutDialog.ui'))
-        about = builder.get_object('about_dialog')
-        about.set_transient_for(self.__window)
-        about.show()
+        # GTK3 GtkAboutDialog .ui (ButtonBox, internal children) does not
+        # load in GTK4: libadwaita's dialog, with the revival's credits
+        about = Adw.AboutDialog.new()
+        about.set_application_name("Eolie")
+        about.set_application_icon("org.gnome.Eolie")
+        about.set_version(App().version)
+        about.set_developer_name(_("Cédric Bellegarde and the Eolie revival"))
+        about.set_comments(_(
+            "A web browser for GNOME.\n\n"
+            "This is a revival of Eolie by Cédric Bellegarde, "
+            "ported to GTK 4, libadwaita and WebKitGTK 6."))
+        about.set_website(REVIVAL_URL)
+        about.set_issue_url(REVIVAL_URL + "/issues")
+        about.add_link(_("Original Eolie"),
+                       "https://gitlab.gnome.org/World/eolie")
+        about.set_developers(["Cédric Bellegarde (original author)",
+                              "Bilal Elmoussaoui"])
+        about.add_credit_section(_("Revival and GTK 4 port"),
+                                 ["siucdude https://github.com/siucdude"])
+        about.set_translator_credits(_("translator-credits"))
+        about.set_copyright("© 2016–2021 Cédric Bellegarde\n"
+                            "© 2025–2026 Eolie revival contributors")
+        about.set_license_type(Gtk.License.GPL_3_0)
+        about.set_debug_info(debug_info())
+        about.set_debug_info_filename("eolie-debug-info.txt")
+        about.present(self.__window)
 
     def __on_shortcuts_activate(self, action, param):
         """

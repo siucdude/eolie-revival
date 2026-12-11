@@ -10,6 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
+import gi
 from gi.repository import Gdk, GLib, Gtk, Pango, GdkPixbuf
 
 import os
@@ -416,3 +417,39 @@ def widget_forall(widget, callback):
         callback(child)
         widget_forall(child, callback)
         child = child.get_next_sibling()
+
+
+def debug_info():
+    """
+        Versions and environment for bug reports (About > Troubleshooting)
+        @return str
+    """
+    import platform
+    from gi.repository import Adw, WebKit
+    from eolie.define import App, PROFILE
+    distro = ""
+    try:
+        with open("/etc/os-release") as f:
+            for line in f:
+                if line.startswith("PRETTY_NAME="):
+                    distro = line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    lines = [
+        "Eolie %s" % App().version,
+        "Profile: %s" % PROFILE,
+        "OS: %s" % (distro or platform.platform()),
+        "Session: %s" % (GLib.getenv("XDG_SESSION_TYPE") or "unknown"),
+        "Desktop: %s" % (GLib.getenv("XDG_CURRENT_DESKTOP") or "unknown"),
+        "GTK %d.%d.%d" % (Gtk.get_major_version(), Gtk.get_minor_version(),
+                          Gtk.get_micro_version()),
+        "libadwaita %d.%d.%d" % (Adw.get_major_version(),
+                                 Adw.get_minor_version(),
+                                 Adw.get_micro_version()),
+        "WebKitGTK %d.%d.%d" % (WebKit.get_major_version(),
+                                WebKit.get_minor_version(),
+                                WebKit.get_micro_version()),
+        "Python %s" % platform.python_version(),
+        "PyGObject %s" % ".".join(str(v) for v in gi.version_info),
+    ]
+    return "\n".join(lines) + "\n"

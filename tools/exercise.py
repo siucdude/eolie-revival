@@ -994,6 +994,30 @@ def s_settings_subpages():
         wait_for(lambda: False, 0.5)
 
 
+def s_about():
+    # Menu > About: Adw.AboutDialog with the revival's links and a
+    # Troubleshooting page (GTK3 GtkAboutDialog .ui did not load in GTK4)
+    from eolie.menu_application import ApplicationMenu
+    ApplicationMenu(window())   # registers app.about, as opening the menu does
+    App().activate_action("about", None)
+    about = wait_for(lambda: [w for w in walk_widgets(window())
+                              if isinstance(w, Adw.AboutDialog)], 5)
+    check(about, "About dialog did not open")
+    about = about[0]
+    try:
+        check(about.get_application_name() == "Eolie" and
+              about.get_version() == App().version, "wrong name/version")
+        check("eolie-revival" in (about.get_website() or "") and
+              about.get_issue_url().endswith("/issues"),
+              "website / issue tracker not the revival repo")
+        info = about.get_debug_info()
+        for needle in ("GTK 4.", "WebKitGTK", "libadwaita", "Session:"):
+            check(needle in info, "debug info lacks %r" % needle)
+    finally:
+        about.close()
+        wait_for(lambda: False, 0.3)
+
+
 def s_fullscreen():
     window().fullscreen()
     check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
@@ -1005,7 +1029,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_subpages, s_settings_choosers, s_search_engines, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

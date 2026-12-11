@@ -130,6 +130,14 @@ class Application(Gtk.Application, NightApplication):
         else:
             gc.disable()
 
+    @property
+    def version(self):
+        """
+            Eolie version (git revision when built from git)
+            @return str
+        """
+        return self.__version
+
     def get_new_window(self):
         """
             Return a new window

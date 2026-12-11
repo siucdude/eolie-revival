@@ -87,7 +87,6 @@ flatpak/metadata
 *.pyc
 *.valid
 /src/Makefile.in
-/data/AboutDialog.ui
 /data/org.gnome.Eolie.appdata.xml
 /flatpak/app
 /flatpak/repo

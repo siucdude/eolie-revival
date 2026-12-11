@@ -44,7 +44,6 @@ DATA_DIR = join_paths(get_option('prefix'), get_option('datadir'), 'eolie-app')
 bindir = join_paths(get_option('prefix'), get_option('bindir'))
 
 conf = configuration_data()
-conf.set('PACKAGE_URL', 'https://github.com/siucdude/eolie-revival')
 conf.set('DATA_DIR', DATA_DIR)
 conf.set('LOCALE_DIR', join_paths(get_option('prefix'), get_option('datadir'), 'locale'))
 conf.set('PYTHON_DIR', python_dir)

@@ -38,24 +38,7 @@ def compile_schemas():
         subprocess.run(['glib-compile-schemas', schema_dir], check=True)
 
 
-def generate_about_ui():
-    """ AboutDialog.ui is generated from AboutDialog.ui.in (git-ignored):
-        meson does it when installing, do it here for source runs. """
-    source = os.path.join(pkgdatadir, 'AboutDialog.ui.in')
-    target = os.path.join(pkgdatadir, 'AboutDialog.ui')
-    if os.path.exists(target) and \
-            os.path.getmtime(target) >= os.path.getmtime(source):
-        return
-    with open(source) as f:
-        content = f.read()
-    content = content.replace('@REVISION@', 'local-dev').replace(
-        '@PACKAGE_URL@', 'https://github.com/siucdude/eolie-revival')
-    with open(target, 'w') as f:
-        f.write(content)
-
-
 compile_schemas()
-generate_about_ui()
 
 from eolie.application import Application
 
