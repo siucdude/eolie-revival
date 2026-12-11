@@ -92,7 +92,14 @@ Python traceback, `AttributeError`, `Gtk-CRITICAL`, or a core dump is a failure.
 python3 tools/exercise.py              # all scenarios (~2-3 min; needs a display)
 python3 tools/exercise.py tabs download # only scenarios whose name contains these
 EXERCISE_VERBOSE=1 python3 tools/exercise.py busy   # show idle callback counts
+EXERCISE_SHOTS=/tmp/shots python3 tools/exercise.py uribar  # shot(widget, name) PNGs
+python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-8 must report 0
 ```
+
+Harness rules learned the hard way: dialogs' buttons map after the dialog itself
+(click only mapped buttons; `close_dialog()` waits for `closed`); `load()` waits
+for that load's `FINISHED` (Eolie focuses the page right after); popovers opened
+without real input need `set_autohide(False)` in tests (Wayland drops the grab).
 
 It starts the real app under its own app id, with a **throwaway profile** (temp
 XDG dirs), in-memory GSettings and a local HTTP test site. It never touches
