@@ -30,10 +30,15 @@ class NightApplication:
                                   self.__on_night_mode_changed)
             Gio.bus_get(Gio.BusType.SESSION, None, self.__on_get_bus)
             self.__wanted_temperature = None
-            settings = Gio.Settings.new(
-                "org.gnome.settings-daemon.plugins.color")
-            self.__wanted_temperature = settings.get_value(
-                "night-light-temperature").get_uint32()
+            # Only GNOME ships this schema (COSMIC, KDE, XFCE... don't), and
+            # Gio.Settings.new() aborts the process when a schema is missing,
+            # which try/except cannot catch: look it up first.
+            schema_id = "org.gnome.settings-daemon.plugins.color"
+            source = Gio.SettingsSchemaSource.get_default()
+            if source is not None and source.lookup(schema_id, True):
+                settings = Gio.Settings.new(schema_id)
+                self.__wanted_temperature = settings.get_value(
+                    "night-light-temperature").get_uint32()
         except Exception as e:
             Logger.error("NightApplication::__init__(): %s", e)
 
