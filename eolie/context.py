@@ -48,31 +48,22 @@ class Context:
             # data manager and is disabled by default
             WebKit.NetworkSession.get_default().get_website_data_manager(
                 ).set_favicons_enabled(True)
-            # WebKit6: get_cookie_manager moved to NetworkSession
-            if hasattr(context, 'get_cookie_manager'):
-                cookie_manager = context.get_cookie_manager()
-            else:
-                try:
-                    network_session = WebKit.NetworkSession.get_default()
-                    cookie_manager = network_session.get_cookie_manager()
-                except Exception:
-                    cookie_manager = None
-            if cookie_manager is not None:
-                cookie_manager.set_accept_policy(
-                    App().settings.get_enum("cookie-storage"))
-                path = COOKIES_PATH % (EOLIE_DATA_PATH, "default")
-                cookie_manager.set_persistent_storage(
-                    path,
-                    WebKit.CookiePersistentStorage.SQLITE)
+            # WebKit6: the cookie manager lives on the NetworkSession
+            cookie_manager = WebKit.NetworkSession.get_default(
+                ).get_cookie_manager()
+            cookie_manager.set_accept_policy(
+                App().settings.get_enum("cookie-storage"))
+            path = COOKIES_PATH % (EOLIE_DATA_PATH, "default")
+            cookie_manager.set_persistent_storage(
+                path,
+                WebKit.CookiePersistentStorage.SQLITE)
         context.set_spell_checking_enabled(
             App().settings.get_value("enable-spell-check"))
         context.register_uri_scheme("populars", self.__on_populars_scheme)
         context.register_uri_scheme("internal", self.__on_internal_scheme)
         context.register_uri_scheme("accept", self.__on_accept_scheme)
         context.get_security_manager().register_uri_scheme_as_local("populars")
-        # WebKit6: set_sandbox_enabled removed
-        if hasattr(context, 'set_sandbox_enabled'):
-            context.set_sandbox_enabled(True)
+        # WebKit6: the web process sandbox is always on (no setter)
         values = App().settings.get_value("notification-domains")
         try:
             origins = []
