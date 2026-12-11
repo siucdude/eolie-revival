@@ -6,10 +6,23 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Eolie</name>
   <summary>Web browser</summary>
+  <developer id="com.excolollc">
+    <name>Excolo LLC</name>
+  </developer>
   <description>
     <p>Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.10.0" date="2026-12-11">
+      <description>
+        <p>First release of the Eolie revival, maintained by Excolo LLC.</p>
+        <ul>
+          <li>Ported to GTK 4, libadwaita and WebKitGTK 6.0</li>
+          <li>Runs on current desktops, including COSMIC</li>
+          <li>Firefox Sync removed (Mozilla's login no longer works with it)</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.9.101" date="2021-01-07" />
   </releases>
   <screenshots>
@@ -21,4 +34,5 @@
   <content_rating type="oars-1.0" />
   <url type="homepage">https://github.com/siucdude/eolie-revival</url>
   <url type="bugtracker">https://github.com/siucdude/eolie-revival/issues</url>
+  <url type="vcs-browser">https://github.com/siucdude/eolie-revival</url>
 </component>

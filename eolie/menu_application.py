@@ -120,23 +120,26 @@ class ApplicationMenu(Gio.Menu):
         about.set_application_name("Eolie")
         about.set_application_icon("org.gnome.Eolie")
         about.set_version(App().version)
-        about.set_developer_name(_("Cédric Bellegarde and the Eolie revival"))
+        about.set_developer_name("Excolo LLC")
         about.set_comments(_(
             "A web browser for GNOME.\n\n"
             "This is a revival of Eolie by Cédric Bellegarde, "
             "ported to GTK 4, libadwaita and WebKitGTK 6."))
         about.set_website(REVIVAL_URL)
         about.set_issue_url(REVIVAL_URL + "/issues")
+        about.add_link(_("Maintained by Excolo LLC"), "https://excolollc.com")
         about.add_link(_("Donate to the Linux Foundation"), DONATE_URL)
         about.add_link(_("Original Eolie"),
                        "https://gitlab.gnome.org/World/eolie")
         about.set_developers(["Cédric Bellegarde (original author)",
                               "Bilal Elmoussaoui"])
         about.add_credit_section(_("Revival and GTK 4 port"),
-                                 ["siucdude https://github.com/siucdude"])
+                                 ["Excolo LLC https://excolollc.com",
+                                  "siucdude https://github.com/siucdude"])
         about.set_translator_credits(_("translator-credits"))
         about.set_copyright("© 2016–2021 Cédric Bellegarde\n"
-                            "© 2025–2026 Eolie revival contributors")
+                            "© 2025–2026 Excolo LLC and Eolie revival "
+                            "contributors")
         about.set_license_type(Gtk.License.GPL_3_0)
         about.set_debug_info(debug_info())
         about.set_debug_info_filename("eolie-debug-info.txt")

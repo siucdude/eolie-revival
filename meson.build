@@ -1,5 +1,5 @@
 project('eolie',
-  version: '0.9.101',
+  version: '0.10.0',
   meson_version: '>= 0.64.0',
 )
 
@@ -24,7 +24,8 @@ if git.found()
                          'describe', '--tags', '--always', '--dirty',
                          check: false).stdout().strip()
 endif
-if revision == ''
+# A build from the release tag (v0.10.0) is just "0.10.0"
+if revision == '' or revision == 'v' + meson.project_version()
   revision = meson.project_version()
 else
   revision = meson.project_version() + '+' + revision

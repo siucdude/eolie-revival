@@ -93,3 +93,5 @@ flatpak/metadata
 /flatpak/*.bundle
 /flatpak/*.flatpak
 /flatpak/.flatpak-builder
+/dist
+/.flatpak-builder

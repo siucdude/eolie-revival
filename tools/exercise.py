@@ -1813,6 +1813,8 @@ def s_about():
         check("eolie-revival" in (about.get_website() or "") and
               about.get_issue_url().endswith("/issues"),
               "website / issue tracker not the revival repo")
+        check(about.get_developer_name() == "Excolo LLC",
+              "developer: %r" % about.get_developer_name())
         info = about.get_debug_info()
         for needle in ("GTK 4.", "WebKitGTK", "libadwaita", "Session:"):
             check(needle in info, "debug info lacks %r" % needle)
