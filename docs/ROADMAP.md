@@ -89,11 +89,9 @@ Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
       can't look up icons under `~/.local/share/icons`; if not, it's the dock matching
       the window (app id is `org.gnome.Eolie`). Also note *where* it's missing:
       app library/launcher, dock while running, or both
-- [ ] **Settings → General → Downloads looks wrong on COSMIC** (owner's report). Not
-      reproduced: `EXERCISE_SHOTS` pictures of the page (with a download folder set)
-      look fine. Need the owner's screenshot. Suspect: the folder button shows the full
-      path and can't shrink in a narrow window; the libadwaita way is the path as the
-      row's subtitle plus a folder icon button
+- [x] **Settings → General → Downloads**: "Folder" squeezed to one letter per line by a
+      long folder path on the button (owner's screenshot). Button now shows the folder
+      name, the row subtitle the full path
 - [ ] Settings → Privacy → Passwords / Navigation data: fixed layout, click through by hand
 - [ ] Keyboard scenarios on COSMIC by hand (they skip there): Enter in the address bar,
       Ctrl+F then F3, Alt+E

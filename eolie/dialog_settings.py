@@ -70,14 +70,14 @@ class SettingsDialog:
             if directory is not None:
                 dir_uri = GLib.filename_to_uri(directory, None)
         if dir_uri:
-            self.__download_chooser_button.set_label(
-                GLib.filename_from_uri(dir_uri)[0] or dir_uri)
+            self.__show_chosen_file(self.__download_chooser_button, dir_uri,
+                                    "folder-symbolic")
         self.__user_script_chooser_button = builder.get_object(
             "user_script_chooser")
         script_uri = App().settings.get_value("user-script-uri").get_string()
         if script_uri:
-            self.__user_script_chooser_button.set_label(
-                GLib.filename_from_uri(script_uri)[0] or script_uri)
+            self.__show_chosen_file(self.__user_script_chooser_button,
+                                    script_uri, "text-x-generic-symbolic")
         # Connect action button signals manually (GTK4: builder.connect_signals removed)
         if self.__download_chooser_button:
             self.__download_chooser_button.connect("clicked",
@@ -339,7 +339,36 @@ class SettingsDialog:
             return
         uri = f.get_uri()
         App().settings.set_value(key, GLib.Variant("s", uri))
-        button.set_label(f.get_path() or uri)
+        self.__show_chosen_file(button, uri, "folder-symbolic"
+                                if key == "download-uri"
+                                else "text-x-generic-symbolic")
+
+    def __show_chosen_file(self, button, uri, icon_name):
+        """
+            Show a chosen file/folder: its name on the button, the full path
+            as the row's subtitle. A button labelled with the whole path
+            cannot shrink, and a long one (cloud-synced folders) squeezed the
+            row title to one letter per line
+            @param button as Gtk.Button
+            @param uri as str
+            @param icon_name as str
+        """
+        try:
+            path = GLib.filename_from_uri(uri)[0]
+        except GLib.Error:
+            path = uri
+        content = Adw.ButtonContent.new()
+        content.set_icon_name(icon_name)
+        content.set_label(GLib.path_get_basename(path) or path)
+        if hasattr(content.props, "can_shrink"):   # libadwaita 1.4+
+            content.set_can_shrink(True)
+        button.set_child(content)
+        button.set_tooltip_text(path)
+        row = button.get_ancestor(Adw.ActionRow)
+        if row is not None:
+            row.set_subtitle(GLib.markup_escape_text(path, -1))  # markup
+            # One line, ellipsized, instead of wrapping a long path
+            row.set_subtitle_lines(1)
 
     def __push_subpage(self, widget, title):
         """

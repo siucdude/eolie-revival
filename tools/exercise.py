@@ -1523,8 +1523,10 @@ def s_settings_choosers():
         check(wait_for(lambda: App().settings.get_value(
             "user-script-uri").get_string().endswith("/user.js"), 5),
               "user script not saved")
-        check(settings._SettingsDialog__user_script_chooser_button
-              .get_label() == script, "chooser button does not show path")
+        script_row = settings._SettingsDialog__user_script_chooser_button\
+            .get_ancestor(Adw.ActionRow)
+        check(script_row.get_subtitle() == script,
+              "user script row does not show the path")
         load(BASE + "/index.html")
         check(wait_for(lambda: current().get_title() == "user script ran",
                        5), "user script did not run (title %r)" %
@@ -1652,8 +1654,12 @@ def s_settings_subpages():
     # Every Settings sub-page opens and its Back button returns (they used a
     # GTK3 Gtk.Stack that the libadwaita window does not have: crashed).
     from eolie.dialog_settings import SettingsDialog
-    # A chosen download folder, as real users have (the button shows it)
-    downloads = os.path.join(GLib.get_home_dir(), "Downloads")
+    # A chosen download folder, as real users have, with a long path (a
+    # cloud-synced folder): the button showed the whole path, could not
+    # shrink, and squeezed the "Folder" title to one letter per line
+    downloads = os.path.join(GLib.get_home_dir(), "CloudSync",
+                             "a.rather.long.account.name@example.com",
+                             "OneDrive", "Shared", "Downloads")
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(downloads, None)))
     settings = SettingsDialog(window())
@@ -1662,6 +1668,13 @@ def s_settings_subpages():
     root = settings._SettingsDialog__settings_dialog
     shot(root, "settings_general")
     try:
+        button = settings._SettingsDialog__download_chooser_button
+        row = button.get_ancestor(Adw.ActionRow)
+        check(row and button.get_width() < 0.6 * row.get_width(),
+              "download folder button takes %d of %d px of its row" %
+              (button.get_width(), row.get_width() if row else 0))
+        check(row.get_subtitle() == downloads,
+              "Folder row does not show the full path as subtitle")
         # Click the buttons on the page (they were connected by guessed ids
         # that did not exist: the buttons did nothing)
         for method in ("Search engines", "Notifications",
