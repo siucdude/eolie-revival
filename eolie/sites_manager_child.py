@@ -53,7 +53,6 @@ class SitesManagerChild(Gtk.ListBoxRow):
         self.__indicator_label.set_hexpand(True)
         self.__indicator_label.show()
         builder.get_object("grid").attach(self.__indicator_label, 1, 0, 1, 1)
-        self.__separator = builder.get_object("separator")
         self.__image = builder.get_object("image")
         self.set_child(widget)
         # Add GestureClick controller (GTK4: button-press-event removed)

@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, GObject, Pango
+from gi.repository import Gtk, Gdk, GLib, GObject, Pango
 
 from gettext import gettext as _
 from urllib.parse import urlparse
@@ -146,12 +146,19 @@ class SearchEngineDialog(Gtk.Box):
         self.__uri_entry.connect("changed", self._on_uri_entry_changed)
         self.__default_switch.connect("state-set", self._on_default_switch_state_set)
         self.__bang_entry.connect("changed", self._on_bang_entry_changed)
+        # GTK3 "key-press-event": capture phase, before GtkText takes the key
+        controller = Gtk.EventControllerKey.new()
+        controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        controller.connect("key-pressed", self._on_bang_key_pressed)
+        self.__bang_entry.add_controller(controller)
         self.__search_entry.connect("changed", self._on_search_entry_changed)
         back_button = builder.get_object("back_button")
         if back_button:
             back_button.connect("clicked", self._on_back_clicked)
         self.__populate()
-        self.connect("destroy", self.__on_destroy)
+        # GTK3 saved on "destroy"; GTK4 does not emit it when the page is
+        # removed. Unmap happens when leaving the page or closing settings.
+        self.connect("unmap", self.__on_unmap)
         self.append(builder.get_object("widget"))
 
 #######################
@@ -291,15 +298,18 @@ class SearchEngineDialog(Gtk.Box):
             return
         row.item.set_property("bang", entry.get_text())
 
-    def _on_bang_key_press_event(self, entry, event):
+    def _on_bang_key_pressed(self, controller, keyval, keycode, state):
         """
-            Validate bang value
-            @param entry as Gtk.Entry
-            @param event as Gdk.EventKey
+            Refuse a bang another engine already uses
+            @param controller as Gtk.EventControllerKey
+            @param keyval as int
+            @param keycode as int
+            @param state as Gdk.ModifierType
+            @return True to block the key
         """
         row = self.__listbox.get_selected_row()
         if row is None:
-            return
+            return False
         # Get all bang
         bangs = []
         for child in _get_listbox_rows(self.__listbox):
@@ -308,8 +318,8 @@ class SearchEngineDialog(Gtk.Box):
             bang = child.item.get_property("bang")
             if bang:
                 bangs.append(bang)
-        if event.string in bangs:
-            return True
+        char = Gdk.keyval_to_unicode(keyval)
+        return bool(char) and chr(char) in bangs
 
 #######################
 # PRIVATE             #
@@ -336,7 +346,7 @@ class SearchEngineDialog(Gtk.Box):
         except Exception as e:
             Logger.error("DialogSearchEngine::__populate(): %s", e)
 
-    def __on_destroy(self, widget):
+    def __on_unmap(self, widget):
         """
             Save engines
             @param widget as Gtk.Widget

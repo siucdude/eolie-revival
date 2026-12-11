@@ -39,12 +39,11 @@ class WebViewMenuSignals:
 #######################
 # PRIVATE             #
 #######################
-    def __on_context_menu(self, webview, context_menu, event, hit):
+    def __on_context_menu(self, webview, context_menu, hit):
         """
             Add custom items to menu
             @param webview as WebView
             @param context_menu as WebKit.ContextMenu
-            @param event as Gdk.Event
             @param hit as WebKit.HitTestResult
         """
         parsed = urlparse(webview.uri)

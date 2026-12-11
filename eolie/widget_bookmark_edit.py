@@ -127,9 +127,6 @@ class BookmarkEditWidget(Gtk.Box):
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/BookmarkEdit.ui"))
         self.__flowbox = builder.get_object("flowbox")
         self.__flowbox.set_sort_func(self.__sort_tags)
-        self.__add_tag_button = builder.get_object("add_tag_button")
-        self.__rename_tag_button = builder.get_object("rename_tag_button")
-        self.__remove_tag_button = builder.get_object("remove_tag_button")
         self.__title_entry = builder.get_object("title_entry")
         self.__uri_entry = builder.get_object("uri_entry")
         self.__title_entry.set_text(App().bookmarks.get_title(bookmark_id))
@@ -218,17 +215,6 @@ class BookmarkEditWidget(Gtk.Box):
             tag.show()
             self.__flowbox.append(tag)
         entry.set_text("")
-
-    def _on_flowbox_size_allocate(self, scrolled, allocation):
-        """
-            Set scrolled size allocation based on viewport allocation
-            @param scrolled as Gtk.ScrolledWindow
-            @param flowbox allocation as Gtk.Allocation
-        """
-        height = allocation.height
-        if height > 300:
-            height = 300
-        scrolled.set_size_request(-1, height)
 
     def _on_entry_changed(self, entry):
         """

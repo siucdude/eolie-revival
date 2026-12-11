@@ -462,12 +462,11 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         if self.__clipboard_text:
             self.__window.container.webview.load_uri(self.__clipboard_text)
 
-    def __on_entry_icon_release(self, entry, position, event):
+    def __on_entry_icon_release(self, entry, position):
         """
             Show popover related to icon
             @param entry as Gtk.Entry
             @param position as Gtk.EntryIconPosition
-            @param event as Gdk.EventButton
         """
         if self.__entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) ==\
                 "dialog-password-symbolic":

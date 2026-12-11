@@ -73,7 +73,7 @@ GLib.timeout_add = _counting(GLib.timeout_add)
 
 # Never open real apps from tests: record what would have been launched.
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Gtk, Gdk, Adw  # noqa: E402
 LAUNCHED = []
 Gtk.UriLauncher.launch = lambda self, parent, cancellable, callback, *a: \
     LAUNCHED.append(self.get_uri())
@@ -609,6 +609,41 @@ def s_new_tab_link():
           "new tab got a bare WebContext, not the opener's")
 
 
+def s_context_menu():
+    # Right-click on a link: Eolie replaces WebKit's "open in new window"
+    # with its own page/private page/window items. The handler had the GTK3
+    # (menu, event, hit) signature, so every right-click raised TypeError.
+    from gi.repository import WebKit, GObject
+    load(BASE + "/index.html")
+    menu = WebKit.ContextMenu.new()
+    menu.append(WebKit.ContextMenuItem.new_from_stock_action(
+        WebKit.ContextMenuAction.OPEN_LINK_IN_NEW_WINDOW))
+    hit = GObject.new(WebKit.HitTestResult,
+                      context=int(WebKit.HitTestResultContext.LINK |
+                                  WebKit.HitTestResultContext.DOCUMENT),
+                      link_uri=BASE + "/page2.html")
+    current().emit("context-menu", menu, hit)
+    labels = [item.get_gaction().get_name() if item.get_gaction() else
+              str(item.get_stock_action()) for item in menu.get_items()]
+    check("open_new_page" in labels and "open_new_window" in labels,
+          "Eolie's link items not added to the context menu (got %s)" %
+          labels)
+
+
+def s_security_icon():
+    # Clicking the address bar's security icon opens the TLS popover
+    # (GTK3 handler signature took an extra event: TypeError on click).
+    from eolie.popover_tls import TLSPopover
+    load(BASE + "/index.html")
+    entry = window().toolbar.title.entry.widget
+    entry.emit("icon-release", Gtk.EntryIconPosition.PRIMARY)
+    popover = wait_for(lambda: [w for w in walk_widgets(entry)
+                                if isinstance(w, TLSPopover)], 5)
+    check(popover, "security icon click opened no popover")
+    popover[0].popdown()
+    popover[0].unparent()
+
+
 def s_history():
     uri = BASE + "/page2.html"
     load(uri)
@@ -737,6 +772,78 @@ def s_settings_fonts():
         wait_for(lambda: False, 0.5)
 
 
+def s_search_engines():
+    # Settings > search engines: a bang is saved when leaving the page
+    # (GTK3 saved on "destroy", which GTK4 does not emit on removal), and a
+    # bang another engine uses is refused (GTK3 key-press-event handler).
+    import json
+    from eolie.define import EOLIE_DATA_PATH
+    from eolie.dialog_settings import SettingsDialog
+    from eolie.dialog_search_engine import SearchEngineDialog
+    path = os.path.join(EOLIE_DATA_PATH, "search_engines.json")
+    settings = SettingsDialog(window())
+    settings.show()
+    wait_for(lambda: False, 0.5)
+    root = settings._SettingsDialog__settings_dialog
+    try:
+        settings._on_configure_engines_clicked(None)
+        engines = wait_for(lambda: [w for w in walk_widgets(root)
+                                    if isinstance(w, SearchEngineDialog)], 5)
+        check(engines, "search engine page did not open")
+        page = engines[0]
+        listbox = page._SearchEngineDialog__listbox
+        rows = []
+        child = listbox.get_first_child()
+        while child is not None:
+            rows.append(child)
+            child = child.get_next_sibling()
+        check(len(rows) >= 2, "fewer than 2 engines listed")
+        bang_entry = page._SearchEngineDialog__bang_entry
+        listbox.select_row(rows[0])
+        bang_entry.set_text("q")
+        listbox.select_row(rows[1])
+        blocked = page._on_bang_key_pressed(None, Gdk.keyval_from_name("q"),
+                                            0, 0)
+        check(blocked, "a bang used by another engine was not refused")
+        page._on_back_clicked(None)
+        check(wait_for(lambda: os.path.exists(path) and any(
+            v[4] == "q" for v in json.load(open(path)).values()
+            if len(v) > 4), 5),
+              "bang not saved to search_engines.json after Back")
+    finally:
+        root.close()
+        wait_for(lambda: False, 0.5)
+
+
+def s_settings_subpages():
+    # Every Settings sub-page opens and its Back button returns (they used a
+    # GTK3 Gtk.Stack that the libadwaita window does not have: crashed).
+    from eolie.dialog_settings import SettingsDialog
+    settings = SettingsDialog(window())
+    settings.show()
+    wait_for(lambda: False, 0.5)
+    root = settings._SettingsDialog__settings_dialog
+    try:
+        for method in ("_on_configure_engines_clicked",
+                       "_on_configure_notifications_clicked",
+                       "_on_clear_personnal_data_clicked",
+                       "_on_manage_passwords_clicked"):
+            getattr(settings, method)(None)
+
+            def back_buttons():
+                return [w for w in walk_widgets(root)
+                        if isinstance(w, Gtk.Button) and w.get_mapped() and
+                        w.get_buildable_id() == "back_button"]
+            back = wait_for(back_buttons, 5)
+            check(back, "%s: no sub-page with a back button shown" % method)
+            back[0].emit("clicked")
+            check(wait_for(lambda: not back[0].get_mapped(), 5),
+                  "%s: back button did not return" % method)
+    finally:
+        root.close()
+        wait_for(lambda: False, 0.5)
+
+
 def s_fullscreen():
     window().fullscreen()
     check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
@@ -745,10 +852,10 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_context_menu, s_security_icon, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
-             s_settings_fonts, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_subpages, s_search_engines, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

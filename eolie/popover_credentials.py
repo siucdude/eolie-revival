@@ -38,12 +38,10 @@ class CredentialsPopover(Gtk.Popover):
         parsed = urlparse(self.__webview.credentials_uri)
         builder.get_object('uri').set_text(parsed.netloc)
         self.set_child(builder.get_object('widget'))
-        save_button = builder.get_object('save_button')
-        if save_button:
-            save_button.connect("clicked", self._on_save_button_clicked)
-        cancel_button = builder.get_object('cancel_button')
-        if cancel_button:
-            cancel_button.connect("clicked", self._on_cancel_button_clicked)
+        builder.get_object('save_button').connect(
+            "clicked", self._on_save_button_clicked)
+        builder.get_object('cancel_button').connect(
+            "clicked", self._on_cancel_button_clicked)
 
 #######################
 # PROTECTED           #

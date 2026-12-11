@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gdk, Gio, Pango
+from gi.repository import Gtk, GLib, Gdk, Gio, Pango, Adw
 
 from gettext import gettext as _
 
@@ -18,7 +18,6 @@ from eolie.utils import get_resource_path, get_current_monitor_model
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
 from eolie.define import App
-from eolie.utils import remove_widget
 
 
 class SettingsDialog:
@@ -170,14 +169,6 @@ class SettingsDialog:
         """
         self.__settings_dialog.show()
 
-    @property
-    def stack(self):
-        """
-            Get main stack
-            @return Gtk.Stack
-        """
-        return self.__settings_dialog.get_child()
-
 #######################
 # PROTECTED           #
 #######################
@@ -295,11 +286,7 @@ class SettingsDialog:
             @param button as Gtk.Button
         """
         from eolie.dialog_search_engine import SearchEngineDialog
-        dialog = SearchEngineDialog()
-        dialog.show()
-        dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add_named(dialog, None)
-        self.stack.set_visible_child(dialog)
+        self.__push_subpage(SearchEngineDialog(), _("Search engines"))
 
     def _on_configure_notifications_clicked(self, button):
         """
@@ -307,11 +294,7 @@ class SettingsDialog:
             @param button as Gtk.Button
         """
         from eolie.dialog_notifications import NotificationsDialog
-        dialog = NotificationsDialog()
-        dialog.show()
-        dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add_named(dialog, None)
-        self.stack.set_visible_child(dialog)
+        self.__push_subpage(NotificationsDialog(), _("Notifications"))
 
     def _on_clear_personnal_data_clicked(self, button):
         """
@@ -319,11 +302,7 @@ class SettingsDialog:
             @param button as Gtk.button
         """
         from eolie.dialog_clear_data import ClearDataDialog
-        dialog = ClearDataDialog()
-        dialog.show()
-        dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add_named(dialog, None)
-        self.stack.set_visible_child(dialog)
+        self.__push_subpage(ClearDataDialog(), _("Clear personal data"))
 
     def _on_manage_passwords_clicked(self, button):
         """
@@ -331,11 +310,7 @@ class SettingsDialog:
             @param button as Gtk.Button
         """
         from eolie.dialog_credentials import CredentialsDialog
-        dialog = CredentialsDialog()
-        dialog.show()
-        dialog.connect("destroy-me", self.__on_sub_dialog_destroyed)
-        self.stack.add_named(dialog, None)
-        self.stack.set_visible_child(dialog)
+        self.__push_subpage(CredentialsDialog(), _("Passwords"))
 
     def _on_sync_now_clicked(self, button):
         """
@@ -577,20 +552,18 @@ class SettingsDialog:
                 self.__user_script_chooser_button.set_label(path)
         dialog.destroy()
 
-    def __on_sub_dialog_destroyed(self, widget):
+    def __push_subpage(self, widget, title):
         """
-            Restore previous dialog
-            @param widget as Gtk.Widget
+            Show widget as a page of the settings window
+            @param widget as Gtk.Widget emitting "destroy-me" (its back button)
+            @param title as str
         """
-        # GTK4: use get_pages() instead of get_children()
-        pages = self.stack.get_pages()
-        for i in range(pages.get_n_items()):
-            page = pages.get_item(i)
-            child = page.get_child()
-            if child != widget:
-                self.stack.set_visible_child(child)
-                break
-        GLib.timeout_add(1000, remove_widget, widget)
+        # GTK3 put sub-dialogs in a Gtk.Stack; the window is now an
+        # AdwPreferencesWindow, which has subpages for this
+        page = Adw.NavigationPage.new(widget, title)
+        widget.connect("destroy-me",
+                       lambda w: self.__settings_dialog.pop_subpage())
+        self.__settings_dialog.push_subpage(page)
 
     def __on_font_desc_changed(self, button, pspec, key, webkit_key):
         """

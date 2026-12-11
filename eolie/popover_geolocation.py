@@ -14,7 +14,7 @@ from gi.repository import Gtk
 
 from gettext import gettext as _
 
-from eolie.define import App, Indicator
+from eolie.define import App
 from eolie.utils import get_resource_path
 
 
@@ -64,8 +64,9 @@ class GeolocationPopover(Gtk.Popover):
         self.__request.allow()
         self.hide()
         if self.__switch.get_active():
+            # (upstream also called toolbar.title.show_indicator(), which
+            # never existed: "remember" raised AttributeError)
             App().websettings.set("geolocation", self.__uri, True)
-            self.__window.toolbar.title.show_indicator(Indicator.GEOLOCATION)
 
     def _on_cancel_button_clicked(self, button):
         """

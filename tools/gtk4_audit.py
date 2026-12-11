@@ -76,6 +76,16 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
             pickle, itertools, functools, urllib.parse):
     known.update(dir(obj))
 
+# Non-GObject libraries Eolie calls (pyOpenSSL certificates, ElementTree,
+# BeautifulSoup, logging, gc, Unity launcher, Firefox Sync's requests/
+# fxa/crypto): not GTK, so not GTK3 leftovers.
+known.update({
+    "load_certificate", "get_subject", "get_notAfter", "get_notBefore",
+    "get_serial_number", "fromstring", "iter", "findAll", "setFormatter",
+    "set_debug", "collect", "get_for_desktop_id", "raise_for_status", "json",
+    "HTTPError", "check_session_status", "fetch_keys", "totp_verify",
+    "get_identity_assertion", "encrypt", "decrypt"})
+
 # names defined in eolie itself (methods, functions, attributes)
 sources = {}
 for dirpath, _, files in os.walk(SRC):
@@ -124,7 +134,7 @@ for text in sources.values():
 for path, text in sorted(sources.items()):
     for m in re.finditer(r'\.connect(?:_after)?\(\s*["\']([a-z0-9:_-]+)["\']',
                          text):
-        sig = m.group(1)
+        sig = m.group(1).replace("_", "-")   # GObject treats them alike
         base = sig.split("::")[0]
         if sig in signals or base in signals or sig in eolie_signals or \
                 (base == "notify"):
@@ -248,5 +258,80 @@ for path, text in sorted(sources.items()):
                                        ", ".join(args[1:]), gtk3))
             problems += 1
 
-print("\n%d problem(s) in sections 1-3 and 6" % problems)
+# --- 7. builder ids --------------------------------------------------------------
+print("\n== 7. builder.get_object(\"id\") with no such id in the .ui it loads ==")
+for path, text in sorted(sources.items()):
+    uis = re.findall(r'/org/gnome/Eolie/([A-Za-z]+\.ui)', text)
+    if not uis:
+        continue
+    ids = set()
+    for ui in uis:
+        ui_path = os.path.join(ROOT, "data", ui)
+        if os.path.exists(ui_path):
+            with open(ui_path) as fh:
+                ids.update(re.findall(r'id="([^"]+)"', fh.read()))
+    for m in re.finditer(r'get_object\(\s*["\']([^"\']+)["\']\s*\)', text):
+        # Firefox Sync UI: disabled, to be removed with the feature
+        if m.group(1) not in ids and m.group(1) != "sync_login_button":
+            line = text.count("\n", 0, m.start()) + 1
+            print("%s:%d  \"%s\" not in %s" % (os.path.relpath(path, ROOT),
+                                             line, m.group(1), ", ".join(uis)))
+            problems += 1
+
+# --- 8. handler arity --------------------------------------------------------
+print("\n== 8. handlers whose arguments do not match the GTK4 signal ==")
+n_params = {}
+for gtype in gtypes:
+    try:
+        for name in GObject.signal_list_names(gtype):
+            q = GObject.signal_query(name, gtype)
+            if q is not None:
+                n_params.setdefault(name, set()).add(len(q.param_types))
+    except Exception:
+        pass
+own_signals = set(eolie_signals)
+for path, text in sorted(sources.items()):
+    tree = ast.parse(text)
+    defs = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            defs.setdefault(node.name, []).append(node)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and
+                isinstance(node.func, ast.Attribute) and
+                node.func.attr in ("connect", "connect_after") and
+                len(node.args) >= 2 and
+                isinstance(node.args[0], ast.Constant) and
+                isinstance(node.args[0].value, str)):
+            continue
+        sig = node.args[0].value.replace("_", "-").split("::")[0]
+        handler = node.args[1]
+        if sig in own_signals or sig not in n_params or \
+                len(n_params[sig]) != 1:
+            continue
+        if not (isinstance(handler, ast.Attribute) and
+                isinstance(handler.value, ast.Name) and
+                handler.value.id == "self"):
+            continue
+        name = handler.attr
+        if name.startswith("__"):
+            pass   # mangled privates are defined with the same name here
+        candidates = defs.get(name, [])
+        if len(candidates) != 1:
+            continue
+        fn = candidates[0]
+        if fn.args.vararg is not None:
+            continue
+        given = 1 + list(n_params[sig])[0] + len(node.args) - 2
+        params = [a.arg for a in fn.args.args][1:]      # minus self
+        required = len(params) - len(fn.args.defaults)
+        if not (required <= given <= len(params)):
+            print("%s:%d  \"%s\" passes %d args, %s(%s) takes %s" % (
+                os.path.relpath(path, ROOT), node.lineno, sig, given, name,
+                ", ".join(params),
+                required if required == len(params) else
+                "%d-%d" % (required, len(params))))
+            problems += 1
+
+print("\n%d problem(s) in sections 1-3, 6, 7 and 8" % problems)
 sys.exit(1 if problems else 0)

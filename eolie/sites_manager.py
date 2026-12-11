@@ -354,17 +354,6 @@ class SitesManager(Gtk.Box):
             popover.set_child(widget)
             popover.popup()
 
-    def __on_button_press(self, widget, event):
-        """
-            Hide popover if visible
-            @param widget as Gtk.Widget
-            @param event as Gdk.EventButton
-        """
-        if event.type == Gdk.EventType._2BUTTON_PRESS:
-            self.__window.container.add_webview(App().start_page,
-                                                LoadingType.FOREGROUND)
-        return self.__window.close_popovers()
-
     def __on_menu_button_clicked(self, button):
         """
             Show pages menu

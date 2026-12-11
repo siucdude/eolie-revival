@@ -80,7 +80,6 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
                                      self.__on_item_create)
         self._search_box = builder.get_object("search_box")
         self._stack = builder.get_object("stack")
-        self.__tags = builder.get_object("tags")
         self._tags_box = builder.get_object("tags_box")
         self._tags_box.set_sort_func(self.__sort_tags)
         self._remove_button = builder.get_object("remove_button")

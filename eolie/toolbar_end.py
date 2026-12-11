@@ -56,7 +56,6 @@ class ToolbarEnd(Gtk.Box):
         self.__home_button = builder.get_object("home_button")
         self.__menu_button = builder.get_object("menu_button")
         self.__download_button = builder.get_object("download_button")
-        self.__settings_button = builder.get_object("settings_button")
         self.__tls_button = builder.get_object("tls_button")
         fullscreen_button = builder.get_object("fullscreen_button")
         if fullscreen:

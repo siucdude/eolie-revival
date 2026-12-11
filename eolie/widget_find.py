@@ -112,6 +112,7 @@ class FindWidget(Gtk.SearchBar):
             self.__search_entry.set_text("")
             self.set_search_mode(False)
         elif keyval == Gdk.KEY_Return:
+            self.__bind_controller()
             self.__find_controller.search_next()
             self.__current += 1
 
@@ -127,10 +128,23 @@ class FindWidget(Gtk.SearchBar):
         App().add_action(self.__action)
         App().set_accels_for_action("app.find_shortcut::next", ["F3"])
         App().set_accels_for_action("app.find_shortcut::prev", ["<Shift>F3"])
-        self.__find_controller =\
-            self.__window.container.webview.get_find_controller()
-        self.__find_controller.connect("counted-matches",
-                                       self.__on_counted_matches)
+        self.__bind_controller()
+
+    def __bind_controller(self):
+        """
+            Use the find controller of the page shown now: text can change
+            before the entry maps, and the user can switch pages while the
+            bar is open
+        """
+        controller = self.__window.container.webview.get_find_controller()
+        if controller is self.__find_controller:
+            return
+        if self.__find_controller is not None:
+            self.__find_controller.search_finish()
+            self.__find_controller.disconnect_by_func(
+                self.__on_counted_matches)
+        self.__find_controller = controller
+        controller.connect("counted-matches", self.__on_counted_matches)
 
     def __on_unmap(self, entry):
         """
@@ -139,8 +153,11 @@ class FindWidget(Gtk.SearchBar):
         """
         self.__label.set_width_chars(-1)
         App().remove_action("find_shortcut")
-        self.__find_controller.search_finish()
-        self.__find_controller.disconnect_by_func(self.__on_counted_matches)
+        if self.__find_controller is not None:
+            self.__find_controller.search_finish()
+            self.__find_controller.disconnect_by_func(
+                self.__on_counted_matches)
+            self.__find_controller = None
 
     def __on_shortcut_action(self, action, param):
         """
@@ -150,6 +167,7 @@ class FindWidget(Gtk.SearchBar):
         """
         if self.__count == 0:
             return
+        self.__bind_controller()
         string = param.get_string()
         if string == "next":
             self.__current += 1
@@ -174,6 +192,7 @@ class FindWidget(Gtk.SearchBar):
         if len(text) < 2:
             return
         self.__current = 0
+        self.__bind_controller()
         # FIXME Can't understand what is max count :/
         self.__find_controller.count_matches(
             text,
