@@ -121,11 +121,13 @@ class ApplicationMenu(Gio.Menu):
         about.set_application_name("Eolie")
         about.set_application_icon("org.gnome.Eolie")
         about.set_version(App().version)
-        about.set_developer_name("Excolo LLC")
+        # The line under the name shows the tagline (owner's choice);
+        # Excolo LLC is in the comments, credits and copyright
+        about.set_developer_name(_("The web, on a lighter breeze."))
         about.set_comments(_(
-            "The web, on a lighter breeze.\n\n"
             "This is a revival of Eolie by Cédric Bellegarde, "
-            "ported to GTK 4, libadwaita and WebKitGTK 6."))
+            "ported to GTK 4, libadwaita and WebKitGTK 6. "
+            "Maintained by Excolo LLC."))
         about.set_website(WEBSITE_URL)
         about.set_issue_url(REVIVAL_URL + "/issues")
         about.set_support_url("mailto:hello@eolie.io")

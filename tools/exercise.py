@@ -1816,8 +1816,12 @@ def s_about():
               "eolie-revival" in about.get_issue_url() and
               about.get_issue_url().endswith("/issues"),
               "website not eolie.io / issue tracker not the revival repo")
-        check(about.get_developer_name() == "Excolo LLC",
-              "developer: %r" % about.get_developer_name())
+        wait_for(lambda: False, 0.5)
+        shot(about, "about")
+        # Under the name: the tagline, not the company
+        check(about.get_developer_name() == "The web, on a lighter breeze."
+              and "Excolo LLC" in about.get_comments(),
+              "under the name: %r" % about.get_developer_name())
         info = about.get_debug_info()
         for needle in ("GTK 4.", "WebKitGTK", "libadwaita", "Session:"):
             check(needle in info, "debug info lacks %r" % needle)

@@ -13,6 +13,11 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.10.1" date="2026-12-11">
+      <description>
+        <p>The About dialog shows the tagline under the name.</p>
+      </description>
+    </release>
     <release version="0.10.0" date="2026-12-11">
       <description>
         <p>First release of the Eolie revival, maintained by Excolo LLC.</p>
