@@ -70,6 +70,39 @@ Still to do:
 - [ ] Popover "non-top most parent" warnings
 - [x] Remaining `hasattr(...)` guards in `context.py` replaced with direct WebKit 6 calls (2026-12-11)
 
+## GTK4 completion (from `tools/gtk4_audit.py`, 2026-12-11)
+
+The first port left GTK3 code that only fails when its feature is used, often
+behind `try/except: pass`, or unhooked event handlers (the feature silently does
+nothing). Run `python3 tools/gtk4_audit.py` to see what is left.
+
+**A. Broken now (user-visible)**
+- [x] Address bar: could not type (popover grabbed focus; resized while mapped)
+- [x] Self-opening popovers grabbed focus (geolocation, JS dialogs, credentials, TLS, download notice)
+- [ ] Clicking a row in the address-bar popover (suggestion/history/bookmark) does nothing: GTK3 EventBox handler unhooked
+- [ ] Images: `Gdk.cairo_surface_create_from_pixbuf` removed (start-page thumbnails, favicons, rounded icons)
+- [ ] File upload on web pages: GTK3 FileChooser API in `run-file-chooser`
+- [ ] Settings fonts: `FontButton.get_font_name()` gone
+- [ ] History calendar: `Calendar.select_month()` gone
+- [ ] Downloads popover: `size-allocate` signal (crash), "open" button unhooked
+- [ ] Tab drag-and-drop in the sidebar: 5 GTK3 DnD handlers unhooked
+- [ ] Search-engine dialog: bang key handler unhooked
+- [ ] Sidebar button-press handler unhooked; bookmark editor flowbox resize unhooked
+- [ ] Geolocation "remember": calls a `show_indicator()` that never existed (upstream bug)
+- [ ] Scripts menu: per-site trust toggle / global switch from upstream `ScriptsMenu.ui` lost?
+- [ ] Review the 12 `except ...: pass` handlers (they hid most of the above)
+- [ ] About dialog: libadwaita `Adw.AboutDialog`, revival credits, GitHub links
+
+**B. Deprecated in GTK4, removed in GTK5 (works today)**
+- [ ] `get_style_context().add_class/remove_class/has_class` (~100 places) → `add_css_class` etc.
+- [ ] `Gtk.StyleContext.add_provider_for_display` → `Gtk.style_context_add_provider_for_display`
+- [ ] `get_allocated_width/height` → `get_width/height`; StyleContext margin/padding lookups
+- [ ] `FileChooserDialog` / `FileChooserNative` → `Gtk.FileDialog`
+- [ ] `FontButton` (.ui) → `FontDialogButton`; `ComboBoxText` (.ui, popover_webview) → `DropDown`
+- [ ] `Gtk.Dialog` (.ui: import bookmarks, modify UA, quit) → `Adw.Dialog`/`Adw.AlertDialog`
+- [ ] TreeView/ListStore in the user-agent dialog → `ListBox`/`ListView`
+- [ ] `EntryCompletion` for bookmark tags → own popover
+
 ## Tier 2: installable app (est. 1–2 sessions)
 
 - [x] Meson build restored for GTK4 (2026-12-11): installs launcher, Python package,

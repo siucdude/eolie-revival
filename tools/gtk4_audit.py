@@ -228,5 +228,25 @@ for path, text in sorted(sources.items()):
                 all(isinstance(n, ast.Pass) for n in node.body):
             print("%s:%d" % (os.path.relpath(path, ROOT), node.lineno))
 
-print("\n%d problem(s) in sections 1-3" % problems)
+# --- 6. disconnected handlers -------------------------------------------------
+print("\n== 6. event handlers never referenced (the port unhooked them) ==")
+all_text = "\n".join(sources.values())
+for path, text in sorted(sources.items()):
+    for node in ast.walk(ast.parse(text)):
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        name = node.name
+        if not (name.startswith("_on_") or name.startswith("__on_")):
+            continue
+        # references: self.__on_x / self._on_x / "_on_x" (builder/getattr)
+        refs = len(re.findall(r"\b%s\b" % re.escape(name), all_text))
+        if refs <= 1:
+            args = [a.arg for a in node.args.args]
+            gtk3 = " (GTK3 event signature)" if "event" in args else ""
+            print("%s:%d  %s(%s)%s" % (os.path.relpath(path, ROOT),
+                                       node.lineno, name,
+                                       ", ".join(args[1:]), gtk3))
+            problems += 1
+
+print("\n%d problem(s) in sections 1-3 and 6" % problems)
 sys.exit(1 if problems else 0)
