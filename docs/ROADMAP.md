@@ -150,6 +150,19 @@ bookmark `add()` with tags could deadlock.
       Firefox/Chrome/Edge (floccus add-on) and phones. First study floccus' file details
       (lock file, id numbering, encryption). Open tabs later; history not planned
 
+## Extensions
+
+- [ ] **User scripts manager**: several scripts and styles, each with `@match` site rules
+      (Greasemonkey-style headers), enable/disable per script. Match with
+      `WebKit.WebExtensionMatchPattern` (WebKitGTK 2.52+), inject with
+      `WebKit.UserScript` / `UserStyleSheet`. Replaces today's single "user script" file
+- [ ] **Watch WebKitGTK for real WebExtensions**: 2.52 has `WebKit.WebExtension` (reads an
+      extension package: manifest V2/V3, icon, permissions) but no context/controller to
+      run one yet (Igalia is porting Safari's engine). Check each release (March,
+      September); when it lands, build the install/list/permissions UI around it. Don't
+      write our own WebExtensions runtime: GNOME Web's partial one stalled
+- [ ] Maybe later: Eolie plugins in Python (sidebar panels, toolbar buttons)
+
 ## Tier 3: polish (est. 1–3 weeks, part-time)
 
 - [x] Remove Firefox Sync code and its dependencies (2026-12-11). Found on the way: clearing
@@ -163,5 +176,6 @@ bookmark `add()` with tags could deadlock.
 ## Hard limits (WebKitGTK engine, not fixable here)
 
 - No Widevine DRM, so Netflix, Disney+ and Spotify web won't play
-- No Chrome/Firefox (WebExtensions) extensions
+- Chrome/Firefox (WebExtensions) extensions: not yet. WebKitGTK is adding support
+  (see Extensions above), so this limit should go away
 - Some Google/Microsoft web apps degrade on non-Chromium/Firefox engines
