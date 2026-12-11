@@ -1,7 +1,15 @@
 # Roadmap
 
 Goal: make Eolie Revival a browser the owner can use every day on their Linux
-desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0).
+desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
+(COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
+
+Latest (2026-12-11, evening, Pop!_OS 26.04 / COSMIC): full `tools/exercise.py` suite
+passes on the real COSMIC desktop (51 pass, 3 keyboard scenarios skip: COSMIC has no
+mutter for `--headless`), with no GTK warnings. Fixed that session: installed app
+crashed at start on non-GNOME desktops (night-light schema), cleared history still
+suggested in the address bar, Settings sub-pages laid out side by side with two back
+buttons. Firefox Sync removed. See "Open from the 2026-12-11 session" below.
 
 Status as of 2026-12-10 (end of first tier-1 session): the GTK4/libadwaita/WebKit 6
 port launches, browses and passes all 22 scenarios in `tools/exercise.py`.
@@ -69,6 +77,31 @@ Still to do:
 - [ ] Audio/video: YouTube, a podcast page; look at the GStreamer warnings
 - [ ] Popover "non-top most parent" warnings
 - [x] Remaining `hasattr(...)` guards in `context.py` replaced with direct WebKit 6 calls (2026-12-11)
+
+Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
+
+- [ ] **App icon missing on COSMIC** (installed to `~/.local`). Ruled out: icon files,
+      `icon-theme.cache` (valid), desktop entry (validates), COSMIC started before
+      `~/.local/share/icons` existed (re-login did not help), missing `index.theme` in
+      `~/.local/share/icons/hicolor` (adding it did not help, so not added to the
+      installer). Being tested: desktop entry `Icon=` set to the PNG's absolute path
+      (by hand, undone by the next `meson install`). If that shows the icon, COSMIC
+      can't look up icons under `~/.local/share/icons`; if not, it's the dock matching
+      the window (app id is `org.gnome.Eolie`). Also note *where* it's missing:
+      app library/launcher, dock while running, or both
+- [ ] **Settings → General → Downloads looks wrong on COSMIC** (owner's report). Not
+      reproduced: `EXERCISE_SHOTS` pictures of the page (with a download folder set)
+      look fine. Need the owner's screenshot. Suspect: the folder button shows the full
+      path and can't shrink in a narrow window; the libadwaita way is the path as the
+      row's subtitle plus a folder icon button
+- [ ] Settings → Privacy → Passwords / Navigation data: fixed layout, click through by hand
+- [ ] Keyboard scenarios on COSMIC by hand (they skip there): Enter in the address bar,
+      Ctrl+F then F3, Alt+E
+- [ ] `tools/gtk4_audit.py` on GTK 4.22: section 4 now lists `GtkShortcutsWindow` &
+      co. (deprecated in newer GTK; `AdwShortcutsDialog` replaces it, present in
+      libadwaita 1.9 on Pop!_OS 26.04 but not in Ubuntu 24.04's 1.5: needs a fallback) and
+      `Calendar.select_day()`. Section 1 flags `UserContentFilterError.quark()`: a
+      false positive (it exists), teach the audit
 
 ## GTK4 completion (from `tools/gtk4_audit.py`, 2026-12-11)
 

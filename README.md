@@ -46,6 +46,7 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 | Distribution | Status |
 |---|---|
 | Ubuntu 24.04+, Zorin OS 18 | ✅ Tested |
+| Pop!_OS 26.04 (COSMIC desktop) | ✅ Tested (app icon may be missing in the dock/app library: being investigated) |
 | Linux Mint 22, Pop!_OS 24.04, Debian 13 | Should work |
 | Fedora 40+, Arch Linux | Should work, not tested yet |
 | Debian 12, Ubuntu 22.04 and older | ❌ Too old (libadwaita lacks what Eolie needs) |

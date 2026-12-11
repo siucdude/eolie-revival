@@ -107,6 +107,22 @@ through mutter's RemoteDesktop. Use it for anything keyboard-related: emitting
 eats Enter, arrows), which hid a dead address bar. Without `--headless`,
 real-key scenarios report SKIP.
 
+Non-GNOME desktops (e.g. Pop!_OS 26.04 / COSMIC) usually have no `mutter`: run
+without `--headless`. Test windows then open on the real desktop for ~3 minutes
+(throwaway profile, don't type into them), and the 3 real-key scenarios SKIP.
+That run uses the real compositor, so it catches desktop-specific bugs; it also
+showed fixed waits are fragile there (poll with `wait_for` instead).
+
+For layout bugs, look before guessing: `EXERCISE_SHOTS=<dir>` saves PNGs of the
+widgets scenarios pass to `shot()` (only the widget, not the screen).
+`settings_subpages` shoots the General page and every sub-page.
+
+Desktop differences found so far:
+- Only GNOME ships `org.gnome.settings-daemon.*` schemas. `Gio.Settings.new()` on
+  a missing schema **aborts the process** (C-level, try/except can't catch it):
+  look it up with `Gio.SettingsSchemaSource.get_default().lookup(id, True)` first.
+  `run_local.py` hides this (it adds `data/glib-2.0/schemas`, which carries a copy).
+
 GTK3 → GTK4 traps found in this port (audit section 9 compares the `.ui` files
 with upstream's, from `~/code/eolie-archive/eolie-master.zip`):
 - A `.ui` widget without `visible` was **hidden** in GTK3 and is **shown** in GTK4.
