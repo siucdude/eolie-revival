@@ -113,11 +113,17 @@ class ToolbarEnd(Gtk.Box):
         grid.append(header)
         grid.append(uri)
         popover = Gtk.Popover.new()
+        # Download notice: opens by itself, must not grab focus
+        popover.set_autohide(False)
         popover.get_style_context().add_class("dark")
         popover.set_child(grid)
         popover.set_parent(self.__download_button)
         popover.popup()
-        GLib.timeout_add(2000, popover.unparent)
+
+        def close_notice():
+            popover.popdown()
+            popover.unparent()
+        GLib.timeout_add(2000, close_notice)
 
     def save_page(self):
         """

@@ -323,6 +323,35 @@ def s_no_busy_loops():
     check(not busy, "callbacks re-running in an idle 2 s: %s" % busy)
 
 
+def s_address_bar_typing():
+    # Typing opens the suggestions popover. It must not take keyboard focus
+    # (GTK3 upstream: set_modal(False); GTK4: autohide False), or the first
+    # key moves focus out of the entry and the user cannot type.
+    load(BASE + "/index.html")
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    popover = uri_entry.popover
+    entry.grab_focus()
+    wait_for(lambda: False, 0.3)
+    entry.set_text("")
+    entry.set_text("eolie")
+    entry.set_position(-1)
+    try:
+        check(wait_for(lambda: popover.get_visible(), 5),
+              "suggestions popover did not open while typing")
+        wait_for(lambda: False, 1)
+        check(popover.get_visible(), "suggestions popover closed by itself")
+        check(entry.get_text().startswith("eolie"),
+              "typed text was cleared (got %r)" % entry.get_text())
+        focus = window().get_focus()
+        check(focus is not None and focus.is_ancestor(entry),
+              "keyboard focus left the address bar (now on %s)" %
+              type(focus).__name__)
+    finally:
+        popover.popdown()
+        wait_for(lambda: False, 0.5)
+
+
 def s_inline_completion():
     host = BASE.split("://")[1]
     load(BASE + "/page2.html")
@@ -515,7 +544,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_inline_completion, s_bookmarks, s_cookies,
+             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_address_bar_typing, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
              s_fullscreen, s_clear_data, s_content_blockers]
 

@@ -27,6 +27,9 @@ class MessagePopover(Gtk.Popover):
             @param callback as function
         """
         Gtk.Popover.__init__(self)
+        # Opens without a click (page/download event): must not grab focus
+        # (GTK3 upstream: set_modal(False)); Window.close_popovers() hides it
+        self.set_autohide(False)
         window.register(self)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverJavaScript.ui"))

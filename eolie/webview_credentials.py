@@ -190,6 +190,9 @@ class WebViewCredentials:
                 menu.add_attributes(attributes, uri)
                 if index == 0:
                     popover = Gtk.PopoverMenu.new_from_model(menu)
+                    # Shown while the user types in a login form: must not
+                    # take keyboard focus from the page
+                    popover.set_autohide(False)
                     popover.set_parent(self)
                     self.window.register(popover)
                     rect = Gdk.Rectangle()

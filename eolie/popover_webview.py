@@ -25,6 +25,9 @@ class WebViewPopover(Gtk.Popover):
             @param window as Window
         """
         Gtk.Popover.__init__(self)
+        # Opens without a click (page/download event): must not grab focus
+        # (GTK3 upstream: set_modal(False)); Window.close_popovers() hides it
+        self.set_autohide(False)
         window.register(self, False)
         self.__window = window
         builder = Gtk.Builder()

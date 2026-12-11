@@ -29,6 +29,9 @@ class TLSPopover(Gtk.Popover):
             @param window as Window
         """
         Gtk.Popover.__init__(self)
+        # Opens without a click (page/download event): must not grab focus
+        # (GTK3 upstream: set_modal(False)); Window.close_popovers() hides it
+        self.set_autohide(False)
         self.get_style_context().add_class("dark")
         window.register(self)
         grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=MARGIN)

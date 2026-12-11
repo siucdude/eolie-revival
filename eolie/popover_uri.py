@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gio
+from gi.repository import Gtk, GLib, Gio, Graphene
 
 from gettext import gettext as _
 from time import mktime, time
@@ -41,6 +41,12 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             @param window as Window
         """
         Gtk.Popover.__init__(self)
+        # GTK3 upstream: set_modal(False). With GTK4's default autohide the
+        # popover grabs keyboard focus when it opens on the first typed key,
+        # so the address bar stops taking input. The entry forwards
+        # navigation keys to us; clicks on the page close us
+        # (Window.close_popovers).
+        self.set_autohide(False)
         UriPopoverEvents.__init__(self)
         UriPopoverContent.__init__(self)
         UriPopoverSuggestions.__init__(self)
@@ -110,6 +116,8 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             Popup popover and wanted child
             @param child as str
         """
+        if not self.get_visible():
+            self.__update_size()
         Gtk.Popover.popup(self)
         # Add a new view for importing bookmarks
         if child == "bookmarks" and App().bookmarks.is_empty():
@@ -384,6 +392,26 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         return strcoll(row1.item.get_property("title"),
                        row2.item.get_property("title"))
 
+    def __update_size(self):
+        """
+            Size the popover to the window, before it maps
+        """
+        # Must run before popup(): resizing an already mapped Wayland popup
+        # makes GDK unmap it, which GtkPopover reports as "closed" (the
+        # address bar then cleared itself and dropped focus). Fit the
+        # space below the address bar: GTK4 popovers are separate surfaces.
+        width = min(800, self._window.get_width() - 20)
+        below = self._window.get_height()
+        parent = self.get_parent()
+        if parent is not None:
+            ok, point = parent.compute_point(
+                self._window, Graphene.Point().init(0, parent.get_height()))
+            if ok:
+                below = self._window.get_height() - point.y
+        height = int(max(150, min(700, below - 30)))
+        self.set_size_request(width, height)
+        self.__scrolled_bookmarks.set_size_request(int(width * 0.4), -1)
+
     def __on_map(self, widget):
         """
             Resize
@@ -393,11 +421,6 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         self._search_box.get_style_context().remove_class("kbd-input")
         self._bookmarks_box.get_style_context().remove_class("kbd-input")
         self._tags_box.get_style_context().remove_class("kbd-input")
-        # GTK4: Window.get_size() is gone; use the current allocation
-        width = min(800, self._window.get_width())
-        height = int(min(700, self._window.get_height() * 0.9))
-        self.set_size_request(width, height)
-        self.__scrolled_bookmarks.set_size_request(int(width * 0.4), -1)
 
     def __on_unmap(self, widget):
         """
