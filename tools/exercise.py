@@ -352,6 +352,50 @@ def s_address_bar_typing():
         wait_for(lambda: False, 0.5)
 
 
+def s_address_bar_open_row():
+    # Clicking a suggestion/history row loads it (GTK3 did this from an
+    # EventBox handler that the port left unconnected).
+    from eolie.popover_uri_row import Row
+    load(BASE + "/page2.html")
+    load(BASE + "/index.html")
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    popover = uri_entry.popover
+    entry.grab_focus()
+    wait_for(lambda: False, 0.3)
+    entry.set_text("")
+    entry.set_text("page2")
+    entry.set_position(-1)
+
+    def page2_row():
+        box = popover._search_box
+        child = box.get_first_child()
+        while child is not None:
+            if isinstance(child, Row) and \
+                    (child.item.get_property("uri") or "").endswith(
+                        "page2.html"):
+                return child
+            child = child.get_next_sibling()
+    try:
+        row = wait_for(page2_row, 10)
+        check(row, "history row for page2.html never appeared")
+        controllers = row.observe_controllers()
+        check(any(isinstance(controllers.get_item(i), Gtk.GestureClick)
+                  for i in range(controllers.get_n_items())),
+              "row has no click handler")
+        row.open_item(1)
+        check(wait_for(lambda: current().get_uri() == BASE + "/page2.html" and
+                       not current().is_loading(), 10),
+              "clicking the row did not load page2 (at %s)" %
+              current().get_uri())
+        check(wait_for(lambda: not popover.get_visible(), 5),
+              "popover still open after opening a row")
+    finally:
+        popover.popdown()
+        entry.set_text("")
+        wait_for(lambda: False, 0.5)
+
+
 def s_inline_completion():
     host = BASE.split("://")[1]
     load(BASE + "/page2.html")
@@ -544,7 +588,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_address_bar_typing, s_inline_completion, s_bookmarks, s_cookies,
+             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
              s_fullscreen, s_clear_data, s_content_blockers]
 

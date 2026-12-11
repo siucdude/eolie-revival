@@ -138,6 +138,12 @@ class Row(Gtk.ListBoxRow):
         style_context.add_class("row")
         grid.set_size_request(-1, 30)
         self.set_child(grid)
+        # GTK3 used an EventBox "button-release-event"; buttons inside the
+        # row claim their own clicks, so this only sees clicks on the row
+        gesture = Gtk.GestureClick.new()
+        gesture.set_button(0)
+        gesture.connect("released", self.__on_click_released)
+        self.add_controller(gesture)
 
     def set_title(self, title):
         """
@@ -154,6 +160,44 @@ class Row(Gtk.ListBoxRow):
             @return Item
         """
         return self.__item
+
+    def open_item(self, button, state=0):
+        """
+            Open the row's page like a click does
+            @param button as int (1 = this tab, 2/3 = new tab)
+            @param state as Gdk.ModifierType
+            @return bool, False when the click is for row selection
+        """
+        # Ctrl/Shift click: let the user select rows
+        if state & (Gdk.ModifierType.CONTROL_MASK |
+                    Gdk.ModifierType.SHIFT_MASK):
+            return False
+        uri = self.__item.get_property("uri")
+        type_id = self.__item.get_property("type")
+        if type_id in [Type.HISTORY, Type.SUGGESTION,
+                       Type.SEARCH, Type.BOOKMARK]:
+            if button == 1:
+                self.__window.container.webview.load_uri(uri)
+                self.__window.container.set_expose(False)
+                self.__window.close_popovers()
+            else:
+                self.__window.container.add_webview_for_uri(
+                    uri, LoadingType.FOREGROUND)
+                if button == 2:
+                    self.__window.close_popovers()
+        elif type_id == Type.WEBVIEW:
+            title = self.__item.get_property("title")
+            for webview in self.__window.container.webviews:
+                if webview.uri == uri and webview.title == title:
+                    self.__window.container.set_visible_webview(webview)
+                    self.__window.close_popovers()
+                    break
+        else:
+            emit_signal(self, "activate")
+            # We force focus to stay on title entry
+            GLib.idle_add(lambda: self.__window.toolbar.title.entry.focus()
+                          and False)
+        return True
 
 #######################
 # PRIVATE             #
@@ -191,43 +235,17 @@ class Row(Gtk.ListBoxRow):
             return True
         return False
 
-    def __on_button_release_event(self, eventbox, event):
+    def __on_click_released(self, gesture, n_press, x, y):
         """
-            Handle button press in popover
-            @param eventbox as Gtk.EventBox
-            @param event as Gdk.Event
+            Open the row's page
+            @param gesture as Gtk.GestureClick
+            @param n_press as int
+            @param x as float
+            @param y as float
         """
-        # Lets user select item
-        if event.state & Gdk.ModifierType.CONTROL_MASK or\
-                event.state & Gdk.ModifierType.SHIFT_MASK:
-            return False
-        # Event is for internal button
-        if eventbox.get_window() != event.window:
-            return True
-        uri = self.__item.get_property("uri")
-        type_id = self.__item.get_property("type")
-        if type_id in [Type.HISTORY, Type.SUGGESTION,
-                       Type.SEARCH, Type.BOOKMARK]:
-            if event.button == 1:
-                self.__window.container.webview.load_uri(uri)
-                self.__window.container.set_expose(False)
-                self.__window.close_popovers()
-            else:
-                self.__window.container.add_webview_for_uri(
-                    uri, LoadingType.FOREGROUND)
-                if event.button == 2:
-                    self.__window.close_popovers()
-        elif type_id == Type.WEBVIEW:
-            title = self.__item.get_property("title")
-            for webview in self.__window.container.webviews:
-                if webview.uri == uri and webview.title == title:
-                    self.__window.container.set_visible_webview(webview)
-                    self.__window.close_popovers()
-                    break
-        else:
-            emit_signal(self, "activate")
-            # We force focus to stay on title entry
-            GLib.idle_add(self.__window.toolbar.title.entry.focus)
+        if self.open_item(gesture.get_current_button(),
+                          gesture.get_current_event_state()):
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
 
     def __on_edit_clicked(self, button):
         """
