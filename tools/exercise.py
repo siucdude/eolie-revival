@@ -679,6 +679,21 @@ def s_context_menu():
           labels)
 
 
+def s_save_as_image():
+    # Context menu "Save page as image": WebKit 6 snapshots are Gdk.Texture;
+    # the GTK3 code passed them to pixbuf_get_from_surface and failed.
+    load(BASE + "/index.html")
+    LAUNCHED.clear()
+    current()._WebViewMenuSignals__on_save_as_image_activate(None, None)
+    shots = wait_for(lambda: [u for u in LAUNCHED
+                              if "eolie-snapshot-" in (u or "")], 10)
+    check(shots, "no snapshot image opened (launched %s)" % LAUNCHED)
+    path = GLib.filename_from_uri(shots[0])[0]
+    with open(path, "rb") as f:
+        check(f.read(8) == b"\x89PNG\r\n\x1a\n", "snapshot is not a PNG")
+    os.unlink(path)
+
+
 def s_security_icon():
     # Clicking the address bar's security icon opens the TLS popover
     # (GTK3 handler signature took an extra event: TypeError on click).
@@ -1026,7 +1041,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_fullscreen, s_clear_data, s_content_blockers]

@@ -76,22 +76,26 @@ The first port left GTK3 code that only fails when its feature is used, often
 behind `try/except: pass`, or unhooked event handlers (the feature silently does
 nothing). Run `python3 tools/gtk4_audit.py` to see what is left.
 
-**A. Broken now (user-visible)**
+**A. Broken now (user-visible)** — done 2026-12-11; each has a `tools/exercise.py` scenario
 - [x] Address bar: could not type (popover grabbed focus; resized while mapped)
 - [x] Self-opening popovers grabbed focus (geolocation, JS dialogs, credentials, TLS, download notice)
-- [ ] Clicking a row in the address-bar popover (suggestion/history/bookmark) does nothing: GTK3 EventBox handler unhooked
-- [ ] Images: `Gdk.cairo_surface_create_from_pixbuf` removed (start-page thumbnails, favicons, rounded icons)
-- [ ] File upload on web pages: GTK3 FileChooser API in `run-file-chooser`
-- [ ] Settings fonts: `FontButton.get_font_name()` gone
-- [ ] History calendar: `Calendar.select_month()` gone
-- [ ] Downloads popover: `size-allocate` signal (crash), "open" button unhooked
-- [ ] Tab drag-and-drop in the sidebar: 5 GTK3 DnD handlers unhooked
-- [ ] Search-engine dialog: bang key handler unhooked
-- [ ] Sidebar button-press handler unhooked; bookmark editor flowbox resize unhooked
-- [ ] Geolocation "remember": calls a `show_indicator()` that never existed (upstream bug)
-- [ ] Scripts menu: per-site trust toggle / global switch from upstream `ScriptsMenu.ui` lost?
-- [ ] Review the 12 `except ...: pass` handlers (they hid most of the above)
-- [ ] About dialog: libadwaita `Adw.AboutDialog`, revival credits, GitHub links
+- [x] Clicking a row in the address-bar popover did nothing (GTK3 EventBox handler unhooked)
+- [x] Images: `Gdk.cairo_surface_create_from_pixbuf` removed; "Save page as image" passed a WebKit 6 texture to a pixbuf call
+- [x] File upload on web pages (`run-file-chooser` → `Gtk.FileDialog`)
+- [x] Settings fonts (`FontButton` → `FontDialogButton`)
+- [x] History calendar (`Calendar.get_date()` is a `GLib.DateTime`; selecting today emits nothing)
+- [x] Downloads popover (`size-allocate` crash, "open folder" button unhooked)
+- [x] Sidebar drag-and-drop reordering (`DragSource`/`DropTarget`; never worked upstream either)
+- [x] Search engines page: bang key check, save on leave (GTK4 emits no `destroy` on removal)
+- [x] Settings sub-pages (search engines, notifications, clear data, passwords) used a missing `Gtk.Stack` → `AdwPreferencesWindow` subpages; back buttons had lost their ids
+- [x] Right-click menu and address-bar icon handlers had GTK3 signatures (TypeError on every use)
+- [x] Password popover Save/Cancel had no ids (did nothing)
+- [x] Page menu: Spell checking and Scripts submenus could not open (private `GtkModelButton` + `menu-name`) → `Gio.Menu` with custom widgets
+- [x] Find bar: controller bound only on map (crash / stale after page switch)
+- [x] Geolocation "remember": called a `show_indicator()` that never existed (upstream bug)
+- [x] Silent `except: pass` handlers reviewed (left: optional Unity launcher, legacy password entries, Firefox Sync)
+- [x] About dialog: `Adw.AboutDialog`, revival credits, GitHub links, Troubleshooting info for bug reports
+- [x] `tools/gtk4_audit.py` sections 1–3 and 6–8 report 0 (unknown methods/signals, .ui load, unhooked handlers, missing builder ids, handler arity)
 
 **B. Deprecated in GTK4, removed in GTK5 (works today)**
 - [ ] `get_style_context().add_class/remove_class/has_class` (~100 places) → `add_css_class` etc.

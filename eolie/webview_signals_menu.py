@@ -15,6 +15,8 @@ from gi.repository import Gtk, Gdk, Gio, WebKit, GLib
 from gettext import gettext as _
 from urllib.parse import urlparse
 from time import time
+import os
+import tempfile
 
 from eolie.define import App, LoadingType
 from eolie.utils import get_resource_path, get_snapshot
@@ -180,7 +182,7 @@ class WebViewMenuSignals:
 
     def __on_save_as_image_activate(self, action, variant):
         """
-            Save image in /tmp and show it to user
+            Save page as a PNG in the temp dir and show it to user
             @param action as Gio.SimpleAction
             @param variant as GLib.Variant
         """
@@ -265,12 +267,15 @@ class WebViewMenuSignals:
             @param first_pass as bool
         """
         try:
-            snapshot = webview.get_snapshot_finish(result)
-            pixbuf = Gdk.pixbuf_get_from_surface(snapshot, 0, 0,
-                                                 snapshot.get_width(),
-                                                 snapshot.get_height())
-            pixbuf.savev("/tmp/eolie_snapshot.png", "png", [None], [None])
-            open_uri(self.window, "file:///tmp/eolie_snapshot.png")
+            # WebKit 6 gives a Gdk.Texture (GTK3: a cairo surface)
+            texture = webview.get_snapshot_finish(result)
+            # Own file, not a fixed /tmp name another user could pre-create
+            (fd, path) = tempfile.mkstemp(prefix="eolie-snapshot-",
+                                          suffix=".png")
+            os.close(fd)
+            if not texture.save_to_png(path):
+                raise IOError("could not write %s" % path)
+            open_uri(self.window, path)
         except Exception as e:
             Logger.error("WebView::__on_snapshot(): %s", e)
             # The 32767 limit on the width/height dimensions
