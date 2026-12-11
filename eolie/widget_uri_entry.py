@@ -83,17 +83,20 @@ class UriEntry(Gtk.Overlay):
         self.__placeholder.add_css_class("placeholder")
         self.__placeholder.set_opacity(0.8)
 
-        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        grid.show()
-        grid.set_valign(Gtk.Align.CENTER)
-        grid.append(self.__placeholder)
-        grid.append(self.__icons)
+        # Clicks on the title/placeholder must reach the entry below (GTK3:
+        # set_overlay_pass_through, gone in GTK4: can_target). The icons
+        # are a separate overlay so they stay clickable.
+        self.__placeholder.set_can_target(False)
+        self.__placeholder.set_valign(Gtk.Align.CENTER)
+        self.__icons.set_halign(Gtk.Align.END)
+        self.__icons.set_valign(Gtk.Align.CENTER)
 
         self.__progress = SmoothProgressBar()
 
         self.set_child(self.__entry)
         self.connect("get-child-position", self.__on_get_child_position)
-        self.add_overlay(grid)
+        self.add_overlay(self.__placeholder)
+        self.add_overlay(self.__icons)
         self.add_overlay(self.__progress)
 
         # Inline completion: text the entry holds after we completed it.
@@ -384,6 +387,8 @@ class UriEntry(Gtk.Overlay):
             text.set_margin_end(margin_end)
         if self.__placeholder.get_margin_start() != int(text_start):
             self.__placeholder.set_margin_start(int(text_start))
+        if self.__placeholder.get_margin_end() != int(icons_width):
+            self.__placeholder.set_margin_end(int(icons_width))
         return False
 
     def __on_entry_changed(self, entry):

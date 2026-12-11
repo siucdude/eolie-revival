@@ -536,6 +536,64 @@ def s_address_bar_typing():
         wait_for(lambda: False, 0.5)
 
 
+def s_address_bar_click():
+    # A real click on the address bar must reach the entry. GTK3 let clicks
+    # through the title/placeholder overlay (set_overlay_pass_through); the
+    # GTK4 port dropped it, so clicking where the title shows hit a label
+    # and the address bar could not be clicked into. Uses GTK's own picking,
+    # as a pointer click does; the icons at the end must stay clickable.
+    load(BASE + "/index.html")
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    icons = uri_entry._UriEntry__icons
+    wait_for(lambda: False, 0.3)
+    width, height = entry.get_width(), entry.get_height()
+    ok, icons_at = icons.compute_point(entry, Graphene.Point().init(0, 0))
+    for fraction in (0.1, 0.3, 0.5):
+        x = width * fraction
+        if x >= icons_at.x:
+            continue
+        ok, point = entry.compute_point(window(), Graphene.Point().init(
+            x, height / 2))
+        picked = window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+        check(picked is not None and (picked is entry or
+                                      picked.is_ancestor(entry)),
+              "a click at %d%% of the address bar hits %s, not the entry" %
+              (fraction * 100, type(picked).__name__))
+    buttons = [w for w in walk_widgets(icons)
+               if isinstance(w, Gtk.Button) and w.get_mapped()]
+    check(buttons, "no address bar icon shown")
+    ok, point = buttons[0].compute_point(window(), Graphene.Point().init(
+        buttons[0].get_width() / 2, buttons[0].get_height() / 2))
+    picked = window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+    check(picked is buttons[0] or picked.is_ancestor(buttons[0]),
+          "address bar icon not clickable (hits %s)" % type(picked).__name__)
+    # Letters typed must reach the text (key handler must not eat them)
+    controller = [c for c in [entry.observe_controllers().get_item(i)
+                              for i in range(entry.observe_controllers()
+                                             .get_n_items())]
+                  if isinstance(c, Gtk.EventControllerKey)][0]
+    check(not controller.emit("key-pressed", Gdk.keyval_from_name("a"), 0,
+                              0), "the address bar's key handler eats letters")
+    # What a click does next: focus, then the press handler opens the
+    # bookmarks popover; keyboard focus must stay in the entry
+    popover = uri_entry.popover
+    entry.grab_focus()
+    uri_entry._UriEntry__on_entry_press(width / 2, height / 2, None)
+    try:
+        check(wait_for(lambda: popover.get_visible(), 5),
+              "clicking the address bar did not open its popover")
+        wait_for(lambda: False, 1)
+        check(popover.get_visible(), "address bar popover closed by itself")
+        focus = window().get_focus()
+        check(focus is not None and focus.is_ancestor(entry),
+              "after a click, keyboard focus is on %s, not the address bar"
+              % type(focus).__name__)
+    finally:
+        popover.popdown()
+        wait_for(lambda: False, 0.3)
+
+
 def s_address_bar_open_row():
     # Clicking a suggestion/history row loads it (GTK3 did this from an
     # EventBox handler that the port left unconnected).
@@ -1362,6 +1420,28 @@ def s_about():
         close_dialog(about)
 
 
+def s_donation():
+    # The donation bar (shown once after an hour) points to the Linux
+    # Foundation, not the original author's old PayPal/Patreon
+    from eolie.container_notification import ContainerNotification
+    from eolie.define import DONATE_URL
+    LAUNCHED.clear()
+    window().container._Container__show_donation()
+    bar = wait_for(lambda: [w for w in walk_widgets(window())
+                            if isinstance(w, ContainerNotification)], 5)
+    check(bar, "donation bar not shown")
+    buttons = [w for w in walk_widgets(bar[0]) if isinstance(w, Gtk.Button)
+               and w.get_label() == "Donate"]
+    check(buttons, "no Donate button")
+    buttons[0].emit("clicked")
+    check(wait_for(lambda: DONATE_URL in LAUNCHED, 5),
+          "Donate opened %s" % LAUNCHED)
+    check(App().settings.get_value("donation").get_int32() == 2,
+          "donation bar would show again")
+    for widget in bar:
+        widget.set_reveal_child(False)
+
+
 def s_fullscreen():
     window().fullscreen()
     check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
@@ -1371,9 +1451,9 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

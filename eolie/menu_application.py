@@ -14,7 +14,7 @@ from gi.repository import Gio, GLib, Gtk, Adw
 
 from gettext import gettext as _
 
-from eolie.define import App, LoadingType, REVIVAL_URL
+from eolie.define import App, LoadingType, REVIVAL_URL, DONATE_URL
 from eolie.utils import get_resource_path, debug_info
 
 
@@ -127,6 +127,7 @@ class ApplicationMenu(Gio.Menu):
             "ported to GTK 4, libadwaita and WebKitGTK 6."))
         about.set_website(REVIVAL_URL)
         about.set_issue_url(REVIVAL_URL + "/issues")
+        about.add_link(_("Donate to the Linux Foundation"), DONATE_URL)
         about.add_link(_("Original Eolie"),
                        "https://gitlab.gnome.org/World/eolie")
         about.set_developers(["Cédric Bellegarde (original author)",

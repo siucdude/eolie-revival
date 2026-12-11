@@ -17,7 +17,7 @@ from random import randint
 from time import time
 
 from eolie.popover_webview import WebViewPopover
-from eolie.define import App
+from eolie.define import App, DONATE_URL
 from eolie.container_sidebar import SidebarContainer
 from eolie.container_expose import ExposeContainer
 from eolie.container_stack import StackContainer
@@ -35,7 +35,8 @@ class Container(Gtk.Paned,
         Main Eolie view
     """
 
-    __DONATION = 1
+    # Raise to show the donation bar once more (2: Linux Foundation)
+    __DONATION = 2
 
     def __init__(self, window):
         """
@@ -100,10 +101,10 @@ class Container(Gtk.Paned,
         """
         from eolie.container_notification import ContainerNotification
         notification = ContainerNotification(
-            _("Please consider a donation to the project"),
-            [_("PayPal"), _("Patreon")],
-            [lambda: open_uri(App().active_window, "https://www.paypal.me/lollypopgnome"),
-             lambda: open_uri(App().active_window, "https://www.patreon.com/gnumdk")])
+            _("Eolie is free software. Please consider a donation "
+              "to the Linux Foundation"),
+            [_("Donate")],
+            [lambda: open_uri(App().active_window, DONATE_URL)])
         self.overlay.add_overlay(notification)
         notification.show()
         notification.set_reveal_child(True)
