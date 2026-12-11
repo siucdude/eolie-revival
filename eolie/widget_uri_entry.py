@@ -134,6 +134,10 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__entry.delete_text(0, -1)
         self.__entry.set_text(text)
         self.__entry.set_position(-1)
+        # Programmatic text (the "changed" handler is disconnected here):
+        # completion compares typed text against this, so keep it in step
+        self.__current_value = text
+        self.__completed_text = None
         if text:
             self.__placeholder.set_opacity(0)
         else:

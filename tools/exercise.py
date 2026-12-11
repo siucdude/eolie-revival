@@ -247,6 +247,79 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
+def walk_widgets(widget):
+    yield widget
+    child = widget.get_first_child()
+    while child is not None:
+        yield from walk_widgets(child)
+        child = child.get_next_sibling()
+
+
+def s_downloads_popover():
+    # Open the downloads popover, start a download while it is open (GTK3
+    # 'size-allocate' hookup crashed here), use "open download folder".
+    App().settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+    from eolie.popover_downloads import DownloadsPopover
+    load(BASE + "/index.html")
+    button = window().toolbar.end._ToolbarEnd__download_button
+    button.set_active(True)
+    popover = wait_for(lambda: [w for w in walk_widgets(button)
+                                if isinstance(w, DownloadsPopover) and
+                                w.get_mapped()], 5)
+    check(popover, "downloads popover did not open (popovers: %s)" % [
+        (type(w).__name__, w.get_mapped()) for w in walk_widgets(window())
+        if isinstance(w, Gtk.Popover)])
+    popover = popover[0]
+    try:
+        rows_before = len([w for w in walk_widgets(popover)
+                           if isinstance(w, Gtk.ListBoxRow)])
+        current().get_network_session().download_uri(BASE + "/file.bin")
+        check(wait_for(lambda: len([w for w in walk_widgets(popover)
+                                    if isinstance(w, Gtk.ListBoxRow)]) >
+                       rows_before, 15),
+              "running download not listed in the open popover")
+        open_button = [w for w in walk_widgets(popover)
+                       if isinstance(w, Gtk.Button) and
+                       w.get_buildable_id() == "open_button"]
+        check(open_button, "open-folder button missing")
+        LAUNCHED.clear()
+        open_button[0].emit("clicked")
+        check(wait_for(lambda: any(u.rstrip("/").endswith("downloads")
+                                   for u in LAUNCHED), 5),
+              "open-folder button launched nothing (%s)" % LAUNCHED)
+    finally:
+        popover.popdown()
+        button.set_active(False)
+        wait_for(lambda: False, 0.5)
+
+
+def s_history_calendar():
+    # History view of the address-bar popover: the calendar selects today
+    # and lists today's pages (GTK3 Calendar select_month/get_date tuple).
+    from eolie.popover_uri_row import Row
+    load(BASE + "/page3.html")
+    uri_entry = window().toolbar.title.entry
+    popover = uri_entry.popover
+    uri_entry.focus("history")
+    try:
+        check(wait_for(lambda: popover.get_visible(), 5),
+              "popover did not open")
+        popover._stack.set_visible_child_name("history")
+        today = GLib.DateTime.new_now_local()
+        check(wait_for(lambda: popover._calendar.get_date().get_day_of_month()
+                       == today.get_day_of_month(), 5),
+              "calendar did not select today")
+        check(wait_for(lambda: any(
+            (popover._history_model.get_item(i).get_property("uri") or "")
+            .endswith("page3.html")
+            for i in range(popover._history_model.get_n_items())), 10),
+              "today's history does not list page3.html")
+    finally:
+        popover.popdown()
+        wait_for(lambda: False, 0.5)
+
+
 def s_private_download():
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
@@ -673,7 +746,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
              s_settings_fonts, s_fullscreen, s_clear_data, s_content_blockers]
 

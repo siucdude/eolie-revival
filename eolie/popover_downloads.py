@@ -304,6 +304,8 @@ class DownloadsPopover(Gtk.Popover):
         self.__clear_button = builder.get_object("clear_button")
         if self.__clear_button:
             self.__clear_button.connect("clicked", self._on_clear_clicked)
+        builder.get_object("open_button").connect("clicked",
+                                                  self._on_open_clicked)
 
         self.set_child(builder.get_object("widget"))
         self.connect("map", self.__on_map)
@@ -349,8 +351,6 @@ class DownloadsPopover(Gtk.Popover):
             if download.get_destination() is None:
                 continue
             child = DownloadRow(download, False)
-            child.connect("notify::height",
-                          lambda x, y: self.__calculate_height())
             child.connect("destroy",
                           lambda x: self.__calculate_height())
             child.show()
@@ -359,13 +359,13 @@ class DownloadsPopover(Gtk.Popover):
             if download.get_destination() is None:
                 continue
             child = DownloadRow(download, True)
-            child.connect("notify::height",
-                          lambda x, y: self.__calculate_height())
             child.connect("destroy",
                           lambda x: self.__calculate_height())
             clear = True
             child.show()
             self.__listbox.append(child)
+        # GTK4: no size-allocate; measure once the rows are laid out
+        GLib.idle_add(lambda: self.__calculate_height() and False)
         self.__clear_button.set_sensitive(clear)
 
     def __calculate_height(self):
@@ -434,12 +434,11 @@ class DownloadsPopover(Gtk.Popover):
                 continue
             if str(download) == download_name:
                 child = DownloadRow(download, False)
-                child.connect("size-allocate",
-                              lambda x, y: self.__calculate_height())
+                # GTK4 has no size-allocate signal: measure once laid out
                 child.connect("destroy",
                               lambda x: self.__calculate_height())
-                child.show()
                 self.__listbox.append(child)
+                GLib.idle_add(lambda: self.__calculate_height() and False)
                 break
 
     def __on_download_finish(self, download_manager):

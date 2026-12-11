@@ -92,6 +92,16 @@ class UriPopoverContent:
                 row = self._tags_box.get_row_at_index(i)
             self._set_bookmarks(select)
 
+    def _calendar_date(self):
+        """
+            Selected calendar day
+            @return (year, month 1-12, day) as (int, int, int)
+        """
+        # GTK4: Calendar.get_date() returns a GLib.DateTime (GTK3 returned
+        # a (year, month 0-11, day) tuple)
+        date = self._calendar.get_date()
+        return (date.get_year(), date.get_month(), date.get_day_of_month())
+
     def _add_history_items(self, items, date):
         """
             Add history items to model
@@ -99,7 +109,7 @@ class UriPopoverContent:
             @param date (jj, mm, aaaa) as (int, int, int)
         """
         if items:
-            if date != self._calendar.get_date():
+            if date != self._calendar_date():
                 return
             (history_id, title, uri, atime) = items.pop(0)
             item = Item()

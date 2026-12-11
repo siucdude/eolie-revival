@@ -271,16 +271,10 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             @param widget as Gtk.Widget
         """
         self._input = Input.NONE
-        now = datetime.now()
-        self._calendar.select_month(now.month - 1, now.year)
-        self._calendar.select_day(now.day)
-
-    def _on_close_map(self, widget):
-        """
-            Close popover
-            @param widget as Gtk.Widget
-        """
-        self._window.close_popovers()
+        # GTK4: select_day() takes a GLib.DateTime (select_month is gone)
+        # and emits nothing when the day is already selected: load it here
+        self._calendar.select_day(GLib.DateTime.new_now_local())
+        self._on_day_selected(self._calendar)
 
     def _on_bookmarks_map(self, widget):
         """
@@ -313,8 +307,8 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             Show history for day
             @param calendar as Gtk.Calendar
         """
-        (year, month, day) = calendar.get_date()
-        date = datetime(year, month + 1, day, 0, 0)
+        (year, month, day) = self._calendar_date()
+        date = datetime(year, month, day, 0, 0)
         atime = mktime(date.timetuple())
         result = App().history.get(atime)
         self._history_model.remove_all()
