@@ -12,8 +12,9 @@ GTK3/WebKit2 4.x to **GTK4 + libadwaita + WebKitGTK 6.0**. The goal is a
 browser the owner can use every day on their Linux desktop.
 
 - Working branch: **`gtk4-migration`**. All current work goes here or on feature
-  branches from it. `master` holds the old GTK3/WebKit2 4.1 baseline: don't
-  develop on it.
+  branches from it. `master` is what testers clone and install (README): move it
+  forward (fast-forward only) to `gtk4-migration` once the suite passes and the
+  owner has tried the change by hand.
 - Repo: `github.com/siucdude/eolie-revival` (private).
 - Local path: `~/code/eolie-revival`. Keep it **out of** OneDrive/Insync and other
   cloud-sync folders, because cloud sync corrupts `.git`.
