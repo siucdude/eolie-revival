@@ -46,7 +46,7 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 | Distribution | Status |
 |---|---|
 | Ubuntu 24.04+, Zorin OS 18 | ✅ Tested |
-| Pop!_OS 26.04 (COSMIC desktop) | ✅ Tested (app icon may be missing in the dock/app library: being investigated) |
+| Pop!_OS 26.04 (COSMIC desktop) | ✅ Tested: install, app icon in the dock and app library, full feature test suite |
 | Linux Mint 22, Pop!_OS 24.04, Debian 13 | Should work |
 | Fedora 40+, Arch Linux | Should work, not tested yet |
 | Debian 12, Ubuntu 22.04 and older | ❌ Too old (libadwaita lacks what Eolie needs) |
@@ -99,6 +99,12 @@ meson install -C _build
 
 That's it: **Eolie** now appears in your app menu. If it doesn't show up straight away,
 log out and back in. You can also start it from a terminal with `~/.local/bin/eolie`.
+
+> [!NOTE]
+> **COSMIC (Pop!_OS):** on a first install, Eolie's icon can be missing from the dock and
+> app library until you log out completely or restart. Locking the screen isn't
+> enough. COSMIC looks for icon folders when your session starts, and the first install
+> may create `~/.local/share/icons`. You only need to do this once.
 
 > [!TIP]
 > If `meson setup` stops with an error mentioning `gi.require_version`, one of the

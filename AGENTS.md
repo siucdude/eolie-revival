@@ -122,6 +122,10 @@ Desktop differences found so far:
   a missing schema **aborts the process** (C-level, try/except can't catch it):
   look it up with `Gio.SettingsSchemaSource.get_default().lookup(id, True)` first.
   `run_local.py` hides this (it adds `data/glib-2.0/schemas`, which carries a copy).
+- COSMIC reads icon folders at session start. If the first install created
+  `~/.local/share/icons`, the app icon is missing until a full logout or restart
+  (not a lock/unlock). Check `journalctl --user -b | grep cosmic-session.target` before
+  concluding a re-login didn't help.
 
 GTK3 → GTK4 traps found in this port (audit section 9 compares the `.ui` files
 with upstream's, from `~/code/eolie-archive/eolie-master.zip`):

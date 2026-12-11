@@ -80,15 +80,13 @@ Still to do:
 
 Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
 
-- [ ] **App icon missing on COSMIC** (installed to `~/.local`). Ruled out: icon files,
-      `icon-theme.cache` (valid), desktop entry (validates), COSMIC started before
-      `~/.local/share/icons` existed (re-login did not help), missing `index.theme` in
-      `~/.local/share/icons/hicolor` (adding it did not help, so not added to the
-      installer). Being tested: desktop entry `Icon=` set to the PNG's absolute path
-      (by hand, undone by the next `meson install`). If that shows the icon, COSMIC
-      can't look up icons under `~/.local/share/icons`; if not, it's the dock matching
-      the window (app id is `org.gnome.Eolie`). Also note *where* it's missing:
-      app library/launcher, dock while running, or both
+- [x] **App icon missing on COSMIC** (installed to `~/.local`): owner confirmed the icon
+      shows after a full session restart, with the stock `meson install` (named icon,
+      no `index.theme`, no installer change). The journal showed the earlier
+      "re-login" never restarted COSMIC; its first restart was after the reinstall.
+      Cause: the first install created `~/.local/share/icons` while COSMIC was
+      running, and COSMIC reads icon folders at session start. README tells testers
+      to log out fully once
 - [x] **Settings → General → Downloads**: "Folder" squeezed to one letter per line by a
       long folder path on the button (owner's screenshot). Button now shows the folder
       name, the row subtitle the full path
