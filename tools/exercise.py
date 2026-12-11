@@ -835,15 +835,25 @@ def s_external_link():
 
 
 def s_back_forward():
+    # The toolbar buttons are Gtk.Buttons. A click emits "clicked". History
+    # used to be reached only from a gesture that a Gtk.Button never delivers,
+    # so the buttons looked live and did nothing.
     load(BASE + "/index.html")
     load(BASE + "/page2.html")
+    actions = window().toolbar.actions
+    back = actions._ToolbarActions__backward_button
+    forward = actions._ToolbarActions__forward_button
     check(current().can_go_back(), "no back history after two loads")
-    current().go_back()
+    check(back.get_sensitive(), "back button stayed disabled")
+    back.emit("clicked")
     check(wait_for(lambda: (current().get_uri() or "").endswith("index.html")
-                   and not current().is_loading(), 10), "go_back failed")
-    current().go_forward()
+                   and not current().is_loading(), 10),
+          "back button did not leave %s" % current().get_uri())
+    check(forward.get_sensitive(), "forward button stayed disabled")
+    forward.emit("clicked")
     check(wait_for(lambda: (current().get_uri() or "").endswith("page2.html")
-                   and not current().is_loading(), 10), "go_forward failed")
+                   and not current().is_loading(), 10),
+          "forward button did not leave %s" % current().get_uri())
     # Long-press/right-click history menu on the back button
     actions = window().toolbar.actions
     button = actions._ToolbarActions__backward_button
@@ -1060,6 +1070,15 @@ def s_user_agent():
         wait_for(lambda: not current().is_loading(), 10)
         ua = _js("navigator.userAgent")
         check(ua and "Firefox/" in ua, "page sees user agent %r" % ua)
+        # Empty override is WebKit's own agent, with no "Eolie/" token
+        App().websettings.set("user_agent", uri, "")
+        current()._set_user_agent(current().get_uri())
+        current().reload()
+        wait_for(lambda: current().is_loading(), 2)
+        wait_for(lambda: not current().is_loading(), 10)
+        ua = _js("navigator.userAgent")
+        check(ua and "Eolie/" not in ua and "Safari/" in ua,
+              "default user agent %r" % ua)
     finally:
         App().websettings.set("user_agent", uri, "")
         if adw.get_mapped():
@@ -1495,6 +1514,11 @@ def s_search_engines():
                                     if isinstance(w, SearchEngineDialog)], 5)
         check(engines, "search engine page did not open")
         page = engines[0]
+        check(App().settings.get_string("search-engine") == "Brave",
+              "default search engine is %s" %
+              App().settings.get_string("search-engine"))
+        check(App().start_page == "https://search.brave.com",
+              "start page is %s" % App().start_page)
         listbox = page._SearchEngineDialog__listbox
         rows = []
         child = listbox.get_first_child()
@@ -1502,6 +1526,29 @@ def s_search_engines():
             rows.append(child)
             child = child.get_next_sibling()
         check(len(rows) >= 2, "fewer than 2 engines listed")
+        names = [row.item.get_property("name") for row in rows]
+        check("Brave" in names, "Brave missing from engines: %s" % names)
+        # GTK3 grid packing was dropped in the GTK4 port, so the engine
+        # list and the configuration fields were all placed at column 0, row 0
+        check(wait_for(lambda: page.get_width() > 200, 5),
+              "search engine page has no size")
+
+        def _box(widget):
+            ok, rect = widget.compute_bounds(page)
+            if not ok:
+                return None
+            return (rect.origin.x, rect.origin.y,
+                    rect.size.width, rect.size.height)
+
+        list_rect = _box(listbox)
+        name_rect = _box(page._SearchEngineDialog__name_entry)
+        uri_rect = _box(page._SearchEngineDialog__uri_entry)
+        check(list_rect and name_rect and
+              name_rect[0] >= list_rect[0] + list_rect[2] - 8,
+              "engine list and configuration form overlap: %s %s" %
+              (list_rect, name_rect))
+        check(name_rect and uri_rect and uri_rect[1] >= name_rect[1] + 8,
+              "configuration fields overlap: %s %s" % (name_rect, uri_rect))
         bang_entry = page._SearchEngineDialog__bang_entry
         listbox.select_row(rows[0])
         bang_entry.set_text("q")

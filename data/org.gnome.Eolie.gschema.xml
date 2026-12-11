@@ -102,7 +102,7 @@
          <description />
       </key>
       <key type="s" name="search-engine">
-         <default>"Google"</default>
+         <default>"Brave"</default>
          <summary>Web search engine</summary>
          <description />
       </key>

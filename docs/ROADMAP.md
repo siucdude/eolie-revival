@@ -87,6 +87,10 @@ nothing). Run `python3 tools/gtk4_audit.py` to see what is left.
 - [x] Downloads popover (`size-allocate` crash, "open folder" button unhooked)
 - [x] Sidebar drag-and-drop reordering (`DragSource`/`DropTarget`; never worked upstream either)
 - [x] Search engines page: bang key check, save on leave (GTK4 emits no `destroy` on removal)
+- [x] Search engines configuration layout: GTK4 grid had lost its cell positions, so the list and the form overlapped
+- [x] Default user agent is WebKitGTK's standard string (no `Eolie/` token). Presets: Firefox 161, Chrome 159 reduced UA, Safari 27
+- [x] Default search engine and home page are Brave Search (`https://search.brave.com`)
+- [x] Toolbar Back/Forward: a click does `go_back` / `go_forward` (`Gtk.Button` emits `clicked`; the old gesture never saw it)
 - [x] Settings sub-pages (search engines, notifications, clear data, passwords) used a missing `Gtk.Stack` → `AdwPreferencesWindow` subpages; back buttons had lost their ids
 - [x] Right-click menu and address-bar icon handlers had GTK3 signatures (TypeError on every use)
 - [x] Password popover Save/Cancel had no ids (did nothing)

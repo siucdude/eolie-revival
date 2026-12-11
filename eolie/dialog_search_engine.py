@@ -159,7 +159,12 @@ class SearchEngineDialog(Gtk.Box):
         # GTK3 saved on "destroy"; GTK4 does not emit it when the page is
         # removed. Unmap happens when leaving the page or closing settings.
         self.connect("unmap", self.__on_unmap)
-        self.append(builder.get_object("widget"))
+        widget = builder.get_object("widget")
+        widget.set_hexpand(True)
+        widget.set_vexpand(True)
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+        self.append(widget)
 
 #######################
 # PROTECTED           #

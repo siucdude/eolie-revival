@@ -34,6 +34,13 @@ class Search:
         self.__user_agent = user_agent
         # Gettext does not work outside init
         self.__ENGINES = {
+            'Brave': [
+                'https://search.brave.com',
+                'https://search.brave.com/search?q=%s',
+                'https://search.brave.com/api/suggest?q=%s',
+                'utf-8',
+                'r'
+            ],
             'Google': [
                 # Translators: Google url for your country
                 _("https://www.google.com"),
@@ -103,14 +110,15 @@ class Search:
         """
             Update default engine based on user settings
         """
+        engines = self.engines
         wanted = App().settings.get_value('search-engine').get_string()
-        for engine in self.engines:
-            if engine == wanted:
-                self.__uri = self.engines[engine][0]
-                self.__search = self.engines[engine][1]
-                self.__suggest = self.engines[engine][2]
-                self.__encoding = self.engines[engine][3]
-                break
+        if wanted not in engines and engines:
+            wanted = next(iter(engines))
+        if wanted in engines:
+            self.__uri = engines[wanted][0]
+            self.__search = engines[wanted][1]
+            self.__suggest = engines[wanted][2]
+            self.__encoding = engines[wanted][3]
 
     def get_search_uri(self, words):
         """
@@ -124,8 +132,11 @@ class Search:
                     return self.engines[engine][1] % words[2:]
         try:
             return self.__search % words
-        except:
-            return self.engines["Google"][1] % words
+        except Exception:
+            for spec in self.engines.values():
+                if "%s" in spec[1]:
+                    return spec[1] % words
+            return ""
 
     def search_suggestions(self, value, cancellable, callback):
         """
@@ -176,17 +187,23 @@ class Search:
             return {}
         """
         if not self.__engines:
-            # Load user engines
+            # Load user engines, then add any built-in engine the file
+            # does not have yet (a new default must show up on old profiles)
+            loaded = {}
             try:
                 f = Gio.File.new_for_path(EOLIE_DATA_PATH +
                                           "/search_engines.json")
                 if f.query_exists():
                     (status, contents, tag) = f.load_contents(None)
-                    self.__engines.update(json.loads(contents.decode("utf-8")))
+                    loaded = json.loads(contents.decode("utf-8"))
             except Exception as e:
                 Logger.error("Search::engines(): %s", e)
-            if not self.__engines:
-                self.__engines = self.__ENGINES
+            if not loaded:
+                loaded = dict(self.__ENGINES)
+            else:
+                for name, spec in self.__ENGINES.items():
+                    loaded.setdefault(name, spec)
+            self.__engines = loaded
         return self.__engines
 
     @property

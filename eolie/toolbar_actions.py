@@ -55,14 +55,17 @@ class ToolbarActions(Gtk.Box):
             self.__application_button.connect("toggled",
                                               self._on_application_button_toggled)
 
+        # A Gtk.Button already owns a capture-phase click gesture and emits
+        # "clicked". The helper's release handler never runs for that click
+        # (the button claims the sequence first), so Back/Forward did nothing.
+        self.__backward_button.connect("clicked", self._on_back_button_clicked)
+        self.__forward_button.connect("clicked", self._on_forward_button_clicked)
         self.__gesture1 = GesturesHelper(
             self.__backward_button,
-            primary_press_callback=self.__on_back_primary_press,
             secondary_press_callback=self.__on_back_secondary_press,
             primary_long_callback=self.__on_back_primary_long)
         self.__gesture2 = GesturesHelper(
             self.__forward_button,
-            primary_press_callback=self.__on_forward_primary_press,
             secondary_press_callback=self.__on_forward_secondary_press,
             primary_long_callback=self.__on_forward_primary_long)
 
@@ -142,6 +145,20 @@ class ToolbarActions(Gtk.Box):
         self.__window.container.set_expose(active)
         self.__window.close_popovers()
 
+    def _on_back_button_clicked(self, button):
+        """
+            Go back
+            @param button as Gtk.Button
+        """
+        self.backward()
+
+    def _on_forward_button_clicked(self, button):
+        """
+            Go forward
+            @param button as Gtk.Button
+        """
+        self.forward()
+
     def _on_close_button_clicked(self, button):
         """
             Close current page
@@ -184,20 +201,12 @@ class ToolbarActions(Gtk.Box):
         # Let model activate actions, idle needed to action activate
         GLib.idle_add(model.clean)
 
-    def __on_back_primary_press(self, x, y, event):
-        """
-            Go backward in history
-            @param x as int
-            @param y as int
-            @param even as Gdk.Event
-        """
-        self.backward()
-
-    def __on_back_secondary_press(self, x, y):
+    def __on_back_secondary_press(self, x, y, event=None):
         """
             Show backward menu
             @param x as int
             @param y as int
+            @param event as Gdk.Event
         """
         self.__show_menu(self.__backward_button)
 
@@ -209,20 +218,12 @@ class ToolbarActions(Gtk.Box):
         """
         self.__show_menu(self.__backward_button)
 
-    def __on_forward_primary_press(self, x, y, event):
-        """
-            Go forward in history
-            @param x as int
-            @param y as int
-            @param even as Gdk.Event
-        """
-        self.forward()
-
-    def __on_forward_secondary_press(self, x, y):
+    def __on_forward_secondary_press(self, x, y, event=None):
         """
             Show forward menu
             @param x as int
             @param y as int
+            @param event as Gdk.Event
         """
         self.__show_menu(self.__forward_button)
 

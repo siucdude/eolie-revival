@@ -170,6 +170,9 @@ Eolie originally compiled UI, CSS, and JS files into a binary `.gresource` file.
 | 22 | `target=_blank` tabs had no `internal:`/`populars:` schemes or spell settings | `hasattr(related, 'get_web_context')` is False on WebKit 6, so a bare default context | `WebKit.WebView(related_view=related)` |
 | 23 | Night mode / settings dialog raised TypeError | `StyleContext.get_color(state)` removed | `Widget.get_color()` |
 | 24 | `SyntaxWarning`s, CSS parser warnings | Non-raw regexes; missing `;` | Raw strings (verified same parse tree); add `;` |
+| 25 | Sites treat Eolie as an unknown browser | Default agent was WebKit's string plus `Eolie/605.1.15` (`set_user_agent_with_application_details`). GNOME Web tried branding and reverted it | `set_user_agent(None)` keeps WebKitGTK's standard agent. Per-site presets updated to Firefox 161, Chrome 159 (reduced UA), Safari 27 |
+| 26 | Settings → Search engines: list and form drawn on top of each other | GTK4 `GtkGrid` children lost their `left-attach`/`top-attach` when `<packing>` was dropped | Restored `<layout>` column/row on `DialogSearchEngine.ui` |
+| 27 | Toolbar Back/Forward do nothing | Clicks were handled only by `GesturesHelper`'s release. A `Gtk.Button` claims that sequence in its own capture-phase click gesture and emits `clicked`, which nothing listened to | Connect `clicked` to `backward()` / `forward()`. Long-press claims the sequence so it still only opens the history menu |
 
 ## 5. Known Issues & Technical Debt
 1. **Idle CPU 6–10%** on the start page after fix #8. No Python callback is looping; profile GTK rendering / CSS animations / the `populars:` page.

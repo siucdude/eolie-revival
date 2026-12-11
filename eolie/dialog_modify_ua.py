@@ -18,17 +18,19 @@ from urllib.parse import urlparse
 from eolie.define import App
 from eolie.utils import get_safe_netloc
 
-# (name, user agent); "" is WebKit's own, with "Eolie" appended.
-# Sites sniff these: keep the versions reasonably recent.
+# (name, user agent). "" keeps WebKitGTK's own string and does not append
+# an application token: sites treat "Eolie/…" as an unknown browser.
+# Spoofed strings use the frozen formats those browsers send (Dec 2026):
+# Firefox 161, Chrome 159 (reduced UA, Chrome/MAJOR.0.0.0), Safari 27.
 PRESETS = [
     ("Eolie", ""),
-    ("Firefox", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) "
-                "Gecko/20100101 Firefox/140.0"),
+    ("Firefox", "Mozilla/5.0 (X11; Linux x86_64; rv:161.0) "
+                "Gecko/20100101 Firefox/161.0"),
     ("Chrome", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-               "(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"),
+               "(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"),
     ("Safari (macOS)", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
                        "AppleWebKit/605.1.15 (KHTML, like Gecko) "
-                       "Version/18.5 Safari/605.1.15"),
+                       "Version/27.0 Safari/605.1.15"),
 ]
 
 

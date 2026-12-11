@@ -7,6 +7,8 @@
   <object class="GtkGrid" id="widget">
     <property name="visible">True</property>
     <property name="can-focus">False</property>
+    <property name="hexpand">True</property>
+    <property name="vexpand">True</property>
     <property name="row-spacing">5</property>
     <property name="column-spacing">5</property>
     <child>
@@ -23,7 +25,10 @@
           <object class="GtkScrolledWindow">
             <property name="visible">True</property>
             <property name="can-focus">True</property>
+            <property name="hexpand">True</property>
+            <property name="vexpand">True</property>
             <property name="hscrollbar-policy">never</property>
+            <property name="width-request">180</property>
             <child>
               <object class="GtkViewport">
                 <property name="visible">True</property>
@@ -32,6 +37,9 @@
                   <object class="GtkListBox" id="list_box">
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
+                    <style>
+                      <class name="boxed-list"/>
+                    </style>
                   </object>
                 </child>
               </object>
@@ -42,18 +50,13 @@
           <object class="GtkBox">
             <property name="visible">True</property>
             <property name="can-focus">False</property>
+            <property name="halign">start</property>
             <child>
               <object class="GtkButton" id="add_button">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="receives-default">True</property>
-                <child>
-                  <object class="GtkImage">
-                    <property name="visible">True</property>
-                    <property name="can-focus">False</property>
-                    <property name="icon-name">list-add-symbolic</property>
-                  </object>
-                </child>
+                <property name="icon-name">list-add-symbolic</property>
               </object>
             </child>
             <child>
@@ -62,13 +65,7 @@
                 <property name="sensitive">False</property>
                 <property name="can-focus">True</property>
                 <property name="receives-default">True</property>
-                <child>
-                  <object class="GtkImage">
-                    <property name="visible">True</property>
-                    <property name="can-focus">False</property>
-                    <property name="icon-name">list-remove-symbolic</property>
-                  </object>
-                </child>
+                <property name="icon-name">list-remove-symbolic</property>
               </object>
             </child>
             <style>
@@ -76,6 +73,10 @@
             </style>
           </object>
         </child>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">1</property>
+        </layout>
       </object>
     </child>
     <child>
@@ -83,15 +84,20 @@
         <property name="visible">True</property>
         <property name="sensitive">False</property>
         <property name="can-focus">False</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <property name="margin-top">12</property>
+        <property name="margin-bottom">12</property>
         <property name="hexpand">True</property>
+        <property name="vexpand">True</property>
         <property name="orientation">vertical</property>
         <property name="spacing">12</property>
         <child>
-          <!-- n-columns=4 n-rows=5 -->
           <object class="GtkGrid">
             <property name="visible">True</property>
             <property name="can-focus">False</property>
-            <property name="halign">center</property>
+            <property name="halign">start</property>
+            <property name="hexpand">True</property>
             <property name="row-spacing">6</property>
             <property name="column-spacing">12</property>
             <child>
@@ -100,7 +106,23 @@
                 <property name="can-focus">False</property>
                 <property name="halign">start</property>
                 <property name="label" translatable="yes">Name:</property>
-                <property name="justify">right</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">0</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkEntry" id="name_entry">
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="hexpand">True</property>
+                <property name="width-chars">30</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">0</property>
+                  <property name="column-span">3</property>
+                </layout>
               </object>
             </child>
             <child>
@@ -109,57 +131,23 @@
                 <property name="can-focus">False</property>
                 <property name="halign">start</property>
                 <property name="label" translatable="yes">Address:</property>
-                <property name="justify">right</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkEntry" id="name_entry">
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="width-chars">30</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">1</property>
+                </layout>
               </object>
             </child>
             <child>
               <object class="GtkEntry" id="uri_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
+                <property name="hexpand">True</property>
                 <property name="width-chars">30</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel">
-                <property name="visible">True</property>
-                <property name="can-focus">False</property>
-                <property name="halign">start</property>
-                <property name="label" translatable="yes">Default:</property>
-                <property name="justify">right</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkSwitch" id="default_switch">
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="halign">start</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkLabel">
-                <property name="visible">True</property>
-                <property name="can-focus">False</property>
-                <property name="halign">start</property>
-                <property name="label" translatable="yes">Bang:</property>
-                <property name="justify">right</property>
-                <property name="width-chars">2</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkEntry" id="bang_entry">
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="tooltip-text" translatable="yes">If bang is g, use g: in search bar to search using this engine</property>
-                <property name="max-length">1</property>
-                <property name="width-chars">2</property>
-                <property name="max-width-chars">1</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">1</property>
+                  <property name="column-span">3</property>
+                </layout>
               </object>
             </child>
             <child>
@@ -168,20 +156,76 @@
                 <property name="can-focus">False</property>
                 <property name="halign">start</property>
                 <property name="label" translatable="yes">Search:</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">2</property>
+                </layout>
               </object>
             </child>
             <child>
               <object class="GtkEntry" id="search_entry">
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
+                <property name="hexpand">True</property>
                 <property name="width-chars">30</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">2</property>
+                  <property name="column-span">3</property>
+                </layout>
               </object>
             </child>
             <child>
-              <placeholder/>
+              <object class="GtkLabel">
+                <property name="visible">True</property>
+                <property name="can-focus">False</property>
+                <property name="halign">start</property>
+                <property name="label" translatable="yes">Bang:</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">3</property>
+                </layout>
+              </object>
             </child>
             <child>
-              <placeholder/>
+              <object class="GtkEntry" id="bang_entry">
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="halign">start</property>
+                <property name="tooltip-text" translatable="yes">If bang is g, use g: in search bar to search using this engine</property>
+                <property name="max-length">1</property>
+                <property name="width-chars">2</property>
+                <property name="max-width-chars">1</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">3</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="visible">True</property>
+                <property name="can-focus">False</property>
+                <property name="halign">start</property>
+                <property name="label" translatable="yes">Default:</property>
+                <layout>
+                  <property name="column">0</property>
+                  <property name="row">4</property>
+                </layout>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSwitch" id="default_switch">
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="halign">start</property>
+                <property name="valign">center</property>
+                <layout>
+                  <property name="column">1</property>
+                  <property name="row">4</property>
+                  <property name="column-span">3</property>
+                </layout>
+              </object>
             </child>
           </object>
         </child>
@@ -189,12 +233,11 @@
           <object class="GtkBox">
             <property name="visible">True</property>
             <property name="can-focus">False</property>
+            <property name="spacing">6</property>
             <child>
               <object class="GtkImage">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="margin-start">6</property>
-                <property name="margin-end">6</property>
                 <property name="margin-start">6</property>
                 <property name="margin-end">6</property>
                 <property name="icon-name">dialog-information-symbolic</property>
@@ -204,7 +247,10 @@
               <object class="GtkLabel">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="valign">end</property>
+                <property name="hexpand">True</property>
+                <property name="halign">start</property>
+                <property name="valign">start</property>
+                <property name="xalign">0</property>
                 <property name="label" translatable="yes">To determine the search address, perform a search using the search engine that you want to add and check the resulting address. Remove the search term from the resulting address and replace it with %s.</property>
                 <property name="wrap">True</property>
                 <property name="max-width-chars">40</property>
@@ -212,12 +258,17 @@
             </child>
           </object>
         </child>
+        <layout>
+          <property name="column">1</property>
+          <property name="row">1</property>
+        </layout>
       </object>
     </child>
     <child>
       <object class="AdwHeaderBar">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
+        <property name="hexpand">True</property>
         <child type="title">
           <object class="GtkLabel">
             <property name="label" translatable="yes">Search engines</property>
@@ -231,6 +282,11 @@
             <property name="icon-name">go-previous-symbolic</property>
           </object>
         </child>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+          <property name="column-span">2</property>
+        </layout>
       </object>
     </child>
   </object>

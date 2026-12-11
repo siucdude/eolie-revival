@@ -107,8 +107,10 @@ class WebViewNavigation:
         if user_agent:
             settings.set_user_agent(user_agent)
         else:
-            settings.set_user_agent_with_application_details("Eolie",
-                                                             None)
+            # NULL restores WebKitGTK's standard agent. Appending
+            # "Eolie/<webkit version>" makes sites show an unsupported
+            # browser warning; GNOME Web tried that and reverted it.
+            settings.set_user_agent(None)
 
     def _on_load_changed(self, webview, event):
         """

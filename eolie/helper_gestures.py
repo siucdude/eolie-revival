@@ -117,6 +117,9 @@ class GesturesHelper():
             @param x as int
             @param y as int
         """
+        # Claim so a Gtk.Button does not also emit "clicked" on release
+        # (that would open the history menu and navigate).
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         if gesture.get_current_button() == 1:
             self._on_primary_long_press_gesture(x, y)
         else:
