@@ -77,8 +77,8 @@ class WebViewHelpers:
                 try:
                     (status, contents, tags) = f.load_contents(None)
                     self.run_javascript(contents.decode("utf-8"), None, None)
-                except:
-                    pass
+                except Exception as e:
+                    Logger.warning("User script %s: %s", user_script, e)
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/Extensions.js", None, None)
             self.run_javascript_from_gresource(

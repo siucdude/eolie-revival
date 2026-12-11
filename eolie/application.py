@@ -125,11 +125,6 @@ class Application(Gtk.Application, NightApplication):
         self.connect("handle-local-options", self.__on_handle_local_options)
         self.connect("command-line", self.__on_command_line)
         self.register(None)
-        if self.get_is_remote():
-            try:
-                Gdk.notify_startup_complete()
-            except AttributeError:
-                pass  # Removed in GTK4; startup notification handled by app framework
         if GLib.environ_getenv(GLib.get_environ(), "DEBUG_LEAK") is not None:
             gc.set_debug(gc.DEBUG_LEAK)
         else:

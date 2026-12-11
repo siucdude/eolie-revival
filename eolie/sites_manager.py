@@ -230,12 +230,13 @@ class SitesManager(Gtk.Box):
             @param row1 as Gtk.ListBoxRow
             @param row2 as Gtk.ListBoxRow
         """
+        # GTK4 wants <0/0/>0; a bool never says "before", so order was random
         try:
             index1 = self.__initial_sort.index(row1.netloc)
             index2 = self.__initial_sort.index(row2.netloc)
-            return index1 > index2
-        except:
-            return False
+            return index1 - index2
+        except ValueError:
+            return 0
 
     def __get_index(self, netloc):
         """
@@ -314,6 +315,7 @@ class SitesManager(Gtk.Box):
                 child.show()
                 child.add_webview(webview)
                 child.show_label(self.__show_labels)
+                child.connect("moved", self.__on_child_moved)
                 self.__box.append(child)
                 self.update_visible_child()
             # Use empty child
@@ -331,6 +333,20 @@ class SitesManager(Gtk.Box):
         # Webview really loaded
         if webview.get_uri() is not None:
             child.on_webview_load_changed(webview, event)
+
+    def __on_child_moved(self, child, dragged, above):
+        """
+            Put dragged row above or below child
+            @param child as SitesManagerChild
+            @param dragged as SitesManagerChild
+            @param above as bool
+        """
+        # The user's order now wins over the restored one
+        self.set_initial_sort([])
+        self.__box.remove(dragged)
+        index = child.get_index()
+        self.__box.insert(dragged, index if above else index + 1)
+        self.update_visible_child()
 
     def __on_row_activated(self, listbox, child):
         """

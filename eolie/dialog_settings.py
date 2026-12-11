@@ -241,44 +241,28 @@ class SettingsDialog:
             Open folder chooser dialog for download directory
             @param button as Gtk.Button
         """
-        dialog = Gtk.FileChooserDialog(
-            title=_("Select download folder"),
-            transient_for=self.__settings_dialog,
-            action=Gtk.FileChooserAction.SELECT_FOLDER
-        )
-        dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
-        dialog.add_button(_("_Select"), Gtk.ResponseType.ACCEPT)
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Select download folder"))
         dir_uri = App().settings.get_value("download-uri").get_string()
         if dir_uri:
-            try:
-                f = Gio.File.new_for_uri(dir_uri)
-                dialog.set_current_folder(f)
-            except Exception:
-                pass
-        dialog.connect("response", self.__on_download_dialog_response)
-        dialog.present()
+            dialog.set_initial_folder(Gio.File.new_for_uri(dir_uri))
+        dialog.select_folder(self.__settings_dialog, None,
+                             self.__on_file_chosen, "download-uri",
+                             self.__download_chooser_button)
 
     def _on_user_script_chooser_clicked(self, button):
         """
             Open file chooser dialog for user script
             @param button as Gtk.Button
         """
-        dialog = Gtk.FileChooserDialog(
-            title=_("Select user script"),
-            transient_for=self.__settings_dialog,
-            action=Gtk.FileChooserAction.OPEN
-        )
-        dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
-        dialog.add_button(_("_Select"), Gtk.ResponseType.ACCEPT)
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Select user script"))
         script_uri = App().settings.get_value("user-script-uri").get_string()
         if script_uri:
-            try:
-                f = Gio.File.new_for_uri(script_uri)
-                dialog.set_file(f)
-            except Exception:
-                pass
-        dialog.connect("response", self.__on_user_script_dialog_response)
-        dialog.present()
+            dialog.set_initial_file(Gio.File.new_for_uri(script_uri))
+        dialog.open(self.__settings_dialog, None,
+                    self.__on_file_chosen, "user-script-uri",
+                    self.__user_script_chooser_button)
 
     def _on_configure_engines_clicked(self, button):
         """
@@ -429,8 +413,8 @@ class SettingsDialog:
                 zoom_splited = zoom_level.split('@')
                 if zoom_splited[0] == monitor_model:
                     wanted_zoom_level = float(zoom_splited[1])
-        except:
-            pass
+        except (IndexError, ValueError):
+            pass   # malformed "model@zoom" entry: keep 100%
         percent_zoom = int(wanted_zoom_level * 100)
         widget.set_value(percent_zoom)
         widget.set_text("{} %".format(percent_zoom))
@@ -520,37 +504,26 @@ class SettingsDialog:
         """
         self.__status_row.set_subtitle(_("Syncing %s") % message)
 
-    def __on_download_dialog_response(self, dialog, response):
+    def __on_file_chosen(self, dialog, result, key, button):
         """
-            Save chosen download folder
-            @param dialog as Gtk.FileChooserDialog
-            @param response as int
+            Save chosen file/folder URI in settings
+            @param dialog as Gtk.FileDialog
+            @param result as Gio.AsyncResult
+            @param key as str (GSettings key)
+            @param button as Gtk.Button showing the path
         """
-        if response == Gtk.ResponseType.ACCEPT:
-            f = dialog.get_file()
-            if f is not None:
-                uri = f.get_uri()
-                path = f.get_path() or uri
-                App().settings.set_value("download-uri",
-                                         GLib.Variant("s", uri))
-                self.__download_chooser_button.set_label(path)
-        dialog.destroy()
-
-    def __on_user_script_dialog_response(self, dialog, response):
-        """
-            Save chosen user script file
-            @param dialog as Gtk.FileChooserDialog
-            @param response as int
-        """
-        if response == Gtk.ResponseType.ACCEPT:
-            f = dialog.get_file()
-            if f is not None:
-                uri = f.get_uri()
-                path = f.get_path() or uri
-                App().settings.set_value("user-script-uri",
-                                         GLib.Variant("s", uri))
-                self.__user_script_chooser_button.set_label(path)
-        dialog.destroy()
+        try:
+            if key == "download-uri":
+                f = dialog.select_folder_finish(result)
+            else:
+                f = dialog.open_finish(result)
+        except GLib.Error:
+            return   # dismissed
+        if f is None:
+            return
+        uri = f.get_uri()
+        App().settings.set_value(key, GLib.Variant("s", uri))
+        button.set_label(f.get_path() or uri)
 
     def __push_subpage(self, widget, title):
         """

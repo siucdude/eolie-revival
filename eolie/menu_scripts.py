@@ -118,9 +118,6 @@ class ScriptsMenu(Gtk.Box):
         self.set_spacing(10)
         self.__uri = uri
         self.__window = window
-        self.__back_button = Gtk.Label(label=_("Scripts"))
-        self.__back_button.set_halign(Gtk.Align.CENTER)
-        self.__back_button.show()
         self.__scrolled = Gtk.ScrolledWindow.new()
         self.__scrolled.show()
         self.__scrolled.set_size_request(-1, 300)
@@ -137,7 +134,6 @@ class ScriptsMenu(Gtk.Box):
 
         self.set_margin_bottom(5)
         self.__scrolled.set_child(self.__listbox)
-        self.append(self.__back_button)
         self.append(self.__scrolled)
 
 #######################

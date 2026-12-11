@@ -16,6 +16,7 @@ Eolie ERROR log line was seen. GTK/WebKit warnings print to stderr: read them.
 
 import faulthandler
 import os
+from urllib.parse import urlparse
 import sys
 import tempfile
 
@@ -73,7 +74,7 @@ GLib.timeout_add = _counting(GLib.timeout_add)
 
 # Never open real apps from tests: record what would have been launched.
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gdk, Adw  # noqa: E402
+from gi.repository import Gtk, Gdk, Adw, GObject  # noqa: E402
 LAUNCHED = []
 Gtk.UriLauncher.launch = lambda self, parent, cancellable, callback, *a: \
     LAUNCHED.append(self.get_uri())
@@ -233,6 +234,54 @@ def s_tabs():
           len(sidebar.children))
     check(current() is not None and current() is not new[0],
           "no valid current tab after close")
+
+
+def s_sidebar_reorder():
+    # Drag a site in the sidebar above another (GTK3 drag_source_set and
+    # drag-data-received were never ported; upstream also never handled
+    # the "moved" signal). Drives the row's DragSource/DropTarget signals.
+    from eolie.sites_manager_child import SitesManagerChild
+    other = BASE.replace("127.0.0.1", "localhost") + "/page2.html"
+    load(BASE + "/index.html")
+    window().container.add_webview_for_uri(other, LoadingType.FOREGROUND)
+    box = window().container.sites_manager._SitesManager__box
+
+    def netlocs():
+        rows, row = [], box.get_first_child()
+        while row is not None:
+            if isinstance(row, SitesManagerChild):
+                rows.append(row)
+            row = row.get_next_sibling()
+        return rows
+    check(wait_for(lambda: any(r.netloc.startswith("localhost")
+                               for r in netlocs()), 10),
+          "second site did not get a sidebar row")
+    rows = netlocs()
+    first, last = rows[0], rows[-1]
+
+    def controller(row, kind):
+        model = row.observe_controllers()
+        return [model.get_item(i) for i in range(model.get_n_items())
+                if isinstance(model.get_item(i), kind)][0]
+    source = controller(last, Gtk.DragSource)
+    target = controller(first, Gtk.DropTarget)
+    content = source.emit("prepare", 1.0, 1.0)
+    check(content is not None and
+          content.ref_formats().contain_gtype(GObject.TYPE_STRING) and
+          SitesManagerChild._dragged is last,
+          "drag does not offer the site as text")
+    target.emit("motion", 1.0, 1.0)
+    check(first.has_css_class("drag-down"), "no drop indicator shown")
+    target.emit("drop", last.netloc, 1.0, 1.0)
+    source.emit("drag-end", None, False)
+    order = netlocs()
+    check(order[0] is last and order[1] is first,
+          "dropped row not moved above the target (order %s)" %
+          [r.netloc for r in order])
+    check(not first.has_css_class("drag-down"), "drop indicator left behind")
+    check(window().container.sites_manager.sort[0] == last.netloc,
+          "saved sort does not follow the new order")
+    window().container.close_webview(current())
 
 
 def s_download():
@@ -721,6 +770,61 @@ def s_night_mode():
         webview.night_mode()
 
 
+def s_toolbar_menu():
+    # Main page menu: custom rows, per-site toggles and the Scripts /
+    # Spell checking submenus (GTK3 GtkModelButton "menu-name" submenus did
+    # not open in GTK4). Opens Scripts like a click would and allows all.
+    from eolie.menu_toolbar import ToolbarMenu
+    from eolie.menu_scripts import ScriptsMenu, ScriptRow
+    from eolie.menu_languages import LanguagesMenu
+    App().settings.set_value("block-scripts", GLib.Variant("b", True))
+    load(BASE + "/index.html")
+    menu = ToolbarMenu(current().get_uri(), window())
+    menu.set_parent(window().toolbar.title.entry.widget)
+    try:
+        menu.popup()
+        check(wait_for(lambda: menu.get_mapped(), 5), "menu did not open")
+        widgets = list(walk_widgets(menu))
+        for name in ("save_button", "zoom_button"):
+            check([w for w in widgets if isinstance(w, Gtk.Buildable) and
+                   w.get_buildable_id() == name], "%s not in menu" % name)
+        check([w for w in widgets if isinstance(w, LanguagesMenu)],
+              "spell checking submenu has no languages list")
+
+        def item(label):
+            return [w for w in walk_widgets(menu)
+                    if w.__gtype__.name == "GtkModelButton" and
+                    w.get_property("text") == label]
+        expected = ["Spell checking", "Scripts", "Allow audio", "Night mode"]
+        expected += [label for key, label in (("block-ads", "Show ads"),
+                                              ("block-images", "Show images"))
+                     if App().settings.get_value(key)]
+        for label in expected:
+            check(item(label), "menu item %r missing" % label)
+        item("Scripts")[0].emit("clicked")
+        scripts = wait_for(lambda: [w for w in walk_widgets(menu)
+                                    if isinstance(w, ScriptsMenu) and
+                                    w.get_mapped()], 5)
+        check(scripts, "Scripts submenu did not open")
+        rows = wait_for(lambda: [w for w in walk_widgets(scripts[0])
+                                 if isinstance(w, ScriptRow)], 5)
+        check(rows, "Scripts submenu lists nothing")
+        blocker = App().get_content_blocker("block-scripts")
+        netloc = urlparse(BASE).netloc
+        rows[0].set_active(True)   # "Allow all scripts"
+        check(blocker.exceptions.is_domain_exception(netloc, ".*", False),
+              "allowing all scripts did not add a site exception")
+        rows[0].set_active(False)
+        check(not blocker.exceptions.is_domain_exception(netloc, ".*",
+                                                         False),
+              "exception not removed again")
+    finally:
+        menu.popdown()
+        wait_for(lambda: False, 0.3)
+        menu.unparent()
+        App().settings.reset("block-scripts")
+
+
 def s_settings_dialog():
     from eolie.dialog_settings import SettingsDialog
     dialog = SettingsDialog(window())
@@ -768,6 +872,52 @@ def s_settings_fonts():
               "DejaVu Serif", "page font not updated (got %r)" %
               current().get_settings().get_property("serif-font-family"))
     finally:
+        root.close()
+        wait_for(lambda: False, 0.5)
+
+
+def s_settings_choosers():
+    # Download folder and user script choosers (GTK3 FileChooserDialog ->
+    # Gtk.FileDialog). The dialog is a desktop portal, so stubs pick for the
+    # user; then the chosen user script must run on page load.
+    from eolie.dialog_settings import SettingsDialog
+    folder = os.path.join(TMP, "dl-choice")
+    os.makedirs(folder, exist_ok=True)
+    script = os.path.join(TMP, "user.js")
+    with open(script, "w") as f:
+        f.write("document.title = 'user script ran';")
+    stubs = {}
+    for name, path in (("select_folder", folder), ("open", script)):
+        stubs[name] = getattr(Gtk.FileDialog, name)
+        stubs[name + "_finish"] = getattr(Gtk.FileDialog, name + "_finish")
+
+        def fake(dialog, parent, cancellable, callback, *args):
+            GLib.idle_add(lambda: callback(dialog, None, *args) and False)
+        setattr(Gtk.FileDialog, name, fake)
+        setattr(Gtk.FileDialog, name + "_finish",
+                lambda dialog, result, p=path: Gio.File.new_for_path(p))
+    settings = SettingsDialog(window())
+    root = settings._SettingsDialog__settings_dialog
+    try:
+        settings._on_download_chooser_clicked(None)
+        settings._on_user_script_chooser_clicked(None)
+        check(wait_for(lambda: App().settings.get_value(
+            "download-uri").get_string().endswith("/dl-choice"), 5),
+              "download folder not saved")
+        check(wait_for(lambda: App().settings.get_value(
+            "user-script-uri").get_string().endswith("/user.js"), 5),
+              "user script not saved")
+        check(settings._SettingsDialog__user_script_chooser_button
+              .get_label() == script, "chooser button does not show path")
+        load(BASE + "/index.html")
+        check(wait_for(lambda: current().get_title() == "user script ran",
+                       5), "user script did not run (title %r)" %
+              current().get_title())
+    finally:
+        for name, func in stubs.items():
+            setattr(Gtk.FileDialog, name, func)
+        App().settings.reset("user-script-uri")
+        App().settings.reset("download-uri")
         root.close()
         wait_for(lambda: False, 0.5)
 
@@ -852,10 +1002,10 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_context_menu, s_security_icon, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
-             s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
-             s_settings_fonts, s_settings_subpages, s_search_engines, s_fullscreen, s_clear_data, s_content_blockers]
+             s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
+             s_settings_fonts, s_settings_subpages, s_settings_choosers, s_search_engines, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

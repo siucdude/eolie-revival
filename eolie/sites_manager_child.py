@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gdk, GLib, WebKit
+from gi.repository import Gtk, Gdk, GLib, GObject, WebKit
 
 from eolie.widget_label_indicator import LabelIndicator
 from eolie.utils import (get_resource_path, resize_favicon, texture_to_surface,
@@ -24,6 +24,14 @@ class SitesManagerChild(Gtk.ListBoxRow):
     """
         Child showing snapshot, title and favicon
     """
+    __gsignals__ = {
+        # Another row was dropped on this one: (row, above this one)
+        "moved": (GObject.SignalFlags.RUN_FIRST, None,
+                  (GObject.TYPE_PYOBJECT, bool)),
+    }
+    # Row being dragged in this process (the drag data is only its netloc,
+    # which an ephemeral row can share with a normal one)
+    _dragged = None
 
     def __init__(self, netloc, window, is_ephemeral):
         """
@@ -60,13 +68,19 @@ class SitesManagerChild(Gtk.ListBoxRow):
         click.set_button(0)  # Listen to all buttons
         click.connect("pressed", self.__on_gesture_pressed)
         widget.add_controller(click)
-        # TODO GTK4: migrate DnD from GTK3 drag_source_set/drag_dest_set
-        # to Gtk.DragSource + Gtk.DropTarget API
-        # self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [],
-        #                      Gdk.DragAction.MOVE)
-        # self.drag_source_add_text_targets()
-        # self.drag_dest_set(...)
-        # self.drag_dest_add_text_targets()
+        # Drag rows to reorder them (GTK3 drag_source_set/drag_dest_set)
+        drag_source = Gtk.DragSource.new()
+        drag_source.set_actions(Gdk.DragAction.MOVE)
+        drag_source.connect("prepare", self.__on_drag_prepare)
+        drag_source.connect("drag-begin", self.__on_drag_begin)
+        drag_source.connect("drag-end", self.__on_drag_end)
+        self.add_controller(drag_source)
+        drop_target = Gtk.DropTarget.new(GObject.TYPE_STRING,
+                                         Gdk.DragAction.MOVE)
+        drop_target.connect("motion", self.__on_drop_motion)
+        drop_target.connect("leave", self.__on_drop_leave)
+        drop_target.connect("drop", self.__on_drop)
+        self.add_controller(drop_target)
         self.set_margin_start(2)
 
         self.set_margin_end(2)
@@ -301,79 +315,83 @@ class SitesManagerChild(Gtk.ListBoxRow):
         tooltip.set_markup(text)
         return True
 
-    def __on_drag_begin(self, widget, context):
+    def __on_drag_prepare(self, source, x, y):
         """
-            Set icon
-            @param widget as Gtk.Widget
-            @param context as Gdk.DragContext
+            Offer the netloc as drag data
+            @param source as Gtk.DragSource
+            @param x as float
+            @param y as float
+            @return Gdk.ContentProvider
         """
-        surface = self.__image.get_property("surface")
-        if surface is None:
-            return
-        pixbuf = Gdk.pixbuf_get_from_surface(surface,
-                                             0, 0,
-                                             surface.get_width(),
-                                             surface.get_height())
+        SitesManagerChild._dragged = self
+        return Gdk.ContentProvider.new_for_value(self.__netloc)
 
-        widget.drag_source_set_icon_pixbuf(pixbuf)
-        del pixbuf
+    def __on_drag_begin(self, source, drag):
+        """
+            Use the favicon as drag icon
+            @param source as Gtk.DragSource
+            @param drag as Gdk.Drag
+        """
+        source.set_icon(Gtk.WidgetPaintable.new(self.__image), 0, 0)
 
-    def __on_drag_data_get(self, widget, context, data, info, time):
+    def __on_drag_end(self, source, drag, delete_data):
         """
-            Send netloc
-            @param widget as Gtk.Widget
-            @param context as Gdk.DragContext
-            @param data as Gtk.SelectionData
-            @param info as int
-            @param time as int
+            Forget dragged row
+            @param source as Gtk.DragSource
+            @param drag as Gdk.Drag
+            @param delete_data as bool
         """
-        data.set_text(self.__netloc, len(self.__netloc))
+        SitesManagerChild._dragged = None
 
-    def __on_drag_data_received(self, widget, context, x, y, data, info, time):
+    def __drop_above(self, y):
         """
-            Move track
-            @param widget as Gtk.Widget
-            @param context as Gdk.DragContext
-            @param x as int
-            @param y as int
-            @param data as Gtk.SelectionData
-            @param info as int
-            @param time as int
+            True if a drop at y goes above this row
+            @param y as float
+            @return bool
         """
-        height = self.get_allocated_height()
-        if y > height / 2:
-            up = False
+        return y <= self.get_height() / 2
+
+    def __on_drop_motion(self, target, x, y):
+        """
+            Show where the row will land
+            @param target as Gtk.DropTarget
+            @param x as float
+            @param y as float
+            @return Gdk.DragAction
+        """
+        dragged = SitesManagerChild._dragged
+        if dragged is None or dragged is self:
+            self.__on_drop_leave(target)
+            return 0
+        # (CSS names are inverted: "drag-up" draws the line at the bottom)
+        if self.__drop_above(y):
+            self.remove_css_class("drag-up")
+            self.add_css_class("drag-down")
         else:
-            up = True
-        try:
-            netloc = data.get_text()
-            emit_signal(self, "moved", netloc, up)
-        except:
-            pass
+            self.add_css_class("drag-up")
+            self.remove_css_class("drag-down")
+        return Gdk.DragAction.MOVE
 
-    def __on_drag_motion(self, widget, context, x, y, time):
-        """
-            Add style
-            @param widget as Gtk.Widget
-            @param context as Gdk.DragContext
-            @param x as int
-            @param y as int
-            @param time as int
-        """
-        height = self.get_allocated_height()
-        if y > height / 2:
-            self.get_style_context().add_class("drag-up")
-            self.get_style_context().remove_class("drag-down")
-        else:
-            self.get_style_context().remove_class("drag-up")
-            self.get_style_context().add_class("drag-down")
-
-    def __on_drag_leave(self, widget, context, time):
+    def __on_drop_leave(self, target):
         """
             Remove style
-            @param widget as Gtk.Widget
-            @param context as Gdk.DragContext
-            @param time as int
+            @param target as Gtk.DropTarget
         """
-        self.get_style_context().remove_class("drag-up")
-        self.get_style_context().remove_class("drag-down")
+        self.remove_css_class("drag-up")
+        self.remove_css_class("drag-down")
+
+    def __on_drop(self, target, value, x, y):
+        """
+            Move the dragged row next to this one
+            @param target as Gtk.DropTarget
+            @param value as str (netloc)
+            @param x as float
+            @param y as float
+            @return bool
+        """
+        self.__on_drop_leave(target)
+        dragged = SitesManagerChild._dragged
+        if dragged is None or dragged is self:
+            return False
+        self.emit("moved", dragged, self.__drop_above(y))
+        return True

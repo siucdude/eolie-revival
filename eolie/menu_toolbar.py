@@ -32,49 +32,66 @@ class ToolbarMenu(Gtk.PopoverMenu):
             @param uri as str
             @param window as Window
         """
+        # GTK4: a menu model with custom widgets. GTK3 used GtkModelButton
+        # rows with "menu-name" submenus: the type is private in GTK4 and
+        # its submenus need the PopoverMenu's own stack, so the Scripts and
+        # Spell checking submenus could not be opened.
         Gtk.PopoverMenu.__init__(self)
         self.__uri = uri
         self.__window = window
         builder = Gtk.Builder()
-        builder.add_from_file(get_resource_path("/org/gnome/Eolie/ToolbarMenu.ui"))
+        builder.add_from_file(
+            get_resource_path("/org/gnome/Eolie/ToolbarMenu.ui"))
         fullscreen_button = builder.get_object("fullscreen_button")
         if self.__window.is_fullscreen:
             fullscreen_button.set_active(True)
             fullscreen_button.set_tooltip_text(_("Leave fullscreen"))
         else:
             fullscreen_button.set_tooltip_text(_("Enter fullscreen"))
-        widget = builder.get_object("widget")
-        self.set_child(widget)
-        # Connect signals manually (GTK4: builder.connect_signals removed)
-        save_button = builder.get_object("save_button")
-        if save_button:
-            save_button.connect("clicked", self._on_save_button_clicked)
-        print_button = builder.get_object("print_button")
-        if print_button:
-            print_button.connect("clicked", self._on_print_button_clicked)
-        fullscreen_button.connect("toggled", self._on_fullscreen_button_toggled)
-        unzoom_button = builder.get_object("unzoom_button")
-        if unzoom_button:
-            unzoom_button.connect("clicked", self._on_unzoom_button_clicked)
-        default_zoom = builder.get_object("default_zoom_button")
-        if default_zoom:
-            default_zoom.connect("clicked", self._on_default_zoom_button_clicked)
-        zoom_button = builder.get_object("zoom_button")
-        if zoom_button:
-            zoom_button.connect("clicked", self._on_zoom_button_clicked)
+        builder.get_object("save_button").connect(
+            "clicked", self._on_save_button_clicked)
+        builder.get_object("print_button").connect(
+            "clicked", self._on_print_button_clicked)
+        fullscreen_button.connect("toggled",
+                                  self._on_fullscreen_button_toggled)
+        builder.get_object("unzoom_button").connect(
+            "clicked", self._on_unzoom_button_clicked)
+        builder.get_object("default_zoom_button").connect(
+            "clicked", self._on_default_zoom_button_clicked)
+        builder.get_object("zoom_button").connect(
+            "clicked", self._on_zoom_button_clicked)
         webview = self.__window.container.webview
         builder.get_object("default_zoom_button").set_label(
             "{} %".format(int(webview.get_zoom_level() * 100)))
         netloc = get_safe_netloc(uri)
         parsed = urlparse(uri)
-        builder.get_object("domain_label").set_text(netloc)
+
+        menu = Gio.Menu.new()
+        section = Gio.Menu.new()
+        section.append_item(self.__custom_item("actions"))
+        section.append_item(self.__custom_item("zoom"))
+        menu.append_section(None, section)
+        customs = {"actions": builder.get_object("actions_box"),
+                   "zoom": builder.get_object("zoom_box")}
+
+        # Spell checking
+        languages = Gio.Menu.new()
+        languages.append_item(self.__custom_item("languages"))
+        section = Gio.Menu.new()
+        section.append_submenu(_("Spell checking"), languages)
+        customs["languages"] = LanguagesMenu(uri)
+
         if parsed.scheme in ["http", "https"]:
-            # Add blocker actions
+            # Content blocker exceptions for this site
+            filtering = Gio.Menu.new()
+            labels = {"block-ads": _("Show ads"),
+                      "block-popups": _("Show popups"),
+                      "block-images": _("Show images"),
+                      "block-medias": _("Show multimedia")}
             for blocker in ["block-ads", "block-popups",
                             "block-images", "block-medias"]:
                 if not App().settings.get_value(blocker):
                     continue
-                builder.get_object(blocker).show()
                 content_blocker = App().get_content_blocker(blocker)
                 exception = content_blocker.exceptions.is_domain_exception(
                     netloc)
@@ -87,9 +104,20 @@ class ToolbarMenu(Gtk.PopoverMenu):
                                netloc,
                                blocker)
                 window.add_action(action)
+                filtering.append(labels[blocker],
+                                 "win.%s-exception" % blocker)
+            menu.append_section(None, section)
+            if filtering.get_n_items():
+                menu.append_section(_("Filtering"), filtering)
+            section = Gio.Menu.new()
+            # Scripts
+            if App().settings.get_value("block-scripts"):
+                scripts = Gio.Menu.new()
+                scripts.append_item(self.__custom_item("scripts"))
+                section.append_submenu(_("Scripts"), scripts)
+                customs["scripts"] = ScriptsMenu(uri, self.__window)
             # Audio policy
             netloc_audio = App().websettings.get("audio", uri)
-            builder.get_object("audio_policy").show()
             action = Gio.SimpleAction.new_stateful(
                     "audio-policy",
                     None,
@@ -98,10 +126,10 @@ class ToolbarMenu(Gtk.PopoverMenu):
                            self.__on_audio_policy_change_state,
                            uri)
             window.add_action(action)
+            section.append(_("Allow audio"), "win.audio-policy")
             # Night mode
             night_mode = App().settings.get_value("night-mode")
             netloc_night_mode = App().websettings.get("night_mode", uri)
-            builder.get_object("night_mode").show()
             enabled = night_mode and netloc_night_mode in [1, None]
             action = Gio.SimpleAction.new_stateful(
                     "night-mode",
@@ -111,17 +139,25 @@ class ToolbarMenu(Gtk.PopoverMenu):
                            self.__on_night_mode_change_state,
                            uri)
             window.add_action(action)
-            # Scripts
-            if App().settings.get_value("block-scripts"):
-                builder.get_object("scripts").show()
-                scripts_menu = ScriptsMenu(uri, self.__window)
-                scripts_menu.show()
-                self.add_child(scripts_menu, "scripts")
-            # Languages
-            builder.get_object("spell-checking").show()
-            languages_menu = LanguagesMenu(uri)
-            languages_menu.show()
-            self.add_child(languages_menu, "languages")
+            section.append(_("Night mode"), "win.night-mode")
+            menu.append_section(netloc, section)
+        else:
+            menu.append_section(None, section)
+
+        self.set_menu_model(menu)
+        for name, widget in customs.items():
+            self.add_child(widget, name)
+
+    @staticmethod
+    def __custom_item(name):
+        """
+            Menu item showing the custom widget added as name
+            @param name as str
+            @return Gio.MenuItem
+        """
+        item = Gio.MenuItem.new(None, None)
+        item.set_attribute_value("custom", GLib.Variant.new_string(name))
+        return item
 
 #######################
 # PROTECTED           #
