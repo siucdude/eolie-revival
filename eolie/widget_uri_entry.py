@@ -389,10 +389,23 @@ class UriEntry(Gtk.Overlay):
         margin_end = max(0, int(icons_width - own_end))
         if text.get_margin_end() != margin_end:
             text.set_margin_end(margin_end)
-        if self.__placeholder.get_margin_start() != int(text_start):
-            self.__placeholder.set_margin_start(int(text_start))
-        if self.__placeholder.get_margin_end() != int(icons_width):
-            self.__placeholder.set_margin_end(int(icons_width))
+        # The placeholder is our overlay child: its margins are in our
+        # coordinates, and the entry does not start at our x 0
+        ok3, own_text = text.compute_bounds(self)
+        ok4, own_icons = self.__icons.compute_bounds(self)
+        if not (ok3 and ok4):
+            return False
+        own_width = self.get_width()
+        if self.get_direction() == Gtk.TextDirection.RTL:
+            start = own_width - own_text.get_x() - own_text.get_width()
+            end = own_icons.get_x() + own_icons.get_width()
+        else:
+            start = own_text.get_x()
+            end = own_width - own_icons.get_x()
+        if self.__placeholder.get_margin_start() != int(start):
+            self.__placeholder.set_margin_start(int(start))
+        if self.__placeholder.get_margin_end() != int(end):
+            self.__placeholder.set_margin_end(int(end))
         return False
 
     def __on_entry_changed(self, entry):

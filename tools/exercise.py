@@ -316,6 +316,16 @@ def s_uribar_layout():
     check(text_end.x <= icons_start.x + 1,
           "address text area (ends at %d) runs under the icons (start at %d)"
           % (text_end.x, icons_start.x))
+    # The page title shown in the bar starts where typed text starts, not
+    # over the padlock (its margin was set in the entry's coordinates, but
+    # it lives in the overlay, which starts 9 px further left)
+    placeholder = uri_entry._UriEntry__placeholder
+    text = [w for w in walk_widgets(entry) if isinstance(w, Gtk.Text)][0]
+    ok, title_at = placeholder.compute_point(entry, Graphene.Point().init(0, 0))
+    ok2, text_at = text.compute_point(entry, Graphene.Point().init(0, 0))
+    check(ok and ok2 and abs(title_at.x - text_at.x) <= 1,
+          "page title starts at x %d, typed text at %d (over the padlock)"
+          % (title_at.x, text_at.x))
 
 
 def close_dialog(dialog):
