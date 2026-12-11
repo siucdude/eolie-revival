@@ -48,7 +48,8 @@ from eolie.menu_pages import PagesMenu
 from eolie.helper_task import TaskHelper
 from eolie.define import EOLIE_DATA_PATH, TimeSpan, TimeSpanValues, LoadingType
 from eolie.define import StartPage
-from eolie.utils import get_resource_path, is_unity, wanted_loading_type
+from eolie.utils import get_resource_path, set_data_dir, is_unity
+from eolie.utils import wanted_loading_type
 from eolie.logger import Logger
 from eolie.webview_state import WebViewState
 
@@ -70,6 +71,7 @@ class Application(Gtk.Application, NightApplication):
         self.__version = version
         self.__state_cache = []
         self.__data_dir = data_dir
+        set_data_dir(data_dir)
         self.__app_id = app_id
         self.__content_blockers = []
         signal(SIGINT, lambda a, b: self.quit())
@@ -102,7 +104,10 @@ class Application(Gtk.Application, NightApplication):
         self.show_tls = False
         self.cursors = {}
         GLib.set_application_name('Eolie')
-        GLib.set_prgname('org.gnome.Eolie')
+        # WebKit names its data/cache dirs (local storage, IndexedDB,
+        # favicons) after prgname: follow the app id so the dev build
+        # (org.gnome.Eolie.Local) never shares them with the installed one
+        GLib.set_prgname(app_id or 'org.gnome.Eolie')
         self.add_main_option("private", b'p', GLib.OptionFlags.NONE,
                              GLib.OptionArg.NONE, "Add a private page",
                              None)
@@ -299,9 +304,8 @@ class Application(Gtk.Application, NightApplication):
             self.sync_worker.pull_loop()
         else:
             self.sync_worker = None
-        data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
-        css_path = os.path.join(data_dir, 'application.css')
-        cssProviderFile = Gio.File.new_for_path(os.path.abspath(css_path))
+        cssProviderFile = Gio.File.new_for_path(
+            get_resource_path("/org/gnome/Eolie/application.css"))
         cssProvider = Gtk.CssProvider()
         cssProvider.load_from_file(cssProviderFile)
         display = Gdk.Display.get_default()

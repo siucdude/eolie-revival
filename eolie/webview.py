@@ -131,12 +131,7 @@ class WebView(WebKit.WebView):
             @param callback as function
         """
         try:
-            # Strip prefix
-            path = resource_path.replace("/org/gnome/Eolie/", "")
-            # Get data dir
-            data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
-            full_path = os.path.join(data_dir, path)
-            with open(full_path, "r") as f:
+            with open(get_resource_path(resource_path), "r") as f:
                 script = f.read()
             self.run_javascript(script, cancellable, callback, *user_data)
         except Exception as e:

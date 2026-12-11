@@ -328,15 +328,30 @@ def get_ftp_cmd():
             return cmd
 
 
+# Where UI files, CSS, HTML and JS live. Defaults to the source tree's data/
+# (run_local.py); an installed launcher passes its own pkgdatadir to
+# Application, which calls set_data_dir().
+_DATA_DIR = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "data"))
+
+
+def set_data_dir(data_dir):
+    """
+        Set the directory get_resource_path() reads from
+        @param data_dir as str
+    """
+    global _DATA_DIR
+    _DATA_DIR = os.path.abspath(data_dir)
+
+
 def get_resource_path(resource_path):
     """
-        Get local path for resource_path
-        @param resource_path as str
+        Get local path for resource_path (GResource is not used)
+        @param resource_path as str ("/org/gnome/Eolie/...")
         @return str
     """
     path = resource_path.replace("/org/gnome/Eolie/", "")
-    data_dir = os.path.join(os.path.dirname(__file__), "..", "data")
-    return os.path.abspath(os.path.join(data_dir, path))
+    return os.path.join(_DATA_DIR, path)
 
 
 def open_uri(window, uri):

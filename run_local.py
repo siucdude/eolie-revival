@@ -14,6 +14,12 @@ from gi.repository import Gio, GLib
 pkgdatadir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 localedir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'subprojects/po')
 
+# Development profile: ~/.local/share/eolie-dev (history, bookmarks, cookies)
+# and, via the app id, WebKit data in ~/.local/share/org.gnome.Eolie.Local.
+# The installed app keeps ~/.local/share/eolie. setdefault: tools/exercise.py
+# sets its own throwaway dirs first.
+os.environ.setdefault('EOLIE_PROFILE', 'eolie-dev')
+
 # Set XDG_DATA_DIRS for GSettings schemas
 os.environ['XDG_DATA_DIRS'] = pkgdatadir + ':' + os.environ.get('XDG_DATA_DIRS', '/usr/local/share:/usr/share')
 os.environ['GSETTINGS_SCHEMA_DIR'] = os.path.join(pkgdatadir, 'glib-2.0', 'schemas')
@@ -32,7 +38,24 @@ def compile_schemas():
         subprocess.run(['glib-compile-schemas', schema_dir], check=True)
 
 
+def generate_about_ui():
+    """ AboutDialog.ui is generated from AboutDialog.ui.in (git-ignored):
+        meson does it when installing, do it here for source runs. """
+    source = os.path.join(pkgdatadir, 'AboutDialog.ui.in')
+    target = os.path.join(pkgdatadir, 'AboutDialog.ui')
+    if os.path.exists(target) and \
+            os.path.getmtime(target) >= os.path.getmtime(source):
+        return
+    with open(source) as f:
+        content = f.read()
+    content = content.replace('@REVISION@', 'local-dev').replace(
+        '@PACKAGE_URL@', 'https://github.com/siucdude/eolie-revival')
+    with open(target, 'w') as f:
+        f.write(content)
+
+
 compile_schemas()
+generate_about_ui()
 
 from eolie.application import Application
 
