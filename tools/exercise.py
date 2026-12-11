@@ -1210,6 +1210,18 @@ def s_history():
     load(uri)
     check(wait_for(lambda: App().history.get_id(uri), 10),
           "visited page not recorded in history")
+    # Clearing history (history popover "clear from", retention at quit)
+    # must also drop the page from address-bar suggestions. Only the old
+    # Firefox Sync code removed the leftover history rows.
+    App().history.clear_from(0)
+    check(not [i for i in App().history.search("page2", 20) if i[2] == uri],
+          "cleared page still suggested in the address bar (clear_from)")
+    load(uri)
+    check(wait_for(lambda: App().history.get_id(uri), 10),
+          "page not recorded again after clearing")
+    App().history.clear_to(time.time() + 60)
+    check(not [i for i in App().history.search("page2", 20) if i[2] == uri],
+          "cleared page still suggested in the address bar (clear_to)")
 
 
 def s_bookmarks():

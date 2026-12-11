@@ -370,9 +370,6 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         """
         App().history.clear_from(atime)
         GLib.idle_add(self._on_day_selected, self._calendar)
-        if App().sync_worker is not None:
-            for history_id in App().history.get_empties():
-                App().history.remove(history_id)
 
     def __sort_tags(self, row1, row2):
         """

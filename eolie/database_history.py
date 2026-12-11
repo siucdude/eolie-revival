@@ -159,6 +159,11 @@ class DatabaseHistory:
         with SqlCursor(self, True) as sql:
             sql.execute("DELETE FROM history_atime\
                          WHERE atime >= ?", (atime,))
+            # Pages with no visit left would still be suggested in the
+            # address bar: history.search() reads the history table
+            sql.execute("DELETE FROM history WHERE NOT EXISTS (\
+                            SELECT rowid FROM history_atime AS ha\
+                            WHERE ha.history_id=history.rowid)")
 
     def clear_to(self, atime):
         """
@@ -168,6 +173,11 @@ class DatabaseHistory:
         with SqlCursor(self, True) as sql:
             sql.execute("DELETE FROM history_atime\
                          WHERE atime <= ?", (atime,))
+            # Pages with no visit left would still be suggested in the
+            # address bar: history.search() reads the history table
+            sql.execute("DELETE FROM history WHERE NOT EXISTS (\
+                            SELECT rowid FROM history_atime AS ha\
+                            WHERE ha.history_id=history.rowid)")
 
     def get_from_atime(self, atime):
         """
