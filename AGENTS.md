@@ -15,7 +15,9 @@ browser the owner can use every day on their Linux desktop.
   branches from it. `master` is what testers clone and install (README): move it
   forward (fast-forward only) to `gtk4-migration` once the suite passes and the
   owner has tried the change by hand.
-- Repo: `github.com/siucdude/eolie-revival` (private).
+- Repo: `github.com/siucdude/eolie-revival`, meant to be **public**: no secrets,
+  personal paths, or screenshots showing personal data (tabs, bookmarks,
+  accounts) in commits. Security reports: `SECURITY.md`.
 - Local path: `~/code/eolie-revival`. Keep it **out of** OneDrive/Insync and other
   cloud-sync folders, because cloud sync corrupts `.git`.
 

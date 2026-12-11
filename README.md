@@ -194,6 +194,9 @@ Open an issue at <https://github.com/siucdude/eolie-revival/issues> and include:
 If Eolie crashes or misbehaves, start it from a terminal with `~/.local/bin/eolie` and
 include what the terminal prints.
 
+Security problems: please email <hello@eolie.io> instead of opening an issue (see
+[SECURITY.md](SECURITY.md)).
+
 ## 💙 Support
 
 Eolie is free software. If you'd like to give something back, please consider a
