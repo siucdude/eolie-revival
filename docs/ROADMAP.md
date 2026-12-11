@@ -216,6 +216,27 @@ bookmark `add()` with tags could deadlock.
 - [ ] Rebrand (name, app id, icon), if wanted
 - [ ] Update `README.md` / translations
 
+## Other platforms (macOS, Windows): not planned, assessed 2026-12-11
+
+Eolie is a Linux app for as long as it is built on WebKitGTK. GTK 4 and libadwaita
+themselves run on macOS and Windows, but **WebKitGTK only supports Linux** (and
+BSD), and Eolie calls its API in almost every module. WebKit's own Windows port has
+no GTK API and isn't meant for apps to embed (it serves Playwright and the
+PlayStation SDK). So a Mac or Windows Eolie would be a new front end, not a port:
+
+- **Prerequisite for either:** split the code into a toolkit-free core (bookmarks,
+  history and settings databases, content-blocking rules, search engines, sync,
+  telemetry) and a Linux front end. Useful on Linux too (tests, sync).
+- **macOS (possible, large):** a native front end (Swift/AppKit, or Python with
+  PyObjC) on Apple's own WebKit (`WKWebView`), reusing the core. Fits "not Chromium",
+  since Safari's engine is native there. Estimate: months, plus an Apple Developer
+  account for signing and notarisation.
+- **Windows (hardest):** the practical engine is Microsoft's WebView2, which is
+  Chromium (Edge). That contradicts "free from Chromium". WebKit on Windows has no
+  embedding API yet. Watch WebKit's Windows port; revisit if it gains one.
+- **Today, without new code:** Windows 11 runs the Linux build through WSL (Linux GUI
+  apps). Fine for curious users, not a product.
+
 ## Hard limits (WebKitGTK engine, not fixable here)
 
 - No Widevine DRM, so Netflix, Disney+ and Spotify web won't play

@@ -60,8 +60,8 @@ A Linux desktop with GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0.
 | Fedora 40+, Arch Linux | Should work, not tested yet |
 | Debian 12, Ubuntu 22.04 and older | Too old |
 
-There are no Windows, macOS or mobile versions, and none are planned. Don't suggest
-there are.
+There are no Windows, macOS or mobile versions. Don't suggest there are, or that
+they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 
 ### Install
 
@@ -99,6 +99,7 @@ app library until the user logs out completely or restarts once.
 - Website: https://eolie.io
 - Email: **hello@eolie.io**
 - Source code and bug reports: https://github.com/siucdude/eolie-revival (issues)
+- Security reports: by email only (`SECURITY.md` in the repo)
 - The original project: https://gitlab.gnome.org/World/eolie
 
 ## 4. Must and must not
@@ -122,16 +123,17 @@ app library until the user logs out completely or restarts once.
 - Invent features, benchmarks, user numbers or reviews.
 - Use Firefox, Chrome, Brave or Safari logos.
 
-## 5. Downloads: decision needed from the owner
+## 5. Downloads
 
-The GitHub repository is **private**, so release downloads on GitHub only work for
-collaborators. Before launch, choose one of these:
-1. Make the repository public and link to
-   `https://github.com/siucdude/eolie-revival/releases/latest`.
-2. Host the `.deb` and `.flatpak` files on eolie.io itself, with their SHA-256
-   checksums (they're in each GitHub release's notes).
+The repository is **public** (since 2026-12-11). Link downloads to the GitHub
+releases:
 
-Don't publish download links that return 404.
+- Latest release page: https://github.com/siucdude/eolie-revival/releases/latest
+- Direct files: `https://github.com/siucdude/eolie-revival/releases/download/v<version>/eolie_<version>_all.deb`
+  and `.../v<version>/eolie-<version>.flatpak`
+
+The SHA-256 checksums are in each release's notes. Don't hard-code a version in more
+places than necessary: it changes with every release.
 
 ## 6. Assets in this repository
 
