@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""
+Find GTK3 leftovers in eolie/ that only fail at run time.
+
+    python3 tools/gtk4_audit.py
+
+1. Method calls (`.name(`) whose name exists in no class/interface of the
+   libraries Eolie uses (GTK 4, Gdk 4, Adw 1, WebKit 6, Soup 3, ...) and is
+   not defined anywhere in eolie/ or Python's stdlib types used here.
+2. connect("signal") names that no GObject class in those libraries has.
+3. Every data/*.ui file loaded with Gtk.Builder (GTK3 widgets/properties
+   raise here).
+4. Calls into APIs deprecated in GTK 4 (removed in GTK 5): every library
+   function with that name is deprecated, or the class is.
+5. Places that hide failures: hasattr() on library objects, bare
+   `except:` and `except Exception: pass`.
+Exit code 1 if 1-3 find anything.
+"""
+import ast
+import os
+import re
+import sys
+
+import gi
+for ns, ver in [("Gtk", "4.0"), ("Gdk", "4.0"), ("Gsk", "4.0"),
+                ("Adw", "1"), ("WebKit", "6.0"), ("Soup", "3.0"),
+                ("Secret", "1"), ("Graphene", "1.0"),
+                ("GdkPixbuf", "2.0"), ("Pango", "1.0"), ("PangoCairo", "1.0"),
+                ("JavaScriptCore", "6.0")]:
+    gi.require_version(ns, ver)
+from gi.repository import (GLib, GObject, Gio, Gtk, Gdk, Gsk, Adw,  # noqa
+                           WebKit, Soup, Secret, Graphene, GdkPixbuf, Pango,
+                           PangoCairo, JavaScriptCore)
+import cairo  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "eolie")
+MODULES = [GLib, GObject, Gio, Gtk, Gdk, Gsk, Adw, WebKit, Soup, Secret,
+           Graphene, GdkPixbuf, Pango, PangoCairo, JavaScriptCore]
+
+# --- known names -------------------------------------------------------------
+known = set()
+gtypes = []
+import importlib.util, logging as _logging, gi as _gi, unicodedata  # noqa
+for mod in MODULES + [cairo, _logging, importlib.util, _gi, unicodedata]:
+    known.update(dir(mod))      # constructors and module functions
+for mod in MODULES:
+    for name in dir(mod):
+        try:
+            obj = getattr(mod, name)
+        except Exception:
+            continue
+        if isinstance(obj, type):
+            known.update(dir(obj))
+            gtype = getattr(obj, "__gtype__", None)
+            if gtype is not None and gtype.is_a(GObject.Object) or \
+                    gtype is not None and gtype.is_interface():
+                gtypes.append(gtype)
+for obj in (cairo.Context, cairo.ImageSurface, cairo.Surface, cairo.Matrix,
+            cairo.LinearGradient, cairo.RadialGradient):
+    known.update(dir(obj))
+for obj in (str, bytes, list, dict, set, tuple, int, float, object):
+    known.update(dir(obj))
+
+# Python stdlib/third-party objects used in eolie (sqlite, threads, json...)
+import sqlite3, threading, json, re as _re, hashlib, urllib.parse, time  # noqa
+import datetime, collections, pickle, io, os.path, itertools, functools  # noqa
+import logging, socket, base64, http.client, ssl, queue, random, shutil  # noqa
+for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
+            threading.Lock, threading.Event, _re.Pattern, _re.Match,
+            hashlib.sha256(), urllib.parse.ParseResult, datetime.datetime,
+            datetime.date, datetime.timedelta, collections.Counter,
+            collections.OrderedDict, collections.deque, io.TextIOWrapper,
+            io.BytesIO, logging.Logger, socket.socket, queue.Queue,
+            random.Random, json, os, os.path, time, shutil, base64, _re,
+            pickle, itertools, functools, urllib.parse):
+    known.update(dir(obj))
+
+# names defined in eolie itself (methods, functions, attributes)
+sources = {}
+for dirpath, _, files in os.walk(SRC):
+    for f in files:
+        if f.endswith(".py"):
+            path = os.path.join(dirpath, f)
+            with open(path) as fh:
+                sources[path] = fh.read()
+for path, text in sources.items():
+    tree = ast.parse(text)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            known.add(node.name)
+            # name-mangled private methods: __foo -> _Class__foo
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store):
+            known.add(node.attr)
+
+# --- 1. unknown method calls -------------------------------------------------
+problems = 0
+print("== 1. method calls unknown to GTK4 & co. (likely GTK3) ==")
+for path, text in sorted(sources.items()):
+    tree = ast.parse(text)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and \
+                isinstance(node.func, ast.Attribute):
+            name = node.func.attr
+            if name.startswith("__") or name in known:
+                continue
+            print("%s:%d  .%s()" % (os.path.relpath(path, ROOT),
+                                    node.lineno, name))
+            problems += 1
+
+# --- 2. unknown signals ------------------------------------------------------
+print("\n== 2. connect() to signals no GTK4/WebKit6 class has ==")
+signals = set()
+for gtype in gtypes:
+    try:
+        if not gtype.is_interface():
+            GObject.type_class_ref(gtype)   # signals exist once class inits
+        signals.update(GObject.signal_list_names(gtype))
+    except Exception:
+        pass
+eolie_signals = set()
+for text in sources.values():
+    eolie_signals.update(re.findall(r'["\']([a-z0-9-]+)["\']\s*:\s*\(', text))
+for path, text in sorted(sources.items()):
+    for m in re.finditer(r'\.connect(?:_after)?\(\s*["\']([a-z0-9:_-]+)["\']',
+                         text):
+        sig = m.group(1)
+        base = sig.split("::")[0]
+        if sig in signals or base in signals or sig in eolie_signals or \
+                (base == "notify"):
+            continue
+        line = text.count("\n", 0, m.start()) + 1
+        print("%s:%d  \"%s\"" % (os.path.relpath(path, ROOT), line, sig))
+        problems += 1
+
+# --- 3. ui files -------------------------------------------------------------
+print("\n== 3. data/*.ui loaded with GTK4 Gtk.Builder ==")
+os.environ.setdefault("GSETTINGS_BACKEND", "memory")
+Adw.init()
+data = os.path.join(ROOT, "data")
+for f in sorted(os.listdir(data)):
+    if not f.endswith(".ui"):
+        continue
+    builder = Gtk.Builder()
+    try:
+        builder.add_from_file(os.path.join(data, f))
+    except GLib.Error as e:
+        print("data/%s  %s" % (f, e.message))
+        problems += 1
+
+# --- 4. deprecated -----------------------------------------------------------
+print("\n== 4. deprecated in GTK 4 (works now, removed in GTK 5) ==")
+by_name = {}
+deprecated_classes = set()
+for mod in (Gtk, Gdk, Gsk, Adw, WebKit):
+    for cname in dir(mod):
+        try:
+            cls = getattr(mod, cname)
+        except Exception:
+            continue
+        info = getattr(cls, "__info__", None)
+        if not isinstance(cls, type) or info is None:
+            continue
+        if info.is_deprecated():
+            deprecated_classes.add(cname)
+        for method in getattr(info, "get_methods", lambda: [])():
+            by_name.setdefault(method.get_name(), []).append(
+                method.is_deprecated())
+# Non-GTK libraries with the same method names (Gio.ActionMap.add_action,
+# sqlite commit...) make a name not GTK-specific: count them as not deprecated
+for mod in (GLib, GObject, Gio, Pango, GdkPixbuf, Soup, Secret, Graphene,
+            JavaScriptCore):
+    for cname in dir(mod):
+        try:
+            info = getattr(getattr(mod, cname), "__info__", None)
+        except Exception:
+            continue
+        for method in getattr(info, "get_methods", lambda: [])():
+            by_name.setdefault(method.get_name(), []).append(False)
+for obj in (sqlite3.Connection, sqlite3.Cursor):
+    for attr in dir(obj):
+        by_name.setdefault(attr, []).append(False)
+dep_counts = {}
+for path, text in sorted(sources.items()):
+    tree = ast.parse(text)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute):
+            continue
+        name = node.attr
+        value = node.value
+        # Gtk.TreeView / Gtk.TreeView.new / Gtk.StyleContext...
+        if isinstance(value, ast.Name) and value.id in ("Gtk", "Gdk") and \
+                name in deprecated_classes:
+            key = "%s.%s" % (value.id, name)
+        elif name in by_name and all(by_name[name]) and \
+                name not in ("show", "hide"):
+            key = "." + name + "()"
+        else:
+            continue
+        dep_counts.setdefault(key, []).append(
+            "%s:%d" % (os.path.relpath(path, ROOT), node.lineno))
+for f in sorted(os.listdir(os.path.join(ROOT, "data"))):
+    if f.endswith(".ui"):
+        with open(os.path.join(ROOT, "data", f)) as fh:
+            ui = fh.read()
+        for cname in re.findall(r'class="Gtk([A-Za-z]+)"', ui):
+            if cname in deprecated_classes:
+                dep_counts.setdefault("Gtk%s (.ui)" % cname, []).append(
+                    "data/" + f)
+for key, where in sorted(dep_counts.items(), key=lambda kv: -len(kv[1])):
+    print("%4d  %-34s %s" % (len(where), key, " ".join(where[:3]) +
+                             (" ..." if len(where) > 3 else "")))
+
+# --- 5. hidden failures ------------------------------------------------------
+print("\n== 5. code that can hide failures (review) ==")
+counts = {"hasattr(": 0, "except:": 0, "except Exception": 0}
+for path, text in sorted(sources.items()):
+    for key in counts:
+        counts[key] += text.count(key)
+    for m in re.finditer(r"hasattr\([^)]*\)", text):
+        line = text.count("\n", 0, m.start()) + 1
+        print("%s:%d  %s" % (os.path.relpath(path, ROOT), line, m.group(0)))
+print("totals: %s" % counts)
+print("\nexcept handlers that only `pass` (errors vanish silently):")
+for path, text in sorted(sources.items()):
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.ExceptHandler) and \
+                all(isinstance(n, ast.Pass) for n in node.body):
+            print("%s:%d" % (os.path.relpath(path, ROOT), node.lineno))
+
+print("\n%d problem(s) in sections 1-3" % problems)
+sys.exit(1 if problems else 0)
