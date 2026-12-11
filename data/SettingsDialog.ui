@@ -28,13 +28,16 @@
     <property name="default-height">650</property>
     <child>
       <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">General</property>
         <property name="visible">True</property>
         <property name="can-focus">False</property>
         <property name="icon-name">applications-system-symbolic</property>        <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Appearance</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Auto switch to night mode</property>
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>                <property name="activatable-widget">night-mode_boolean</property>
                 <property name="subtitle" translatable="yes">Follow system settings</property>
@@ -50,9 +53,11 @@
             </child>
             <child>
               <object class="AdwExpanderRow">
+                <property name="title" translatable="yes">Fonts</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <child>
                   <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Use system fonts</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="activatable-widget">use-system-fonts_boolean</property>
                     <child>
@@ -67,6 +72,7 @@
                 </child>
                 <child>
                   <object class="AdwActionRow" id="sans-serif_row">
+                    <property name="title" translatable="yes">Sans-serif font</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="activatable-widget">font-sans-serif_button</property>
                     <child>
@@ -85,6 +91,7 @@
                 </child>
                 <child>
                   <object class="AdwActionRow" id="serif_row">
+                    <property name="title" translatable="yes">Serif font</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="activatable-widget">font-serif_button</property>
                     <child>
@@ -103,6 +110,7 @@
                 </child>
                 <child>
                   <object class="AdwActionRow" id="monospace_row">
+                    <property name="title" translatable="yes">Monospaced font</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="activatable-widget">font-monospace_button</property>
                     <child>
@@ -121,6 +129,7 @@
                 </child>
                 <child>
                   <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Minimum font size</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <child>
                       <object class="GtkSpinButton" id="min-font-size_range">
@@ -139,9 +148,11 @@
         </child>
         <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Startup</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Restore session</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">remember-session_boolean</property>
                 <property name="subtitle" translatable="yes">Show previously opened pages on startup</property>
@@ -157,6 +168,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Start page</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <child>
                   <!-- n-columns=1 n-rows=2 -->
@@ -189,6 +201,7 @@
                     </child>
                     <child>
                       <object class="GtkEntry" id="start-page-custom_entry">
+        <property name="visible">False</property>
                         <property name="name">start-page-custom</property>
                         <property name="can-focus">True</property>
                         <property name="placeholder-text">https://gitlab.gnome.org/World/eolie</property>
@@ -200,6 +213,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Shown bookmarks</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">How many bookmarks on startup page</property>
                 <child>
@@ -221,9 +235,11 @@
         </child>
         <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Downloads</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Folder</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">download_chooser</property>
                 <child>
@@ -239,6 +255,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Automatically open downloaded files</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">open-downloads_boolean</property>
                 <child>
@@ -258,9 +275,11 @@
         </child>
         <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Search</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Search engines</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">search_engines_button</property>
                 <child>
@@ -277,6 +296,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Suggestions</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">enable-suggestions_boolean</property>
                 <property name="subtitle" translatable="yes">Show suggestions from search engines</property>
@@ -297,9 +317,11 @@
         </child>
         <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Others</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Default zoom level</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">Zoom level for current screen</property>
                 <child>
@@ -317,6 +339,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Enable plugins</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">enable-plugins_boolean</property>
                 <child>
@@ -331,6 +354,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Enable developer tools</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">developer-extras_boolean</property>
                 <child>
@@ -345,6 +369,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Notifications</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">notifications_button</property>
                 <property name="subtitle" translatable="yes">Sites allowed to notify you</property>
@@ -362,6 +387,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">JavaScript</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">user_script_chooser</property>
                 <property name="subtitle" translatable="yes">Custom script</property>
@@ -385,13 +411,16 @@
     </child>
     <child>
       <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Privacy</property>
         <property name="visible">True</property>
         <property name="can-focus">False</property>
         <property name="icon-name">security-high-symbolic</property>        <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Tracking</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Tell websites I do not want to be tracked</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">do-not-track_boolean</property>
                 <child>
@@ -406,6 +435,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Autoplay videos</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">autoplay-videos_boolean</property>
                 <child>
@@ -420,6 +450,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Accept cookies</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <child>
                   <!-- n-columns=1 n-rows=1 -->
@@ -455,9 +486,11 @@
         </child>
         <child>
           <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Data</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Remember passwords</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">Autocomplete credentials</property>
                 <child>
@@ -492,6 +525,7 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Navigation data</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">How much time we keep it?</property>
                 <child>
@@ -543,6 +577,7 @@
     </child>
     <child>
       <object class="AdwPreferencesPage">
+        <property name="title" translatable="yes">Firefox sync</property>
         <property name="visible">True</property>
         <property name="can-focus">False</property>
         <property name="icon-name">org.gnome.Eolie-firefox</property>        <child>
@@ -551,6 +586,7 @@
             <property name="can-focus">False</property>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Enable synchronization</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">do-not-track_boolean</property>
                 <property name="subtitle" translatable="yes">This will sync your history and passwords</property>
@@ -566,6 +602,7 @@
             </child>
             <child>
               <object class="AdwActionRow" id="status_row">
+                <property name="title" translatable="yes">Status</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>
                 <property name="activatable">False</property>
@@ -573,6 +610,7 @@
             </child>
             <child>
               <object class="AdwActionRow" id="sync_row">
+                <property name="title" translatable="yes">Sync now</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">send-to_button</property>
                 <child>
@@ -589,9 +627,11 @@
             </child>
             <child>
               <object class="AdwExpanderRow" id="configure_row">
+                <property name="title" translatable="yes">Configure</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <child>
                   <object class="AdwActionRow" id="username_row">
+                    <property name="title" translatable="yes">Username</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <child>
                       <object class="GtkEntry" id="username_entry">
@@ -604,6 +644,7 @@
                 </child>
                 <child>
                   <object class="AdwActionRow" id="password_row">
+                    <property name="title" translatable="yes">Password</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <child>
                       <object class="GtkEntry" id="password_entry">
@@ -618,6 +659,7 @@
                 </child>
                 <child>
                   <object class="AdwActionRow" id="code_row">
+                    <property name="title" translatable="yes">Code</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>                    <property name="subtitle" translatable="yes">Two factor auth</property>
                     <child>

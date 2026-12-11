@@ -346,5 +346,78 @@ for path, text in sorted(sources.items()):
                 "%d-%d" % (required, len(params))))
             problems += 1
 
-print("\n%d problem(s) in sections 1-3, 6, 7 and 8" % problems)
+# --- 9. .ui files vs the GTK3 originals ----------------------------------------
+# Compares with upstream's data/*.ui (skipped without the archive):
+#  - translatable text the GTK3 file had and ours lost (the port dropped all
+#    "title" properties: Settings, Shortcuts showed blank rows)
+#  - widgets GTK3 started hidden (no "visible" = hidden in GTK3, shown in
+#    GTK4) that now start shown, while the code shows them when needed
+print("\n== 9. .ui files vs the GTK3 originals")
+UPSTREAM_ZIP = os.environ.get("EOLIE_UPSTREAM_ZIP", os.path.expanduser(
+    "~/code/eolie-archive/eolie-master.zip"))
+if not os.path.exists(UPSTREAM_ZIP):
+    print("skipped: no %s (set EOLIE_UPSTREAM_ZIP)" % UPSTREAM_ZIP)
+else:
+    import re
+    import zipfile
+    import xml.etree.ElementTree as ET
+    # Rebuilt in code (Gio.Menu / Adw dialogs), or hidden widgets the
+    # GTK4 code sets visibility for explicitly
+    REBUILT = {"ToolbarMenu.ui", "ScriptsMenu.ui", "LanguagesMenu.ui",
+               "QuitDialog.ui", "DialogModifyUA.ui",
+               "DialogImportBookmarks.ui", "AboutDialog.ui"}
+    SHOWN_IN_CODE = {"label", "combobox"}
+    NOT_WIDGETS = ("Popover", "Window", "Dialog", "Adjustment", "Menu",
+                   "ListStore", "SizeGroup", "EntryCompletion", "FileFilter",
+                   "Image", "AtkObject")
+    import glob
+    import html
+    PY_STRINGS = set()
+    for py in glob.glob(os.path.join(ROOT, "eolie", "*.py")):
+        PY_STRINGS |= set(re.findall(r'_\("([^"]+)"\)', open(py).read()))
+    with zipfile.ZipFile(UPSTREAM_ZIP) as archive:
+        for member in sorted(archive.namelist()):
+            name = os.path.basename(member)
+            if not re.match(r"[^/]+/data/[^/]+\.ui$", member) or \
+                    name in REBUILT:
+                continue
+            ours = os.path.join(ROOT, "data", name)
+            if not os.path.exists(ours):
+                continue
+            up_text = archive.read(member).decode()
+            our_text = open(ours).read()
+            # (text now set from Python counts: file dialog titles...)
+            texts = {html.unescape(t) for t in
+                     re.findall(r">([^<]+)<", our_text)} | PY_STRINGS
+            for prop, text in re.findall(
+                    r'<property name="([\w-]+)" translatable="yes"[^>]*>'
+                    r'([^<]*)<', up_text):
+                if text not in texts:
+                    print("data/%s: lost %s %r" % (name, prop, text))
+                    problems += 1
+            up_root = ET.fromstring(up_text)
+            ours_by_id = {o.get("id"): o for o in
+                          ET.fromstring(our_text).iter("object")
+                          if o.get("id")}
+            tops = {id(o) for o in up_root.findall("object")}
+            for obj in up_root.iter("object"):
+                oid = obj.get("id")
+                if id(obj) in tops or not oid or oid in SHOWN_IN_CODE or \
+                        obj.get("class").endswith(NOT_WIDGETS):
+                    continue
+                vis = obj.find("property[@name='visible']")
+                if vis is not None and vis.text.lower() not in \
+                        ("false", "0", "no"):
+                    continue
+                now = ours_by_id.get(oid)
+                if now is None:
+                    continue
+                vis = now.find("property[@name='visible']")
+                if vis is None or vis.text.lower() not in ("false", "0",
+                                                           "no"):
+                    print("data/%s: %s starts shown (GTK3: hidden)" %
+                          (name, oid))
+                    problems += 1
+
+print("\n%d problem(s) in sections 1-3 and 6-9" % problems)
 sys.exit(1 if problems else 0)

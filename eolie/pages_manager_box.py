@@ -57,7 +57,9 @@ class PagesManagerBox(Gtk.Box):
         self.__search_entry.connect("search-changed", self.__on_search_changed)
         self.__search_entry.show()
         # GTK4 key controller
+        # Capture: Gtk.Text takes the arrow keys for itself
         key_ctrl = Gtk.EventControllerKey.new()
+        key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key_ctrl.connect("key-pressed", self.__on_search_key_press)
         self.__search_entry.add_controller(key_ctrl)
         # GTK4 click gesture (to detect when user clicks in entry)
@@ -166,12 +168,12 @@ class PagesManagerBox(Gtk.Box):
             Show filtering widget
             @param b as bool
         """
-        if b and not self.__search_bar.is_visible():
-            self.__search_bar.show()
-            self.__search_entry.grab_focus()
-        elif self.__search_bar.is_visible():
-            self.__search_bar.hide()
+        # (GTK4 widgets start visible: "show if hidden, else hide" hid the
+        # search on the first open)
+        self.__search_bar.set_visible(b)
         self.__search_bar.set_search_mode(b)
+        if b:
+            self.__search_entry.grab_focus()
 
     def next(self, switch=True):
         """

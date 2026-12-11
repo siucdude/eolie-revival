@@ -93,8 +93,26 @@ python3 tools/exercise.py              # all scenarios (~2-3 min; needs a displa
 python3 tools/exercise.py tabs download # only scenarios whose name contains these
 EXERCISE_VERBOSE=1 python3 tools/exercise.py busy   # show idle callback counts
 EXERCISE_SHOTS=/tmp/shots python3 tools/exercise.py uribar  # shot(widget, name) PNGs
-python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-8 must report 0
+python3 tools/exercise.py --headless   # PREFERRED: private headless mutter, real key presses
+python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-9 must report 0
 ```
+
+`--headless` runs everything inside `dbus-run-session mutter --headless`; nothing
+appears on screen, and `keys("text", Gdk.KEY_Return)` sends **real** key presses
+through mutter's RemoteDesktop. Use it for anything keyboard-related: emitting
+`key-pressed` on a controller skips the widgets that see the key first (Gtk.Text
+eats Enter, arrows), which hid a dead address bar. Without `--headless`,
+real-key scenarios report SKIP.
+
+GTK3 → GTK4 traps found in this port (audit section 9 compares the `.ui` files
+with upstream's, from `~/code/eolie-archive/eolie-master.zip`):
+- A `.ui` widget without `visible` was **hidden** in GTK3 and is **shown** in GTK4.
+  Code written for GTK3 then reads "visible" wrongly (JS prompt entry).
+- Key controllers on entries need `Gtk.PropagationPhase.CAPTURE` (GTK3
+  `key-press-event` ran before the entry's own handling).
+- `Gtk.Switch.set_state()` only lights the track; use `set_active()`.
+- `Gtk.Window.get_default_size()` is the *unmaximized* size, not the current one.
+- WebKit 6 script dialogs handled asynchronously need `dialog.close()`.
 
 Harness rules learned the hard way: dialogs' buttons map after the dialog itself
 (click only mapped buttons; `close_dialog()` waits for `closed`); `load()` waits

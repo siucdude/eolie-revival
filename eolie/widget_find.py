@@ -38,7 +38,9 @@ class FindWidget(Gtk.SearchBar):
         self.__search_entry.set_size_request(300, -1)
         self.__search_entry.connect("search-changed", self.__on_search_changed)
         self.__search_entry.connect("map", self.__on_map)
+        # Capture: Gtk.Text takes Enter for itself
         key_ctrl = Gtk.EventControllerKey.new()
+        key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key_ctrl.connect("key-pressed", self.__on_key_press)
         self.__search_entry.add_controller(key_ctrl)
         self.__search_entry.connect("unmap", self.__on_unmap)

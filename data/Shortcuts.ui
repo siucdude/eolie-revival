@@ -9,48 +9,58 @@
         <property name="max-height">10</property>
         <child>
           <object class="GtkShortcutsGroup">
+                <property name="title" translatable="yes">General</property>
             <property name="visible">True</property>            <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">New window</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;n</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Settings</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;comma</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Fullscreen</property>
                 <property name="visible">True</property>                <property name="accelerator">F11</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Quit</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;q</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Enter location</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;l</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Show bookmarks</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;b</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Show history</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;h</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Search</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;k</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Show sidebar</property>
                 <property name="visible">True</property>                <property name="accelerator">F9</property>
               </object>
             </child>
@@ -58,43 +68,52 @@
         </child>
         <child>
           <object class="GtkShortcutsGroup">
+                <property name="title" translatable="yes">Pages</property>
             <property name="visible">True</property>            <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">New page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;t</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Last closed page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;&lt;Shift&gt;t</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">New private page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;&lt;Shift&gt;p</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Close page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;w</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Previous page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;Page_Up</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Next page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;Page_Down</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut" id="view_all">
+                <property name="title" translatable="yes">View all pages</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Alt&gt;e</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Show source code</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;&lt;Shift&gt;c</property>
               </object>
             </child>
@@ -102,48 +121,58 @@
         </child>
         <child>
           <object class="GtkShortcutsGroup">
+                <property name="title" translatable="yes">Web page</property>
             <property name="visible">True</property>            <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Save page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;&lt;Shift&gt;s</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Print page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;p</property>
               </object>
             </child>
              <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Zoom in</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;plus</property>
               </object>
             </child>
              <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Zoom out</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;minus</property>
               </object>
             </child>
              <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Default zoom level</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;0</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Search for</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;f</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Disable adblock for current site</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;e</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Enable JavaScript for current site temporarily</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;j</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Enable &quot;Media Source Extension&quot; temporarily</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;m</property>
               </object>
             </child>
@@ -151,23 +180,28 @@
         </child>
         <child>
           <object class="GtkShortcutsGroup">
+                <property name="title" translatable="yes">Navigation</property>
             <property name="visible">True</property>            <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Previous page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Alt&gt;Left</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Next page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Alt&gt;Right</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Reload page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;r</property>
               </object>
             </child>
             <child>
               <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Startup page</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Primary&gt;Home</property>
               </object>
             </child>

@@ -96,31 +96,18 @@ class SettingsDialog:
         if self.__user_script_chooser_button:
             self.__user_script_chooser_button.connect("clicked",
                                                       self._on_user_script_chooser_clicked)
-        for btn_id in ["configure-engines", "configure_engines"]:
-            btn = builder.get_object(btn_id)
-            if btn:
-                btn.connect("clicked", self._on_configure_engines_clicked)
-                break
-        for btn_id in ["configure-notifications", "configure_notifications"]:
-            btn = builder.get_object(btn_id)
-            if btn:
-                btn.connect("clicked", self._on_configure_notifications_clicked)
-                break
-        for btn_id in ["clear-personal-data", "clear_personnal_data"]:
-            btn = builder.get_object(btn_id)
-            if btn:
-                btn.connect("clicked", self._on_clear_personnal_data_clicked)
-                break
-        for btn_id in ["manage-passwords", "manage_passwords"]:
-            btn = builder.get_object(btn_id)
-            if btn:
-                btn.connect("clicked", self._on_manage_passwords_clicked)
-                break
-        if self.__sync_button:
-            self.__sync_button.connect("clicked", self._on_sync_now_clicked)
-        sync_login = builder.get_object("sync_login_button")
-        if sync_login:
-            sync_login.connect("clicked", self._on_sync_button_clicked)
+        # Ids as in SettingsDialog.ui (the GTK3 file connected these there;
+        # a lookup with guessed ids left four of them doing nothing)
+        for btn_id, handler in (
+                ("search_engines_button", self._on_configure_engines_clicked),
+                ("notifications_button",
+                 self._on_configure_notifications_clicked),
+                ("open-downloads_button3", self._on_manage_passwords_clicked),
+                ("open-downloads_button4",
+                 self._on_clear_personnal_data_clicked),
+                ("send-to_button", self._on_sync_now_clicked),
+                ("sync_button", self._on_sync_button_clicked)):
+            builder.get_object(btn_id).connect("clicked", handler)
         for entry in [self.__username_entry, self.__password_entry, self.__code_entry]:
             if entry:
                 entry.connect("changed", self._on_credentials_changed)
@@ -135,9 +122,10 @@ class SettingsDialog:
             button = builder.get_object("%s_boolean" % setting)
             button.connect("state-set", self._on_boolean_state_set)
             value = App().settings.get_value(setting)
-            # Only setting switch on fires a signal
+            # Only setting switch on fires a signal. GTK4: set "active" (the
+            # knob), "state" alone only lights the track with the knob off
             if value:
-                button.set_state(value)
+                button.set_active(True)
             else:
                 self._on_boolean_state_set(button, False)
         for setting in self.__ENTRY:
@@ -304,8 +292,9 @@ class SettingsDialog:
             Sync now with Firefox Sync
             @param button as Gtk.Button
         """
-        App().sync_worker.pull(True)
-        App().sync_worker.push()
+        if App().sync_worker is not None:
+            App().sync_worker.pull(True)
+            App().sync_worker.push()
 
     def _on_sync_button_clicked(self, button):
         """

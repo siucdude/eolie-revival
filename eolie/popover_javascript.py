@@ -63,6 +63,9 @@ class JavaScriptPopover(Gtk.Popover):
             cancel_button.set_label(_("Cancel"))
         label.set_text(dialog.get_message())
         self.set_child(widget)
+        # Answered asynchronously (GTK3 ran a nested main loop): tell WebKit
+        # when done, or the page's JavaScript waits forever
+        self.connect("closed", self.__on_closed)
 
     def popup(self):
         """
@@ -93,3 +96,14 @@ class JavaScriptPopover(Gtk.Popover):
             self.__dialog.confirm_set_confirmed(False)
         self.hide()
 
+#######################
+# PRIVATE             #
+#######################
+    def __on_closed(self, popover):
+        """
+            Answer given (or dismissed): release the page
+            @param popover as Gtk.Popover
+        """
+        if self.__dialog is not None:
+            self.__dialog.close()
+            self.__dialog = None

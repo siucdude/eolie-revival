@@ -63,7 +63,11 @@ class UriEntry(Gtk.Overlay):
         self.__entry_gesture = GesturesHelper(
             self.__entry,
             primary_press_callback=self.__on_entry_press)
+        # Capture: see keys before the entry's Gtk.Text, which takes Enter
+        # for itself (GTK3's key-press-event ran first too)
         self.__entry_controller = Gtk.EventControllerKey.new()
+        self.__entry_controller.set_propagation_phase(
+            Gtk.PropagationPhase.CAPTURE)
         self.__entry_controller.connect("key-pressed",
                                         self.__on_entry_key_pressed)
         self.__entry.add_controller(self.__entry_controller)
@@ -563,7 +567,8 @@ class UriEntry(Gtk.Overlay):
             if value is not None:
                 self.set_text_entry(value)
                 emit_signal(self.__entry, "changed")
-            return
+                return True
+            return False
 
         # Forward event to popover, if not used, handle input
         forwarded = self.__popover.forward_event(keyval, state)

@@ -4,6 +4,9 @@ Drive the real Eolie app through its features and report what breaks.
 
     python3 tools/exercise.py            # all scenarios
     python3 tools/exercise.py favicon    # only scenarios whose name contains "favicon"
+    python3 tools/exercise.py --headless # inside a private headless mutter:
+                                         # real keyboard scenarios run too,
+                                         # and nothing shows on your screen
 
 Isolation: runs with a throwaway XDG home (profile, cookies, history, downloads)
 and in-memory GSettings, under its own application id. It never touches
@@ -19,6 +22,18 @@ import os
 from urllib.parse import urlparse
 import sys
 import tempfile
+
+# --headless: rerun inside a private session bus + headless mutter. Its
+# RemoteDesktop interface sends real key presses (see keys()), which travel
+# through GTK like a user's: emitting "key-pressed" on a controller skips
+# the widgets that see the key first (Gtk.Text handles Enter itself).
+if "--headless" in sys.argv:
+    args = [a for a in sys.argv[1:] if a != "--headless"]
+    os.environ["EXERCISE_HEADLESS"] = "1"
+    os.execvp("dbus-run-session", [
+        "dbus-run-session", "--", "mutter", "--headless", "--wayland",
+        "--no-x11", "--virtual-monitor", "1280x800", "--",
+        sys.executable, os.path.abspath(__file__)] + args)
 
 # Hang guard: on timeout, dump every thread's Python stack and exit.
 faulthandler.dump_traceback_later(
@@ -200,6 +215,61 @@ def load(uri):
 
 class Fail(Exception):
     pass
+
+
+class Skip(Exception):
+    pass
+
+
+_REMOTE = []
+
+
+def keys(*items):
+    """
+        Press keys for real, as a keyboard does (needs --headless)
+        @param items as str (characters to type), int (keyval) or
+               tuple of keyvals (held together, e.g. (Control_L, Return))
+    """
+    if not _REMOTE:
+        if not os.environ.get("EXERCISE_HEADLESS"):
+            raise Skip("real keyboard: run with --headless")
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        path = bus.call_sync(
+            "org.gnome.Mutter.RemoteDesktop", "/org/gnome/Mutter/RemoteDesktop",
+            "org.gnome.Mutter.RemoteDesktop", "CreateSession", None,
+            GLib.VariantType("(o)"), Gio.DBusCallFlags.NONE, 5000,
+            None).unpack()[0]
+        _REMOTE.extend([bus, path])
+        _remote("Start")
+        # the first key of a fresh session is dropped (keymap setup)
+        _remote("NotifyKeyboardKeysym", GLib.Variant("(ub)",
+                                                     (Gdk.KEY_Shift_L, True)))
+        _remote("NotifyKeyboardKeysym", GLib.Variant("(ub)",
+                                                     (Gdk.KEY_Shift_L, False)))
+        wait_for(lambda: False, 0.2)
+    for item in items:
+        if isinstance(item, str):
+            groups = [(Gdk.unicode_to_keyval(ord(c)),) for c in item]
+        elif isinstance(item, int):
+            groups = [(item,)]
+        else:
+            groups = [tuple(item)]
+        for group in groups:
+            for keyval in group:
+                _remote("NotifyKeyboardKeysym",
+                        GLib.Variant("(ub)", (keyval, True)))
+            for keyval in reversed(group):
+                _remote("NotifyKeyboardKeysym",
+                        GLib.Variant("(ub)", (keyval, False)))
+            wait_for(lambda: False, 0.03)
+    wait_for(lambda: False, 0.2)
+
+
+def _remote(method, args=None):
+    bus, path = _REMOTE
+    bus.call_sync("org.gnome.Mutter.RemoteDesktop", path,
+                  "org.gnome.Mutter.RemoteDesktop.Session", method, args,
+                  None, Gio.DBusCallFlags.NONE, 5000, None)
 
 
 def check(cond, msg):
@@ -594,6 +664,46 @@ def s_address_bar_click():
         wait_for(lambda: False, 0.3)
 
 
+def s_address_bar_enter():
+    # Real keys: type an address + Enter opens that site, words + Enter
+    # search, Escape closes the suggestions. The key handler sat in the
+    # bubble phase, after Gtk.Text, which takes Enter for itself: the
+    # handler never ran, and only clicking a search suggestion loaded.
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    popover = uri_entry.popover
+    for typed, expected in (("example.invalid", "http://example.invalid"),
+                            ("eolie test words", None)):
+        load(BASE + "/index.html")
+        uri_entry.focus()   # as Ctrl+L / a click
+        wait_for(lambda: popover.get_visible(), 3)
+        keys(typed)
+        check(wait_for(lambda: entry.get_text().startswith(typed), 3),
+              "typed %r, address bar shows %r" % (typed, entry.get_text()))
+        wait_for(lambda: False, 1)     # suggestions arrive
+        keys(Gdk.KEY_Return)
+        loaded = wait_for(lambda: current().loaded_uri if
+                          current().loaded_uri and "index.html" not in
+                          current().loaded_uri else None, 5)
+        if expected:
+            check(loaded and loaded.rstrip("/") == expected,
+                  "typing %r + Enter loaded %r" % (typed, loaded))
+        else:
+            check(loaded and "eolie" in loaded and "words" in loaded and
+                  not loaded.startswith(BASE),
+                  "search %r + Enter loaded %r" % (typed, loaded))
+        check(wait_for(lambda: not popover.get_visible(), 3),
+              "suggestions still shown after Enter")
+    load(BASE + "/index.html")
+    uri_entry.focus()
+    wait_for(lambda: popover.get_visible(), 3)
+    keys("abc", Gdk.KEY_Escape)
+    check(wait_for(lambda: not popover.get_visible(), 3),
+          "Escape did not close the address bar suggestions")
+    check(current().loaded_uri.endswith("index.html"),
+          "Escape loaded %r" % current().loaded_uri)
+
+
 def s_address_bar_open_row():
     # Clicking a suggestion/history row loads it (GTK3 did this from an
     # EventBox handler that the port left unconnected).
@@ -889,6 +999,41 @@ def _js(script):
     return out[0] if out else None
 
 
+def s_js_dialogs():
+    # alert/confirm/prompt popovers. GTK3 .ui widgets without "visible"
+    # started hidden, GTK4 ones shown: the prompt entry showed on every
+    # dialog, and Cancel on confirm() answered OK (the code reads "entry
+    # shown" as "this is a prompt")
+    from eolie.popover_javascript import JavaScriptPopover
+    load(BASE + "/index.html")
+    for kind, script, answer, expected in (
+            ("alert", "alert('hi')", "ok_button", "undefined"),
+            ("confirm", "confirm('sure?')", "cancel_button", "false"),
+            ("confirm", "confirm('sure?')", "ok_button", "true"),
+            ("prompt", "prompt('name?', 'eolie')", "ok_button", "eolie")):
+        _js("window.__r = 'pending'; setTimeout(() => "
+            "{ window.__r = String(%s); }, 0); 1" % script)
+        found = wait_for(lambda: [w for w in walk_widgets(window())
+                                  if isinstance(w, JavaScriptPopover) and
+                                  w.get_mapped()], 5)
+        check(found, "%s: no popover" % kind)
+        popover = found[0]
+        widgets = {w.get_buildable_id(): w for w in walk_widgets(popover)
+                   if w.get_buildable_id()}
+        shown = {k for k in ("entry", "ok_button", "cancel_button")
+                 if widgets[k].get_visible()}
+        want = {"alert": set(), "confirm": {"ok_button", "cancel_button"},
+                "prompt": {"entry", "ok_button", "cancel_button"}}[kind]
+        check(shown == want, "%s shows %s" % (kind, sorted(shown)))
+        if answer in shown:
+            widgets[answer].emit("clicked")
+        else:
+            popover.popdown()
+        check(wait_for(lambda: _js("window.__r") == expected, 5),
+              "%s answered %r, expected %r" % (kind, _js("window.__r"),
+                                                expected))
+
+
 def s_user_agent():
     # Per-site user agent dialog (Adw.Dialog; GTK3 Gtk.Dialog + TreeView):
     # choose the Firefox preset, save, and the page sees it after reload
@@ -1097,6 +1242,52 @@ def s_find_in_page():
     check(wait_for(lambda: "1" in label.get_text(), 10),
           "find did not report a match (label %r)" % label.get_text())
     find.set_search_mode(False)
+
+
+def s_find_keys():
+    # Real keys in the find bar: Enter = next match, Escape closes it
+    load(BASE + "/index.html")
+    find = window().container.find_widget
+    find.set_search_mode(True)
+    entry = find._FindWidget__search_entry
+    check(wait_for(lambda: entry.get_mapped(), 3), "find bar not shown")
+    entry.grab_focus()
+    keys("exercise")
+    label = find._FindWidget__label
+    check(wait_for(lambda: "1" in label.get_text(), 10),
+          "find did not report a match (label %r)" % label.get_text())
+    before = find._FindWidget__current
+    keys(Gdk.KEY_Return)
+    check(find._FindWidget__current == before + 1,
+          "Enter in the find bar did not go to the next match")
+    keys(Gdk.KEY_Escape)
+    check(wait_for(lambda: not find.get_search_mode(), 3),
+          "Escape did not close the find bar")
+
+
+def s_overview_keys():
+    # Real arrow keys in the page overview's (empty) search move between
+    # pages
+    window().container.add_webview_for_uri(BASE + "/page2.html",
+                                           LoadingType.FOREGROUND)
+    wait_for(lambda: not current().is_loading(), 5)
+    container = window().container
+    container.set_expose(True)
+    try:
+        box = container.pages_manager
+        entry = box._PagesManagerBox__search_entry
+        check(wait_for(lambda: entry.get_mapped(), 3),
+              "overview search not shown")
+        entry.grab_focus()
+        before = box._PagesManagerBox__current_child
+        keys(Gdk.KEY_Right)
+        check(wait_for(lambda: box._PagesManagerBox__current_child is not
+                       before, 3),
+              "Right arrow in the overview did not move to the next page")
+    finally:
+        container.set_expose(False)
+        container.close_webview(current())
+        wait_for(lambda: False, 0.3)
 
 
 def s_reader_mode():
@@ -1376,11 +1567,20 @@ def s_settings_subpages():
     wait_for(lambda: False, 0.5)
     root = settings._SettingsDialog__settings_dialog
     try:
-        for method in ("_on_configure_engines_clicked",
-                       "_on_configure_notifications_clicked",
-                       "_on_clear_personnal_data_clicked",
-                       "_on_manage_passwords_clicked"):
-            getattr(settings, method)(None)
+        # Click the buttons on the page (they were connected by guessed ids
+        # that did not exist: the buttons did nothing)
+        for method in ("Search engines", "Notifications",
+                       "Navigation data", "Remember passwords"):
+            rows = [w for w in walk_widgets(root)
+                    if isinstance(w, Adw.ActionRow) and
+                    w.get_title() == method]
+            check(rows, "no %r row in Settings" % method)
+            buttons = [w for w in walk_widgets(rows[0])
+                       if isinstance(w, Gtk.Button) and
+                       not isinstance(w, (Gtk.Switch, Gtk.ToggleButton)) and
+                       w.get_buildable_id()]
+            check(buttons, "%r row has no button" % method)
+            buttons[0].emit("clicked")
 
             def back_buttons():
                 return [w for w in walk_widgets(root)
@@ -1394,6 +1594,63 @@ def s_settings_subpages():
                   "%s: back button did not return" % method)
     finally:
         root.close()
+        wait_for(lambda: False, 0.5)
+
+
+def s_settings_page():
+    # Every section and row is labelled (the GTK4 .ui lost all titles) and
+    # every switch shows its setting: GTK4 switches have "active" (knob)
+    # and "state" (lit track); setting only state lit "off" switches
+    from eolie.dialog_settings import SettingsDialog
+    settings_on = ("open-downloads", "enable-suggestions", "remember-passwords")
+    for key in settings_on:
+        App().settings.set_value(key, GLib.Variant("b", True))
+    App().settings.set_value("autoplay-videos", GLib.Variant("b", False))
+    settings = SettingsDialog(window())
+    settings.show()
+    root = settings._SettingsDialog__settings_dialog
+    try:
+        wait_for(lambda: False, 0.5)
+        pages = [w for w in walk_widgets(root)
+                 if isinstance(w, Adw.PreferencesPage) and
+                 isinstance(w.get_parent(), Adw.ViewStack)]
+        check(len(pages) == 3, "%d Settings pages, not 3" % len(pages))
+        check(pages and all(p.get_title() for p in pages),
+              "Settings pages without a title")
+        groups = [w for p in pages for w in walk_widgets(p)
+                  if isinstance(w, Adw.PreferencesGroup)]
+        check(sum(1 for g in groups if not g.get_title()) <= 1,
+              "Settings sections without a title: %d of %d" %
+              (sum(1 for g in groups if not g.get_title()), len(groups)))
+        # (a row holding just a labelled button, like "Start syncing", is
+        # untitled in the original too)
+        untitled = [type(w).__name__ for p in pages for w in walk_widgets(p)
+                    if isinstance(w, Adw.PreferencesRow) and
+                    not w.get_title() and
+                    not any(isinstance(b, Gtk.Button) and b.get_label()
+                            for b in walk_widgets(w))]
+        check(not untitled, "Settings rows without a title: %s" % untitled)
+        for switch in [w for p in pages for w in walk_widgets(p)
+                       if isinstance(w, Gtk.Switch)]:
+            key = switch.get_name()
+            if key not in App().settings.props.settings_schema.list_keys():
+                continue
+            value = App().settings.get_value(key).get_boolean()
+            check(switch.get_active() == value and
+                  switch.get_state() == value,
+                  "%s switch: knob %s, lit %s, setting %s" %
+                  (key, switch.get_active(), switch.get_state(), value))
+        # Flipping a switch saves the setting
+        switch = [w for w in walk_widgets(root) if isinstance(w, Gtk.Switch)
+                  and w.get_name() == "open-downloads"][0]
+        switch.set_active(False)
+        check(not App().settings.get_value("open-downloads").get_boolean(),
+              "switching off did not save")
+    finally:
+        root.close()
+        for key in settings_on:
+            App().settings.reset(key)
+        App().settings.reset("autoplay-videos")
         wait_for(lambda: False, 0.5)
 
 
@@ -1443,17 +1700,35 @@ def s_donation():
 
 
 def s_fullscreen():
+    # The address bar fills the header bar's middle when maximized and in
+    # fullscreen (it stayed at its natural ~270 px)
+    def bar_width(toolbar):
+        wait_for(lambda: False, 0.8)
+        return toolbar.title.entry.get_width() / window().get_width()
+    window().maximize()
+    try:
+        if wait_for(lambda: window().is_maximized(), 3):
+            ratio = bar_width(window().toolbar)
+            check(ratio > 0.45, "maximized: address bar is %d%% of the "
+                  "window" % (ratio * 100))
+    finally:
+        window().unmaximize()
+        wait_for(lambda: not window().is_maximized(), 3)
     window().fullscreen()
     check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
+    window()._Window__fullscreen_revealer.set_reveal_child(True)
+    ratio = bar_width(window()._Window__fullscreen_toolbar)
+    check(ratio > 0.45, "fullscreen: address bar is %d%% of the screen" %
+          (ratio * 100))
     window().unfullscreen()
     check(wait_for(lambda: not window().is_fullscreen, 5),
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
-             s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
+             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------
@@ -1479,6 +1754,8 @@ def run_all(app):
             detail = ""
         except Fail as e:
             status, detail = "FAIL", str(e)
+        except Skip as e:
+            status, detail = "SKIP", str(e)
         except Exception as e:
             status, detail = "ERROR", "%s: %s" % (type(e).__name__, e)
             traceback.print_exc()
@@ -1506,7 +1783,7 @@ def main():
         print("\nAll errors/exceptions seen (%d):" % len(stray))
         for p in dict.fromkeys(stray):
             print("  -", p)
-    failed = any(s != "PASS" for _, s, _ in RESULTS) or stray
+    failed = any(s not in ("PASS", "SKIP") for _, s, _ in RESULTS) or stray
     sys.exit(1 if failed else 0)
 
 

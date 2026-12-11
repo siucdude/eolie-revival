@@ -34,6 +34,9 @@ class ToolbarTitle(Gtk.Box):
         self.__width = -1
         self.__input_warning_shown = False
         self.__entry = UriEntry(window)
+        # Fill the space the header bar gives the title (GTK3 headerbars
+        # stretched a custom title; a GTK4 box keeps it at natural width)
+        self.__entry.set_hexpand(True)
         self.__entry.show()
         self.append(self.__entry)
 

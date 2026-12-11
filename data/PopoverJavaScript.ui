@@ -32,6 +32,7 @@
     </child>
     <child>
       <object class="GtkEntry" id="entry">
+        <property name="visible">False</property>
         <property name="can_focus">True</property>
       
         <layout>
@@ -43,6 +44,7 @@
     </child>
     <child>
       <object class="GtkButton" id="ok_button">
+        <property name="visible">False</property>
         <property name="label" translatable="yes">OK</property>
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>
@@ -71,6 +73,7 @@
     </child>
     <child>
       <object class="GtkButton" id="cancel_button">
+        <property name="visible">False</property>
         <property name="label" translatable="yes">Cancel</property>
         <property name="can_focus">True</property>
         <property name="receives_default">True</property>

@@ -39,7 +39,8 @@
         <property name="transition_type">crossfade</property>
         <child>
           <object class="GtkStackPage">
-            <property name="name">bookmarks</property>            <property name="icon-name">user-bookmarks-symbolic</property>
+            <property name="name">bookmarks</property>
+            <property name="title" translatable="yes">Bookmarks</property>            <property name="icon-name">user-bookmarks-symbolic</property>
             <property name="child">
               <object class="GtkGrid">
                 <property name="visible">True</property>
@@ -106,6 +107,7 @@
                     <property name="column_spacing">5</property>
                     <child>
                       <object class="GtkButton" id="remove_button">
+        <property name="visible">False</property>
                         <property name="can_focus">True</property>
                         <property name="receives_default">True</property>
                         <property name="halign">start</property>
@@ -166,7 +168,8 @@
         </child>
         <child>
           <object class="GtkStackPage">
-            <property name="name">search</property>            <property name="icon-name">edit-find-symbolic</property>
+            <property name="name">search</property>
+            <property name="title" translatable="yes">Search</property>            <property name="icon-name">edit-find-symbolic</property>
             <property name="child">
               <object class="GtkScrolledWindow">
                 <property name="visible">True</property>
@@ -192,7 +195,8 @@
         </child>
         <child>
           <object class="GtkStackPage">
-            <property name="name">history</property>            <property name="icon-name">document-open-recent-symbolic</property>
+            <property name="name">history</property>
+            <property name="title" translatable="yes">History</property>            <property name="icon-name">document-open-recent-symbolic</property>
             <property name="child">
               <object class="GtkGrid">
                 <property name="visible">True</property>
@@ -227,6 +231,7 @@
                 </child>
                 <child>
                   <object class="GtkBox" id="infobar">
+        <property name="visible">False</property>
                     <property name="can_focus">False</property>
                     <property name="orientation">vertical</property>
                     <child>
