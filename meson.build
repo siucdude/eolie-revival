@@ -1,68 +1,83 @@
-project('eolie', 'c',
+project('eolie',
   version: '0.9.101',
-  meson_version: '>= 0.46.0',
+  meson_version: '>= 0.64.0',
 )
 
-revision = run_command('bin/revision.sh').stdout().strip()
+# Eolie is pure Python: it needs the GObject-introspection typelibs at run
+# time, not the -dev packages, so check those instead of dependency().
+py_mod = import('python')
+py_installation = py_mod.find_installation('python3')
+
+message('Checking GObject introspection typelibs')
+run_command(py_installation, '-c', '''
+import gi
+for ns, ver in [("Gtk", "4.0"), ("Adw", "1"), ("WebKit", "6.0"),
+                ("Soup", "3.0"), ("Secret", "1"), ("Graphene", "1.0")]:
+    gi.require_version(ns, ver)
+    __import__("gi.repository." + ns)
+''', check: true)
+
+git = find_program('git', required: false)
+revision = ''
+if git.found()
+  revision = run_command(git, '-C', meson.project_source_root(),
+                         'describe', '--tags', '--always', '--dirty',
+                         check: false).stdout().strip()
+endif
 if revision == ''
-  revision=meson.project_version()
+  revision = meson.project_version()
+else
+  revision = meson.project_version() + '+' + revision
 endif
 
 if get_option('devel').enabled()
-  appid='None'
+  appid = 'None'
 else
-  appid='org.gnome.Eolie'
+  appid = 'org.gnome.Eolie'
 endif
 
-i18n = import('i18n')
-py_mod = import('python')
 project_id = 'org.gnome.Eolie'
-
-message('Looking for dependencies')
-py_installation = py_mod.find_installation('python3')
-if not py_installation.found()
-    error('No valid python3 binary found')
-else
-    message('Found python3 binary')
-endif
-dependency('glib-2.0')
-dependency('gobject-introspection-1.0', version: '>=1.35.9')
-dependency('gtk+-3.0', version :'>=3.20')
-
-env = environment()
-
 python_dir = join_paths(get_option('prefix'), py_installation.get_install_dir())
 LIBEXEC_DIR = join_paths(get_option('prefix'), get_option('libexecdir'))
-EXTENSION_DIR = join_paths(get_option('prefix'), get_option('libdir'), meson.project_name())
-DATA_DIR = join_paths(get_option('prefix'), get_option('datadir'), meson.project_name())
+# Not share/eolie: that is the user's profile dir with a ~/.local prefix
+DATA_DIR = join_paths(get_option('prefix'), get_option('datadir'), 'eolie-app')
 bindir = join_paths(get_option('prefix'), get_option('bindir'))
 
 conf = configuration_data()
-conf.set('PACKAGE_URL', 'https://wiki.gnome.org/Apps/Eolie')
+conf.set('PACKAGE_URL', 'https://github.com/siucdude/eolie-revival')
 conf.set('DATA_DIR', DATA_DIR)
-conf.set('EXTENSION_DIR', EXTENSION_DIR)
 conf.set('LOCALE_DIR', join_paths(get_option('prefix'), get_option('datadir'), 'locale'))
 conf.set('PYTHON_DIR', python_dir)
 conf.set('libexecdir', LIBEXEC_DIR)
+conf.set('BINDIR', bindir)
 conf.set('VERSION', meson.project_version())
 conf.set('REVISION', revision)
 conf.set('APPID', appid)
 
 subdir('data')
-subproject('po')
-subdir('search-provider')
+# The GNOME Shell search provider is still GTK3 code: not installed until
+# it is ported (see docs/ROADMAP.md).
+if get_option('search-provider').enabled()
+  subdir('search-provider')
+endif
 
 install_subdir(
   'eolie',
-  install_dir: python_dir
+  install_dir: python_dir,
+  exclude_directories: ['__pycache__'],
 )
 
-message('Preparing init file')
 configure_file(
   input: 'eolie.in',
   output: 'eolie',
   configuration: conf,
-  install_dir: bindir
+  install_dir: bindir,
+  install_mode: 'rwxr-xr-x',
 )
 
-meson.add_install_script('meson_post_install.py')
+gnome = import('gnome')
+gnome.post_install(
+  glib_compile_schemas: true,
+  gtk_update_icon_cache: true,
+  update_desktop_database: true,
+)

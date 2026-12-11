@@ -3,11 +3,11 @@
   <id>org.gnome.Eolie</id>
   <launchable type="desktop-id">org.gnome.Eolie.desktop</launchable>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0+</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Eolie</name>
   <summary>Web browser</summary>
   <description>
-    <p>Eolie is a new GNOME web browser.</p>
+    <p>Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
     <release version="0.9.101" date="2021-01-07" />
@@ -19,9 +19,6 @@
   </screenshots>
   <translation type="gettext">eolie</translation>
   <content_rating type="oars-1.0" />
-  <url type="homepage">https://wiki.gnome.org/Apps/Eolie</url>
-  <url type="bugtracker">https://gitlab.gnome.org/World/eolie/issues</url>
-  <url type="donation">https://www.paypal.me/lollypopgnome</url>
-  <url type="translate">https://hosted.weblate.org/projects/gnumdk/</url>
- <update_contact>cedric.bellegarde@adishatz.org</update_contact>
+  <url type="homepage">https://github.com/siucdude/eolie-revival</url>
+  <url type="bugtracker">https://github.com/siucdude/eolie-revival/issues</url>
 </component>

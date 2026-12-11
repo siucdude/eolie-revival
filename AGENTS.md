@@ -52,8 +52,30 @@ python3 run_local.py
 - Runs straight from the source tree: no meson/ninja build, no install.
 - `run_local.py` sets `XDG_DATA_DIRS` and `GSETTINGS_SCHEMA_DIR`, and compiles
   `data/glib-2.0/schemas/gschemas.compiled` if it's missing or stale (it is git-ignored).
-- The app id is `org.gnome.Eolie.Local`. User data lives in `~/.local/share/eolie`
-  (bookmarks/history SQLite, favicons, cookies).
+- The app id is `org.gnome.Eolie.Local`. Its profile is **`~/.local/share/eolie-dev`**
+  (bookmarks/history SQLite, cookies, session) plus WebKit data in
+  `~/.local/share/org.gnome.Eolie.Local`. It never touches the installed browser's
+  profile (`~/.local/share/eolie` + `~/.local/share/org.gnome.Eolie`). Settings
+  (GSettings `org.gnome.Eolie`) and saved passwords (libsecret) are still shared.
+- It generates `data/AboutDialog.ui` from `AboutDialog.ui.in` when missing (git-ignored).
+
+### Install (the real browser)
+
+```bash
+meson setup _build --prefix=$HOME/.local     # once
+meson install -C _build                        # after pulling changes
+meson test -C _build                           # validates desktop/appdata/schema files
+ninja -C _build uninstall                      # remove (profile is kept)
+```
+
+Installs `~/.local/bin/eolie`, the Python package in
+`~/.local/lib/python3/dist-packages/eolie`, UI/CSS/JS in `~/.local/share/eolie-app`
+(**not** `share/eolie`: that is the profile dir), the schema, desktop entry,
+metainfo and icons. App id `org.gnome.Eolie`. The installed copy does not change
+when you edit the source: reinstall to update it. Needs `meson` and `ninja-build`
+(no -dev packages: configure only checks the GI typelibs). Translations and the
+GNOME Shell search provider (`-Dsearch-provider=enabled`, still GTK3) are not
+installed yet.
 - Expected harmless startup lines: `PyFxA missing`, `Hawk missing`, `Cyrpto missing`.
 
 ### Smoke test (do this after every change)
@@ -105,11 +127,16 @@ it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 
 The original app compiled `data/` into a `.gresource`. That step is bypassed:
 
-- `utils.get_resource_path("/org/gnome/Eolie/Foo.ui")` maps to `data/Foo.ui`
+- `utils.get_resource_path("/org/gnome/Eolie/Foo.ui")` maps to `<data dir>/Foo.ui`:
+  `data/` for source runs, the launcher's pkgdatadir (`share/eolie-app`) when
+  installed (`Application.__init__` calls `utils.set_data_dir()`). Never build
+  paths relative to `__file__` for data files.
 - `builder.add_from_file(get_resource_path(...))`, not `add_from_resource`
 - `webview.run_javascript_from_gresource()` reads JS from `data/`
 
-New UI or JS files go in `data/` and are referenced the same way.
+New UI or JS files go in `data/`, are referenced the same way, **and must be
+added to the `install_data()` list in `data/meson.build`**, or the installed app
+won't find them.
 
 ## GTK4 / WebKit 6 porting rules (the bugs we keep hitting)
 

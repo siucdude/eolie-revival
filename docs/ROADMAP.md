@@ -72,11 +72,18 @@ Still to do:
 
 ## Tier 2: installable app (est. 1–2 sessions)
 
-- [ ] Restore the meson build (GResource bundle, schemas, desktop file), or write a
-      simple user-level installer (`~/.local/share/applications` + launcher script)
-- [ ] Desktop entry + icon, so it can be set as the default browser
+- [x] Meson build restored for GTK4 (2026-12-11): installs launcher, Python package,
+      UI/CSS/JS as plain files (`share/eolie-app`, no GResource), schema, desktop
+      entry, metainfo, icons; `meson test` validates desktop/appdata/schema.
+      Installed to `~/.local` and smoke-tested with a throwaway profile
+- [x] Desktop entry + icon (`MimeType` http/https/html, absolute `Exec`, `StartupWMClass`)
+- [ ] Set as default browser and use it daily (`xdg-settings set default-web-browser org.gnome.Eolie.desktop`)
+- [x] Separate the dev profile from the installed profile: `run_local.py` uses
+      `~/.local/share/eolie-dev` and WebKit dir `org.gnome.Eolie.Local`; GSettings
+      and libsecret passwords are still shared
 - [ ] Package: `.deb` and/or Flatpak (update `org.gnome.Eolie.json` to a current GNOME runtime)
-- [ ] Separate the dev profile from the installed profile
+- [ ] Translations: `po/` was never imported (git-ignored); bring back from upstream
+- [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
 ## Tier 3: polish (est. 1–3 weeks, part-time)
 

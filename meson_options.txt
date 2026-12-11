@@ -1,2 +1,3 @@
 option('flatpak', type : 'feature', value : 'disabled', description : 'Build for Flatpak')
 option('devel', type : 'feature', value : 'disabled', description : 'Allow multiple instances')
+option('search-provider', type : 'feature', value : 'disabled', description : 'Install the GNOME Shell search provider (not yet ported to GTK4)')

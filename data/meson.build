@@ -1,81 +1,102 @@
-gnome = import('gnome')
+# Eolie reads its UI files, CSS, HTML and JavaScript from disk
+# (eolie/utils.py:get_resource_path), so install them as plain files into
+# DATA_DIR rather than compiling eolie.gresource.
 
-message('Compiling resources')
-
-gnome.compile_resources(
-  meson.project_name(),
-  meson.project_name() + '.gresource.xml',
-  gresource_bundle: true,
-  source_dir: '.',
+install_data(
+  'application.css',
+  'error.css',
+  'start.html',
+  'end.html',
+  'start_file.html',
+  'end_file.html',
+  'error.html',
+  'Extensions.js',
+  'Readability.js',
+  'Readability-readerable.js',
+  'Readability_check.js',
+  'Readability_get.js',
+  'BookmarkEdit.ui',
+  'BookmarkRatingWidget.ui',
+  'DialogClearData.ui',
+  'DialogCredentials.ui',
+  'DialogImportBookmarks.ui',
+  'DialogModifyUA.ui',
+  'DialogNotifications.ui',
+  'DialogSearchEngine.ui',
+  'LanguagesMenu.ui',
+  'PopoverCredentials.ui',
+  'PopoverDownloads.ui',
+  'PopoverGeolocation.ui',
+  'PopoverImages.ui',
+  'PopoverJavaScript.ui',
+  'PopoverUri.ui',
+  'PopoverWebView.ui',
+  'QuitDialog.ui',
+  'RowDownload.ui',
+  'ScriptsMenu.ui',
+  'SettingsDialog.ui',
+  'Shortcuts.ui',
+  'SitesManagerChild.ui',
+  'ToolbarActions.ui',
+  'ToolbarEnd.ui',
+  'ToolbarMenu.ui',
   install_dir: DATA_DIR,
-  install: true,
-  dependencies: configure_file(
-    input: 'AboutDialog.ui.in',
-    output: 'AboutDialog.ui',
-    configuration: conf
-  )
 )
 
-# Installing the schema file 
+install_subdir('javascript', install_dir: DATA_DIR)
+
+configure_file(
+  input: 'AboutDialog.ui.in',
+  output: 'AboutDialog.ui',
+  configuration: conf,
+  install_dir: DATA_DIR,
+)
+
 install_data(
   project_id + '.gschema.xml',
-  install_dir: 'share/glib-2.0/schemas'
+  install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),
 )
 
 # Not available in GNOME Platform
 if get_option('flatpak').enabled()
   install_data(
     'org.gnome.settings-daemon.plugins.color.gschema.xml',
-    install_dir: 'share/glib-2.0/schemas'
+    install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),
   )
 endif
 
-# Merging the translations with the desktop file
-i18n.merge_file(
-  output: project_id + '.desktop',
+# Translations are not in this repository yet (po/ was never imported), so
+# the desktop and appdata files are installed untranslated.
+desktop_file = configure_file(
   input: project_id + '.desktop.in',
-  po_dir: join_paths(meson.source_root(), 'po'),
-  type: 'desktop',
-  install: true,
-  install_dir: join_paths(get_option('prefix'), get_option('datadir'), 'applications')
+  output: project_id + '.desktop',
+  configuration: conf,
+  install_dir: join_paths(get_option('datadir'), 'applications'),
 )
 
-# Validating the desktop file
-desktop_file_validate = find_program('desktop-file-validate', required:false)
+desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
-  test (
-    'Validate desktop file',
-    desktop_file_validate,
-    args: join_paths(meson.current_build_dir (), project_id + '.desktop')
-  )
+  test('Validate desktop file', desktop_file_validate, args: [desktop_file])
 endif
 
-# Merging the translations with the appdata file
-i18n.merge_file(
-  output: project_id + '.appdata.xml',
-  input: project_id + '.appdata.xml.in',
-  po_dir: join_paths(meson.source_root(), 'po'),
+fs = import('fs')
+appdata_file = fs.copyfile(
+  project_id + '.appdata.xml.in',
+  project_id + '.metainfo.xml',
   install: true,
-  install_dir: join_paths(get_option('prefix'), get_option('datadir'), 'metainfo')
+  install_dir: join_paths(get_option('datadir'), 'metainfo'),
 )
 
-# Validating the appdata file
-appstreamcli = find_program('appstream-util', required: false)
+appstreamcli = find_program('appstreamcli', required: false)
 if appstreamcli.found()
-  test (
-    'Validate appdata file',
-    appstreamcli,
-    args: ['validate-relax', join_paths(meson.current_build_dir (), project_id + '.appdata.xml')]
-  )
+  test('Validate appdata file', appstreamcli,
+       args: ['validate', '--no-net', '--explain', appdata_file])
 endif
 
-# Validating schemas
 compile_schemas = find_program('glib-compile-schemas', required: false)
 if compile_schemas.found()
   test('Validate schema file', compile_schemas,
-    args: ['--strict', '--dry-run', meson.current_source_dir()]
-  )
+       args: ['--strict', '--dry-run', meson.current_source_dir()])
 endif
 
-message('Making a list of icons')
 subdir('icons')

@@ -17,8 +17,19 @@ sudo apt install python3-gi python3-gi-cairo python3-cairo python3-dateutil pyth
 git clone https://github.com/siucdude/eolie-revival.git
 cd eolie-revival
 git checkout gtk4-migration
-python3 run_local.py
+python3 run_local.py          # run from source (separate dev profile)
 ```
+
+### Install as your browser
+
+```bash
+sudo apt install meson ninja-build
+meson setup _build --prefix=$HOME/.local
+meson install -C _build
+```
+
+Eolie then shows up in your app menu. To make it the default browser:
+`xdg-settings set default-web-browser org.gnome.Eolie.desktop`.
 
 ## For contributors (human or AI)
 
