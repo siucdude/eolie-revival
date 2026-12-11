@@ -125,7 +125,7 @@ class SearchEngineDialog(Gtk.Box):
         """
             Init widget
         """
-        Gtk.Box.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogSearchEngine.ui"))
         self.__edit_box = builder.get_object("edit_box")

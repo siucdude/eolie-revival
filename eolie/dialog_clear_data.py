@@ -65,7 +65,7 @@ class ClearDataDialog(Gtk.Box):
         """
             Init widget
         """
-        Gtk.Box.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__search = ""
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/DialogClearData.ui"))

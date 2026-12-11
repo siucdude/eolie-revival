@@ -1652,10 +1652,15 @@ def s_settings_subpages():
     # Every Settings sub-page opens and its Back button returns (they used a
     # GTK3 Gtk.Stack that the libadwaita window does not have: crashed).
     from eolie.dialog_settings import SettingsDialog
+    # A chosen download folder, as real users have (the button shows it)
+    downloads = os.path.join(GLib.get_home_dir(), "Downloads")
+    App().settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(downloads, None)))
     settings = SettingsDialog(window())
     settings.show()
     wait_for(lambda: False, 0.5)
     root = settings._SettingsDialog__settings_dialog
+    shot(root, "settings_general")
     try:
         # Click the buttons on the page (they were connected by guessed ids
         # that did not exist: the buttons did nothing)
@@ -1679,6 +1684,21 @@ def s_settings_subpages():
             back = wait_for(back_buttons, 5)
             check(back, "%s: no sub-page with a back button shown" % method)
             wait_for(lambda: False, 0.5)   # let the slide-in finish
+            shot(root, "settings_" + method.replace(" ", "_").lower())
+            # One back button (libadwaita adds its own to an AdwHeaderBar
+            # in a sub-page; Eolie's does the saving) ...
+            bars = [w for w in walk_widgets(root)
+                    if isinstance(w, Adw.HeaderBar) and w.get_mapped() and
+                    w.get_ancestor(Adw.NavigationPage) is not None]
+            arrows = [w for bar in bars[-1:] for w in walk_widgets(bar)
+                      if isinstance(w, Gtk.Button) and w.get_mapped() and
+                      w.get_icon_name() == "go-previous-symbolic"]
+            check(len(arrows) == 1, "%s: %d back buttons" %
+                  (method, len(arrows)))
+            # ... and the header spans the page: GTK4 grids without
+            # <layout> rows put header, list and button side by side
+            check(bars and bars[-1].get_width() > 0.8 * root.get_width(),
+                  "%s: header bar squeezed (sub-page not stacked)" % method)
             back[0].emit("clicked")
             check(wait_for(lambda: not back[0].get_mapped(), 5),
                   "%s: back button did not return" % method)

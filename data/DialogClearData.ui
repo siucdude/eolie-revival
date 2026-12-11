@@ -11,9 +11,13 @@
       <object class="GtkBox">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
+        <property name="hexpand">True</property>
         <property name="vexpand">True</property>
         <property name="orientation">vertical</property>
         <property name="spacing">12</property>
+        <property name="margin-start">12</property>
+        <property name="margin-end">12</property>
+        <property name="margin-top">12</property>
         <child>
           <object class="GtkBox">
             <property name="visible">True</property>
@@ -43,6 +47,9 @@
                         <property name="can-focus">False</property>
                         <property name="selection-mode">multiple</property>
                         <property name="activate-on-single-click">False</property>
+                        <style>
+                          <class name="boxed-list"/>
+                        </style>
                       </object>
                     </child>
                   </object>
@@ -58,16 +65,24 @@
             <property name="halign">start</property>
             <property name="label" translatable="yes">You cannot undo this action. The data you are choosing to clear will be removed forever.</property>
             <property name="wrap">True</property>
+            <!-- min width: else its min height is one word per line -->
+            <property name="width-chars">45</property>
             <property name="max-width-chars">50</property>
             <attributes>
               <attribute name="weight" value="bold"/>
             </attributes>
           </object>
         </child>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">2</property>
+        </layout>
       </object>
     </child>
     <child>
       <object class="AdwHeaderBar">
+        <!-- Eolie's own back button saves/cleans up; hide libadwaita's -->
+        <property name="show-back-button">False</property>
         <property name="visible">True</property>
         <property name="can-focus">False</property>
         <child type="title">
@@ -101,6 +116,10 @@
             </style>
           </object>
         </child>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">0</property>
+        </layout>
       </object>
     </child>
     <child>
@@ -120,6 +139,10 @@
           <class name="destructive-action"/>
           <class name="text-button"/>
         </style>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">3</property>
+        </layout>
       </object>
     </child>
     <child>
@@ -133,6 +156,10 @@
             <property name="can-focus">True</property>
           </object>
         </child>
+        <layout>
+          <property name="column">0</property>
+          <property name="row">1</property>
+        </layout>
       </object>
     </child>
   </object>

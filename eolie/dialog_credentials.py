@@ -122,7 +122,7 @@ class CredentialsDialog(Gtk.Box):
         """
             Init dialog
         """
-        Gtk.Box.__init__(self)
+        Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__filter = ""
         self.__helper = PasswordsHelper()
         builder = Gtk.Builder()
