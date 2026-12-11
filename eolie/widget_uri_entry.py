@@ -95,14 +95,11 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.add_overlay(grid)
         self.add_overlay(self.__progress)
 
-        # Inline completion
-        self.__completion_model = Gtk.ListStore(str)
-        self.__completion = Gtk.EntryCompletion.new()
-        self.__completion.set_model(self.__completion_model)
-        self.__completion.set_text_column(0)
-        self.__completion.set_inline_completion(True)
-        self.__completion.set_popup_completion(False)
-        self.__entry.set_completion(self.__completion)
+        # Inline completion: text the entry holds after we completed it.
+        # Not Gtk.EntryCompletion: deprecated in GTK4, and its hidden
+        # TreeView keeps a tick callback alive, repainting the window at
+        # 60 fps forever (~10-15% CPU while idle).
+        self.__completed_text = None
 
         self.__popover = UriPopover(window)
         self.__popover.set_parent(self.__entry)
@@ -308,15 +305,18 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             @thread safe
         """
         def populate(match, value):
-            if match is not None and self.__current_value == value:
-                iterator = get_iterator()
-                self.__completion_model.set_value(iterator,
-                                                  0,
-                                                  match)
-                self.__completion.insert_prefix()
-            else:
-                # Only happen if nothing matched
-                self.__completion_model.clear()
+            self.__completed_text = None
+            if match is None or self.__current_value != value or \
+                    self.__entry.get_text() != value or \
+                    self.__entry.get_position() != len(value) or \
+                    not match.lower().startswith(value.lower()) or \
+                    len(match) <= len(value):
+                return
+            # Append the rest of the match after the cursor and select it,
+            # so typing on replaces it
+            self.__completed_text = value + match[len(value):]
+            self.__entry.insert_text(match[len(value):], len(value))
+            self.__entry.select_region(len(value), -1)
 
         def look_for_match(value):
             parsed = urlparse(value)
@@ -333,12 +333,6 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
                 if split:
                     match = "/".join(split)
             GLib.idle_add(populate, match, value)
-
-        def get_iterator():
-            iterator = self.__completion_model.get_iter_first()
-            if iterator is None:
-                iterator = self.__completion_model.insert(0)
-            return iterator
 
         self.__task_helper.run(look_for_match, value)
 
@@ -361,10 +355,9 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             @param entry as Gtk.Entry
         """
         value = entry.get_text()
-        # Block completion
-        for completion in self.__completion_model:
-            if completion[0] == value:
-                return
+        # Our own completion insert: not user input
+        if value == self.__completed_text:
+            return
         do_completion = len(value) > len(self.__current_value)
         self.__current_value = value
         self.__cancellable.cancel()

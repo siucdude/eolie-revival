@@ -16,7 +16,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Feature | Status | Notes |
 |---|---|---|
 | Launch, open window, load sites | 🤖 | `startup`, `load_page`. Real app ran 90 s clean |
-| Idle CPU | ⚠️ | Endless `grab_focus` loop fixed (was ~23k calls/2 s and killed the app at ~65 s). Still 6–10% CPU idle on the start page, but no Python callback is looping: profile rendering/animations next |
+| Idle CPU | 🤖 | 0.1% after start-up settles (about:blank, 60 s, fresh profile). The first ~30 s after a *first* start cost ~15–35%: the content blocker downloads and compiles EasyList. Endless `grab_focus` loop fixed earlier. `Gtk.EntryCompletion` (deprecated) replaced; under the test harness its hidden TreeView kept the window repainting at 60 fps |
 | Tabs: open / close / switch | 🤖 | `tabs`: closed tabs now leave the stack *and* the sidebar |
 | `target=_blank` / `window.open` links | 🤖 | `new_tab_link`: new tab shares the opener's WebContext (`related-view`) |
 | Back / forward + history menu | 🤖 | `back_forward` |
@@ -37,7 +37,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. Underlining in pages ❓ |
 | Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
 | Firefox Sync | ❌ | Abandoned dependencies (`pycrypto`, PyFxA). Plan: remove |
-| Popover warnings | ⚠️ | `Tried to map a grabbing popup with a non-top most parent` when the app opens a popover by itself (download notice, reader button) while another popup is open. Cosmetic so far |
+| Popover warnings | ⚠️ | `Tried to map a grabbing popup with a non-top most parent` when the app opens a popover by itself (download notice, reader button) while another popup is open. Cosmetic so far. Also: the address-bar suggestions popover is a grabbing popup, so Wayland only shows it after real keyboard input; scripted typing gets it dismissed. Check by hand that typing in the address bar shows suggestions and keeps your text |
 
 ## Tier 1: daily driver
 
@@ -64,11 +64,11 @@ Still to do:
 
 - [ ] **Click through every 🤖 row by hand** with `python3 run_local.py` and mark ✅
 - [ ] Passwords: save and fill a login by hand (real keyring)
-- [ ] Profile the remaining 6–10% idle CPU (`GTK_DEBUG=interactive`, `perf`, or `sysprof`)
+- [x] Profile idle CPU: steady state 0.1%; the earlier 6–10% reading was first-start content-blocker work (2026-12-11)
 - [ ] Check ad blocking on a real ad-heavy site
 - [ ] Audio/video: YouTube, a podcast page; look at the GStreamer warnings
 - [ ] Popover "non-top most parent" warnings
-- [ ] Remaining `hasattr(...)` guards in `context.py` (sandbox, cookie fallback): replace with direct WebKit 6 calls
+- [x] Remaining `hasattr(...)` guards in `context.py` replaced with direct WebKit 6 calls (2026-12-11)
 
 ## Tier 2: installable app (est. 1–2 sessions)
 

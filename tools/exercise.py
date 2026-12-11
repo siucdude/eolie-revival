@@ -323,6 +323,38 @@ def s_no_busy_loops():
     check(not busy, "callbacks re-running in an idle 2 s: %s" % busy)
 
 
+def s_inline_completion():
+    host = BASE.split("://")[1]
+    load(BASE + "/page2.html")
+    check(wait_for(lambda: App().history.get_match("127.0.0"), 10),
+          "visited page not in history")
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    # Typing pops up the suggestions popover. Wayland only maps a grabbing
+    # popup in response to real input, so here it is dismissed at once and
+    # its "closed" handler clears the entry: keep it shut for this test.
+    popover = uri_entry.popover
+    popover.popup = lambda *args: None
+    entry.grab_focus()            # like a user clicking the address bar
+    wait_for(lambda: False, 0.3)
+    entry.set_text("")
+    wait_for(lambda: False, 0.3)
+    entry.set_text("127.0")
+    entry.set_position(-1)
+    try:
+        check(wait_for(lambda: entry.get_text() == host, 5),
+              "typing '127.0' did not inline-complete to %r (got %r)" %
+              (host, entry.get_text()))
+        check(tuple(entry.get_selection_bounds())[-2:] == (5, len(host)),
+              "completed suffix not selected (bounds %s)" %
+              (entry.get_selection_bounds(),))
+    finally:
+        del popover.popup
+        entry.set_text("")
+        window().container.webview.grab_focus()
+        wait_for(lambda: False, 0.5)
+
+
 def s_external_link():
     page = os.path.join(SITE, "mail.html")
     with open(page, "w") as f:
@@ -483,7 +515,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_bookmarks, s_cookies,
+             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
              s_fullscreen, s_clear_data, s_content_blockers]
 
