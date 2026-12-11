@@ -44,7 +44,7 @@ import traceback  # noqa: E402
 
 import gi  # noqa: E402
 gi.require_version("WebKit", "6.0")
-from gi.repository import GLib, WebKit  # noqa: E402
+from gi.repository import GLib, Gio, WebKit  # noqa: E402
 import collections  # noqa: E402
 
 # Count idle/timeout callback runs per function: a callback that returns a
@@ -396,6 +396,48 @@ def s_address_bar_open_row():
         wait_for(lambda: False, 0.5)
 
 
+def s_file_upload():
+    # <input type=file> opens our chooser (run-file-chooser); the chosen
+    # file must reach the page. The real dialog is a desktop portal, so a
+    # stub stands in for the user picking a file.
+    upload = os.path.join(TMP, "upload.txt")
+    with open(upload, "w") as f:
+        f.write("hello")
+    with open(os.path.join(SITE, "upload.html"), "w") as f:
+        f.write("<input type='file' id='f'>")
+    calls = []
+    orig_open, orig_finish = Gtk.FileDialog.open, Gtk.FileDialog.open_finish
+
+    def fake_open(dialog, parent, cancellable, callback, *args):
+        calls.append(dialog)
+        GLib.idle_add(lambda: callback(dialog, None, *args) and False)
+    Gtk.FileDialog.open = fake_open
+    Gtk.FileDialog.open_finish = lambda dialog, result: \
+        Gio.File.new_for_path(upload)
+    try:
+        load(BASE + "/upload.html")
+        current().run_javascript("document.getElementById('f').click();",
+                                 None, None)
+        check(wait_for(lambda: calls, 10), "file chooser never opened")
+        check(wait_for(lambda: _input_name() == "upload.txt", 5),
+              "page did not receive the file (input has %r)" %
+              _input_name())
+    finally:
+        Gtk.FileDialog.open = orig_open
+        Gtk.FileDialog.open_finish = orig_finish
+
+
+def _input_name():
+    names = []
+    current().evaluate_javascript(
+        "document.getElementById('f').files.length ? "
+        "document.getElementById('f').files[0].name : ''",
+        -1, None, None, None,
+        lambda w, r: names.append(w.evaluate_javascript_finish(r).to_string()))
+    wait_for(lambda: names, 2)
+    return names[0] if names else None
+
+
 def s_inline_completion():
     host = BASE.split("://")[1]
     load(BASE + "/page2.html")
@@ -588,7 +630,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_new_tab_link, s_back_forward, s_download,
-             s_redownload, s_private_download, s_external_link, s_spell_languages, s_history, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
+             s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_settings_dialog,
              s_fullscreen, s_clear_data, s_content_blockers]
 

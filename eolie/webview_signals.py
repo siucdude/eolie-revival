@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gdk, Gio, WebKit, GObject
+from gi.repository import Gtk, Gdk, Gio, GLib, WebKit, GObject
 
 from gettext import gettext as _
 from urllib.parse import urlparse
@@ -136,31 +136,48 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
 
     def __on_run_file_chooser(self, webview, request):
         """
-            Run own file chooser
+            Run own file chooser (remembers the last folder per site)
             @param webview as WebView
             @param request as WebKit.FileChooserRequest
         """
-        def on_response(dialog, response, webview, request):
-            if response in [Gtk.ResponseType.DELETE_EVENT,
-                            Gtk.ResponseType.CANCEL]:
-                request.cancel()
-            else:
-                request.select_files(dialog.get_filenames())
-                App().websettings.set("chooser_uri",
-                                      webview.uri,
-                                      dialog.get_current_folder_uri())
+        multiple = request.get_select_multiple()
 
-        dialog = Gtk.FileChooserNative.new(_("Select files to upload"),
-                                           self.window,
-                                           Gtk.FileChooserAction.OPEN,
-                                           _("Open"),
-                                           _("Cancel"))
-        dialog.set_select_multiple(request.get_select_multiple())
+        def on_done(dialog, result):
+            try:
+                if multiple:
+                    model = dialog.open_multiple_finish(result)
+                    files = [model.get_item(i)
+                             for i in range(model.get_n_items())]
+                else:
+                    files = [dialog.open_finish(result)]
+            except GLib.Error:     # dismissed
+                request.cancel()
+                return
+            paths = [f.get_path() for f in files if f.get_path()]
+            if not paths:
+                request.cancel()
+                return
+            request.select_files(paths)
+            parent = files[0].get_parent()
+            if parent is not None:
+                App().websettings.set("chooser_uri", webview.uri,
+                                      parent.get_uri())
+
+        # GTK4: Gtk.FileDialog replaces FileChooserNative (GTK3 API:
+        # get_filenames/get_current_folder_uri no longer exist)
+        dialog = Gtk.FileDialog.new()
+        dialog.set_title(_("Select files to upload"))
+        dialog.set_accept_label(_("Open"))
+        mime_filter = request.get_mime_types_filter()
+        if mime_filter is not None and request.get_mime_types():
+            dialog.set_default_filter(mime_filter)
         chooser_uri = App().websettings.get("chooser_uri", webview.uri)
         if chooser_uri is not None:
-            dialog.set_current_folder_uri(chooser_uri)
-        dialog.connect("response", on_response, webview, request)
-        dialog.show()
+            dialog.set_initial_folder(Gio.File.new_for_uri(chooser_uri))
+        if multiple:
+            dialog.open_multiple(self.window, None, on_done)
+        else:
+            dialog.open(self.window, None, on_done)
         return True
 
     def __on_scroll_event(self, ctrl, dx, dy):

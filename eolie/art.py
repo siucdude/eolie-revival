@@ -59,61 +59,6 @@ class Art:
         except Exception as e:
             Logger.error("Art::save_artwork(): %s", e)
 
-    def get_artwork(self, uri, suffix, scale_factor, width, heigth):
-        """
-            @param uri as str
-            @param suffix as str
-            @param scale factor as int
-            @param width as int
-            @param height as int
-            @return cairo.surface
-        """
-        if not uri:
-            return None
-        filepath = self.get_path(uri, suffix)
-        try:
-            if GLib.file_test(filepath, GLib.FileTest.IS_REGULAR):
-                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(filepath,
-                                                                 width,
-                                                                 heigth,
-                                                                 True)
-                surface = Gdk.cairo_surface_create_from_pixbuf(pixbuf,
-                                                               scale_factor,
-                                                               None)
-                return surface
-        except:
-            pass
-        return None
-
-    def get_favicon(self, uri, scale_factor):
-        """
-            @param uri as str
-            @param suffix as str
-            @param scale factor as int
-            @return cairo.surface
-        """
-        try:
-            if not uri:
-                return None
-            filepath = self.get_favicon_path(uri)
-            if filepath is not None and\
-                    GLib.file_test(filepath, GLib.FileTest.IS_REGULAR):
-                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                    filepath,
-                    ArtSize.FAVICON * scale_factor,
-                    ArtSize.FAVICON * scale_factor,
-                    True)
-                surface = Gdk.cairo_surface_create_from_pixbuf(pixbuf,
-                                                               scale_factor,
-                                                               None)
-                surface = get_round_surface(surface,
-                                            scale_factor,
-                                            ArtSize.FAVICON / 4)
-                return surface
-        except Exception as e:
-            Logger.debug("Art::get_favicon(): %s", e)
-        return None
-
     def get_icon_theme_artwork(self, uri, ephemeral):
         """
             Get artwork from icon theme
