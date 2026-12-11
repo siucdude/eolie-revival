@@ -12,6 +12,11 @@ from gi.repository import Gio, GLib
 
 # Mock some Meson variables
 pkgdatadir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+# The version meson installs with (user agent "Eolie/<version>")
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                       'meson.build')) as _meson:
+    VERSION = __import__('re').search(r"version: '([^']+)'",
+                                      _meson.read()).group(1)
 localedir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'subprojects/po')
 
 # Development profile: ~/.local/share/eolie-dev (history, bookmarks, cookies)
@@ -64,7 +69,8 @@ if __name__ == "__main__":
     # We are NOT loading gresource. We patched the code to load from file.
     
     # app = Application(version, data_dir, app_id)
-    app = Application("local-dev", pkgdatadir, "org.gnome.Eolie.Local")
+    app = Application(VERSION + "+local-dev", pkgdatadir,
+                      "org.gnome.Eolie.Local")
     
     exit_status = app.run(sys.argv)
     sys.exit(exit_status)

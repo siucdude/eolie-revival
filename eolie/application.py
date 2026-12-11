@@ -47,7 +47,7 @@ from eolie.download_manager import DownloadManager
 from eolie.menu_pages import PagesMenu
 from eolie.helper_task import TaskHelper
 from eolie.define import EOLIE_DATA_PATH, TimeSpan, TimeSpanValues, LoadingType
-from eolie.define import StartPage
+from eolie.define import StartPage, default_user_agent
 from eolie.utils import get_resource_path, set_data_dir, is_unity
 from eolie.utils import wanted_loading_type, ask_confirmation
 from eolie.logger import Logger
@@ -343,9 +343,8 @@ class Application(Gtk.Application, NightApplication):
             self.__content_blockers.append(content_blocker)
         self.art = Art()
 
-        # Get a default user agent for search
-        settings = WebKit.Settings.new()
-        self.search = Search(settings.get_user_agent())
+        # Search suggestions send the same user agent as pages
+        self.search = Search(default_user_agent(self.__version))
 
         self.task_helper = TaskHelper()
         self.download_manager = DownloadManager()

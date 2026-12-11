@@ -11,6 +11,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import os
+import re
 
 from gi.repository import Gio, GLib
 
@@ -25,7 +26,23 @@ PROXY_INTERFACE = 'org.gnome.Eolie.Proxy'
 # touch the real profile (history, bookmarks, cookies, session).
 PROFILE = os.environ.get("EOLIE_PROFILE", "eolie")
 REVIVAL_URL = "https://github.com/siucdude/eolie-revival"
+WEBSITE_URL = "https://eolie.io"
 DONATE_URL = "https://www.linuxfoundation.org/about/donate"
+
+
+def default_user_agent(version):
+    """
+        Eolie's default user agent: Safari's format plus an Eolie token,
+        so Eolie shows up in site statistics
+        @param version as str, App().version ("0.10.0+v0.10.0-3-gabc")
+        @return str
+    """
+    match = re.match(r"\d+(\.\d+)*", version or "")
+    return ("Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 "
+            "(KHTML, like Gecko) Version/60.5 Eolie/%s Safari/605.1.15" %
+            (match.group(0) if match else "0"))
+
+
 EOLIE_DATA_PATH = GLib.get_user_data_dir() + "/" + PROFILE
 EOLIE_CACHE_PATH = GLib.get_user_cache_dir() + "/" + PROFILE
 

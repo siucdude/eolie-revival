@@ -1101,15 +1101,17 @@ def s_user_agent():
         wait_for(lambda: not current().is_loading(), 10)
         ua = _js("navigator.userAgent")
         check(ua and "Firefox/" in ua, "page sees user agent %r" % ua)
-        # Empty override is WebKit's own agent, with no "Eolie/" token
+        # Empty override is Eolie's agent: Safari's format, Eolie/<version>
         App().websettings.set("user_agent", uri, "")
         current()._set_user_agent(current().get_uri())
         current().reload()
         wait_for(lambda: current().is_loading(), 2)
         wait_for(lambda: not current().is_loading(), 10)
         ua = _js("navigator.userAgent")
-        check(ua and "Eolie/" not in ua and "Safari/" in ua,
-              "default user agent %r" % ua)
+        want = ("Mozilla/5.0 (X11; Ubuntu; Linux x86_64) "
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 "
+                "Eolie/%s Safari/605.1.15" % run_local.VERSION)
+        check(ua == want, "default user agent %r" % ua)
     finally:
         App().websettings.set("user_agent", uri, "")
         if adw.get_mapped():
@@ -1810,9 +1812,10 @@ def s_about():
     try:
         check(about.get_application_name() == "Eolie" and
               about.get_version() == App().version, "wrong name/version")
-        check("eolie-revival" in (about.get_website() or "") and
+        check(about.get_website() == "https://eolie.io" and
+              "eolie-revival" in about.get_issue_url() and
               about.get_issue_url().endswith("/issues"),
-              "website / issue tracker not the revival repo")
+              "website not eolie.io / issue tracker not the revival repo")
         check(about.get_developer_name() == "Excolo LLC",
               "developer: %r" % about.get_developer_name())
         info = about.get_debug_info()
@@ -1918,7 +1921,7 @@ def run_all(app):
 
 
 def main():
-    app = Application("exercise", run_local.pkgdatadir,
+    app = Application(run_local.VERSION + "+exercise", run_local.pkgdatadir,
                       "org.gnome.Eolie.Exercise")
     # The app HANDLES_COMMAND_LINE, so "activate" never fires: just queue
     # the scenarios on the main loop; s_startup waits for the window.

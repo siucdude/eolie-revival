@@ -18,8 +18,8 @@ from urllib.parse import urlparse
 from eolie.define import App
 from eolie.utils import get_safe_netloc
 
-# (name, user agent). "" keeps WebKitGTK's own string and does not append
-# an application token: sites treat "Eolie/…" as an unknown browser.
+# (name, user agent). "" is Eolie's default agent (define.py
+# default_user_agent: Safari's format plus "Eolie/<version>").
 # Spoofed strings use the frozen formats those browsers send (Dec 2026):
 # Firefox 161, Chrome 159 (reduced UA, Chrome/MAJOR.0.0.0), Safari 27.
 PRESETS = [

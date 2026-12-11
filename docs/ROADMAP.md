@@ -161,12 +161,19 @@ bookmark `add()` with tags could deadlock.
 - [x] Separate the dev profile from the installed profile: `run_local.py` uses
       `~/.local/share/eolie-dev` and WebKit dir `org.gnome.Eolie.Local`; GSettings
       and libsecret passwords are still shared
-- [ ] Package: `.deb` and/or Flatpak (update `org.gnome.Eolie.json` to a current GNOME runtime;
-      it still pip-installs the old Firefox Sync libraries: drop them)
+- [x] Packages (0.10.0, 2026-12-11): `packaging/build-deb.sh` (`dist/eolie_<v>_all.deb`)
+      and `packaging/build-flatpak.sh` (GNOME 51 manifest in `packaging/flatpak/`)
+- [ ] Flatpak: Hunspell dictionaries for spell checking (none in the runtime)
+- [ ] Website eolie.io (owner): install instructions; the About dialog, metainfo and
+      GitHub link to it
 - [ ] Translations: `po/` was never imported (git-ignored); bring back from upstream
 - [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
 ## Next: telemetry, then sync
+
+- [x] Default user agent carries `Eolie/<version>` (owner's choice, 0.10.0), to count
+      Eolie in site statistics until telemetry exists: Safari's format,
+      `define.py` `default_user_agent()`
 
 - [ ] **Telemetry server** (owner's own server): self-hosted Aptabase (usage stats) and
       GlitchTip (crash reports), on two subdomains, behind HTTPS, with backups

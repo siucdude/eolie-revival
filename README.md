@@ -4,9 +4,10 @@
 
 # Eolie
 
-**A simple, fast web browser for the Linux desktop.**
+**The web, on a lighter breeze.**
 
 The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
+[eolie.io](https://eolie.io)
 
 ![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![GTK 4](https://img.shields.io/badge/GTK-4-4a86cf)
@@ -53,10 +54,34 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 
 ## 📦 Installation
 
-Eolie installs for your user only, in `~/.local`. No root is needed except to install
-the dependencies.
+Download the package for your system from the
+[latest release](https://github.com/siucdude/eolie-revival/releases/latest).
 
-### 1. Install the dependencies
+### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
+
+```bash
+sudo apt install ./eolie_0.10.0_all.deb
+```
+
+`apt` installs the dependencies too. To remove it: `sudo apt remove eolie`.
+
+### Any distribution: Flatpak
+
+```bash
+flatpak install --user eolie-0.10.0.flatpak
+flatpak run org.gnome.Eolie
+```
+
+The GNOME runtime comes from Flathub, which must be set up
+([flathub.org/setup](https://flathub.org/setup)). Spell checking has no
+dictionaries in the Flatpak yet.
+
+### From source
+
+Builds the latest code and installs it for your user only, in `~/.local`. No root is
+needed except to install the dependencies.
+
+#### 1. Install the dependencies
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS**
 
@@ -88,7 +113,7 @@ sudo pacman -S git meson ninja python-gobject python-cairo \
 
 </details>
 
-### 2. Download, build and install
+#### 2. Download, build and install
 
 ```bash
 git clone https://github.com/siucdude/eolie-revival.git
@@ -110,7 +135,7 @@ log out and back in. You can also start it from a terminal with `~/.local/bin/eo
 > If `meson setup` stops with an error mentioning `gi.require_version`, one of the
 > `gir1.2-…` packages from step 1 is missing.
 
-### Update
+#### Update
 
 ```bash
 cd eolie-revival
@@ -120,7 +145,7 @@ meson install -C _build
 
 Then quit Eolie completely (close all its windows) and start it again.
 
-### Uninstall
+#### Uninstall
 
 ```bash
 cd eolie-revival
@@ -186,6 +211,7 @@ Contributions are welcome, from humans and AI assistants alike. Start with:
 
 Eolie was created by **Cédric Bellegarde**
 ([original project](https://gitlab.gnome.org/World/eolie)).
-Revival and GTK 4 port by **[siucdude](https://github.com/siucdude)**.
+Revival and GTK 4 port by **[siucdude](https://github.com/siucdude)**, maintained by
+**Excolo LLC** ([eolie.io](https://eolie.io), <hello@eolie.io>).
 
 Licensed under the [GNU General Public License v3.0 or later](COPYING).

@@ -6,11 +6,11 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Eolie</name>
   <summary>Web browser</summary>
-  <developer id="com.excolollc">
+  <developer id="io.eolie">
     <name>Excolo LLC</name>
   </developer>
   <description>
-    <p>Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
+    <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
     <release version="0.10.0" date="2026-12-11">
@@ -32,7 +32,8 @@
   </screenshots>
   <translation type="gettext">eolie</translation>
   <content_rating type="oars-1.0" />
-  <url type="homepage">https://github.com/siucdude/eolie-revival</url>
+  <url type="homepage">https://eolie.io</url>
   <url type="bugtracker">https://github.com/siucdude/eolie-revival/issues</url>
   <url type="vcs-browser">https://github.com/siucdude/eolie-revival</url>
+  <update_contact>hello@eolie.io</update_contact>
 </component>

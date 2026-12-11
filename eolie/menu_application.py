@@ -15,6 +15,7 @@ from gi.repository import Gio, GLib, Gtk, Adw
 from gettext import gettext as _
 
 from eolie.define import App, LoadingType, REVIVAL_URL, DONATE_URL
+from eolie.define import WEBSITE_URL
 from eolie.utils import get_resource_path, debug_info
 
 
@@ -122,19 +123,20 @@ class ApplicationMenu(Gio.Menu):
         about.set_version(App().version)
         about.set_developer_name("Excolo LLC")
         about.set_comments(_(
-            "A web browser for GNOME.\n\n"
+            "The web, on a lighter breeze.\n\n"
             "This is a revival of Eolie by Cédric Bellegarde, "
             "ported to GTK 4, libadwaita and WebKitGTK 6."))
-        about.set_website(REVIVAL_URL)
+        about.set_website(WEBSITE_URL)
         about.set_issue_url(REVIVAL_URL + "/issues")
-        about.add_link(_("Maintained by Excolo LLC"), "https://excolollc.com")
+        about.set_support_url("mailto:hello@eolie.io")
+        about.add_link(_("Source code"), REVIVAL_URL)
         about.add_link(_("Donate to the Linux Foundation"), DONATE_URL)
         about.add_link(_("Original Eolie"),
                        "https://gitlab.gnome.org/World/eolie")
         about.set_developers(["Cédric Bellegarde (original author)",
                               "Bilal Elmoussaoui"])
         about.add_credit_section(_("Revival and GTK 4 port"),
-                                 ["Excolo LLC https://excolollc.com",
+                                 ["Excolo LLC https://eolie.io",
                                   "siucdude https://github.com/siucdude"])
         about.set_translator_credits(_("translator-credits"))
         about.set_copyright("© 2016–2021 Cédric Bellegarde\n"

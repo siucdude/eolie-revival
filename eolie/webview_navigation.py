@@ -16,7 +16,7 @@ from gettext import gettext as _
 from urllib.parse import urlparse
 from time import time
 
-from eolie.define import App, LoadingType, LoadingState
+from eolie.define import App, LoadingType, LoadingState, default_user_agent
 from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
 from eolie.utils import open_uri
@@ -107,10 +107,10 @@ class WebViewNavigation:
         if user_agent:
             settings.set_user_agent(user_agent)
         else:
-            # NULL restores WebKitGTK's standard agent. Appending
-            # "Eolie/<webkit version>" makes sites show an unsupported
-            # browser warning; GNOME Web tried that and reverted it.
-            settings.set_user_agent(None)
+            # Owner's choice (0.10.0): an Eolie token, to count Eolie users.
+            # If a site warns about an unsupported browser, its per-site
+            # user agent (Firefox/Chrome/Safari presets) works around it.
+            settings.set_user_agent(default_user_agent(App().version))
 
     def _on_load_changed(self, webview, event):
         """

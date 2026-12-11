@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
-maintainer=${DEB_MAINTAINER:-"Excolo LLC <siucdude@users.noreply.github.com>"}
+maintainer=${DEB_MAINTAINER:-"Excolo LLC <hello@eolie.io>"}
 build=dist/deb-build
 root=dist/deb-root
 rm -rf "$build" "$root"
@@ -49,7 +49,7 @@ Depends: python3 (>= 3.10), python3-gi (>= 3.42), python3-gi-cairo, python3-cair
 Recommends: gstreamer1.0-plugins-good, gstreamer1.0-libav
 Section: web
 Priority: optional
-Homepage: https://github.com/siucdude/eolie-revival
+Homepage: https://eolie.io
 Description: Web browser for GNOME (GTK 4, libadwaita, WebKitGTK)
  Eolie is a web browser built on WebKitGTK. This revival, maintained by
  Excolo LLC, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
