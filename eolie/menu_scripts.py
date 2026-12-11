@@ -123,7 +123,7 @@ class ScriptsMenu(Gtk.Box):
         self.__scrolled.set_size_request(-1, 300)
         self.__listbox = Gtk.ListBox.new()
         self.__listbox.show()
-        self.__listbox.get_style_context().add_class("menu-listbox")
+        self.__listbox.add_css_class("menu-listbox")
         self.__listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.__listbox.connect("map", self.__on_map)
         self.set_margin_start(5)

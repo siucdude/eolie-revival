@@ -43,7 +43,7 @@ class UriEntryIcons(Gtk.Box):
         self.__reload_stop_button = Gtk.Button.new_from_icon_name(
             "view-refresh-symbolic")
         self.__reload_stop_button.show()
-        self.__reload_stop_button.get_style_context().add_class(
+        self.__reload_stop_button.add_css_class(
             "no-border-button")
         self.__reload_stop_button.connect("clicked",
                                           self.__on_reload_button_clicked)
@@ -51,7 +51,7 @@ class UriEntryIcons(Gtk.Box):
         self.__bookmark_button = Gtk.Button.new_from_icon_name(
             "non-starred-symbolic")
         self.__bookmark_button.show()
-        self.__bookmark_button.get_style_context().add_class(
+        self.__bookmark_button.add_css_class(
             "no-border-button")
         self.__bookmark_button.connect("clicked",
                                        self.__on_bookmark_button_clicked)
@@ -64,14 +64,14 @@ class UriEntryIcons(Gtk.Box):
         self.__readability_button = Gtk.Button.new_from_icon_name(
             "view-dual-symbolic")
         self.__readability_button.show()
-        self.__readability_button.get_style_context().add_class(
+        self.__readability_button.add_css_class(
             "no-border-button")
         self.__readability_button.connect("clicked",
                                           self.__on_readability_button_clicked)
 
         self.__geolocation_button = Gtk.Button.new_from_icon_name(
             "mark-location-symbolic")
-        self.__geolocation_button.get_style_context().add_class(
+        self.__geolocation_button.add_css_class(
             "no-border-button")
         self.__geolocation_button.set_tooltip_text(_("Deny geolocation"))
         self.__geolocation_button.connect("clicked",
@@ -90,11 +90,10 @@ class UriEntryIcons(Gtk.Box):
             @param reading as bool
         """
         # In GTK4, style the button itself (get_image() is removed)
-        style_context = self.__readability_button.get_style_context()
         if reading:
-            style_context.add_class("selected")
+            self.__readability_button.add_css_class("selected")
         else:
-            style_context.remove_class("selected")
+            self.__readability_button.remove_css_class("selected")
 
     def set_loading(self, loading):
         """

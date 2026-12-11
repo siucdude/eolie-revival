@@ -43,7 +43,7 @@ class MoveToMenu(Gtk.Grid):
         # Back button
         if back:
             item = Gtk.Button(label=_("← Move to"))
-            item.get_style_context().add_class("flat")
+            item.add_css_class("flat")
             item.set_hexpand(True)
             item.connect("clicked", self.__on_back_clicked)
             item.show()
@@ -57,7 +57,7 @@ class MoveToMenu(Gtk.Grid):
 
         # New window button
         item = Gtk.Button(label=_("New window"))
-        item.get_style_context().add_class("flat")
+        item.add_css_class("flat")
         item.set_hexpand(True)
         item.set_action_name("win.switch_window")
         item.set_action_target_value(GLib.Variant("s", "new_window"))
@@ -72,7 +72,7 @@ class MoveToMenu(Gtk.Grid):
             if _window == window:
                 continue
             item = Gtk.Button(label=_window.get_title())
-            item.get_style_context().add_class("flat")
+            item.add_css_class("flat")
             item.set_hexpand(True)
             item.set_action_name("win.switch_window")
             item.set_action_target_value(GLib.Variant("s", str(_window)))

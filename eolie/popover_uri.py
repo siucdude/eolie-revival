@@ -55,7 +55,7 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
         self._task_helper = TaskHelper()
         window.register(self, False)
         self._window = window
-        self.get_style_context().add_class("box-shadow")
+        self.add_css_class("box-shadow")
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/PopoverUri.ui"))
         self.__scrolled_bookmarks = builder.get_object("scrolled_bookmarks")
@@ -250,9 +250,9 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             return
         y = row.translate_coordinates(listbox, 0, 0)[1]
         adj = scrolled.get_vadjustment().get_value()
-        if y + row.get_allocated_height() >\
-                scrolled.get_allocated_height() + adj or\
-                y - row.get_allocated_height() < 0 + adj:
+        if y + row.get_height() >\
+                scrolled.get_height() + adj or\
+                y - row.get_height() < 0 + adj:
             scrolled.get_vadjustment().set_value(y)
 
     def _on_search_map(self, widget):
@@ -411,9 +411,9 @@ class UriPopover(Gtk.Popover, UriPopoverEvents, UriPopoverContent,
             @param widget as Gtk.Widget
         """
         self._input = Input.NONE
-        self._search_box.get_style_context().remove_class("kbd-input")
-        self._bookmarks_box.get_style_context().remove_class("kbd-input")
-        self._tags_box.get_style_context().remove_class("kbd-input")
+        self._search_box.remove_css_class("kbd-input")
+        self._bookmarks_box.remove_css_class("kbd-input")
+        self._tags_box.remove_css_class("kbd-input")
 
     def __on_unmap(self, widget):
         """

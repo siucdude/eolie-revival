@@ -31,7 +31,7 @@ class LabelIndicator(Gtk.Label):
         self.set_size_request(8, 5)
         if is_count:
             self.__margin = 0
-            self.get_style_context().add_class("text-x-small")
+            self.add_css_class("text-x-small")
         else:
             self.__margin = 10
         self.set_xalign(0.0)

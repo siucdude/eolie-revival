@@ -28,7 +28,7 @@ class ContainerNotification(Gtk.Revealer):
         """
         Gtk.Revealer.__init__(self)
         widget = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
-        widget.get_style_context().add_class("app-notification")
+        widget.add_css_class("app-notification")
         widget.append(Gtk.Label.new(label))
         for i in range(0, len(button_labels)):
             button = Gtk.Button.new()

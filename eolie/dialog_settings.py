@@ -309,8 +309,8 @@ class SettingsDialog:
             Connect to Firefox Sync to get tokens
             @param button as Gtk.Button
         """
-        if button.get_style_context().has_class("suggested-action"):
-            button.get_style_context().remove_class("destructive-action")
+        if button.has_css_class("suggested-action"):
+            button.remove_css_class("destructive-action")
             self.__status_row.set_subtitle(_("Connecting…"))
             App().task_helper.run(self.__connect_firefox_sync,
                                   self.__username_entry.get_text(),
@@ -320,8 +320,8 @@ class SettingsDialog:
         else:
             App().sync_worker.stop(True)
             App().sync_worker.delete_secret()
-            button.get_style_context().remove_class("suggested-action")
-            button.get_style_context().add_class("destructive-action")
+            button.remove_css_class("suggested-action")
+            button.add_css_class("destructive-action")
             self.__status_row.set_subtitle(_("Stopped…"))
 
     def _on_credentials_changed(self, entry):

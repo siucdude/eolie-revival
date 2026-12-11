@@ -74,7 +74,7 @@ GLib.timeout_add = _counting(GLib.timeout_add)
 
 # Never open real apps from tests: record what would have been launched.
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gdk, Adw, GObject  # noqa: E402
+from gi.repository import Gtk, Gdk, Adw, GObject, Graphene  # noqa: E402
 LAUNCHED = []
 Gtk.UriLauncher.launch = lambda self, parent, cancellable, callback, *a: \
     LAUNCHED.append(self.get_uri())
@@ -197,6 +197,46 @@ def check(cond, msg):
 
 
 # --- scenarios ---------------------------------------------------------------
+def shot(widget, name):
+    """Save widget as PNG in $EXERCISE_SHOTS (for looking at layout)"""
+    folder = os.environ.get("EXERCISE_SHOTS")
+    if not folder or not widget.get_mapped():
+        return None
+    width, height = widget.get_width(), widget.get_height()
+    snapshot = Gtk.Snapshot.new()
+    Gtk.WidgetPaintable.new(widget).snapshot(snapshot, width, height)
+    node = snapshot.to_node()
+    if node is None:
+        return None
+    texture = widget.get_native().get_renderer().render_texture(node, None)
+    path = os.path.join(folder, name + ".png")
+    texture.save_to_png(path)
+    return path
+
+
+def s_uribar_layout():
+    # A long address must not run under the bookmark/reader icons at the
+    # end of the entry: GTK3 set padding from size-allocate; the port used
+    # notify::width, which GTK4 widgets do not have, so it never ran.
+    long = BASE + "/index.html?" + "q=" * 80
+    load(long)
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    icons = uri_entry._UriEntry__icons
+    wait_for(lambda: False, 0.5)
+    shot(window().toolbar.headerbar, "uribar")
+    text = [w for w in walk_widgets(entry) if isinstance(w, Gtk.Text)][0]
+    # where the visible text area ends vs. where the icons start (entry
+    # coordinates)
+    ok, text_end = text.compute_point(entry, Graphene.Point().init(
+        text.get_width(), 0))
+    ok2, icons_start = icons.compute_point(entry, Graphene.Point().init(0, 0))
+    check(ok and ok2, "could not map coordinates")
+    check(text_end.x <= icons_start.x + 1,
+          "address text area (ends at %d) runs under the icons (start at %d)"
+          % (text_end.x, icons_start.x))
+
+
 def s_startup():
     check(wait_for(lambda: window() and current(), 20), "no window/webview")
 
@@ -1042,7 +1082,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_cookies,
              s_find_in_page, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_subpages, s_settings_choosers, s_search_engines, s_about, s_fullscreen, s_clear_data, s_content_blockers]
 

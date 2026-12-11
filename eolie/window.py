@@ -162,11 +162,10 @@ class Window(Adw.ApplicationWindow, WindowState):
         """
             Change window toolbar color
         """
-        style = self.__toolbar.get_style_context()
         if mark:
-            style.add_class("toolbar-mark")
+            self.__toolbar.headerbar.add_css_class("toolbar-mark")
         else:
-            style.remove_class("toolbar-mark")
+            self.__toolbar.headerbar.remove_css_class("toolbar-mark")
 
     @property
     def container(self):
@@ -338,7 +337,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         if self.__fullscreen_revealer.get_reveal_child() and\
                 not self.__fullscreen_revealer.get_child_revealed():
             return
-        if y < self.__fullscreen_revealer.get_allocated_height():
+        if y < self.__fullscreen_revealer.get_height():
             self.__fullscreen_revealer.set_reveal_child(True)
         else:
             lock = False

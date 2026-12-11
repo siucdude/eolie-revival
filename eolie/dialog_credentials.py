@@ -43,7 +43,7 @@ class Row(Gtk.ListBoxRow):
         Gtk.ListBoxRow.__init__(self)
         self.__item = item
         self.__helper = helper
-        self.get_style_context().add_class("row")
+        self.add_css_class("row")
         uri = Gtk.Label.new()
         uri.set_markup("%s <span alpha='40000'>%s</span>" % (
             GLib.markup_escape_text(item.get_property("uri")),

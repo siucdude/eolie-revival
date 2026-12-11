@@ -37,7 +37,7 @@ class WebViewNightMode:
                                    self.__on_stylesheets_not_cached)
         self.__stylesheets.connect("populated",
                                    self.__on_stylesheets_populated)
-        self.get_style_context().add_class("night-mode")
+        self.add_css_class("night-mode")
         self.__default_stylesheet = WebKit.UserStyleSheet(
                      "body, table, figure {\
                         color: #EAEAEA !important;\

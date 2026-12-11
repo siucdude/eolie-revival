@@ -55,14 +55,14 @@ class UriPopoverEvents:
             return False
         elif keyval == Gdk.KEY_Left and self._input == Input.BOOKMARKS:
             self._input = Input.TAGS
-            self._tags_box.get_style_context().add_class("kbd-input")
-            self._bookmarks_box.get_style_context().remove_class("kbd-input")
+            self._tags_box.add_css_class("kbd-input")
+            self._bookmarks_box.remove_css_class("kbd-input")
             self._window.toolbar.title.entry.set_text_entry("")
             return True
         elif keyval == Gdk.KEY_Right and self._input == Input.TAGS:
             self._input = Input.BOOKMARKS
-            self._bookmarks_box.get_style_context().add_class("kbd-input")
-            self._tags_box.get_style_context().remove_class("kbd-input")
+            self._bookmarks_box.add_css_class("kbd-input")
+            self._tags_box.remove_css_class("kbd-input")
             return True
         elif keyval in [Gdk.KEY_Left, Gdk.KEY_Right] and\
                 self._input == Input.SEARCH:
@@ -76,7 +76,7 @@ class UriPopoverEvents:
                 if self._stack.get_visible_child_name() == "search":
                     self._input = Input.SEARCH
                 elif self._stack.get_visible_child_name() == "bookmarks":
-                    self._tags_box.get_style_context().add_class("kbd-input")
+                    self._tags_box.add_css_class("kbd-input")
                     self._input = Input.TAGS
                 else:
                     self._input = Input.NONE
@@ -121,7 +121,7 @@ class UriPopoverEvents:
                     else:
                         box.select_row(None)
                         self._input = Input.NONE
-                        box.get_style_context().remove_class("kbd-input")
+                        box.remove_css_class("kbd-input")
                 else:
                     box.select_row(rows[idx])
                     if self._input == Input.TAGS:

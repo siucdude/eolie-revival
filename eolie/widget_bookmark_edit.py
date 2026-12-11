@@ -37,14 +37,14 @@ class TagWidget(Gtk.FlowBoxChild):
         self.__title = title
         grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         grid.show()
-        grid.get_style_context().add_class("linked")
+        grid.add_css_class("linked")
         self.__entry = Gtk.Entry()
-        self.__entry.get_style_context().add_class("tag")
+        self.__entry.add_css_class("tag")
         self.__entry.show()
         self.__entry.set_text(title)
         self.__button = Gtk.Button.new_from_icon_name("window-close-symbolic")
         self.__button.show()
-        self.__button.get_style_context().add_class("tag")
+        self.__button.add_css_class("tag")
         grid.append(self.__entry)
         grid.append(self.__button)
         self.set_child(grid)
@@ -67,7 +67,7 @@ class TagWidget(Gtk.FlowBoxChild):
             Save/Remove tag
             @param button as Gtk.Button
         """
-        if button.get_style_context().has_class("suggested-action"):
+        if button.has_css_class("suggested-action"):
             title = self.__entry.get_text()
             App().bookmarks.rename_tag(self.__title, title)
             # Update mtime for all tagged bookmarks
@@ -96,17 +96,16 @@ class TagWidget(Gtk.FlowBoxChild):
             @param entry as Gtk.Entry
         """
         self.__button.set_sensitive(True)
-        style_context = self.__button.get_style_context()
         title = entry.get_text()
         tag_id = App().bookmarks.get_tag_id(title)
         if title == self.__title:
-            style_context.remove_class("suggested-action")
+            self.__button.remove_css_class("suggested-action")
             self.__button.set_icon_name("window-close-symbolic")
         elif tag_id is not None or not title:
             self.__button.set_sensitive(False)
             self.__button.set_icon_name("dialog-error-symbolic")
         else:
-            style_context.add_class("suggested-action")
+            self.__button.add_css_class("suggested-action")
             self.__button.set_icon_name("object-select-symbolic")
 
 

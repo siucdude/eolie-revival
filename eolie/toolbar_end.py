@@ -27,7 +27,7 @@ class ProgressBar(Gtk.ProgressBar):
     def __init__(self):
         Gtk.ProgressBar.__init__(self)
         self.set_property("valign", Gtk.Align.END)
-        self.get_style_context().add_class("progressbar-button")
+        self.add_css_class("progressbar-button")
 
     def do_measure(self, orientation, for_size):
         if orientation == Gtk.Orientation.HORIZONTAL:
@@ -114,7 +114,7 @@ class ToolbarEnd(Gtk.Box):
         popover = Gtk.Popover.new()
         # Download notice: opens by itself, must not grab focus
         popover.set_autohide(False)
-        popover.get_style_context().add_class("dark")
+        popover.add_css_class("dark")
         popover.set_child(grid)
         popover.set_parent(self.__download_button)
         popover.popup()
@@ -279,7 +279,7 @@ class ToolbarEnd(Gtk.Box):
             GLib.timeout_add(1000, self.__hide_progress)
             GLib.source_remove(self.__timeout_id)
             self.__timeout_id = None
-            self.__download_button.get_style_context().add_class("selected")
+            self.__download_button.add_css_class("selected")
 
     def __on_popover_closed(self, popover, button):
         """
@@ -287,7 +287,7 @@ class ToolbarEnd(Gtk.Box):
             @param popover as Gtk.Popover
             @param button as Gtk.Button
         """
-        button.get_style_context().remove_class("selected")
+        button.remove_css_class("selected")
         button.set_active(False)
         if self.__image_change_state_id is not None:
             self.__images_action.disconnect(self.__image_change_state_id)

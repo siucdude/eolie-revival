@@ -38,14 +38,14 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         self.__webview = webview
         self.__window = window
 
-        self.get_style_context().add_class("sidebar-item")
+        self.add_css_class("sidebar-item")
 
         close_button = Gtk.Button.new_from_icon_name(
             "window-close-symbolic")
         close_button.show()
         # GTK4: set_relief removed, use CSS class instead
         close_button.add_css_class("flat")
-        close_button.get_style_context().add_class("no-border-button")
+        close_button.add_css_class("no-border-button")
         close_button.set_property("valign", Gtk.Align.CENTER)
         close_button.set_property("halign", Gtk.Align.END)
         close_button.connect("clicked", self.__on_close_button_clicked)
@@ -66,19 +66,19 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         self.__indicator_image = Gtk.Image.new()
         self.__indicator_image.set_property("halign", Gtk.Align.CENTER)
         self.__indicator_image.set_property("valign", Gtk.Align.CENTER)
-        self.__indicator_image.get_style_context().add_class(
+        self.__indicator_image.add_css_class(
             "sidebar-item-image-overlay")
 
         # GTK4: new_from_surface removed; use helper
         self.__background_image = Gtk.Image.new()
         self.__background_image.show()
         image_set_from_surface(self.__background_image, webview.surface)
-        self.__background_image.get_style_context().add_class(
+        self.__background_image.add_css_class(
             "sidebar-item-image")
 
         grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=MARGIN_SMALL)
         grid.show()
-        grid.get_style_context().add_class("sidebar-item-title")
+        grid.add_css_class("sidebar-item-title")
         grid.set_vexpand(True)
         grid.set_property("valign", Gtk.Align.END)
         grid.set_margin_start(MARGIN_SMALL)
@@ -194,12 +194,12 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
             image_set_from_surface(self.__indicator_image, None)
             self.__indicator_image.set_from_icon_name(
                 "emblem-synchronizing-symbolic")
-            self.__indicator_image.get_style_context().add_class(
+            self.__indicator_image.add_css_class(
                 "image-rotate")
             self.__indicator_image.show()
         else:
             image_set_from_surface(self.__indicator_image, None)
-            self.__indicator_image.get_style_context().remove_class(
+            self.__indicator_image.remove_css_class(
                 "image-rotate")
             self.__indicator_image.hide()
 

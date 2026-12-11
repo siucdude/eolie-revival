@@ -132,7 +132,7 @@ class ReadingContainer:
                         margin-right: auto;\
                         width: %s}\
                     </style></head>" % (document_font_size,
-                                        self.get_allocated_width() / 1.5)
+                                        self.get_width() / 1.5)
             html += "<title>%s</title>" % webview.title
             html += content
             html += "</html>"

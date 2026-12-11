@@ -48,7 +48,7 @@ class SitesManager(Gtk.Box):
         self.__initial_sort = []
         self.__show_labels = False
         self.set_property("width-request", 50)
-        self.get_style_context().add_class("sidebar")
+        self.add_css_class("sidebar")
         self.__scrolled = Gtk.ScrolledWindow()
         self.__scrolled.set_policy(Gtk.PolicyType.NEVER,
                                    Gtk.PolicyType.AUTOMATIC)
@@ -76,7 +76,7 @@ class SitesManager(Gtk.Box):
         menu_button = Gtk.Button.new_from_icon_name(
             "view-more-horizontal-symbolic")
         menu_button.show()
-        menu_button.get_style_context().add_class("overlay-button")
+        menu_button.add_css_class("overlay-button")
         menu_button.set_margin_start(MARGIN_SMALL)
 
         menu_button.set_margin_end(MARGIN_SMALL)
@@ -266,9 +266,9 @@ class SitesManager(Gtk.Box):
         if coordinates is None:
             return
         y = coordinates[1]
-        if y + child.get_allocated_height() >\
-                self.__scrolled.get_allocated_height() + value or\
-                y - child.get_allocated_height() < 0 + value:
+        if y + child.get_height() >\
+                self.__scrolled.get_height() + value or\
+                y - child.get_height() < 0 + value:
             self.__scrolled.get_vadjustment().set_value(y)
 
     def __on_webview_destroy(self, webview):
@@ -365,7 +365,7 @@ class SitesManager(Gtk.Box):
             popover = Gtk.Popover.new()
             popover.set_parent(child)
             self.__window.register(popover)
-            popover.get_style_context().add_class("box-shadow")
+            popover.add_css_class("box-shadow")
             popover.set_position(Gtk.PositionType.RIGHT)
             popover.set_child(widget)
             popover.popup()

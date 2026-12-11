@@ -203,8 +203,8 @@ class WebViewMenuSignals:
             webview = WebKit.WebView.new()
             webview.show()
             window = Gtk.OffscreenWindow.new()
-            window.set_size_request(self.get_allocated_width(),
-                                    self.get_allocated_height())
+            window.set_size_request(self.get_width(),
+                                    self.get_height())
             window.set_child(webview)
             window.show()
             webview.load_uri(uri)

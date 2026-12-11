@@ -25,7 +25,7 @@ class UriLabelWidget(Gtk.Box):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
         self.__label = Gtk.Label.new()
         self.__label.set_ellipsize(Pango.EllipsizeMode.END)
-        self.__label.get_style_context().add_class("urilabel")
+        self.__label.add_css_class("urilabel")
         self.__label.show()
         self.append(self.__label)
         motion_ctrl = Gtk.EventControllerMotion.new()
@@ -41,9 +41,9 @@ class UriLabelWidget(Gtk.Box):
             return
         self.set_property("halign", Gtk.Align.END)
         self.set_property("valign", Gtk.Align.END)
-        self.__label.get_style_context().add_class("bottom-right")
-        self.__label.get_style_context().remove_class("bottom-left")
-        self.__label.get_style_context().remove_class("top-left")
+        self.__label.add_css_class("bottom-right")
+        self.__label.remove_css_class("bottom-left")
+        self.__label.remove_css_class("top-left")
         self.__label.set_text(text)
 
 #######################
@@ -60,14 +60,14 @@ class UriLabelWidget(Gtk.Box):
         # Move label at the right
         if self.get_property("halign") == Gtk.Align.END:
             self.set_property("halign", Gtk.Align.START)
-            self.__label.get_style_context().add_class("bottom-left")
-            self.__label.get_style_context().remove_class("bottom-right")
-            self.__label.get_style_context().remove_class("top-left")
+            self.__label.add_css_class("bottom-left")
+            self.__label.remove_css_class("bottom-right")
+            self.__label.remove_css_class("top-left")
         # Move label at top
         else:
             self.set_property("halign", Gtk.Align.END)
             self.set_property("valign", Gtk.Align.END)
-            self.__label.get_style_context().add_class("top-left")
-            self.__label.get_style_context().remove_class("bottom-left")
-            self.__label.get_style_context().remove_class("bottom-right")
+            self.__label.add_css_class("top-left")
+            self.__label.remove_css_class("bottom-left")
+            self.__label.remove_css_class("bottom-right")
         GLib.idle_add(self.show)

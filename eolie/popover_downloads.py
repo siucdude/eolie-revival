@@ -57,7 +57,7 @@ class DownloadRow(Gtk.ListBoxRow):
                 self.__on_finished(download)
             else:
                 self.__button.set_icon_name("view-refresh-symbolic")
-                self.get_style_context().add_class("download-failed")
+                self.add_css_class("download-failed")
                 self.__progress.set_opacity(0)
         else:
             progress = download.get_estimated_progress()
@@ -91,7 +91,7 @@ class DownloadRow(Gtk.ListBoxRow):
         """
         if self.__button.get_icon_name() == "window-close-symbolic":
             self.__download.cancel()
-            self.get_style_context().add_class("download-failed")
+            self.add_css_class("download-failed")
         elif self.__button.get_icon_name() == "view-refresh-symbolic":
             webview = self.__download.get_web_view()
             App().download_manager.remove(self.__download)
@@ -279,7 +279,7 @@ class DownloadRow(Gtk.ListBoxRow):
             @param error as GLib.Error
         """
         self.__button.set_icon_name("view-refresh-symbolic")
-        self.get_style_context().add_class("download-failed")
+        self.add_css_class("download-failed")
 
 
 class DownloadsPopover(Gtk.Popover):
@@ -378,7 +378,7 @@ class DownloadsPopover(Gtk.Popover):
         row = self.__listbox.get_row_at_index(i)
         while row is not None:
             if row.is_visible():
-                height += row.get_allocated_height()
+                height += row.get_height()
             i += 1
             row = self.__listbox.get_row_at_index(i)
         max_height = int(self.get_ancestor(Gtk.Window).get_height() * 0.6)

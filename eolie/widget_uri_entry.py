@@ -23,10 +23,9 @@ from eolie.popover_uri import UriPopover
 from eolie.widget_smooth_progressbar import SmoothProgressBar
 from eolie.widget_uri_entry_icons import UriEntryIcons
 from eolie.helper_gestures import GesturesHelper
-from eolie.helper_size_allocation import SizeAllocationHelper
 
 
-class UriEntry(Gtk.Overlay, SizeAllocationHelper):
+class UriEntry(Gtk.Overlay):
     """
         URI Entry for toolbar
     """
@@ -37,19 +36,20 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
             @param window as Window
         """
         Gtk.Overlay.__init__(self)
-        self.get_style_context().add_class("input")
+        self.add_css_class("input")
         self.__cancellable = Gio.Cancellable.new()
         self.__window = window
         self.__task_helper = TaskHelper()
         self.__input_warning_shown = False
         self.__entry_changed_id = None
         self.__secure_content = True
-        self.__size_allocation_timeout = None
+        self.__layout_id = None
+        self.__color = None
         self.__current_value = ""
         self.__clipboard_text = None
         self.__entry = Gtk.Entry.new()
         self.__entry.show()
-        self.__entry.get_style_context().add_class("uribar")
+        self.__entry.add_css_class("uribar")
         self.__signal_id = self.__entry.connect("changed",
                                                 self.__on_entry_changed)
         self.__entry.connect("icon-release", self.__on_entry_icon_release)
@@ -80,7 +80,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__placeholder.set_property("halign", Gtk.Align.START)
         self.__placeholder.set_hexpand(True)
         self.__placeholder.set_ellipsize(Pango.EllipsizeMode.END)
-        self.__placeholder.get_style_context().add_class("placeholder")
+        self.__placeholder.add_css_class("placeholder")
         self.__placeholder.set_opacity(0.8)
 
         grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -92,6 +92,7 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__progress = SmoothProgressBar()
 
         self.set_child(self.__entry)
+        self.connect("get-child-position", self.__on_get_child_position)
         self.add_overlay(grid)
         self.add_overlay(self.__progress)
 
@@ -106,16 +107,10 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         self.__popover.connect("closed", self.__on_popover_closed)
 
         # Some on the fly css styling
-        context = self.__entry.get_style_context()
-        self.__css_allocation = Gtk.CssProvider()
         self.__css_color = Gtk.CssProvider()
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),
-                                                  self.__css_allocation,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),
-                                                  self.__css_color,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
-        SizeAllocationHelper.__init__(self, self.__icons)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), self.__css_color,
+            Gtk.STYLE_PROVIDER_PRIORITY_USER)
 
     def set_text_entry(self, text):
         """
@@ -218,6 +213,9 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         # GTK4: StyleContext.get_color(state) is gone; Widget.get_color()
         # (GTK 4.10+) returns the parent's current foreground color
         color = self.get_parent().get_color().to_string()
+        if color == self.__color:
+            return   # reloading CSS restyles, relayouts, and calls us again
+        self.__color = color
         css = ".uribar { color: %s; caret-color: %s; }" % (color, color)
         self.__css_color.load_from_data(css.encode("utf-8"))
 
@@ -352,6 +350,41 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
         if value:
             webview.add_text_entry(value)
         self.__entry.delete_selection()
+
+    def __update_layout(self):
+        """
+            Placeholder starts where the entry's text starts; the text stops
+            where the icons at the end start
+        """
+        self.__layout_id = None
+        if self.get_parent() is not None:
+            self.update_style()
+        text = self.__entry.get_first_child()
+        while text is not None and not isinstance(text, Gtk.Text):
+            text = text.get_next_sibling()
+        if text is None or not self.__icons.get_mapped():
+            return False
+        ok, bounds = text.compute_bounds(self.__entry)
+        ok2, icons = self.__icons.compute_bounds(self.__entry)
+        if not (ok and ok2):
+            return False
+        width = self.__entry.get_width()
+        if self.get_direction() == Gtk.TextDirection.RTL:
+            text_start = width - bounds.get_x() - bounds.get_width()
+            icons_width = icons.get_x() + icons.get_width()
+        else:
+            text_start = bounds.get_x()
+            icons_width = width - icons.get_x()
+        # Space between the text's own end (without our margin) and the
+        # entry's end edge, already used by the entry's padding
+        own_end = width - text_start - bounds.get_width() - \
+            text.get_margin_end()
+        margin_end = max(0, int(icons_width - own_end))
+        if text.get_margin_end() != margin_end:
+            text.set_margin_end(margin_end)
+        if self.__placeholder.get_margin_start() != int(text_start):
+            self.__placeholder.set_margin_start(int(text_start))
+        return False
 
     def __on_entry_changed(self, entry):
         """
@@ -566,42 +599,17 @@ class UriEntry(Gtk.Overlay, SizeAllocationHelper):
                 webview.grab_focus()
                 return True
 
-    def _handle_width_allocate(self, allocation):
+    def __on_get_child_position(self, overlay, widget, allocation):
         """
-            @param allocation as Gtk.Allocation
-            @return True if allocation is valid
+            Overlay allocation is happening: lay out the overlays afterwards
+            (GTK3 used "size-allocate"; GtkOverlay allocates through its
+            layout manager, so do_size_allocate is never called)
+            @param overlay as Gtk.Overlay
+            @param widget as Gtk.Widget
+            @param allocation as Gdk.Rectangle (out, left unset)
+            @return False: keep the default position
         """
-        if SizeAllocationHelper._handle_width_allocate(self, allocation):
-            style = self.__entry.get_style_context()
-            if Gtk.Widget.get_default_direction() == Gtk.TextDirection.RTL:
-                state = Gtk.StateFlags.NORMAL | Gtk.StateFlags.DIR_RTL
-            else:
-                state = Gtk.StateFlags.NORMAL | Gtk.StateFlags.DIR_LTR
-            border = style.get_border(state).bottom
-            padding_start = style.get_padding(state).left
-            padding_end = style.get_padding(state).right
-            margin_start = style.get_margin(state).left
-            margin_end = style.get_margin(state).right
-            margin_bottom = style.get_margin(state).bottom
-            css = ".progressbar { margin-bottom: %spx;\
-                   margin-left: %spx;\
-                   margin-right: %spx; }" % (margin_bottom,
-                                             margin_start + border,
-                                             margin_end + border)
-            # 5 is grid margin (see ui file)
-            uribar_padding = allocation.width + 5
-            css += ".uribar { padding-right: %spx; }" % (uribar_padding)
-            css += ".uribar:dir(rtl)"\
-                   "{ padding-left: %spx;padding-right: %spx; }" %\
-                   (uribar_padding, padding_end)
-            # 22 is Gtk.EntryIconPosition.PRIMARY
-            if Gtk.Widget.get_default_direction() == Gtk.TextDirection.RTL:
-                placeholder_margin = padding_end + 22 + border
-            else:
-                placeholder_margin = padding_start + 22 + border
-            css += ".placeholder {margin-left: %spx;}" % placeholder_margin
-            css += ".placeholder:dir(rtl)"\
-                   "{margin-right: %spx;\
-                     margin-left: 0px;}" % placeholder_margin
-            self.__css_allocation.load_from_data(css.encode("utf-8"))
-            self.update_style()
+        if self.__layout_id is None:
+            # Margins change the layout: never during an allocation
+            self.__layout_id = GLib.idle_add(self.__update_layout)
+        return False

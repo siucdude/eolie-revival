@@ -36,11 +36,11 @@ class PagesManagerList(Gtk.ScrolledWindow):
         self.__listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.__listbox.set_activate_on_single_click(True)
         self.__listbox.connect("row-activated", self.__on_row_activated)
-        self.__listbox.get_style_context().add_class("transparent")
+        self.__listbox.add_css_class("transparent")
         self.__viewport = Gtk.Viewport.new(None, None)
         self.__viewport.set_child(self.__listbox)
         self.set_child(self.__viewport)
-        self.get_style_context().add_class("padding")
+        self.add_css_class("padding")
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
     def populate(self, webviews):

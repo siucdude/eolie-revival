@@ -32,20 +32,20 @@ class TLSPopover(Gtk.Popover):
         # Opens without a click (page/download event): must not grab focus
         # (GTK3 upstream: set_modal(False)); Window.close_popovers() hides it
         self.set_autohide(False)
-        self.get_style_context().add_class("dark")
+        self.add_css_class("dark")
         window.register(self)
         grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=MARGIN)
         grid.show()
         title_label = Gtk.Label.new()
         title_label.show()
-        title_label.get_style_context().add_class("bold")
-        title_label.get_style_context().add_class("dim-label")
+        title_label.add_css_class("bold")
+        title_label.add_css_class("dim-label")
         cert_label = Gtk.Label.new()
         cert_label.show()
         cert_label.set_property("halign", Gtk.Align.START)
         grid.append(title_label)
         grid.append(cert_label)
-        grid.get_style_context().add_class("padding")
+        grid.add_css_class("padding")
         webview = window.container.webview
         try:
             from OpenSSL import crypto

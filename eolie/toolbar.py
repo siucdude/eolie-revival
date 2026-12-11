@@ -60,10 +60,6 @@ class Toolbar:
         """Hide the header bar widget."""
         self.__headerbar.hide()
 
-    def get_style_context(self):
-        """Return the header bar's style context."""
-        return self.__headerbar.get_style_context()
-
     @property
     def headerbar(self):
         """

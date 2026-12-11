@@ -193,8 +193,15 @@ for obj in (sqlite3.Connection, sqlite3.Cursor):
 dep_counts = {}
 for path, text in sorted(sources.items()):
     tree = ast.parse(text)
+    # Gtk.StyleContext.add_provider_for_display() is the one non-deprecated
+    # use of the (deprecated) class: not a leftover
+    fine = set()
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Attribute):
+        if isinstance(node, ast.Attribute) and node.attr in (
+                "add_provider_for_display", "remove_provider_for_display"):
+            fine.add(id(node.value))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute) or id(node) in fine:
             continue
         name = node.attr
         value = node.value

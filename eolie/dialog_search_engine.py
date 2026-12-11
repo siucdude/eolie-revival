@@ -268,9 +268,9 @@ class SearchEngineDialog(Gtk.Box):
         row.item.set_property("uri", uri)
         parsed = urlparse(uri)
         if parsed.scheme not in ["http", "https"] or not parsed.netloc:
-            entry.get_style_context().add_class("invalid-entry")
+            entry.add_css_class("invalid-entry")
         else:
-            entry.get_style_context().remove_class("invalid-entry")
+            entry.remove_css_class("invalid-entry")
 
     def _on_search_entry_changed(self, entry):
         """
@@ -284,9 +284,9 @@ class SearchEngineDialog(Gtk.Box):
         row.item.set_property("search", search)
         parsed = urlparse(search)
         if parsed.scheme not in ["http", "https"] or search.find("%s") == -1:
-            entry.get_style_context().add_class("invalid-entry")
+            entry.add_css_class("invalid-entry")
         else:
-            entry.get_style_context().remove_class("invalid-entry")
+            entry.remove_css_class("invalid-entry")
 
     def _on_bang_entry_changed(self, entry):
         """

@@ -50,7 +50,7 @@ class PagesManagerBox(Gtk.Box):
         # Sort pages by netloc
         self.__sort_pages = []
         self.__allow_left_right_in_entry = False
-        self.get_style_context().add_class("sidebar")
+        self.add_css_class("sidebar")
         grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         grid.show()
         self.__search_entry = Gtk.SearchEntry.new()
@@ -122,13 +122,12 @@ class PagesManagerBox(Gtk.Box):
         if visible is None:
             visible = self.__window.container.webview
         for child in _get_flowbox_children(self.__box):
-            style_context = child.get_style_context()
             if child.webview == visible:
                 child.set_state_flags(Gtk.StateFlags.VISITED, False)
                 self.__current_child = child
             else:
                 child.unset_state_flags(Gtk.StateFlags.VISITED)
-                style_context.remove_class("item-selected")
+                child.remove_css_class("item-selected")
 
     def update_shown_state(self, webview):
         """

@@ -50,7 +50,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         self.__connected_ids = []
         self.__scroll_timeout_id = None
         self.set_margin_top(1)
-        self.get_style_context().add_class("sidebar-item")
+        self.add_css_class("sidebar-item")
         self.set_property("has-tooltip", True)
         self.connect("query-tooltip", self.__on_query_tooltip)
         builder = Gtk.Builder()
@@ -159,7 +159,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
                      WebKit.LoadEvent.COMMITTED]:
             self.__image.set_from_icon_name(
                 "emblem-synchronizing-symbolic")
-            self.__image.get_style_context().add_class("image-rotate")
+            self.__image.add_css_class("image-rotate")
         elif event == WebKit.LoadEvent.FINISHED:
             self.__set_favicon(webview)
 
@@ -262,7 +262,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         if webview.is_playing_audio():
             self.__image.set_from_icon_name("audio-speakers-symbolic")
         else:
-            self.__image.get_style_context().remove_class("image-rotate")
+            self.__image.remove_css_class("image-rotate")
             artwork = App().art.get_icon_theme_artwork(webview.uri,
                                                        webview.is_ephemeral)
             if artwork is not None:

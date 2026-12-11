@@ -69,7 +69,7 @@ class FindWidget(Gtk.SearchBar):
         linked.append(backward_button)
         linked.append(forward_button)
         linked.show()
-        linked.get_style_context().add_class('linked')
+        linked.add_css_class('linked')
         grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         grid.set_spacing(5)
         grid.append(linked)
