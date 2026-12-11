@@ -8,9 +8,12 @@ cd "$(dirname "$0")/.."
 version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
 work=.flatpak-builder
 mkdir -p dist "$work"
-flatpak run --command=flatpak-builder org.flatpak.Builder \
+# The builder app keeps its own XDG_DATA_HOME: point it at the user's real
+# installation, where the SDK is. No document portal needed for a build.
+flatpak run --no-documents-portal \
+    --env=FLATPAK_USER_DIR="$HOME/.local/share/flatpak" \
+    --command=flatpak-builder org.flatpak.Builder \
     --user --force-clean --disable-rofiles-fuse \
-    --install-deps-from=flathub \
     --state-dir="$work/state" --repo="$work/repo" \
     "$work/build" packaging/flatpak/org.gnome.Eolie.json
 flatpak build-bundle \
