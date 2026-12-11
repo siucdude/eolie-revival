@@ -21,20 +21,34 @@ class SidebarContainer:
         Sidebar management for container
     """
 
+    # SitesManager's width-request. Narrower than this is the icon column
+    # collapsed to nothing.
+    __MIN_POSITION = 50
+
     def __init__(self):
         """
             Init container
         """
         self.__sites_manager = SitesManager(self._window)
+        self.__applying_position = False
         self.set_orientation(Gtk.Orientation.HORIZONTAL)
-        position = App().settings.get_value("sidebar-position").get_int32()
-        self.set_position(position)
-        self.__sites_manager.show_labels(position > 60)
-        self.connect("notify::position", self.__on_paned_notify_position)
+        # GTK 4.22 treats position 0 as collapsed. Older GTK treated 0 as
+        # "unset" and used the child's width, so a fresh profile (the schema
+        # default) still showed the sites column. Pop!_OS 26 ships 4.22.
+        saved = App().settings.get_value("sidebar-position").get_int32()
+        self.__wanted_position = (saved if saved >= self.__MIN_POSITION
+                                  else self.__MIN_POSITION)
+        self.__sites_manager.show_labels(self.__wanted_position > 60)
         self.set_start_child(self.__sites_manager)
-        self.set_shrink_start_child(True)
+        # Don't let a drag hide the column. Hiding it is the sidebar switch.
+        self.set_shrink_start_child(False)
+        self.set_resize_start_child(False)
+        self.connect("notify::position", self.__on_paned_notify_position)
+        self.connect("map", self.__on_map)
         if App().settings.get_value("show-sidebar"):
             self.__sites_manager.show()
+        else:
+            self.__sites_manager.hide()
         App().settings.connect("changed::show-sidebar",
                                self.__on_show_sidebar_changed)
 
@@ -49,6 +63,23 @@ class SidebarContainer:
 #######################
 # PRIVATE             #
 #######################
+    def __apply_position(self):
+        """
+            Put the separator back where the user left it
+        """
+        self.__applying_position = True
+        self.set_position(self.__wanted_position)
+        self.__applying_position = False
+
+    def __on_map(self, paned):
+        """
+            Apply the saved width once the pane has an allocation.
+            Setting it during init is discarded, and the notify that
+            follows would store 0 and collapse the column for good.
+            @param paned as Gtk.Paned
+        """
+        self.__apply_position()
+
     def __on_paned_notify_position(self, paned, ignore):
         """
             Save position
@@ -56,6 +87,11 @@ class SidebarContainer:
             @param ignore as GParamInt
         """
         position = paned.get_position()
+        if self.__applying_position or not paned.get_mapped():
+            return
+        if position < self.__MIN_POSITION:
+            return
+        self.__wanted_position = position
         App().settings.set_value("sidebar-position",
                                  GLib.Variant("i", position))
         self.__sites_manager.show_labels(position > 60)
@@ -68,5 +104,6 @@ class SidebarContainer:
         """
         if App().settings.get_value("show-sidebar"):
             self.__sites_manager.show()
+            self.__apply_position()
         else:
             self.__sites_manager.hide()

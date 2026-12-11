@@ -368,6 +368,27 @@ def s_tabs():
           "no valid current tab after close")
 
 
+def s_sites_sidebar():
+    # sidebar-position used to default to 0. GTK 4.22 (Pop!_OS 26) treats
+    # that as a collapsed pane, so the sites column never appeared.
+    App().settings.set_value("sidebar-position", GLib.Variant("i", 0))
+    fresh = App().get_new_window()
+    sidebar = fresh.container.sites_manager
+    wide = wait_for(lambda: sidebar.get_visible() and
+                    sidebar.get_width() >= 50 and
+                    fresh.container.get_position() >= 50, 5)
+    width, position = sidebar.get_width(), fresh.container.get_position()
+    fresh.destroy()
+    wait_for(lambda: fresh not in App().get_windows(), 3)
+    App().get_windows()[0].present()
+    App().settings.reset("sidebar-position")
+    check(wide, "sites sidebar collapsed (width %s, position %s)" %
+          (width, position))
+    load(BASE + "/index.html")
+    check(wait_for(lambda: window().container.sites_manager.sort, 5),
+          "the open page never appeared in the sites sidebar")
+
+
 def s_sidebar_reorder():
     # Drag a site in the sidebar above another (GTK3 drag_source_set and
     # drag-data-received were never ported; upstream also never handled
@@ -1772,7 +1793,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
