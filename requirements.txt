@@ -1,6 +1,5 @@
 # Only for running from a pip/venv setup; distro packages are preferred
-# (see README). gi = PyGObject, cairo = pycairo, OpenSSL = pyOpenSSL
+# (see README). gi = PyGObject, cairo = pycairo
 PyGObject
 pycairo
 beautifulsoup4
-pyopenssl

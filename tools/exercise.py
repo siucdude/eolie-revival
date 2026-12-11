@@ -1205,6 +1205,25 @@ def s_security_icon():
     popover[0].unparent()
 
 
+def s_tls_certificate_info():
+    # The TLS popover reads the certificate with Gio.TlsCertificate
+    # (pyOpenSSL is not in the Flatpak runtime; it showed an error there).
+    # The organisation has a comma: the DN string escapes it with a backslash.
+    import subprocess
+    from eolie.popover_tls import certificate_info
+    key, crt = os.path.join(TMP, "tls.key"), os.path.join(TMP, "tls.crt")
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048",
+                    "-nodes", "-days", "30", "-keyout", key, "-out", crt,
+                    "-subj", "/CN=test.example/O=Excolo Test\\, Inc"],
+                   check=True, capture_output=True)
+    cert = Gio.TlsCertificate.new_from_file(crt)
+    (cn, expires, issuer) = certificate_info(cert)
+    check(cn == "test.example", "subject CN: %r" % cn)
+    check(issuer == "Excolo Test, Inc", "issuer O: %r" % issuer)
+    days = (expires.to_unix() - time.time()) / 86400 if expires else -1
+    check(29 <= days <= 31, "expiry %r days away, want 30" % days)
+
+
 def s_history():
     uri = BASE + "/page2.html"
     load(uri)
@@ -1853,7 +1872,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]

@@ -76,7 +76,7 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
             pickle, itertools, functools, urllib.parse):
     known.update(dir(obj))
 
-# Non-GObject libraries Eolie calls (pyOpenSSL certificates, ElementTree,
+# Non-GObject libraries Eolie calls (formerly pyOpenSSL, ElementTree,
 # BeautifulSoup, logging, gc, Unity launcher): not GTK, so not GTK3
 # leftovers.
 known.update({

@@ -36,13 +36,14 @@ Target: Zorin OS 18 / Ubuntu 24.04 base, Python 3.12, GTK 4.14+, libadwaita 1.5+
 WebKitGTK 2.50+ (WebKit 6.0 API), libsoup 3.
 
 ```bash
-sudo apt install python3-gi python3-gi-cairo python3-cairo python3-dateutil python3-bs4 \
+sudo apt install python3-gi python3-gi-cairo python3-cairo python3-bs4 \
   gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-soup-3.0 \
   gir1.2-secret-1 gir1.2-graphene-1.0 libglib2.0-bin
 ```
 
-No pip installs are needed to run. `requirements.txt` lists the same four Python
-libraries for anyone using a venv. Firefox Sync was removed (2026-12-11): Mozilla's
+No pip installs are needed to run. `requirements.txt` lists the same three Python
+libraries for anyone using a venv. TLS certificate details come from
+`Gio.TlsCertificate` (pyOpenSSL dropped 2026-12-11, for the Flatpak). Firefox Sync was removed (2026-12-11): Mozilla's
 login keeps changing (GNOME Web disabled theirs in 2024) and the code relied on
 abandoned libraries. Bookmark sync is planned via floccus' XBEL format instead
 (`docs/ROADMAP.md`).

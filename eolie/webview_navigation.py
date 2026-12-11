@@ -134,32 +134,20 @@ class WebViewNavigation:
             self.__update_bookmark_metadata(self.uri)
             self.update_spell_checking(self.uri)
             if App().show_tls:
-                try:
-                    from OpenSSL import crypto
-                    from datetime import datetime
-                    (valid, tls, errors) = webview.get_tls_info()
-                    if tls is not None:
-                        Logger.info("***************************************"
-                                    "***************************************")
-                        cert_pem = tls.get_property("certificate-pem")
-                        cert = crypto.load_certificate(crypto.FILETYPE_PEM,
-                                                       cert_pem)
-                        subject = cert.get_subject()
-                        Logger.info("CN: %s", subject.CN)
-                        start_bytes = cert.get_notBefore()
-                        end_bytes = cert.get_notAfter()
-                        start = datetime.strptime(start_bytes.decode("utf-8"),
-                                                  "%Y%m%d%H%M%SZ")
-                        end = datetime.strptime(end_bytes.decode("utf-8"),
-                                                "%Y%m%d%H%M%SZ")
-                        Logger.info("Valid from %s to %s", (start, end))
-                        Logger.info("Serial number: %s",
-                                    cert.get_serial_number())
-                        Logger.info(cert_pem)
-                        Logger.info("***************************************"
-                                    "***************************************")
-                except Exception as e:
-                    Logger.info("Please install OpenSSL python support: %s", e)
+                (valid, tls, errors) = webview.get_tls_info()
+                if tls is not None:
+                    Logger.info("***************************************"
+                                "***************************************")
+                    Logger.info("Subject: %s", tls.get_subject_name())
+                    Logger.info("Issuer: %s", tls.get_issuer_name())
+                    start = tls.get_not_valid_before()
+                    end = tls.get_not_valid_after()
+                    Logger.info("Valid from %s to %s",
+                                start.format_iso8601() if start else None,
+                                end.format_iso8601() if end else None)
+                    Logger.info(tls.get_property("certificate-pem"))
+                    Logger.info("***************************************"
+                                "***************************************")
 
 #######################
 # PRIVATE             #

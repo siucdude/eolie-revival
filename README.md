@@ -62,7 +62,7 @@ the dependencies.
 
 ```bash
 sudo apt install git meson ninja-build libglib2.0-bin \
-  python3-gi python3-gi-cairo python3-cairo python3-dateutil python3-bs4 python3-openssl \
+  python3-gi python3-gi-cairo python3-cairo python3-bs4 \
   gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-soup-3.0 \
   gir1.2-secret-1 gir1.2-graphene-1.0
 ```
@@ -72,7 +72,7 @@ sudo apt install git meson ninja-build libglib2.0-bin \
 
 ```bash
 sudo dnf install git meson ninja-build python3-gobject python3-cairo \
-  python3-dateutil python3-beautifulsoup4 python3-pyOpenSSL \
+  python3-beautifulsoup4 \
   gtk4 libadwaita webkitgtk6.0 libsoup3 libsecret
 ```
 
@@ -82,8 +82,8 @@ sudo dnf install git meson ninja-build python3-gobject python3-cairo \
 <summary><b>Arch Linux</b> (not tested yet)</summary>
 
 ```bash
-sudo pacman -S git meson ninja python-gobject python-cairo python-dateutil \
-  python-beautifulsoup4 python-pyopenssl gtk4 libadwaita webkitgtk-6.0 libsoup3 libsecret
+sudo pacman -S git meson ninja python-gobject python-cairo \
+  python-beautifulsoup4 gtk4 libadwaita webkitgtk-6.0 libsoup3 libsecret
 ```
 
 </details>
