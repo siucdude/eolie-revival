@@ -15,6 +15,8 @@ from gi.repository import GLib, Gio, Gtk, Gdk, WebKit
 from urllib.parse import urlparse
 from weakref import WeakSet
 from gettext import gettext as _
+from html import escape
+import json
 
 from eolie.logger import Logger
 from eolie.define import App, COOKIES_PATH, EOLIE_DATA_PATH, StartPage
@@ -130,26 +132,36 @@ class Context:
                 path = App().art.get_path(uri, "start_dark")
             else:
                 path = App().art.get_path(uri, "start_light")
-            if path is None or\
-                    not GLib.file_test(path, GLib.FileTest.IS_REGULAR):
-                continue
             favicon_path = App().art.get_favicon_path(netloc)
             if favicon_path is not None:
-                favicon_uri = "file://%s" % favicon_path
+                favicon_uri = GLib.filename_to_uri(favicon_path)
             else:
                 favicon_uri = "internal://web-browser-symbolic"
+            # Thumbnails are only saved for bookmarked pages: show the
+            # favicon on a plain tile for the others (issue #1)
+            if path is not None and\
+                    GLib.file_test(path, GLib.FileTest.IS_REGULAR):
+                preview = '<img src="%s">' % escape(GLib.filename_to_uri(path))
+            else:
+                preview = ('<div class="placeholder"><img src="%s"></div>' %
+                           escape(favicon_uri))
             html_start += '<a class="child color" id="%s"\
-                           title="%s" href="%s">\
-                           <img src="file://%s"></img>\
+                           title="%s" href="%s">%s\
                            <footer class="caption color">%s\
                            <img onclick="%s(event, %s, %s)"\
                                 class="close_button color">\
                            <img class="favicon" src="%s">\
                            </img></img></footer></a>' % (
-                element_id, title, netloc, path,
-                title, reset_function,
-                "'%s'" % netloc,
-                "'%s'" % element_id, favicon_uri)
+                element_id, escape(title or ""), escape(netloc), preview,
+                escape(title or ""), reset_function,
+                escape(json.dumps(netloc)),
+                escape(json.dumps(element_id)), escape(favicon_uri))
+        if idx == 0:
+            if start_page == StartPage.POPULARITY_BOOKMARKS:
+                message = _("Your most visited bookmarks will show up here.")
+            else:
+                message = _("The sites you visit most will show up here.")
+            html_start += '<p class="empty">%s</p>' % escape(message)
         html = html_start.encode("utf-8") + end_content
         stream = Gio.MemoryInputStream.new_from_data(html)
         request.finish(stream, -1, "text/html")

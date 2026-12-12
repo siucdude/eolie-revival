@@ -44,6 +44,29 @@ body {
     transition: opacity .25s;
 }
 
+.placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 178px;
+    background-color: rgba(255, 255, 255, 0.6);
+}
+
+.placeholder img {
+    width: 64px;
+    height: 64px;
+    opacity: 0.8;
+}
+
+.empty {
+    width: 100%;
+    margin-top: 20vh;
+    text-align: center;
+    font-family: sans-serif;
+    font-size: 1.2em;
+    opacity: 0.7;
+}
+
 .child:hover {
     transition: box-shadow 200ms linear;
     -webkit-filter: brightness(105%);

@@ -1245,6 +1245,58 @@ def s_history():
           "cleared page still suggested in the address bar (clear_to)")
 
 
+def s_populars():
+    # Issue #1: the "popular pages" start page skipped every site without a
+    # thumbnail, and thumbnails are only saved for bookmarked pages: visited
+    # sites never showed and the page was an empty blue background
+    from eolie.define import StartPage
+    with open(os.path.join(SITE, "quote.html"), "w") as f:
+        f.write("<html><head><title>Tom's \"<i>x</i>\" page</title></head>"
+                "<body>quote</body></html>")
+    App().settings.set_enum("start-page", StartPage.POPULARITY_HISTORY)
+    try:
+        App().history.clear_from(0)
+        load("populars://")
+        check(int(float(_js("document.querySelectorAll('a.child').length"))) == 0,
+              "populars page shows tiles with an empty history")
+        check(_js("document.querySelector('.empty') !== null") == "true",
+              "empty populars page has no message")
+        shot(current(), "populars_empty")
+        uri = BASE + "/quote.html"
+        load(uri)
+        check(wait_for(lambda: App().history.get_id(uri), 10),
+              "visited page not recorded in history")
+        load("populars://")
+        tiles = int(float(_js("document.querySelectorAll('a.child').length")))
+        check(tiles >= 1, "visited, not bookmarked page missing from the "
+              "popular pages (blank start page, issue #1)")
+        check(_js("document.querySelector('.empty') === null") == "true",
+              "empty message shown next to tiles")
+        shot(current(), "populars")
+        # One site's pages show page titles: they must stay text. A page
+        # is listed there from its second visit (popularity > 0)
+        load(BASE + "/page2.html")
+        load(uri)
+        check(wait_for(lambda: [p for p in App().history.get_populars_by_netloc(
+            urlparse(BASE).netloc, 20) if p[1] == uri], 10),
+              "second visit did not raise the page's popularity")
+        load("populars://" + urlparse(BASE).netloc)
+        check(int(float(_js("document.querySelectorAll('a.child').length"))) >= 1,
+              "site's pages missing from its popular pages")
+        check(_js("document.querySelectorAll('.parent i').length") == "0",
+              "page title injected HTML into the popular pages")
+        check("Tom's" in _js("document.querySelector('a.child').title"),
+              "page title not shown on its tile")
+        # The tile's close button hides the page (resets its popularity)
+        _js("document.querySelector('.close_button').click()")
+        check(wait_for(lambda: not [
+            p for p in App().history.get_populars_by_netloc(
+                urlparse(BASE).netloc, 20) if p[1] == uri], 10),
+              "close button on a popular page tile did nothing")
+    finally:
+        App().settings.reset("start-page")
+
+
 def s_bookmarks():
     from eolie.widget_bookmark_edit import BookmarkEditWidget
     uri = BASE + "/page3.html"
@@ -1882,7 +1934,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

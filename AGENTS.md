@@ -114,9 +114,9 @@ app id instead (`flatpak run --command=sh org.gnome.Eolie -c 'sed "s/app_id = No
 if .*/app_id = \"org.gnome.Eolie.FlatpakTest\"/" /app/bin/eolie > /tmp/t.py &&
 python3 /tmp/t.py'`), then `flatpak uninstall --user --delete-data org.gnome.Eolie`.
 
-**Don't start the app under `dbus-run-session` on the owner's desktop** (outside
-`--headless`): on 2026-12-11 the owner's `/run/user/1000/doc` document-portal mount
-was gone right after such a run, which stops every Flatpak app from starting
+**Don't start the app under `dbus-run-session` on the owner's desktop**: on
+2026-12-11 the owner's `/run/user/1000/doc` document-portal mount was gone right
+after such a run (on 2026-12-12 also after a `--headless` suite run on another laptop), which stops every Flatpak app from starting
 (`bwrap: Can't find source path /run/user/1000/doc/...`). Fix:
 `systemctl --user restart xdg-document-portal.service` (ask the owner first).
 
