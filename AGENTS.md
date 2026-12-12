@@ -88,7 +88,7 @@ installed yet.
 
 ### Releases and packages
 
-Current release: **0.10.1** (2026-12-11). Versions continue upstream's numbering:
+Current release: **0.10.2** (2026-12-12). Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 

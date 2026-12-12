@@ -1,7 +1,7 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.10.1 (2026-12-11)**. When this file
+against the code and the releases as of **Eolie 0.10.2 (2026-12-12)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
 
@@ -33,7 +33,7 @@ isn't covered here.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.10.1)
+### Features (all present in 0.10.2)
 
 - Clean, native design: GTK 4 and libadwaita, so it fits GNOME, COSMIC and other
   modern Linux desktops.
@@ -66,12 +66,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.10.1**.
+`eolie-<version>.flatpak`. The current version is **0.10.2**.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.10.1_all.deb
+sudo apt install ./eolie_0.10.2_all.deb
 ```
 
 apt installs the dependencies. To update, install the newer .deb the same way. To
@@ -81,7 +81,7 @@ remove Eolie: `sudo apt remove eolie`.
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.10.1.flatpak
+flatpak install --user eolie-0.10.2.flatpak
 flatpak run org.gnome.Eolie
 ```
 

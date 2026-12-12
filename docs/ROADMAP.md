@@ -5,7 +5,8 @@ desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.0
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
 Released (2026-12-11): **0.10.0**, the first release of the revival, then **0.10.1**
-(tagline under the name in About). `.deb` and Flatpak attached to the GitHub releases;
+(tagline under the name in About); **0.10.2** (2026-12-12): popular-pages start page no
+longer blank (issue #1). `.deb` and Flatpak attached to the GitHub releases;
 build steps in `AGENTS.md` → "Releases and packages". Also in 0.10.x: TLS details from
 `Gio.TlsCertificate` (pyOpenSSL dropped), `Eolie/<version>` in the user agent,
 eolie.io as website, Excolo LLC as maintainer, COSMIC validated (app icon needs one
