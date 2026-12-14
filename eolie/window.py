@@ -13,6 +13,7 @@
 from gi.repository import Gtk, GLib, Gio, Gdk, Adw
 
 from eolie.define import App, LoadingType
+from eolie.spaces import DEFAULT_SPACE, resolve_space
 from eolie.toolbar import Toolbar
 from eolie.container import Container
 from eolie.utils import get_resource_path, get_current_monitor_model, emit_signal
@@ -45,6 +46,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__modifiers = 0
         self.__timeout_configure = None
         self.__size = size
+        self.__space = DEFAULT_SPACE
         self.__motion_ctrl = None
         self.set_default_size(size[0], size[1])
         self.__setup_content()
@@ -65,6 +67,19 @@ class Window(Adw.ApplicationWindow, WindowState):
                                                GLib.VariantType.new("s"))
         shortcut_action.connect("activate", self.__on_shortcut_action)
         self.add_action(shortcut_action)
+        space_action = Gio.SimpleAction.new_stateful(
+            "space", GLib.VariantType.new("s"),
+            GLib.Variant("s", self.__space))
+        space_action.connect("activate", self.__on_space_activate)
+        self.add_action(space_action)
+        for name, handler in (("space-new", self.__on_space_new),
+                              ("space-edit", self.__on_space_edit),
+                              ("space-delete", self.__on_space_delete)):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", handler)
+            self.add_action(action)
+        self.lookup_action("space-delete").set_enabled(False)
+        App().spaces.connect("removed", self.__on_space_removed)
         self.set_auto_startup_notification(False)
 
     def update_zoom_level(self, force):
@@ -93,7 +108,7 @@ class Window(Adw.ApplicationWindow, WindowState):
             return
         self.__fullscreen_toolbar = Toolbar(self, True)
         # Do not count container.webviews as destroy may be pending on somes
-        count = str(len(self.__container.pages_manager.children))
+        count = str(len(self.__container.space_webviews))
         self.__fullscreen_toolbar.actions.count_label.set_text(count)
         self.__fullscreen_toolbar.show()
         self.__fullscreen_revealer = Gtk.Revealer.new()
@@ -127,7 +142,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__toolbar.show()
         # Do not count container.webviews as destroy may be pending on somes
         # Reason: we do not remove/destroy view to let stack animation run
-        count = len(self.container.pages_manager.children)
+        count = len(self.container.space_webviews)
         self.toolbar.actions.count_label.set_text(str(count))
         if force:
             Gtk.ApplicationWindow.unfullscreen(self)
@@ -166,6 +181,60 @@ class Window(Adw.ApplicationWindow, WindowState):
             self.__toolbar.headerbar.add_css_class("toolbar-mark")
         else:
             self.__toolbar.headerbar.remove_css_class("toolbar-mark")
+
+    @property
+    def space(self):
+        """
+            Space this window is showing
+            @return str
+        """
+        return self.__space
+
+    @space.setter
+    def space(self, space_id):
+        """
+            Remember the space. Switching the view is set_space.
+            @param space_id as str
+        """
+        self.__space = space_id or DEFAULT_SPACE
+        self.__sync_space_chrome()
+
+    def __sync_space_chrome(self):
+        """
+            Badge, colour bar and menu follow the stored space.
+            Does not change which page is visible.
+        """
+        space_id = self.__space
+        action = self.lookup_action("space")
+        if action is not None:
+            state = action.get_state()
+            if state is None or state.get_string() != space_id:
+                action.set_state(GLib.Variant("s", space_id))
+        delete = self.lookup_action("space-delete")
+        if delete is not None:
+            delete.set_enabled(space_id != DEFAULT_SPACE)
+        if self.__container is not None:
+            self.__container.sites_manager.update_space()
+        if self.__toolbar is not None:
+            self.toolbar.title.update_space()
+
+    def set_space(self, space_id):
+        """
+            Show one space: sidebar, overview, count and visible page
+            @param space_id as str
+        """
+        space_id = resolve_space(space_id)
+        self.space = space_id
+        self.__container.sites_manager.refilter()
+        self.__container.pages_manager.refilter()
+        pages = self.__container.space_webviews
+        if pages:
+            self.__container.set_visible_webview(
+                max(pages, key=lambda page: page.atime))
+            self.__container.update_page_count()
+        else:
+            self.__container.add_webview_for_uri(
+                App().start_page, LoadingType.FOREGROUND, space=space_id)
 
     @property
     def container(self):
@@ -450,6 +519,10 @@ class Window(Adw.ApplicationWindow, WindowState):
             self.__container.sites_manager.previous()
         elif string == "next_site":
             self.__container.sites_manager.next()
+        elif string == "previous_space":
+            self.set_space(App().spaces.cycle(self.space, -1))
+        elif string == "next_space":
+            self.set_space(App().spaces.cycle(self.space, 1))
         elif string == "print":
             self.container.webview.print()
         elif string == "private":
@@ -480,6 +553,55 @@ class Window(Adw.ApplicationWindow, WindowState):
         elif string == "mse_enabled":
             self.container.webview.set_setting("enable-mediasource", True)
             self.container.webview.reload()
+
+    def __on_space_activate(self, action, param):
+        """
+            Menu chose a space
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant
+        """
+        if param is None:
+            return
+        action.set_state(param)
+        self.set_space(param.get_string())
+
+    def __on_space_new(self, action, param):
+        """
+            New space dialog
+        """
+        from eolie.dialog_space import SpaceDialog
+        SpaceDialog(self, None).present()
+
+    def __on_space_edit(self, action, param):
+        """
+            Edit the space this window is showing
+        """
+        from eolie.dialog_space import SpaceDialog
+        SpaceDialog(self, App().spaces.get(self.space)).present()
+
+    def __on_space_delete(self, action, param):
+        """
+            Confirm, then delete the space this window is showing
+        """
+        space = App().spaces.get(self.space)
+        if space is None or space.id == DEFAULT_SPACE:
+            return
+        from eolie.dialog_space import confirm_delete_space
+        confirm_delete_space(self, space)
+
+    def __on_space_removed(self, manager, space_id):
+        """
+            Leave a deleted space and close its pages
+            @param manager as SpacesManager
+            @param space_id as str
+        """
+        if self.__container is None or self not in App().windows:
+            return
+        if self.space == space_id:
+            self.set_space(DEFAULT_SPACE)
+        for page in list(self.container.webviews):
+            if page.space == space_id:
+                self.container.close_webview(page)
 
     def __on_popover_closed(self, popover):
         """

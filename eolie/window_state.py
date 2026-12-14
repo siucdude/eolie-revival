@@ -11,6 +11,9 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 
+from eolie.spaces import DEFAULT_SPACE, resolve_space
+
+
 class WindowStateStruct:
     def __init__(self):
         self.wid = ""
@@ -18,6 +21,7 @@ class WindowStateStruct:
         self.is_maximized = False
         self.webview_states = []
         self.sort = []
+        self.space = DEFAULT_SPACE
 
 
 class WindowState:
@@ -32,6 +36,7 @@ class WindowState:
         """
         from eolie.window import Window
         window = Window(state.size, state.is_maximized)
+        window.space = resolve_space(getattr(state, "space", DEFAULT_SPACE))
         window.container.sites_manager.set_initial_sort(state.sort)
         return window
 
@@ -55,4 +60,5 @@ class WindowState:
         state.size = self.size
         state.is_maximized = self.is_maximized()
         state.sort = self.container.sites_manager.sort
+        state.space = getattr(self, "space", DEFAULT_SPACE)
         return state

@@ -106,6 +106,20 @@
               </object>
             </child>
             <child>
+              <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Next space</property>
+                <property name="visible">True</property>
+                <property name="accelerator">&lt;Primary&gt;&lt;Alt&gt;Page_Down</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes">Previous space</property>
+                <property name="visible">True</property>
+                <property name="accelerator">&lt;Primary&gt;&lt;Alt&gt;Page_Up</property>
+              </object>
+            </child>
+            <child>
               <object class="GtkShortcutsShortcut" id="view_all">
                 <property name="title" translatable="yes">View all pages</property>
                 <property name="visible">True</property>                <property name="accelerator">&lt;Alt&gt;e</property>

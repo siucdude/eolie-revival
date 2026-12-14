@@ -10,9 +10,10 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, GLib, WebKit
 
 from gettext import gettext as _
+from time import time
 
 from eolie.logger import Logger
 from eolie.define import App, LoadingType
@@ -36,21 +37,65 @@ class StackContainer:
         self._stack.set_vexpand(True)
         self._stack.show()
 
-    def add_webview_for_uri(self, uri, loading_type, is_ephemeral=False):
+    def add_webview_for_uri(self, uri, loading_type, is_ephemeral=False,
+                            space=None):
         """
             Add a webview to container with uri
             @param uri as str
             @param loading_type as Gdk.LoadingType
             @param is_ephemeral as bool
+            @param space as str/None (None: the window's current space)
             @return WebView
         """
+        from eolie.spaces import DEFAULT_SPACE
+        if space is None:
+            space = getattr(self._window, "space", DEFAULT_SPACE)
         state = WebViewStateStruct()
         state.uri = uri
         state.is_ephemeral = is_ephemeral
+        state.space = space
         webview = WebViewState.new_from_state(state, self._window)
         webview.show()
         self.add_webview(webview, loading_type)
         return webview
+
+    def move_to_space(self, webview, space_id):
+        """
+            Recreate a page in another space. Its logins change with the space.
+            The back/forward list is carried over. This window follows the page.
+            @param webview as WebView
+            @param space_id as str
+            @return WebView
+        """
+        from eolie.spaces import resolve_space
+        space_id = resolve_space(space_id)
+        if webview not in self._stack.get_children():
+            return webview
+        state = WebViewStateStruct()
+        state.uri = webview.uri
+        state.title = webview.title
+        state.atime = time()
+        state.is_ephemeral = webview.is_ephemeral
+        state.space = space_id
+        new = WebViewState.new_from_state(state, self._window)
+        current = webview.get_session_state()
+        session = None
+        if current is not None:
+            session = WebKit.WebViewSessionState(
+                GLib.Bytes.new(current.serialize().get_data()))
+        new.show()
+        self.add_webview(new, LoadingType.FOREGROUND)
+        if session is not None:
+            new.restore_session_state(session)
+        self.close_webview(webview)
+        # The page the user just moved should be the one on screen.
+        if self._window.space != space_id:
+            self._window.set_space(space_id)
+        space = App().spaces.get(space_id)
+        name = space.name if space is not None else space_id
+        self._window.toolbar.title.show_message(
+            _("Moved to “%s”: this page now uses that space's logins") % name)
+        return new
 
     def add_webview(self, webview, loading_type):
         """
@@ -72,9 +117,7 @@ class StackContainer:
                 self._window.toolbar.title.entry.set_title(webview.uri)
         # Do not count container webviews as destroy may be pending on somes
         # Reason: we do not remove/destroy view to let stack animation run
-        count = len(self.pages_manager.children)
-        self._window.toolbar.actions.count_label.set_text(str(count))
-        App().update_unity_badge()
+        self.update_page_count()
         if loading_type == LoadingType.OFFLOAD:
             webview.set_title(webview.uri)
         elif loading_type == LoadingType.BACKGROUND or self.in_expose:
@@ -85,20 +128,35 @@ class StackContainer:
             Remove view from container
             @param webview as WebView
         """
+        # The page may be added to another window. This container's destroy
+        # handler would otherwise run again on dispose and disconnect
+        # signals that remove_webview already dropped.
+        try:
+            webview.disconnect_by_func(self.__on_destroy)
+        except TypeError:
+            pass
         self._stack.remove(webview)
         self.pages_manager.remove_webview(webview)
         self.sites_manager.remove_webview(webview)
         children = self._stack.get_children()
-        if children:
-            count = len(children)
-            self._window.toolbar.actions.count_label.set_text(str(count))
-            App().update_unity_badge()
-            self.pages_manager.update_visible_child()
-            self.sites_manager.update_visible_child()
-        else:
+        if not children:
             for window in App().windows:
                 window.mark(False)
             self._window.close()
+            return
+        # Other spaces may still have pages. An empty current space gets a
+        # start page; a visible page from another space is put away.
+        pages = self.space_webviews
+        visible = self._stack.get_visible_child()
+        if not pages:
+            self.add_webview_for_uri(App().start_page, LoadingType.FOREGROUND)
+        elif visible is None or visible.space != self._window.space:
+            self.set_visible_webview(max(pages, key=lambda page: page.atime))
+            self.update_page_count()
+        else:
+            self.update_page_count()
+            self.pages_manager.update_visible_child()
+            self.sites_manager.update_visible_child()
 
     def try_close_webview(self, webview):
         """
@@ -123,7 +181,6 @@ class StackContainer:
         if webview not in webviews:
             return
         webviews.remove(webview)
-        webviews_count = len(webviews)
         App().history.set_page_state(webview.uri)
         # Needed to unfocus titlebar
         self._window.set_focus(None)
@@ -137,21 +194,25 @@ class StackContainer:
         # unparent() left it in Stack's child list and in the sidebars.
         self._stack.remove(webview)
         webview.run_dispose()
-        # Don't show 0 as we are going to open a new one
-        if webviews_count:
-            App().update_unity_badge()
-            self._window.toolbar.actions.count_label.set_text(
-                str(webviews_count))
 
-        # Nothing to do if was not current page
+        # Closing a background page must not switch spaces. An empty current
+        # space still gets a start page, and the window stays open.
         if not was_current:
+            if self.space_webviews:
+                self.update_page_count()
+            else:
+                self.add_webview_for_uri(App().start_page,
+                                         LoadingType.FOREGROUND)
             return False
 
         next_webview = None
+        same = [page for page in webviews if page.space == webview.space]
 
         # First we search for a child for current view
-        if webview.children:
-            next_webview = webview.children[0]
+        for child in webview.children:
+            if child in same:
+                next_webview = child
+                break
 
         # Current webview children not needed, clear parent
         for child in webview.children:
@@ -162,24 +223,27 @@ class StackContainer:
         parent = webview.parent
         if next_webview is None and parent is not None:
             for parent_child in parent.children:
-                if webview != parent_child:
+                if parent_child != webview and parent_child in same:
                     next_webview = parent_child
                     break
-            if next_webview is None and parent in webviews:
+            if next_webview is None and parent in same:
                 next_webview = parent
 
-        # Next we search for view with higher atime
-        if next_webview is None:
-            atime = 0
-            for webview in reversed(webviews):
-                if webview.atime >= atime:
-                    next_webview = webview
-                    atime = webview.atime
+        # Next we search for the same-space view with higher atime
+        if next_webview is None and same:
+            next_webview = max(same, key=lambda page: page.atime)
 
         if next_webview is not None:
+            self.update_page_count()
             self._window.container.set_visible_webview(next_webview)
+        elif self.space_webviews:
+            # The closed page's space is empty. The window's space is not,
+            # so show that instead of opening a second start page.
+            self.set_visible_webview(
+                max(self.space_webviews, key=lambda page: page.atime))
+            self.update_page_count()
         else:
-            # We are last row, add a new one
+            # The window's space has no pages left. Keep the window open.
             self.add_webview_for_uri(App().start_page, LoadingType.FOREGROUND)
 
     def set_visible_webview(self, webview):
@@ -201,6 +265,24 @@ class StackContainer:
             return self._stack.get_visible_child()
         else:
             return self._reading_webview
+
+    @property
+    def space_webviews(self):
+        """
+            Pages in the window's current space
+            @return [WebView]
+        """
+        space = self._window.space
+        return [page for page in self._stack.get_children()
+                if page.space == space]
+
+    def update_page_count(self):
+        """
+            Toolbar count is the current space only
+        """
+        count = len(self.space_webviews)
+        self._window.toolbar.actions.count_label.set_text(str(count))
+        App().update_unity_badge()
 
 #######################
 # PRIVATE             #

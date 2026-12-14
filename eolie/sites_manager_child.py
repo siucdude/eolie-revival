@@ -218,24 +218,12 @@ class SitesManagerChild(Gtk.ListBoxRow):
                     self.__window.container.try_close_webview(webview)
             elif button == 3:
                 from eolie.menu_sites import SitesMenu
-                from eolie.menu_move_to import MoveToMenu
-                sites_menu = SitesMenu(self.__webviews, self.__window)
-                sites_menu.show()
-                moveto_menu = MoveToMenu(self.__webviews, self.__window)
-                moveto_menu.show()
-                stack = Gtk.Stack()
-                stack.add_named(sites_menu, "main")
-                stack.add_named(moveto_menu, "moveto")
-                stack.show()
-                sites_menu.set_switch_callback(
-                    lambda: stack.set_visible_child_name("moveto"))
-                moveto_menu.set_switch_callback(
-                    lambda: stack.set_visible_child_name("main"))
-                popover = Gtk.Popover.new()
-                popover.set_child(stack)
-                popover.set_parent(eventbox)
+                popover = Gtk.PopoverMenu.new_from_model(
+                    SitesMenu(self.__webviews, self.__window))
+                popover.set_parent(self)
                 popover.set_position(Gtk.PositionType.RIGHT)
-                popover.show()
+                self.__window.register(popover)
+                popover.popup()
         except Exception as e:
             Logger.error("SitesManagerChild::_on_button_press_event: %s", e)
 

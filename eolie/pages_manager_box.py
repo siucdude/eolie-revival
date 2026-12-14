@@ -180,40 +180,20 @@ class PagesManagerBox(Gtk.Box):
             Show next webview
             @param switch as bool
         """
-        children = _get_flowbox_children(self.__box)
-        if not children:
-            return
-        # Search for next child
-        count = len(children)
-        current_index = self.__current_child.get_index()
-        wanted_index = current_index + 1
-        if wanted_index >= count:
-            wanted_index = 0
-        child = self.__box.get_child_at_index(wanted_index)
-        if switch:
-            self.__window.container.set_visible_webview(child.webview)
-        else:
-            self.update_visible_child(child.webview)
+        self.__step_space(1, switch)
 
     def previous(self, switch=True):
         """
             Show previous webview
             @param switch as bool
         """
-        children = _get_flowbox_children(self.__box)
-        if not children:
-            return
-        # Search for next child
-        count = len(children)
-        current_index = self.__current_child.get_index()
-        wanted_index = current_index - 1
-        if wanted_index < 0:
-            wanted_index = count - 1
-        child = self.__box.get_child_at_index(wanted_index)
-        if switch:
-            self.__window.container.set_visible_webview(child.webview)
-        else:
-            self.update_visible_child(child.webview)
+        self.__step_space(-1, switch)
+
+    def refilter(self):
+        """
+            Apply the space and search filter again
+        """
+        self.__box.invalidate_filter()
 
     @property
     def filter(self):
@@ -262,7 +242,7 @@ class PagesManagerBox(Gtk.Box):
         """
         count = 0
         current_y = None
-        for child in _get_flowbox_children(self.__box):
+        for child in self.__space_children():
             (x, y) = child.translate_coordinates(self.__box, 0, 0)
             if current_y is not None and current_y != y:
                 break
@@ -316,11 +296,44 @@ class PagesManagerBox(Gtk.Box):
         except Exception as e:
             Logger.error("PagesManager::__sort_func(): %s", e)
 
+    def __space_children(self):
+        """
+            Overview children in the window's current space.
+            FlowBox index includes children the filter has hidden.
+            @return [PagesManagerChild]
+        """
+        space = self.__window.space
+        return [child for child in _get_flowbox_children(self.__box)
+                if child.webview.space == space]
+
+    def __step_space(self, step, switch):
+        """
+            Show the next or previous page in the current space
+            @param step as int
+            @param switch as bool
+        """
+        children = self.__space_children()
+        if not children or self.__current_child is None:
+            return
+        if self.__current_child in children:
+            current_index = children.index(self.__current_child)
+        elif step > 0:
+            current_index = -1
+        else:
+            current_index = 0
+        child = children[(current_index + step) % len(children)]
+        if switch:
+            self.__window.container.set_visible_webview(child.webview)
+        else:
+            self.update_visible_child(child.webview)
+
     def __filter_func(self, row):
         """
             Filter list based on current filter
             @param row as Row
         """
+        if row.webview.space != self.__window.space:
+            return False
         filter = self.__search_entry.get_text()
         if not filter:
             return True
@@ -392,16 +405,16 @@ class PagesManagerBox(Gtk.Box):
             self.next(False)
             return True
         elif keyval in [Gdk.KEY_Down, Gdk.KEY_Up]:
-            if self.__current_child is not None:
-                column_count = self.__get_column_count()
-                index = self.__current_child.get_index()
+            children = self.__space_children()
+            if self.__current_child in children:
+                column_count = self.__get_column_count() or 1
+                index = children.index(self.__current_child)
                 if keyval == Gdk.KEY_Down:
                     new_index = index + column_count
                 else:
                     new_index = index - column_count
-                wanted_child = self.__box.get_child_at_index(new_index)
-                if wanted_child is not None:
-                    self.update_visible_child(wanted_child.webview)
+                if 0 <= new_index < len(children):
+                    self.update_visible_child(children[new_index].webview)
         elif keyval in [Gdk.KEY_Return, Gdk.KEY_KP_Enter]:
             if self.__current_child is not None:
                 self._on_child_activated(self.__box, self.__current_child)

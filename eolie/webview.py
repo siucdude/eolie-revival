@@ -49,35 +49,46 @@ class WebView(WebKit.WebView):
         WebKit view
     """
 
-    def new(window):
+    def new(window, space=None):
         """
             New webview
             @param window as Window
+            @param space as str
         """
+        from eolie.spaces import resolve_space
+        space = resolve_space(space)
         # process_swap_on_cross_site_navigation_enabled removed in WebKit2GTK6
         context = WebKit.WebContext()
         Context(context)
 
-        # WebKit6: new_with_context removed, use WebView(context=...)
-        webview = WebKit.WebView(web_context=context)
+        # WebKit6: the login store is fixed at construction. Pass the
+        # space's session (Default is the existing shared store).
+        webview = WebKit.WebView(
+            web_context=context,
+            network_session=App().spaces.network_session(space))
         webview.__class__ = WebViewMeta
-        webview.__init(None, window)
+        webview.__init(None, window, space)
         return webview
 
-    def new_ephemeral(window):
+    def new_ephemeral(window, space=None):
         """
             New ephemeral webview
             @param window as Window
+            @param space as str
         """
-        # WebKit6: ephemeral uses NetworkSession instead of WebContext
+        from eolie.spaces import connect_downloads, resolve_space
+        space = resolve_space(space)
+        # WebKit6: ephemeral uses NetworkSession instead of WebContext.
+        # Private pages keep this session (not the space's logins) but
+        # remember which space's sidebar they belong to.
         network_session = WebKit.NetworkSession.new_ephemeral()
+        connect_downloads(network_session)
         context = WebKit.WebContext()
         Context(context, is_ephemeral=True, network_session=network_session)
-        # WebKit6: WebView(network_session=...) for ephemeral
         webview = WebKit.WebView(network_session=network_session,
                                  web_context=context)
         webview.__class__ = WebViewMeta
-        webview.__init(None, window)
+        webview.__init(None, window, space)
         return webview
 
     def new_with_related_view(related, window):
@@ -90,11 +101,11 @@ class WebView(WebKit.WebView):
         # WebKit6: the "related-view" construct property replaces
         # new_with_related_view(): shares the web process, WebContext (Eolie's
         # URI schemes, spell checking), network session and settings.
-        # (The old hasattr(related, 'get_web_context') check was always False
-        # on WebKit 6, so new tabs got a bare default context.)
+        # The child stays in the parent's space because the session cannot
+        # be changed after creation.
         webview = WebKit.WebView(related_view=related)
         webview.__class__ = WebViewMeta
-        webview.__init(related, window)
+        webview.__init(related, window, related.space)
         return webview
 
     def run_javascript(self, script, cancellable, callback, *user_data):
@@ -336,9 +347,9 @@ class WebView(WebKit.WebView):
             @param loading_type as Gdk.LoadingType
         """
         if self.is_ephemeral:
-            webview = WebView.new_ephemeral(self.window)
+            webview = WebView.new_ephemeral(self.window, self.space)
         else:
-            webview = WebView.new(self.window)
+            webview = WebView.new(self.window, self.space)
         webview.show()
         webview.load_uri(uri)
         if loading_type == LoadingType.POPOVER:
@@ -470,15 +481,25 @@ class WebView(WebKit.WebView):
         """
         return self.__window
 
+    @property
+    def space(self):
+        """
+            Space this page belongs to. Fixed at creation.
+            @return str
+        """
+        return self.__space
+
 #######################
 # PRIVATE             #
 #######################
-    def __init(self, related, window):
+    def __init(self, related, window, space=None):
         """
             Init WebView
             @param related as WebView
             @param window as Window
+            @param space as str
         """
+        from eolie.spaces import resolve_space
         WebViewHelpers.__init__(self)
         WebViewNightMode.__init__(self)
         WebViewState.__init__(self)
@@ -488,6 +509,7 @@ class WebView(WebKit.WebView):
         WebViewArtwork.__init__(self)
         WebViewCredentials.__init__(self)
         self.__window = window
+        self.__space = resolve_space(space)
         self.__atime = 0
         self._loading_state = LoadingState.NONE
         self.__children = []

@@ -10,148 +10,100 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gio, Gtk, GLib
+from gi.repository import Gio, GLib
 
 from gettext import gettext as _
 
 from eolie.define import App, LoadingType
 
 
-class MoveToMenu(Gtk.Grid):
+def _install(window, action):
+    """
+        Replace a window action so a freshly built menu owns its handler
+        @param window as Window
+        @param action as Gio.Action
+    """
+    name = action.get_name()
+    if window.lookup_action(name) is not None:
+        window.remove_action(name)
+    window.add_action(action)
+
+
+class MoveToMenu(Gio.Menu):
     """
         Menu allowing to move webviews to a window
     """
 
-    def __init__(self, webviews, window, back=True):
+    def __init__(self, webviews, window):
         """
             Init menu
             @param webviews as [WebView]
             @param window as Window
-            @param back as bool
         """
+        Gio.Menu.__init__(self)
         self.__window = window
-        self.__actions = []
         self.__webviews = list(webviews)
-        self.__switch_callback = None
-        Gtk.Grid.__init__(self)
-        self.set_margin_start(5)
-        self.set_margin_end(5)
-        self.set_margin_top(5)
-        self.set_margin_bottom(5)
-        self.set_orientation(Gtk.Orientation.VERTICAL)
-
-        # Back button
-        if back:
-            item = Gtk.Button(label=_("← Move to"))
-            item.add_css_class("flat")
-            item.set_hexpand(True)
-            item.connect("clicked", self.__on_back_clicked)
-            item.show()
-            self.append(item)
 
         action = Gio.SimpleAction.new("switch_window",
                                       GLib.VariantType.new("s"))
-        action.connect('activate',
-                       self.__on_action_activate)
-        window.add_action(action)
+        action.connect("activate", self.__on_action_activate)
+        _install(window, action)
 
-        # New window button
-        item = Gtk.Button(label=_("New window"))
-        item.add_css_class("flat")
-        item.set_hexpand(True)
-        item.set_action_name("win.switch_window")
-        item.set_action_target_value(GLib.Variant("s", "new_window"))
-        item.show()
-        self.append(item)
-        if len(App().windows) > 1:
-            item = Gtk.Separator.new(Gtk.Orientation.HORIZONTAL)
-            item.show()
-            self.append(item)
+        item = Gio.MenuItem.new(_("New window"), None)
+        item.set_action_and_target_value(
+            "win.switch_window", GLib.Variant("s", "new_window"))
+        self.append_item(item)
 
-        for _window in App().windows:
-            if _window == window:
+        for other in App().windows:
+            if other == window:
                 continue
-            item = Gtk.Button(label=_window.get_title())
-            item.add_css_class("flat")
-            item.set_hexpand(True)
-            item.set_action_name("win.switch_window")
-            item.set_action_target_value(GLib.Variant("s", str(_window)))
-            item.show()
-            motion_ctrl = Gtk.EventControllerMotion.new()
-            motion_ctrl.connect("enter",
-                                self.__on_enter_notify_event,
-                                _window)
-            motion_ctrl.connect("leave",
-                                self.__on_leave_notify_event,
-                                _window)
-            item.add_controller(motion_ctrl)
-            self.append(item)
-
-    def set_switch_callback(self, callback):
-        """
-            Set callback for navigating back to the main menu
-            @param callback as callable
-        """
-        self.__switch_callback = callback
-
-    def do_hide(self):
-        """
-            Remove action on hide
-        """
-        Gtk.Grid.do_hide(self)
-        self.__window.remove_action("switch_window")
+            item = Gio.MenuItem.new(other.get_title() or "", None)
+            item.set_action_and_target_value(
+                "win.switch_window", GLib.Variant("s", str(other)))
+            self.append_item(item)
 
 #######################
 # PRIVATE             #
 #######################
-    def __on_back_clicked(self, button):
-        """
-            Navigate back to main menu
-            @param button as Gtk.Button
-        """
-        if self.__switch_callback is not None:
-            self.__switch_callback()
-
-    def __on_enter_notify_event(self, ctrl, x, y, window):
-        """
-            Mark window
-            @param ctrl as Gtk.EventControllerMotion
-            @param x as float
-            @param y as float
-            @param window as Window
-        """
-        window.mark(True)
-
-    def __on_leave_notify_event(self, ctrl, window):
-        """
-            Unmark window
-            @param ctrl as Gtk.EventControllerMotion
-            @param window as Window
-        """
-        window.mark(False)
-
     def __on_action_activate(self, action, variant):
         """
             Moves webviews to window
-            @param action as  Gio.SimpleAction
+            @param action as Gio.SimpleAction
             @param variant as GLib.Variant
-            @param window as Window
         """
-        window = None
+        target = None
         window_str = variant.get_string()
-
-        # Get wanted window
         if window_str == "new_window":
-            window = App().get_new_window()
+            target = App().get_new_window()
         else:
-            for window in App().windows:
-                if window_str == str(window):
+            for candidate in App().windows:
+                if window_str == str(candidate):
+                    target = candidate
                     break
-        if window is None:
+        if target is None:
             return
-
-        # Move webviews to window
+        # A window with no pages takes the page's space. A window that
+        # already has pages keeps its own space and parks the page.
+        empty = not target.container.webviews
+        parked = None
         for webview in self.__webviews:
+            title = webview.title
+            space_id = webview.space
             self.__window.container.remove_webview(webview)
-            window.container.add_webview(webview, LoadingType.FOREGROUND)
-            webview.set_window(window)
+            webview.set_window(target)
+            if empty:
+                # set_space() on an empty window would open a start page.
+                target.space = space_id
+                target.container.add_webview(webview, LoadingType.FOREGROUND)
+                target.set_space(space_id)
+                empty = False
+            else:
+                target.container.add_webview(webview, LoadingType.OFFLOAD)
+                if title:
+                    webview.set_title(title)
+                parked = webview
+        if parked is not None:
+            space = App().spaces.get(parked.space)
+            name = space.name if space is not None else parked.space
+            target.toolbar.title.show_message(
+                _("Moved to this window, in “%s”") % name)

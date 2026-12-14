@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gio, WebKit, Gdk
+from gi.repository import Gtk, GLib, Gio, Gdk
 
 from time import time
 from gettext import gettext as _
@@ -96,8 +96,11 @@ class DownloadRow(Gtk.ListBoxRow):
             webview = self.__download.get_web_view()
             App().download_manager.remove(self.__download)
             if webview is None:
-                # WebKit 6: downloads belong to the NetworkSession
-                WebKit.NetworkSession.get_default().download_uri(self.__uri)
+                # WebKit 6: downloads belong to the NetworkSession of the
+                # window's current space (Default uses the default session).
+                window = App().active_window
+                space_id = window.space if window is not None else None
+                App().spaces.network_session(space_id).download_uri(self.__uri)
             else:
                 webview.download_uri(self.__uri)
             remove_widget(self)

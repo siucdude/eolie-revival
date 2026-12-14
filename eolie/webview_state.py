@@ -11,6 +11,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from eolie.define import App
+from eolie.spaces import DEFAULT_SPACE
 
 
 class WebViewStateStruct:
@@ -20,6 +21,7 @@ class WebViewStateStruct:
         self.atime = 0
         self.is_ephemeral = False
         self.session = None
+        self.space = DEFAULT_SPACE
 
 
 class WebViewState:
@@ -33,11 +35,13 @@ class WebViewState:
             @param state as WebViewStateStruct
             @param window as Window
         """
+        from eolie.spaces import resolve_space
         from eolie.webview import WebView
+        space = resolve_space(getattr(state, "space", DEFAULT_SPACE))
         if state.is_ephemeral:
-            webview = WebView.new_ephemeral(window)
+            webview = WebView.new_ephemeral(window, space)
         else:
-            webview = WebView.new(window)
+            webview = WebView.new(window, space)
         webview.set_uri(state.uri)
         webview.set_title(state.title)
         webview.set_atime(state.atime)
@@ -62,6 +66,7 @@ class WebViewState:
             state.title = self.title
             state.atime = self.atime
             state.is_ephemeral = self.is_ephemeral
+            state.space = getattr(self, "space", DEFAULT_SPACE)
             state.session = self.get_session_state().serialize().get_data()
             return state
         else:

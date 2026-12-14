@@ -420,3 +420,25 @@
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
+
+.space-color-bar {
+  min-width: 4px;
+}
+
+.space-badge {
+  border-radius: 14px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  margin-right: 6px;
+  color: white;
+}
+
+.space-c0 { background-color: #3584e4; }
+.space-c1 { background-color: #2ec27e; }
+.space-c2 { background-color: #e5a50a; }
+.space-c3 { background-color: #ff7800; }
+.space-c4 { background-color: #e01b24; }
+.space-c5 { background-color: #9141ac; }
+.space-c6 { background-color: #986a44; }
+.space-c7 { background-color: #5e5c64; }

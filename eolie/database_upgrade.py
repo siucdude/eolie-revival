@@ -44,6 +44,10 @@ class DatabaseUpgrade:
         elif t == Type.SETTINGS:
             self.__UPGRADES = {
                 1: "ALTER TABLE settings ADD audio INT NOT NULL DEFAULT 1",
+                2: "CREATE TABLE pinned (netloc TEXT NOT NULL, "
+                   "space TEXT NOT NULL, PRIMARY KEY (netloc, space))",
+                3: "INSERT OR IGNORE INTO pinned "
+                   "SELECT netloc, 'default' FROM settings WHERE pinned=1",
             }
 
     def upgrade(self, db):
@@ -67,6 +71,7 @@ class DatabaseUpgrade:
                     except Exception as e:
                         print("DatabaseUpgrade %s failed: %s" % (i, e))
                 sql.execute("PRAGMA user_version=%s" % self.version)
+                sql.commit()
 
     @property
     def version(self):

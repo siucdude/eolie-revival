@@ -30,6 +30,7 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 ## ✨ Features
 
 - **Clean, native design.** Built with GTK 4 and libadwaita, so it fits right in on GNOME and other modern Linux desktops.
+- **Spaces.** Keep work and personal apart, each with its own logins.
 - **Fast, modern engine.** WebKitGTK 6.0, the same engine family as GNOME Web and Safari.
 - **Sites sidebar and page overview.** Keep pages grouped by site; see all open pages at a glance (<kbd>Alt</kbd>+<kbd>E</kbd>).
 - **Ad and popup blocking.** Built-in content blocking, adjustable per site.
@@ -60,7 +61,7 @@ Download the package for your system from the
 ### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
 
 ```bash
-sudo apt install ./eolie_0.10.2_all.deb
+sudo apt install ./eolie_0.11.0_all.deb
 ```
 
 `apt` installs the dependencies too. To remove it: `sudo apt remove eolie`.
@@ -68,7 +69,7 @@ sudo apt install ./eolie_0.10.2_all.deb
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.10.2.flatpak
+flatpak install --user eolie-0.11.0.flatpak
 flatpak run org.gnome.Eolie
 ```
 

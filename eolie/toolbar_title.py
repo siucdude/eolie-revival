@@ -16,6 +16,7 @@ from gettext import gettext as _
 
 from eolie.define import App
 from eolie.widget_uri_entry import UriEntry
+from eolie.widget_space_badge import SpaceBadge
 
 
 class ToolbarTitle(Gtk.Box):
@@ -38,7 +39,15 @@ class ToolbarTitle(Gtk.Box):
         # stretched a custom title; a GTK4 box keeps it at natural width)
         self.__entry.set_hexpand(True)
         self.__entry.show()
+        self.__badge = SpaceBadge(window)
+        self.append(self.__badge)
         self.append(self.__entry)
+
+    def update_space(self):
+        """
+            Header-bar badge follows the window's space
+        """
+        self.__badge.update()
 
     def start_search(self):
         """

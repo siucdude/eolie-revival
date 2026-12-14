@@ -1,9 +1,47 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.10.2 (2026-12-12)**. When this file
+against the code and the releases as of **Eolie 0.11.0 (2026-12-14)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
+
+## Release 0.11.0 (feature release, 2026-12-14)
+
+Publish this on https://eolie.io in place of 0.10.2. It is a feature release, not a
+bugfix. The GitHub release is https://github.com/siucdude/eolie-revival/releases/tag/v0.11.0
+and its notes open with the same feature section. Copy the SHA-256 checksums from
+those notes. Do not invent them.
+
+Replace every **0.10.2** on the site with **0.11.0**, including the home badge, the
+download buttons, the install commands, and the user-agent example (`Eolie/0.11.0`).
+
+Download files, attached to that release:
+
+- `eolie_0.11.0_all.deb`
+- `eolie-0.11.0.flatpak`
+
+### What the site may say about Spaces
+
+Spaces keep work and personal apart. Each space has its own cookies and saved site
+data, so the same site can be signed in as two different accounts. History and
+bookmarks stay shared. A site can be pinned in one space and not in another.
+
+How to create one:
+
+- The button at the top of the sidebar shows the current space (its name, or its
+  first letter when the sidebar is narrow) and a dropdown arrow. Its menu lists
+  the spaces, then New space…, Edit space… and Delete space…. Default cannot be
+  deleted.
+- Right-click a site, choose Move to space, then New space…. Saving the dialog
+  creates the space and moves that site into it.
+
+Once a second space exists, a badge (the space's emoji, or its first letter) sits
+just left of the address bar and opens the same menu. A window shows one space.
+Ctrl+Alt+Page Down and Ctrl+Alt+Page Up switch to the next and previous space.
+Clear browsing data can clear the space on screen, or all spaces.
+
+Don't say Spaces syncs between computers, and don't say it separates history or
+bookmarks. It doesn't.
 
 ## 1. What Eolie is
 
@@ -33,8 +71,10 @@ isn't covered here.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.10.2)
+### Features (all present in 0.11.0)
 
+- Spaces. Work and personal stay apart, each with its own logins. See "Release
+  0.11.0" above for the wording and for how a person creates one.
 - Clean, native design: GTK 4 and libadwaita, so it fits GNOME, COSMIC and other
   modern Linux desktops.
 - WebKitGTK 6.0 engine.
@@ -66,12 +106,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.10.2**.
+`eolie-<version>.flatpak`. The current version is **0.11.0**.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.10.2_all.deb
+sudo apt install ./eolie_0.11.0_all.deb
 ```
 
 apt installs the dependencies. To update, install the newer .deb the same way. To
@@ -81,7 +121,7 @@ remove Eolie: `sudo apt remove eolie`.
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.10.2.flatpak
+flatpak install --user eolie-0.11.0.flatpak
 flatpak run org.gnome.Eolie
 ```
 
@@ -178,6 +218,8 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
+  **0.11.0** (2026-12-14) is the current feature release. The section "Release
+  0.11.0" at the top of this file is what the site should publish for it.
 - `docs/ROADMAP.md` lists what's done and what's planned. Only "done" items count as
   features.
 - `README.md` has the same install steps for testers. Keep the two in step.

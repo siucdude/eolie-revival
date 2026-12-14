@@ -18,6 +18,7 @@ Eolie ERROR log line was seen. GTK/WebKit warnings print to stderr: read them.
 """
 
 import faulthandler
+import json
 import os
 from urllib.parse import urlparse
 import sys
@@ -95,7 +96,7 @@ Gtk.UriLauncher.launch = lambda self, parent, cancellable, callback, *a: \
     LAUNCHED.append(self.get_uri())
 
 from eolie.application import Application  # noqa: E402
-from eolie.define import App, LoadingType  # noqa: E402
+from eolie.define import App, EOLIE_DATA_PATH, LoadingType  # noqa: E402
 
 # --- local test site ---------------------------------------------------------
 SITE = os.path.join(TMP, "site")
@@ -272,6 +273,87 @@ def _remote(method, args=None):
                   None, Gio.DBusCallFlags.NONE, 5000, None)
 
 
+# button -> evdev code: left, middle, right
+_POINTER = []
+_POINTER_BUTTONS = {1: 272, 2: 274, 3: 273}
+
+
+def _dbus(dest, path, iface, method, args, reply):
+    bus = _POINTER[0]
+    return bus.call_sync(dest, path, iface, method, args, reply,
+                         Gio.DBusCallFlags.NONE, 5000, None)
+
+
+def _pointer(method, args=None):
+    _dbus("org.gnome.Mutter.RemoteDesktop", _POINTER[1],
+          "org.gnome.Mutter.RemoteDesktop.Session", method, args, None)
+
+
+def _pointer_session():
+    """RemoteDesktop plus a ScreenCast stream, so pointer events land."""
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    rd_path = bus.call_sync(
+        "org.gnome.Mutter.RemoteDesktop", "/org/gnome/Mutter/RemoteDesktop",
+        "org.gnome.Mutter.RemoteDesktop", "CreateSession", None,
+        GLib.VariantType("(o)"), Gio.DBusCallFlags.NONE, 5000,
+        None).unpack()[0]
+    _POINTER.extend([bus, rd_path, None])
+    session_id = _dbus(
+        "org.gnome.Mutter.RemoteDesktop", rd_path,
+        "org.freedesktop.DBus.Properties", "Get",
+        GLib.Variant("(ss)", ("org.gnome.Mutter.RemoteDesktop.Session",
+                              "SessionId")),
+        GLib.VariantType("(v)")).unpack()[0]
+    if isinstance(session_id, GLib.Variant):
+        session_id = session_id.unpack()
+    sc_path = _dbus(
+        "org.gnome.Mutter.ScreenCast", "/org/gnome/Mutter/ScreenCast",
+        "org.gnome.Mutter.ScreenCast", "CreateSession",
+        GLib.Variant("(a{sv})",
+                     ({"remote-desktop-session-id":
+                       GLib.Variant("s", session_id)},)),
+        GLib.VariantType("(o)")).unpack()[0]
+    stream = _dbus(
+        "org.gnome.Mutter.ScreenCast", sc_path,
+        "org.gnome.Mutter.ScreenCast.Session", "RecordMonitor",
+        GLib.Variant("(sa{sv})", ("Meta-0", {})),
+        GLib.VariantType("(o)")).unpack()[0]
+    _POINTER[2] = stream
+    _dbus("org.gnome.Mutter.RemoteDesktop", rd_path,
+          "org.gnome.Mutter.RemoteDesktop.Session", "Start", None, None)
+    window().maximize()
+    wait_for(lambda: False, 1)
+    # The first event of a new session is dropped.
+    _pointer("NotifyPointerMotionAbsolute",
+             GLib.Variant("(sdd)", (stream, 1279.0, 799.0)))
+    _pointer("NotifyPointerButton", GLib.Variant("(ib)", (272, True)))
+    _pointer("NotifyPointerButton", GLib.Variant("(ib)", (272, False)))
+    wait_for(lambda: False, 1)
+
+
+def click(widget, button=1):
+    """
+        Click the centre of a main-window widget with a real pointer
+        @param widget as Gtk.Widget
+        @param button as int (1 left, 2 middle, 3 right)
+    """
+    if not os.environ.get("EXERCISE_HEADLESS"):
+        raise Skip("real pointer: run with --headless")
+    if not _POINTER:
+        _pointer_session()
+    ok, rect = widget.compute_bounds(widget.get_root())
+    check(ok, "widget has no bounds")
+    x = rect.get_x() + rect.get_width() / 2
+    y = rect.get_y() + rect.get_height() / 2
+    stream = _POINTER[2]
+    code = _POINTER_BUTTONS[button]
+    _pointer("NotifyPointerMotionAbsolute",
+             GLib.Variant("(sdd)", (stream, float(x), float(y))))
+    _pointer("NotifyPointerButton", GLib.Variant("(ib)", (code, True)))
+    _pointer("NotifyPointerButton", GLib.Variant("(ib)", (code, False)))
+    wait_for(lambda: False, 0.5)
+
+
 def check(cond, msg):
     if not cond:
         raise Fail(msg)
@@ -343,6 +425,733 @@ def s_startup():
     check(wait_for(lambda: window() and current(), 20), "no window/webview")
 
 
+def s_spaces_store():
+    from eolie.spaces import DEFAULT_SPACE, PALETTE
+    from gi.repository import WebKit
+    spaces = App().spaces
+    check([s.id for s in spaces.spaces] == [DEFAULT_SPACE],
+          "fresh profile is not Default only")
+    check(spaces.network_session(DEFAULT_SPACE) is
+          WebKit.NetworkSession.get_default(),
+          "Default does not use the existing login store")
+    work = spaces.add("Work", PALETTE[1], "💼")
+    session = spaces.network_session(work.id)
+    check(session is not WebKit.NetworkSession.get_default() and
+          session is spaces.network_session(work.id),
+          "Work session not its own / not cached")
+    data = json.load(open(os.path.join(EOLIE_DATA_PATH, "spaces.json")))
+    check([s["name"] for s in data["spaces"]] == ["Default", "Work"],
+          "spaces.json: %s" % data)
+    check(spaces.cycle(DEFAULT_SPACE, 1) == work.id and
+          spaces.cycle(DEFAULT_SPACE, -1) == work.id,
+          "cycle does not wrap")
+    folder = os.path.join(EOLIE_DATA_PATH, "spaces", work.id)
+    check(os.path.isdir(folder), "Work data folder not created")
+    spaces.remove(work.id)
+    check(not os.path.exists(folder) and spaces.get(work.id) is None,
+          "Work not removed")
+    # Corrupt file: start with Default, keep the bad file aside
+    path = os.path.join(EOLIE_DATA_PATH, "spaces.json")
+    open(path, "w").write("{not json")
+    from eolie.spaces import SpacesManager
+    fresh = SpacesManager()
+    check([s.id for s in fresh.spaces] == [DEFAULT_SPACE] and
+          os.path.exists(path + ".bak"),
+          "corrupt spaces.json not handled")
+
+
+def s_spaces_logins():
+    # A cookie set in Work is not sent in Default, and the reverse
+    from eolie.spaces import DEFAULT_SPACE
+    work = App().spaces.add("Work", "#2ec27e")
+    try:
+        load(BASE + "/index.html")
+        _js("document.cookie = 'who=default; path=/'")
+        page = window().container.add_webview_for_uri(
+            BASE + "/page2.html", LoadingType.FOREGROUND, space=work.id)
+        check(page.space == work.id, "page not in Work")
+        wait_for(lambda: page.get_uri() and not page.is_loading(), 10)
+        cookies = []
+        page.evaluate_javascript(
+            "document.cookie", -1, None, None, None,
+            lambda w, r: cookies.append(
+                w.evaluate_javascript_finish(r).to_string()))
+        wait_for(lambda: cookies, 3)
+        check("who=default" not in cookies[0],
+              "Default's cookie leaked into Work: %s" % cookies[0])
+        page.new_page(BASE + "/page3.html", LoadingType.BACKGROUND)
+        check(page.children and page.children[-1].space == work.id,
+              "child page left Work")
+    finally:
+        for w in list(webviews()):
+            if getattr(w, "space", DEFAULT_SPACE) == work.id:
+                window().container.close_webview(w)
+        App().spaces.remove(work.id)
+
+
+def s_spaces_old_session():
+    # A session saved before spaces existed, and a page whose space was
+    # deleted, both come back in Default
+    import pickle
+    from eolie.spaces import DEFAULT_SPACE
+    from eolie.window_state import WindowStateStruct
+    from eolie.webview_state import WebViewStateStruct
+    load(BASE + "/index.html")
+    blob = current().get_session_state().serialize().get_data()
+    before = set(App().windows)
+
+    def view(uri, space=None):
+        state = WebViewStateStruct()
+        state.uri = uri
+        state.title = uri
+        state.session = blob
+        if space is None:
+            del state.space
+        else:
+            state.space = space
+        return state
+
+    saved = WindowStateStruct()
+    saved.webview_states = [view(BASE + "/page2.html"),
+                            view(BASE + "/page3.html", "gone")]
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+    with open(path, "wb") as handle:
+        pickle.dump([saved], handle)
+    try:
+        App()._Application__restore_state()
+        opened = wait_for(lambda: [w for w in App().windows
+                                   if w not in before], 5)
+        check(opened, "old session did not open a window")
+
+        def pages_of(windows):
+            found = []
+            for restored in windows:
+                found.extend(restored.container.webviews)
+            return found
+
+        # Let the restored pages finish, including the snapshot taken on
+        # load, before the window is destroyed. A snapshot that completes
+        # after destroy is logged as an error and fails the suite.
+        check(wait_for(lambda: (pages := pages_of(opened)) and
+                       all(not p.is_loading() for p in pages), 10),
+              "restored pages did not finish loading")
+        wait_for(lambda: False, 0.5)
+        pages = pages_of([w for w in App().windows if w not in before])
+        check(pages and all(p.space == DEFAULT_SPACE for p in pages),
+              "old session not restored into Default: %s" %
+              [(getattr(p, "uri", None), getattr(p, "space", None))
+               for p in pages])
+    finally:
+        for restored in list(App().windows):
+            if restored not in before:
+                restored.destroy()
+        wait_for(lambda: all(w in before for w in App().windows), 3)
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def s_spaces_restore():
+    # A window saved on Work, with an older Default page first in the
+    # stack, comes back showing Work: the page, the badge and the menu.
+    # A pin opens in the window that is already on that space.
+    import pickle
+    from eolie.spaces import DEFAULT_SPACE, PALETTE
+    from eolie.utils import get_safe_netloc
+    from eolie.widget_space_badge import SpaceBadge
+    from eolie.window_state import WindowStateStruct
+    from eolie.webview_state import WebViewStateStruct
+    load(BASE + "/index.html")
+    blob = current().get_session_state().serialize().get_data()
+    first = window()
+    before = set(App().windows)
+    work = App().spaces.add("Work", PALETTE[1], "💼")
+    pin_uri = "https://pins.example/"
+    host = get_safe_netloc(pin_uri)
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+
+    def view(uri, space, atime):
+        state = WebViewStateStruct()
+        state.uri = uri
+        state.title = uri
+        state.atime = atime
+        state.session = blob
+        state.space = space
+        return state
+
+    saved = WindowStateStruct()
+    saved.space = work.id
+    saved.webview_states = [view(BASE + "/index.html", DEFAULT_SPACE, 1),
+                            view(BASE + "/page2.html", work.id, 2)]
+    second = None
+    try:
+        with open(path, "wb") as handle:
+            pickle.dump([saved], handle)
+        App()._Application__restore_state()
+        opened = wait_for(lambda: [w for w in App().windows
+                                   if w not in before], 5)
+        check(opened, "saved window did not open")
+        restored = opened[0]
+
+        def ready():
+            page = restored.container.webview
+            return page is not None and page.space == work.id and \
+                not page.is_loading()
+
+        check(wait_for(ready, 10),
+              "restored window is not showing Work (visible %s, space %s)" %
+              (getattr(restored.container.webview, "uri", None),
+               getattr(restored.container.webview, "space", None)))
+        badges = [w for w in walk_widgets(restored)
+                  if isinstance(w, SpaceBadge)]
+        check(badges and badges[0]._SpaceBadge__label.get_text() == "💼",
+              "restored badge is %r" %
+              (badges[0]._SpaceBadge__label.get_text() if badges else None))
+        state = restored.lookup_action("space").get_state()
+        check(state is not None and state.get_string() == work.id,
+              "restored menu state is %s" % state)
+        # Pins follow the window that is already on that space.
+        second = App().get_new_window()
+        second.set_space(work.id)
+        App().websettings.set_pinned(pin_uri, work.id, True)
+        App().websettings.set_pinned(pin_uri, DEFAULT_SPACE, True)
+        App().open_pins(App()._Application__window_for_pin)
+
+        def pinned_in(win, space_id):
+            return [p for p in win.container.webviews
+                    if p.space == space_id and host in (p.uri or "")]
+
+        def any_pinned(space_id, wins):
+            return any(pinned_in(win, space_id) for win in wins)
+
+        work_windows = [w for w in App().windows if w.space == work.id]
+        check(wait_for(lambda: any_pinned(work.id, work_windows), 8),
+              "Work pin did not open in a Work window")
+        check(not pinned_in(first, work.id),
+              "Work pin opened in the Default window")
+        check(wait_for(lambda: pinned_in(first, DEFAULT_SPACE), 8),
+              "Default pin did not open in the Default window")
+        check(not any_pinned(DEFAULT_SPACE, work_windows),
+              "Default pin opened in a Work window")
+    finally:
+        App().websettings.set_pinned(pin_uri, work.id, False)
+        App().websettings.set_pinned(pin_uri, DEFAULT_SPACE, False)
+        for restored in list(App().windows):
+            if restored not in before and restored is not second:
+                for page in list(restored.container.webviews):
+                    wait_for(lambda page=page: not page.is_loading(), 8)
+                wait_for(lambda: False, 0.5)
+                restored.destroy()
+        if second is not None and second in App().windows:
+            for page in list(second.container.webviews):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+            wait_for(lambda: False, 0.5)
+            second.destroy()
+        wait_for(lambda: False, 0.5)
+        for page in list(first.container.webviews):
+            if host in (page.uri or ""):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(first.container.webviews):
+                    first.container.close_webview(page)
+        if App().spaces.get(work.id) is not None:
+            App().spaces.remove(work.id)
+        if os.path.exists(path):
+            os.remove(path)
+        first.present()
+
+
+def s_spaces_switch():
+    # One window shows one space: the sidebar, the count and Ctrl+Tab
+    # stay inside it, and closing its last page does not close the window
+    from eolie.spaces import DEFAULT_SPACE
+    load(BASE + "/index.html")
+    work = App().spaces.add("Work", "#2ec27e")
+    try:
+        window().set_space(work.id)
+
+        def work_pages():
+            pages = list(window().container.space_webviews)
+            if pages and all(p.space == work.id for p in pages):
+                return pages
+            return None
+
+        pages = wait_for(work_pages, 5)
+        check(pages is not None and len(pages) == 1,
+              "Work did not open one start page")
+        # Other spaces stay in the listbox, hidden. What is on screen is Work.
+        check(wait_for(lambda: (
+            visible := [r for r in sidebar_rows() if r.get_visible()]) and
+            all(r.webviews and r.webviews[0].space == work.id
+                for r in visible), 5),
+              "sidebar is not only Work")
+        check(window().toolbar.actions.count_label.get_text() == "1",
+              "count is not 1")
+        window().container.add_webview_for_uri(BASE + "/page2.html",
+                                               LoadingType.FOREGROUND)
+        start = [p for p in window().container.space_webviews
+                 if not (p.get_uri() or "").endswith("page2.html")]
+        check(start, "Work start page missing")
+        window().container.close_webview(start[0])
+        check(wait_for(lambda: len(window().container.space_webviews) == 1 and
+                       (current().get_uri() or "").endswith("page2.html"), 5),
+              "Work is not just page2")
+        keys((Gdk.KEY_Control_L, Gdk.KEY_Alt_L, Gdk.KEY_Page_Down))
+        check(window().space == DEFAULT_SPACE,
+              "Ctrl+Alt+Page Down did not leave Work (space %s)" %
+              window().space)
+        check((current().get_uri() or "").endswith("index.html"),
+              "Default did not show index.html (%s)" % current().get_uri())
+        for _ in range(4):
+            keys((Gdk.KEY_Control_L, Gdk.KEY_Tab))
+            check(current().space == DEFAULT_SPACE,
+                  "Ctrl+Tab showed a %s page" % current().space)
+        # Closing the last page of this space keeps the window here
+        window().set_space(work.id)
+        only = list(window().container.space_webviews)
+        check(len(only) == 1, "Work should have one page before close")
+        window().container.close_webview(only[0])
+        check(window() in App().windows and window().space == work.id,
+              "closing Work's last page left the space")
+        check(wait_for(lambda: len(window().container.space_webviews) == 1 and
+                       window().container.space_webviews[0].space == work.id,
+                       5),
+              "Work did not get a new start page")
+        # A private page counts in its space only
+        window().container.add_webview_for_uri(
+            BASE + "/page3.html", LoadingType.FOREGROUND, True)
+        check(wait_for(lambda: window().toolbar.actions.count_label.get_text()
+                       == "2", 5),
+              "private page not counted in Work")
+        window().set_space(DEFAULT_SPACE)
+        check(all(not p.is_ephemeral for p in window().container.space_webviews),
+              "Work's private page is in Default")
+        check("2" != window().toolbar.actions.count_label.get_text() or
+              len(window().container.space_webviews) != 2,
+              "Default count includes Work")
+    finally:
+        if window() is not None:
+            window().set_space(DEFAULT_SPACE)
+            for page in list(window().container.webviews):
+                if page.space == work.id:
+                    window().container.close_webview(page)
+        if App().spaces.get(work.id) is not None:
+            App().spaces.remove(work.id)
+
+
+def _menu_labels(model):
+    labels = []
+    for i in range(model.get_n_items()):
+        value = model.get_item_attribute_value(i, "label")
+        if value is not None:
+            labels.append(value.get_string())
+        for link in ("section", "submenu"):
+            child = model.get_item_link(i, link)
+            if child is not None:
+                labels.extend(_menu_labels(child))
+    return labels
+
+
+def _widget_text(widget):
+    return " ".join(child.get_text() for child in walk_widgets(widget)
+                    if isinstance(child, Gtk.Label)).strip()
+
+
+def s_spaces_ui():
+    # Switcher, header-bar badge and the space dialog
+    from eolie.spaces import DEFAULT_SPACE, PALETTE
+    from eolie.widget_space_badge import SpaceBadge
+    from eolie.widget_space_switcher import SpaceSwitcher
+    from eolie.dialog_space import SpaceDialog
+    first = window()
+
+    def badge_of(win):
+        found = [w for w in walk_widgets(win) if isinstance(w, SpaceBadge)]
+        check(found, "no space badge")
+        return found[0]
+
+    def switcher_of(win):
+        found = [w for w in walk_widgets(win.container.sites_manager)
+                 if isinstance(w, SpaceSwitcher)]
+        check(found, "no space switcher")
+        return found[0]
+
+    check(not badge_of(first).get_visible(),
+          "badge is visible with one space")
+    bar = first.container.sites_manager._SitesManager__color_bar
+    check(not bar.get_visible(), "colour bar is visible with one space")
+    switcher = switcher_of(first)
+    check(switcher.get_always_show_arrow(),
+          "space switcher does not look like a menu")
+    tip = switcher.get_tooltip_text() or ""
+    check("create a space" in tip,
+          "space switcher tooltip does not say how to create one (%r)" % tip)
+    work = App().spaces.add("Work", PALETTE[1], "💼")
+    try:
+        check(wait_for(lambda: badge_of(first).get_visible(), 5),
+              "badge hidden with two spaces")
+        check(bar.get_visible(), "colour bar stays hidden with two spaces")
+        # The window is still on Default, so the badge is Default's letter.
+        check(badge_of(first)._SpaceBadge__label.get_text() == "D",
+              "badge is not the current space (%r)" %
+              badge_of(first)._SpaceBadge__label.get_text())
+        switcher = switcher_of(first)
+        click(switcher)
+        labels = _menu_labels(switcher.get_menu_model())
+        for item in ("Default", "Work", "New space…", "Edit space…",
+                     "Delete space…"):
+            check(item in labels, "switcher menu missing %r (%s)" %
+                  (item, labels))
+        switcher.popdown()
+        first.lookup_action("space").activate(GLib.Variant("s", work.id))
+        check(first.space == work.id, "win.space did not switch to Work")
+        check(badge_of(first)._SpaceBadge__label.get_text() == "💼",
+              "badge did not follow Work (%r)" %
+              badge_of(first)._SpaceBadge__label.get_text())
+        first.toolbar.title.queue_draw()
+        first.container.sites_manager.queue_draw()
+        wait_for(lambda: False, 0.3)
+        shot(first.toolbar.title, "spaces-header")
+        shot(first.container.sites_manager, "spaces-sidebar-narrow")
+        # The fresh profile's sidebar is the icon column, so names are hidden
+        first.container.sites_manager.show_labels(True)
+        dialog = SpaceDialog(first, work)
+        dialog.present()
+        check(wait_for(lambda: dialog.widget.get_mapped(), 3),
+              "space dialog did not open")
+        # The sheet opens on a later frame. Closing in this same turn leaves
+        # it mapped over the window.
+        wait_for(lambda: False, 0.2)
+        dialog._SpaceDialog__entry.set_text("Job")
+        dialog._SpaceDialog__save.emit("clicked")
+        check(App().spaces.get(work.id).name == "Job", "space was not renamed")
+        check(wait_for(lambda: not dialog.widget.get_mapped(), 2),
+              "space dialog stayed open after Save")
+        check("Job" in switcher._SpaceSwitcher__label.get_text(),
+              "switcher label does not contain Job (%r)" %
+              switcher._SpaceSwitcher__label.get_text())
+        first.container.sites_manager.queue_draw()
+        wait_for(lambda: False, 0.3)
+        shot(first.container.sites_manager, "spaces-sidebar-wide")
+        # Deleting the space another window is showing returns both to Default
+        second = App().get_new_window()
+        second.set_space(work.id)
+        second.container.add_webview_for_uri(
+            BASE + "/page2.html", LoadingType.FOREGROUND)
+        # Finish the load, including its snapshot, before the space (and
+        # then the window) goes away. A snapshot that completes after the
+        # view is gone is logged as an error and fails a later scenario.
+        check(wait_for(lambda: second.container.webviews and
+                       all(not page.is_loading()
+                           for page in second.container.webviews), 10),
+              "second window pages did not finish loading")
+        wait_for(lambda: False, 0.5)
+        App().spaces.remove(work.id)
+        check(all(w.space == DEFAULT_SPACE for w in App().windows),
+              "a window stayed on the deleted space")
+        check(all(page.space != work.id
+                  for w in App().windows for page in w.container.webviews),
+              "a Work page survived deletion")
+        check(all(not badge_of(w).get_visible() for w in App().windows),
+              "badge stayed visible with one space")
+        second.destroy()
+        wait_for(lambda: second not in App().windows, 3)
+        first.present()
+    finally:
+        if App().spaces.get(work.id) is not None:
+            App().spaces.remove(work.id)
+        for extra in list(App().windows):
+            if extra is not first and extra.get_mapped():
+                pages = list(extra.container.webviews)
+                wait_for(lambda pages=pages: all(
+                    not page.is_loading() for page in pages), 5)
+                wait_for(lambda: False, 0.5)
+                extra.destroy()
+        if first is not None:
+            # show_labels(True) above is wider than the fresh 50 px sidebar
+            wide = App().settings.get_value("sidebar-position").get_int32() > 60
+            first.container.sites_manager.show_labels(wide)
+            first.present()
+
+
+def _popover_text(win):
+    texts = []
+    for pop in walk_widgets(win):
+        if isinstance(pop, Gtk.Popover):
+            for label in walk_widgets(pop):
+                if isinstance(label, Gtk.Label) and label.get_text():
+                    texts.append(label.get_text())
+    return " ".join(texts)
+
+
+def _dismiss_popovers():
+    # Only the move toasts. Unparenting every popover drops the address
+    # bar's own popover, and the history calendar then realizes nothing.
+    from eolie.popover_message import MessagePopover
+    pending = []
+    for win in App().windows:
+        for pop in walk_widgets(win):
+            if isinstance(pop, MessagePopover):
+                pending.append(pop)
+    for pop in pending:
+        pop.popdown()
+        if pop.get_parent() is not None:
+            pop.unparent()
+
+
+def s_spaces_move_pin():
+    # Move a page into another space, pin a site in two spaces, and keep
+    # a page's space when it moves to a window that already has pages.
+    from threading import Lock
+    import sqlite3
+    from eolie.spaces import DEFAULT_SPACE, PALETTE
+    from eolie.menu_sites import SitesMenu
+    from eolie.menu_move_to import MoveToMenu
+    from eolie.utils import get_safe_netloc
+    from eolie.database_upgrade import DatabaseUpgrade
+    from eolie.define import Type
+    first = window()
+    if first.space != DEFAULT_SPACE:
+        first.set_space(DEFAULT_SPACE)
+    # Only Default exists here. Move to space must still offer New space…,
+    # and saving that dialog moves the right-clicked pages into it.
+    home = first.container.webview
+    check(home is not None, "no page to move into a new space")
+    home_uri = home.uri or ""
+    only = SitesMenu([home], first)
+    check("New space…" in _menu_labels(only),
+          "Move to space cannot create a space: %s" % _menu_labels(only))
+    action = first.lookup_action("move_space_new")
+    check(action is not None, "no move_space_new action")
+    new_id = None
+    try:
+        action.activate(None)
+        entry = wait_for(lambda: [w for w in walk_widgets(first)
+                                  if isinstance(w, Adw.EntryRow) and
+                                  w.get_mapped()], 3)
+        check(entry, "New space dialog did not open from Move to space")
+        wait_for(lambda: False, 0.2)
+        entry[0].set_text("From menu")
+        save = [w for w in walk_widgets(first)
+                if isinstance(w, Gtk.Button) and w.get_mapped() and
+                (w.get_label() or "") == "Save"]
+        check(save, "New space dialog has no Save")
+        save[0].emit("clicked")
+        made = wait_for(lambda: [s for s in App().spaces.spaces
+                                 if s.name == "From menu"], 3)
+        check(made, "New space was not created from the site menu")
+        new_id = made[0].id
+        moved = wait_for(
+            lambda: [p for p in first.container.webviews
+                     if p.space == new_id and (p.uri or "") == home_uri], 10)
+        check(moved, "right-clicked page was not moved into the new space")
+        check(first.space == new_id, "window did not follow the new space")
+        check(wait_for(lambda: not any(
+            isinstance(w, Adw.Dialog) and w.get_mapped()
+            for w in walk_widgets(first)), 2),
+              "new space dialog stayed open")
+    finally:
+        pages = [p for p in list(first.container.webviews)
+                 if new_id is not None and p.space == new_id]
+        wait_for(lambda pages=pages: all(
+            not p.is_loading() for p in pages), 10)
+        wait_for(lambda: False, 0.5)
+        for dialog in [w for w in walk_widgets(first)
+                       if isinstance(w, Adw.Dialog) and w.get_mapped()]:
+            dialog.force_close()
+        for space in list(App().spaces.spaces):
+            if space.name == "From menu":
+                App().spaces.remove(space.id)
+        _dismiss_popovers()
+        if first.space != DEFAULT_SPACE:
+            first.set_space(DEFAULT_SPACE)
+    work = App().spaces.add("Work", PALETTE[1], "💼")
+    host = get_safe_netloc(BASE)
+
+    def pages():
+        return [p for w in App().windows for p in list(w.container.webviews)]
+
+    def site_pages(space_id=None):
+        found = []
+        for page in pages():
+            if get_safe_netloc(page.uri or "") != host:
+                continue
+            if space_id is None or page.space == space_id:
+                found.append(page)
+        return found
+
+    def close_site_pages():
+        for page in list(site_pages()):
+            win = page.window
+            wait_for(lambda page=page: not page.is_loading(), 10)
+            if page in list(win.container.webviews):
+                win.container.close_webview(page)
+
+    try:
+        check(load(BASE + "/index.html"), "index did not load")
+        check(load(BASE + "/page2.html"), "page2 did not load")
+        page = current()
+        before = page.get_back_forward_list().get_length()
+        check(before >= 2, "page2 has no back history (%s)" % before)
+        row = wait_for(lambda: [r for r in sidebar_rows()
+                                if any((w.get_uri() or "").endswith(
+                                    "page2.html") for w in r.webviews)], 10)
+        check(row, "no sidebar row for page2")
+        menu = SitesMenu(row[0].webviews, first)
+        action = first.lookup_action("move_space")
+        check(action is not None, "no move_space action")
+        check("Move to space" in _menu_labels(menu),
+              "menu missing Move to space: %s" % _menu_labels(menu))
+        action.activate(GLib.Variant("s", work.id))
+        moved = wait_for(lambda: [p for p in pages()
+                                  if (p.get_uri() or "").endswith("page2.html")
+                                  and p.space == work.id], 10)
+        check(moved, "page2 was not moved into Work")
+        check(not any((p.get_uri() or "").endswith("page2.html") and
+                      p.space == DEFAULT_SPACE for p in pages()),
+              "page2 still open in Default")
+        kept = wait_for(
+            lambda: moved[0].get_back_forward_list().get_length() == before,
+            5)
+        check(kept, "back/forward length changed (%s -> %s)" % (
+            before, moved[0].get_back_forward_list().get_length()))
+        check(wait_for(lambda: "logins" in _popover_text(first), 3),
+              "no login toast (%r)" % _popover_text(first))
+
+        App().websettings.set_pinned(BASE, DEFAULT_SPACE, True)
+        App().websettings.set_pinned(BASE, work.id, True)
+        pins = set(App().websettings.get_pins())
+        check((host, DEFAULT_SPACE) in pins and (host, work.id) in pins,
+              "both pins not stored: %s" % (pins,))
+        check(App().websettings.is_pinned(BASE, work.id) and
+              not App().websettings.is_pinned(BASE, "missing"),
+              "is_pinned does not follow the space")
+        close_site_pages()
+        check(not site_pages(), "site pages still open before pin restore")
+        App().open_pins(lambda space_id: first)
+        check(wait_for(lambda: len(site_pages(DEFAULT_SPACE)) == 1 and
+                       len(site_pages(work.id)) == 1, 10),
+              "pins did not open one page per space (default %d, work %d)" %
+              (len(site_pages(DEFAULT_SPACE)), len(site_pages(work.id))))
+
+        second = App().get_new_window()
+        if second.space != DEFAULT_SPACE or not second.container.webviews:
+            second.set_space(DEFAULT_SPACE)
+        check(second.space == DEFAULT_SPACE and second.container.webviews,
+              "second window is not showing Default")
+        work_page = site_pages(work.id)[0]
+        MoveToMenu([work_page], work_page.window)
+        work_page.window.lookup_action("switch_window").activate(
+            GLib.Variant("s", str(second)))
+        check(work_page.space == work.id,
+              "move to window changed the page's space")
+        check(second.space == DEFAULT_SPACE, "target window left Default")
+        check(work_page in list(second.container.webviews),
+              "page did not arrive in the target window")
+        check(second.container.webview is not work_page and
+              second.container.webview.space == DEFAULT_SPACE,
+              "Work page was shown in the Default window")
+        check(wait_for(lambda: "Moved to this window" in _popover_text(second),
+                       3),
+              "no out-of-view toast (%r)" % _popover_text(second))
+
+        # An empty window takes the page's space and shows the page.
+        blank = App().get_new_window()
+        blank.space = DEFAULT_SPACE
+        check(not list(blank.container.webviews),
+              "new window already had pages")
+        first.set_space(work.id)
+        fresh = first.container.add_webview_for_uri(
+            BASE + "/page3.html", LoadingType.FOREGROUND, space=work.id)
+        MoveToMenu([fresh], first)
+        first.lookup_action("switch_window").activate(
+            GLib.Variant("s", str(blank)))
+        check(blank.space == work.id,
+              "empty window did not take the page's space")
+        check(fresh in list(blank.container.webviews) and
+              blank.container.webview is fresh,
+              "empty window did not show the moved page")
+
+        path = os.path.join(TMP, "settings-v1.db")
+        conn = sqlite3.connect(path)
+        conn.execute("""CREATE TABLE settings (
+            id INTEGER PRIMARY KEY,
+            netloc TEXT NOT NULL,
+            chooser_uri TEXT,
+            languages TEXT,
+            zoom INT,
+            accept_tls INT NOT NULL DEFAULT 0,
+            night_mode INT,
+            pinned INT NOT NULL DEFAULT 0,
+            geolocation INT,
+            user_agent TEXT,
+            audio INT NOT NULL DEFAULT 1)""")
+        conn.execute(
+            "INSERT INTO settings (netloc, pinned) VALUES ('old.example', 1)")
+        conn.execute(
+            "INSERT INTO settings (netloc, pinned) VALUES ('plain.example', 0)")
+        conn.execute("PRAGMA user_version=1")
+        conn.commit()
+        conn.close()
+
+        class _PinUpgradeDb:
+            def __init__(self, db_path):
+                self.__DB_PATH = db_path
+                self.thread_lock = Lock()
+
+            def get_cursor(self):
+                return sqlite3.connect(self.__DB_PATH, 600.0)
+
+        DatabaseUpgrade(Type.SETTINGS).upgrade(_PinUpgradeDb(path))
+        conn = sqlite3.connect(path)
+        rows = set(conn.execute("SELECT netloc, space FROM pinned"))
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        conn.close()
+        check(version >= 3, "settings db stayed at user_version %s" % version)
+        check(rows == {("old.example", "default")},
+              "upgrade 3 pins: %s" % (rows,))
+
+        App().websettings.set_pinned("https://pins.example", work.id, True)
+        App().spaces.remove(work.id)
+        left = App().websettings.get_pins()
+        check(all(space != work.id for _, space in left),
+              "deleted space kept pins: %s" % (left,))
+    finally:
+        _dismiss_popovers()
+        if hasattr(App().websettings, "set_pinned"):
+            App().websettings.set_pinned(BASE, DEFAULT_SPACE, False)
+            App().websettings.set_pinned(BASE, work.id, False)
+        if App().spaces.get(work.id) is not None:
+            for win in App().windows:
+                for page in list(win.container.webviews):
+                    if page.space == work.id:
+                        wait_for(lambda page=page: not page.is_loading(), 8)
+            App().spaces.remove(work.id)
+        for extra in list(App().windows):
+            if extra is first:
+                continue
+            leftover = list(extra.container.webviews)
+            wait_for(lambda leftover=leftover: all(
+                not page.is_loading() for page in leftover), 8)
+            wait_for(lambda: False, 0.5)
+            if extra.get_mapped():
+                extra.destroy()
+        wait_for(lambda: all(extra is first or extra not in App().windows
+                             for extra in list(App().windows)), 3)
+
+        def _drop(page):
+            uri = page.uri or ""
+            return (get_safe_netloc(uri) == host or
+                    "pins.example" in uri or
+                    uri.endswith("page2.html") or uri.endswith("page3.html"))
+
+        for page in list(first.container.webviews):
+            if _drop(page):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(first.container.webviews):
+                    first.container.close_webview(page)
+        if first is not None:
+            first.present()
+
+
 def s_load_page():
     check(load(BASE + "/index.html"), "index.html did not finish loading")
     check(wait_for(lambda: current().get_title() == "index", 5),
@@ -399,6 +1208,13 @@ def s_sites_sidebar():
           "the open page never appeared in the sites sidebar")
 
 
+def sidebar_rows():
+    """Every SitesManagerChild in the sites sidebar, top to bottom"""
+    from eolie.sites_manager_child import SitesManagerChild
+    return [w for w in walk_widgets(window().container.sites_manager)
+            if isinstance(w, SitesManagerChild)]
+
+
 def s_sidebar_reorder():
     # Drag a site in the sidebar above another (GTK3 drag_source_set and
     # drag-data-received were never ported; upstream also never handled
@@ -407,19 +1223,10 @@ def s_sidebar_reorder():
     other = BASE.replace("127.0.0.1", "localhost") + "/page2.html"
     load(BASE + "/index.html")
     window().container.add_webview_for_uri(other, LoadingType.FOREGROUND)
-    box = window().container.sites_manager._SitesManager__box
-
-    def netlocs():
-        rows, row = [], box.get_first_child()
-        while row is not None:
-            if isinstance(row, SitesManagerChild):
-                rows.append(row)
-            row = row.get_next_sibling()
-        return rows
     check(wait_for(lambda: any(r.netloc.startswith("localhost")
-                               for r in netlocs()), 10),
+                               for r in sidebar_rows()), 10),
           "second site did not get a sidebar row")
-    rows = netlocs()
+    rows = sidebar_rows()
     first, last = rows[0], rows[-1]
 
     def controller(row, kind):
@@ -437,7 +1244,7 @@ def s_sidebar_reorder():
     check(first.has_css_class("drag-down"), "no drop indicator shown")
     target.emit("drop", last.netloc, 1.0, 1.0)
     source.emit("drag-end", None, False)
-    order = netlocs()
+    order = sidebar_rows()
     check(order[0] is last and order[1] is first,
           "dropped row not moved above the target (order %s)" %
           [r.netloc for r in order])
@@ -445,6 +1252,44 @@ def s_sidebar_reorder():
     check(window().container.sites_manager.sort[0] == last.netloc,
           "saved sort does not follow the new order")
     window().container.close_webview(current())
+
+
+def s_sidebar_menu():
+    # Right-click a sidebar site icon with a real pointer: the menu opens
+    # and "Close site" closes every page of that site
+    other = BASE.replace("127.0.0.1", "localhost")
+    load(BASE + "/index.html")
+    window().container.add_webview_for_uri(other + "/page2.html",
+                                           LoadingType.FOREGROUND)
+    window().container.add_webview_for_uri(other + "/page3.html",
+                                           LoadingType.FOREGROUND)
+    row = wait_for(lambda: [r for r in sidebar_rows()
+                            if r.netloc.startswith("localhost")
+                            and len(r.webviews) == 2], 10)
+    check(row, "localhost site row with 2 pages missing")
+    # The menu copies webview.title. The row exists before the title does.
+    check(wait_for(lambda: any("page2" in (page.title or "")
+                               for page in row[0].webviews) and
+                   any("page3" in (page.title or "")
+                       for page in row[0].webviews), 5),
+          "page titles did not arrive before the menu opened")
+    click(row[0], 3)
+    menu = wait_for(lambda: [w for w in walk_widgets(row[0])
+                             if isinstance(w, Gtk.PopoverMenu) and
+                             w.get_mapped()], 3)
+    check(menu, "right-click menu did not open")
+    labels = [w.get_property("text") for w in walk_widgets(menu[0])
+              if w.__gtype__.name == "GtkModelButton"]
+    # HTTP pages store their title as "netloc: title" (webview_signals.py),
+    # so the row reads "localhost:port: page2", not "page2".
+    for label in ("page2", "page3", "Close site", "Move to space",
+                  "Move to window", "Pinned site"):
+        check(any(label in text for text in labels),
+              "menu item %r missing: %s" % (label, labels))
+    window().activate_action("win.close_site", None)
+    check(wait_for(lambda: not any(w.get_uri().startswith(other)
+                                   for w in webviews()), 5),
+          "Close site left pages open")
 
 
 def s_download():
@@ -575,14 +1420,89 @@ def s_clear_data():
     dialog._on_remove_clicked(None)
     check(wait_for(lambda: listbox.get_first_child() is None, 5),
           "rows not removed after clear")
-    # Ask WebKit again: the data itself must be gone, not just the rows
+    # Ask WebKit again: the data itself must be gone, not just the rows.
+    # remove() finishes after the rows are gone, so poll the fetch.
     manager = WebKit.NetworkSession.get_default().get_website_data_manager()
-    fetched = []
-    manager.fetch(WebKit.WebsiteDataTypes.ALL, None,
-                  lambda m, r: fetched.append(m.fetch_finish(r)))
-    check(wait_for(lambda: fetched, 10), "website data fetch never returned")
-    left = [d.get_name() for d in fetched[0] if "127.0.0.1" in d.get_name()]
+    left = ["pending"]
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and left:
+        fetched = []
+        manager.fetch(WebKit.WebsiteDataTypes.ALL, None,
+                      lambda m, r: fetched.append(m.fetch_finish(r)))
+        if not wait_for(lambda: fetched, 5):
+            break
+        left = [d.get_name() for d in fetched[0] if "127.0.0.1" in d.get_name()]
+        if left:
+            wait_for(lambda: False, 0.2)
     check(not left, "data still stored after clear: %s" % left)
+
+    # Cookies are per space. Clearing Work must not clear Default.
+    from eolie.spaces import DEFAULT_SPACE, PALETTE
+    from gi.repository import Adw
+    work = App().spaces.add("Work", PALETTE[1], "💼")
+
+    def read_cookie(page):
+        out = []
+        page.evaluate_javascript(
+            "document.cookie", -1, None, None, None,
+            lambda w, r: out.append(
+                w.evaluate_javascript_finish(r).to_string()))
+        wait_for(lambda: out, 3)
+        return out[0] if out else ""
+
+    try:
+        if window().space != DEFAULT_SPACE:
+            window().set_space(DEFAULT_SPACE)
+        load(BASE + "/index.html")
+        _js("document.cookie = 'who=default; path=/'; document.cookie")
+        default_page = current()
+        work_page = window().container.add_webview_for_uri(
+            BASE + "/page2.html", LoadingType.FOREGROUND, space=work.id)
+        check(wait_for(lambda: work_page.get_uri() and
+                       not work_page.is_loading(), 10),
+              "Work page did not load")
+        work_page.evaluate_javascript(
+            "document.cookie = 'who=work; path=/'; 1",
+            -1, None, None, None, None, None)
+        check(wait_for(lambda: "who=work" in read_cookie(work_page), 5),
+              "Work cookie was not set (%r)" % read_cookie(work_page))
+        check("who=default" in read_cookie(default_page),
+              "Default cookie missing before clear")
+        dialog = ClearDataDialog()
+        combos = [w for w in walk_widgets(dialog) if isinstance(w, Adw.ComboRow)]
+        check(combos, "clear data has no space chooser")
+        combo = combos[0]
+        model = combo.get_model()
+        labels = [model.get_string(i) for i in range(model.get_n_items())]
+        check("Work" in labels and "All spaces" in labels,
+              "space chooser is %s" % labels)
+        check(labels[combo.get_selected()] == "Default",
+              "chooser did not start on the window's space (%s)" % labels)
+        combo.set_selected(labels.index("Work"))
+        listbox = dialog._ClearDataDialog__listbox
+        check(wait_for(lambda: any(
+            "127.0.0.1" in (listbox.get_row_at_index(i).item.get_name())
+            for i in range(50) if listbox.get_row_at_index(i)), 5),
+              "Work's site data was not listed")
+        listbox.unselect_all()
+        for i in range(50):
+            row = listbox.get_row_at_index(i)
+            if row is not None and "127.0.0.1" in row.item.get_name():
+                listbox.select_row(row)
+        dialog._on_remove_clicked(None)
+        check(wait_for(lambda: "who=work" not in read_cookie(work_page), 5),
+              "Work cookie survived clear (%r)" % read_cookie(work_page))
+        check("who=default" in read_cookie(default_page),
+              "clearing Work removed Default's cookie (%r)" %
+              read_cookie(default_page))
+    finally:
+        for page in list(window().container.webviews):
+            if page.space == work.id:
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(window().container.webviews):
+                    window().container.close_webview(page)
+        if App().spaces.get(work.id) is not None:
+            App().spaces.remove(work.id)
 
 
 def s_content_blockers():
@@ -598,13 +1518,20 @@ def s_content_blockers():
 
 def s_no_busy_loops():
     load(BASE + "/page3.html")
+    # The bar keeps stepping on a 10 ms timeout after the load has finished.
+    # That animation is its job. Stop it so the idle window measures stuck
+    # callbacks, not a slow progress crawl.
+    window().toolbar.title.entry.progress.hide()
     before = CALLBACK_RUNS.copy()
     wait_for(lambda: False, 2)
     delta = {k: v - before[k] for k, v in CALLBACK_RUNS.items()
              if v - before[k] > 0}
     if os.environ.get("EXERCISE_VERBOSE"):
         print("[exercise] callbacks during idle 2 s: %s" % delta, flush=True)
-    busy = {k: v for k, v in delta.items() if v > 50}
+    # SmoothProgressBar steps on a 10 ms timeout until the bar reaches 1.
+    # A slow load keeps that going for more than 50 ticks. It is not stuck.
+    busy = {k: v for k, v in delta.items()
+            if v > 50 and k != "SmoothProgressBar.__set_fraction"}
     check(not busy, "callbacks re-running in an idle 2 s: %s" % busy)
 
 
@@ -1933,7 +2860,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]

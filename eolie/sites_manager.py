@@ -13,7 +13,9 @@
 from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.sites_manager_child import SitesManagerChild
+from eolie.widget_space_switcher import SpaceSwitcher
 from eolie.define import App, LoadingType, MARGIN_SMALL
+from eolie.spaces import PALETTE, DEFAULT_SPACE
 from eolie.utils import get_resource_path, get_safe_netloc, update_popover_internals, widget_forall
 
 
@@ -47,6 +49,7 @@ class SitesManager(Gtk.Box):
         self.__window = window
         self.__initial_sort = []
         self.__show_labels = False
+        self.__color_class = None
         self.set_property("width-request", 50)
         self.add_css_class("sidebar")
         self.__scrolled = Gtk.ScrolledWindow()
@@ -86,8 +89,28 @@ class SitesManager(Gtk.Box):
         menu_button.set_margin_bottom(MARGIN_SMALL)
         menu_button.connect("clicked", self.__on_menu_button_clicked)
 
-        self.append(self.__scrolled)
-        self.append(menu_button)
+        self.__switcher = SpaceSwitcher(window)
+        self.__switcher.show()
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        column.set_hexpand(True)
+        column.append(self.__switcher)
+        column.append(self.__scrolled)
+        column.append(menu_button)
+        self.__color_bar = Gtk.Box()
+        self.__color_bar.add_css_class("space-color-bar")
+        self.__color_bar.set_can_target(False)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        row.append(self.__color_bar)
+        row.append(column)
+        self.append(row)
+        self.update_space()
+        swipe = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.HORIZONTAL |
+            Gtk.EventControllerScrollFlags.DISCRETE)
+        swipe.connect("scroll", self.__on_space_swipe)
+        self.add_controller(swipe)
+        App().spaces.connect("changed", self.__on_spaces_changed)
+        App().spaces.connect("removed", self.__on_spaces_changed)
 
     def add_webview(self, webview):
         """
@@ -111,24 +134,33 @@ class SitesManager(Gtk.Box):
             site.remove_webview(webview)
             if site.empty and count > 1:
                 self.__box.remove(site)
-        webview.disconnect_by_func(self.__on_webview_load_changed)
-        webview.disconnect_by_func(self.__on_webview_destroy)
+        # remove_webview runs from the container and again from "destroy".
+        # The second call has nothing left to disconnect.
+        for func in (self.__on_webview_load_changed,
+                     self.__on_webview_destroy):
+            try:
+                webview.disconnect_by_func(func)
+            except TypeError:
+                pass
 
     def next(self):
         """
             Show next site
         """
+        rows = _get_listbox_rows(self.__box)
+        visible = [row for row in rows if row.get_visible()]
+        if not visible:
+            return
         current = None
-        children = _get_listbox_rows(self.__box)
-        for child in children:
+        for child in rows:
             if child.get_state_flags() & Gtk.StateFlags.VISITED:
                 current = child
             child.unset_state_flags(Gtk.StateFlags.VISITED)
-        index = current.get_index()
-        if index + 1 < len(children):
-            next_row = self.__box.get_row_at_index(index + 1)
+        if current in visible:
+            index = visible.index(current)
         else:
-            next_row = self.__box.get_row_at_index(0)
+            index = -1
+        next_row = visible[(index + 1) % len(visible)]
         if next_row is not None:
             next_row.set_state_flags(Gtk.StateFlags.VISITED, False)
             self.__window.container.set_visible_webview(next_row.webviews[0])
@@ -143,17 +175,20 @@ class SitesManager(Gtk.Box):
         """
             Show previous site
         """
+        rows = _get_listbox_rows(self.__box)
+        visible = [row for row in rows if row.get_visible()]
+        if not visible:
+            return
         current = None
-        children = _get_listbox_rows(self.__box)
-        for child in children:
+        for child in rows:
             if child.get_state_flags() & Gtk.StateFlags.VISITED:
                 current = child
             child.unset_state_flags(Gtk.StateFlags.VISITED)
-        index = current.get_index()
-        if index == 0:
-            next_row = self.__box.get_row_at_index(len(children) - 1)
+        if current in visible:
+            index = visible.index(current)
         else:
-            next_row = self.__box.get_row_at_index(index - 1)
+            index = 0
+        next_row = visible[(index - 1) % len(visible)]
         if next_row is not None:
             next_row.set_state_flags(Gtk.StateFlags.VISITED, False)
             self.__window.container.set_visible_webview(next_row.webviews[0])
@@ -163,6 +198,15 @@ class SitesManager(Gtk.Box):
                 self.__window.container.pages_manager.set_filter(
                     next_row.netloc)
                 self.__window.container.set_expose(True)
+
+    def refilter(self):
+        """
+            Show only rows for the window's current space
+        """
+        space = self.__window.space
+        for child in _get_listbox_rows(self.__box):
+            child.set_visible(bool(child.webviews) and
+                              child.webviews[0].space == space)
 
     def update_visible_child(self):
         """
@@ -209,6 +253,31 @@ class SitesManager(Gtk.Box):
         self.__show_labels = show
         for child in _get_listbox_rows(self.__box):
             child.show_label(show)
+        self.__switcher.set_compact(not show)
+
+    def update_space(self):
+        """
+            Colour bar and switcher follow the window's space
+        """
+        space = App().spaces.get(self.__window.space)
+        if space is None:
+            space = App().spaces.get(DEFAULT_SPACE)
+        # One space: the switcher is the only addition. The bar shows
+        # once there is a second space, same rule as the header badge.
+        self.__color_bar.set_visible(len(App().spaces.spaces) > 1)
+        if self.__color_class is not None:
+            self.__color_bar.remove_css_class(self.__color_class)
+        index = PALETTE.index(space.color) if space.color in PALETTE else 0
+        self.__color_class = "space-c%d" % index
+        self.__color_bar.add_css_class(self.__color_class)
+        self.__switcher.update()
+
+    def __on_spaces_changed(self, manager, *args):
+        """
+            A space was added, edited or removed
+            @param manager as SpacesManager
+        """
+        self.update_space()
 
     @property
     def sort(self):
@@ -289,21 +358,27 @@ class SitesManager(Gtk.Box):
         netloc = get_safe_netloc(webview.uri)
         child = None
         empty_child = None
-        # Do not group by netloc
+        # Group normal pages by (netloc, space) and private pages by space
         if webview.is_ephemeral:
             for site in _get_listbox_rows(self.__box):
-                if site.is_ephemeral:
-                    child = site
-                    break
-        else:
-            # Search for a child for wanted netloc
-            # Clean up any child matching webview, allowing us to reuse it
-            for site in _get_listbox_rows(self.__box):
-                if site.netloc == netloc and site.is_ephemeral is False:
+                if (child is None and site.is_ephemeral and site.webviews and
+                        site.webviews[0].space == webview.space):
                     child = site
                 else:
                     site.remove_webview(webview)
-                    if site.empty:
+                    if site.empty and site.is_ephemeral:
+                        empty_child = site
+        else:
+            # Search for a child for wanted netloc in this space.
+            # Clean up any child matching webview, allowing us to reuse it
+            for site in _get_listbox_rows(self.__box):
+                if (child is None and site.netloc == netloc and
+                        site.is_ephemeral is False and site.webviews and
+                        site.webviews[0].space == webview.space):
+                    child = site
+                else:
+                    site.remove_webview(webview)
+                    if site.empty and site.is_ephemeral is False:
                         empty_child = site
 
         if child is None:
@@ -333,6 +408,21 @@ class SitesManager(Gtk.Box):
         # Webview really loaded
         if webview.get_uri() is not None:
             child.on_webview_load_changed(webview, event)
+        self.refilter()
+
+    def __on_space_swipe(self, controller, dx, dy):
+        """
+            Horizontal swipe moves to the next or previous space
+            @param controller as Gtk.EventControllerScroll
+            @param dx as float
+            @param dy as float
+        """
+        if not dx:
+            return False
+        step = 1 if dx > 0 else -1
+        self.__window.set_space(
+            App().spaces.cycle(self.__window.space, step))
+        return True
 
     def __on_child_moved(self, child, dragged, above):
         """

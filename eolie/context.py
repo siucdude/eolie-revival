@@ -13,21 +13,14 @@
 from gi.repository import GLib, Gio, Gtk, Gdk, WebKit
 
 from urllib.parse import urlparse
-from weakref import WeakSet
 from gettext import gettext as _
 from html import escape
 import json
 
 from eolie.logger import Logger
-from eolie.define import App, COOKIES_PATH, EOLIE_DATA_PATH, StartPage
+from eolie.define import App, StartPage
 from eolie.utils import get_resource_path
 from eolie.helper_task import TaskHelper
-
-
-# NetworkSessions that already route "download-started" to the download
-# manager. Every tab builds a Context but tabs share sessions (WebKit 6 moved
-# downloads from WebContext to NetworkSession): connect once per session.
-_DOWNLOAD_SESSIONS = WeakSet()
 
 
 class Context:
@@ -44,21 +37,10 @@ class Context:
         """
         self.__context = context
         self.__task_helper = TaskHelper()
+        # Cookies, favicons and downloads live on the space's NetworkSession
+        # (eolie/spaces.py). Ephemeral sessions are connected by their caller.
         if not is_ephemeral:
             context.set_cache_model(WebKit.CacheModel.WEB_BROWSER)
-            # WebKit6: the favicon database lives in the network session's
-            # data manager and is disabled by default
-            WebKit.NetworkSession.get_default().get_website_data_manager(
-                ).set_favicons_enabled(True)
-            # WebKit6: the cookie manager lives on the NetworkSession
-            cookie_manager = WebKit.NetworkSession.get_default(
-                ).get_cookie_manager()
-            cookie_manager.set_accept_policy(
-                App().settings.get_enum("cookie-storage"))
-            path = COOKIES_PATH % (EOLIE_DATA_PATH, "default")
-            cookie_manager.set_persistent_storage(
-                path,
-                WebKit.CookiePersistentStorage.SQLITE)
         context.set_spell_checking_enabled(
             App().settings.get_value("enable-spell-check"))
         context.register_uri_scheme("populars", self.__on_populars_scheme)
@@ -75,13 +57,6 @@ class Context:
             context.initialize_notification_permissions(origins, [])
         except Exception as e:
             Logger.error("Context::__init__(): %s", e)
-        # WebKit6: download-started moved from WebContext to NetworkSession
-        if network_session is None:
-            network_session = WebKit.NetworkSession.get_default()
-        if network_session not in _DOWNLOAD_SESSIONS:
-            _DOWNLOAD_SESSIONS.add(network_session)
-            network_session.connect_after("download-started",
-                                          Context.__on_download_started)
 
 #######################
 # PRIVATE             #
@@ -213,12 +188,3 @@ class Context:
             # Remove port
             parsed.netloc.split(":")[0])
         view.load_uri(uri)
-
-    @staticmethod
-    def __on_download_started(network_session, download):
-        """
-            A new download started, handle signals
-            @param network_session as WebKit.NetworkSession
-            @param download as WebKit.Download
-        """
-        App().download_manager.add(download)

@@ -145,20 +145,20 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         """
         self.__window.container.try_close_webview(self.__webview)
 
-    def _on_tertiary_press_gesture(self, eventbox, event):
+    def _on_tertiary_press_gesture(self, x, y, event):
         """
-            Hide popover or close view
-            @param eventbox as Gtk.EventBox
+            Show the move-to-window menu
+            @param x as int
+            @param y as int
             @param event as Gdk.Event
         """
         from eolie.menu_move_to import MoveToMenu
-        moveto_menu = MoveToMenu([self.__webview], self.__window, False)
-        moveto_menu.show()
-        popover = Gtk.Popover.new()
-        popover.set_parent(eventbox)
+        popover = Gtk.PopoverMenu.new_from_model(
+            MoveToMenu([self.__webview], self.__window))
+        popover.set_parent(self)
         popover.set_position(Gtk.PositionType.BOTTOM)
-        popover.set_child(moveto_menu)
-        popover.show()
+        self.__window.register(popover)
+        popover.popup()
 
     def _on_webview_is_playing_audio(self, webview, playing):
         """

@@ -51,6 +51,7 @@ from eolie.define import StartPage, default_user_agent
 from eolie.utils import get_resource_path, set_data_dir, is_unity
 from eolie.utils import wanted_loading_type, ask_confirmation
 from eolie.logger import Logger
+from eolie.spaces import SpacesManager
 from eolie.webview_state import WebViewState
 
 
@@ -163,14 +164,56 @@ class Application(Gtk.Application, NightApplication):
         size = (800, 600)
         is_maximized = False
         windows = self.get_windows()
+        active_window = None
         if windows:
             active_window = self.active_window
             size = active_window.size
             is_maximized = active_window.is_maximized()
         window = Window(size, is_maximized)
+        # The caller's first page is created in this space. set_space would
+        # open a start page of its own.
+        if active_window is not None:
+            window.space = active_window.space
         window.connect('close-request', self.__on_close_request)
         window.show()
         return window
+
+    def __window_for_pin(self, space_id):
+        """
+            A window already showing this space, otherwise the last one
+            @param space_id as str
+            @return Window or None
+        """
+        for win in self.windows:
+            if win.space == space_id:
+                return win
+        if not self.windows:
+            return None
+        return self.windows[-1]
+
+    def open_pins(self, window_for_space):
+        """
+            Open each pinned site in its space, unless that site is already
+            open there. window_for_space(space_id) chooses the window.
+            @param window_for_space as function
+        """
+        from eolie.utils import get_safe_netloc
+        open_pairs = set()
+        for win in self.windows:
+            for page in win.container.webviews:
+                uri = page.uri or ""
+                if uri:
+                    open_pairs.add((get_safe_netloc(uri), page.space))
+        for netloc, space in self.websettings.get_pins():
+            if (netloc, space) in open_pairs:
+                continue
+            target = window_for_space(space)
+            if target is None:
+                continue
+            webview = target.container.add_webview_for_uri(
+                "http://%s" % netloc, LoadingType.BACKGROUND, space=space)
+            webview.set_shown(True)
+            open_pairs.add((netloc, space))
 
     def set_setting(self, key, value):
         """
@@ -269,6 +312,14 @@ class Application(Gtk.Application, NightApplication):
         return start_page
 
     @property
+    def spaces(self):
+        """
+            Named spaces, each with its own login store
+            @return SpacesManager
+        """
+        return self.__spaces
+
+    @property
     def active_window(self):
         """
             Get active window
@@ -348,6 +399,8 @@ class Application(Gtk.Application, NightApplication):
 
         self.task_helper = TaskHelper()
         self.download_manager = DownloadManager()
+        # Before any window: pages take their login store from here
+        self.__spaces = SpacesManager()
         self.pages_menu = PagesMenu()
 
         # Check MOZ_PLUGIN_PATH
@@ -407,6 +460,10 @@ class Application(Gtk.Application, NightApplication):
         self.set_accels_for_action("win.shortcut::previous",
                                    ["<Control><Shift>Tab",
                                     "<Control>Page_Up"])
+        self.set_accels_for_action("win.shortcut::next_space",
+                                   ["<Control><Alt>Page_Down"])
+        self.set_accels_for_action("win.shortcut::previous_space",
+                                   ["<Control><Alt>Page_Up"])
         self.set_accels_for_action("win.shortcut::next_site",
                                    ["<Control>twosuperior"])
         self.set_accels_for_action("win.shortcut::previous_site",
@@ -472,7 +529,6 @@ class Application(Gtk.Application, NightApplication):
             @return active window as Window
         """
         try:
-            pinned_netlocs = self.websettings.get_pinned_netlocs()
             startup_uris = self.bookmarks.get_startup_uris()
             # Add saved webviews
             from eolie.window_state import WindowState, WindowStateStruct
@@ -482,15 +538,20 @@ class Application(Gtk.Application, NightApplication):
                     window_states = load(f)
             except FileNotFoundError:
                 window_states = []
+            from eolie.spaces import DEFAULT_SPACE, resolve_space
             state = WindowStateStruct()
+            created = []
             for state in window_states:
                 # If webview to restore
                 if state.webview_states:
+                    # Old session files have no space. A space that was
+                    # deleted since the save comes back as Default.
+                    state.space = resolve_space(
+                        getattr(state, "space", DEFAULT_SPACE))
                     window = WindowState.new_from_state(state)
                     for webview_state in state.webview_states:
-                        parsed = urlparse(webview_state.uri)
-                        if parsed.netloc in pinned_netlocs:
-                            pinned_netlocs.remove(parsed.netloc)
+                        webview_state.space = resolve_space(
+                            getattr(webview_state, "space", DEFAULT_SPACE))
                         if webview_state.uri in startup_uris:
                             startup_uris.remove(webview_state.uri)
                         webview = WebViewState.new_from_state(webview_state,
@@ -505,27 +566,37 @@ class Application(Gtk.Application, NightApplication):
                         webview.restore_session_state(session)
                     window.connect("close-request", self.__on_close_request)
                     window.show()
+                    created.append(window)
             # Add a default window
             if not self.windows:
                 window = WindowState.new_from_state(state)
                 window.connect("close-request", self.__on_close_request)
                 window.show()
-            # Add pinned websites
-            for netloc in pinned_netlocs:
-                webview = window.container.add_webview_for_uri(
-                                                     "http://%s" % netloc,
-                                                     LoadingType.BACKGROUND)
-                webview.set_shown(True)
+                created.append(window)
+            # Show the space the window was saved on, not whichever page
+            # was first in the stack. Chrome (badge, menu) follows too.
+            for created_window in created:
+                if created_window.container.webviews:
+                    created_window.set_space(created_window.space)
+            # A pin already open in that space is left as it is.
+            # Open it in a window that is already showing that space.
+            self.open_pins(self.__window_for_pin)
             # Add startup webpage
             for uri in startup_uris:
                 webview = window.container.add_webview_for_uri(
                                                      uri,
                                                      LoadingType.BACKGROUND)
                 webview.set_shown(True)
-            # Make first webview visible
+            # Startup and pin pages are background. If nothing from this
+            # window's space is on screen, show the first page.
             if window.container.webviews:
-                GLib.idle_add(window.container.set_visible_webview,
-                              window.container.webviews[0])
+                visible = window.container.webview
+                own = window.container.space_webviews
+                if visible not in own:
+                    page = own[0] if own else window.container.webviews[0]
+                    GLib.idle_add(
+                        lambda w=window, target=page:
+                        w.container.set_visible_webview(target) and False)
         except Exception as e:
             Logger.error("Application::__restore_state(): %s", e)
 

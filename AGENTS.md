@@ -33,6 +33,7 @@ browser the owner can use every day on their Linux desktop.
 | `packaging/` | `.deb` and Flatpak build scripts and the Flatpak manifest (see "Releases") |
 | `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
 | `docs/superpowers/plans/2026-03-28-gtk4-migration.md` | The original GTK4 migration plan |
+| `docs/superpowers/specs/2026-12-14-spaces-design.md` | Spaces design. The site-facing summary is in `docs/WEBSITE_BRIEF.md` |
 | `CLAUDE.md`, `GEMINI.md` | Thin pointers to this file for tools that look for those names |
 
 ## Environment
@@ -88,7 +89,7 @@ installed yet.
 
 ### Releases and packages
 
-Current release: **0.10.2** (2026-12-12). Versions continue upstream's numbering:
+Current release: **0.11.0** (2026-12-14), a feature release: Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
@@ -151,10 +152,12 @@ python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-9 mu
 
 `--headless` runs everything inside `dbus-run-session mutter --headless`; nothing
 appears on screen, and `keys("text", Gdk.KEY_Return)` sends **real** key presses
-through mutter's RemoteDesktop. Use it for anything keyboard-related: emitting
-`key-pressed` on a controller skips the widgets that see the key first (Gtk.Text
-eats Enter, arrows), which hid a dead address bar. Without `--headless`,
-real-key scenarios report SKIP.
+through mutter's RemoteDesktop. `click()` is the pointer helper: it moves a real
+pointer through Mutter RemoteDesktop and a ScreenCast stream. Use `--headless`
+for anything keyboard- or pointer-related: emitting `key-pressed` on a controller
+skips the widgets that see the key first (Gtk.Text eats Enter, arrows), which hid
+a dead address bar. Without `--headless`, real-key and real-pointer scenarios
+report SKIP.
 
 Non-GNOME desktops (e.g. Pop!_OS 26.04 / COSMIC) usually have no `mutter`: run
 without `--headless`. Test windows then open on the real desktop for ~3 minutes
@@ -213,6 +216,7 @@ it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 | Per-window content | `container*.py` | `Container(Gtk.Paned)`: webview stack, sidebar, overlay, expose (tab overview), reading mode |
 | Web views | `webview.py` + `webview_*.py` mixins | `WebViewMeta` combines navigation, signals, JS, menus, artwork, errors, credentials, night mode, state |
 | WebKit session | `context.py` | URI schemes (`internal:`, `populars:`, `accept:`), cookies, downloads, favicons |
+| Spaces | `spaces.py` | Named projects, one shown per window. Each space has its own `WebKit.NetworkSession` (cookies, storage, cache). Default (`"default"`) stays on `NetworkSession.get_default()` and `cookies_default.db`. Other spaces store data in `EOLIE_DATA_PATH/spaces/<id>` and cache in `EOLIE_CACHE_PATH/spaces/<id>`. History and bookmarks stay shared. Reach a session with `App().spaces.network_session(window.space)` or `webview.get_network_session()`, not `NetworkSession.get_default()`, except for the Default space. Scenarios: `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`, and the space half of `s_clear_data`. |
 | Content blocking | `content_blocker*.py` | Ads/phishing/images/media/popups/scripts via WebKit `UserContentFilterStore` |
 | Storage | `database_*.py`, `sqlcursor.py`, `helper_passwords.py` | SQLite (bookmarks/history/settings), libsecret for passwords |
 | UI | `toolbar*.py`, `popover_*.py`, `dialog_*.py`, `menu_*.py`, `widget_*.py`, `pages_manager_*.py`, `sites_manager*.py` | Many load GtkBuilder `.ui` files from `data/` |
@@ -272,7 +276,9 @@ and the reasoning behind each.
 - **WebKit 6:** most `WebKit.WebContext` data APIs moved to `WebKit.NetworkSession`:
   website data manager, cookie manager, `download_uri`, TLS policy, proxy.
   `WebContext.get_default()` plus those calls is a bug. Get the session from the
-  webview (`webview.get_network_session()`) or `NetworkSession.get_default()`.
+  webview (`webview.get_network_session()`) or from the window's space
+  (`App().spaces.network_session(window.space)`). `NetworkSession.get_default()`
+  is only the Default space. A non-default space has its own session.
 - **WebKit 6:** downloads: `download-started` is on `NetworkSession` (and private
   tabs have their *own* ephemeral session: connect per session, see `context.py`).
   `Download.set_destination()` takes an **absolute path**, and `get_destination()`

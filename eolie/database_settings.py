@@ -49,6 +49,11 @@ class DatabaseSettings:
                                            user_agent TEXT,
                                            audio INT NOT NULL DEFAULT 1
                                            )'''
+    __create_pinned = '''CREATE TABLE pinned (
+                                       netloc TEXT NOT NULL,
+                                       space TEXT NOT NULL,
+                                       PRIMARY KEY (netloc, space)
+                                       )'''
 
     def __init__(self):
         """
@@ -65,6 +70,7 @@ class DatabaseSettings:
                 # Create db schema
                 with SqlCursor(self, True) as sql:
                     sql.execute(self.__create_settings)
+                    sql.execute(self.__create_pinned)
                     sql.execute("PRAGMA user_version=%s" % upgrade.version)
             except Exception as e:
                 Logger.error("DatabaseSettings::__init__(): %s", e)
@@ -144,8 +150,73 @@ class DatabaseSettings:
             return [str]
         """
         with SqlCursor(self) as sql:
-            result = sql.execute("SELECT netloc FROM settings WHERE pinned=1")
+            result = sql.execute("SELECT DISTINCT netloc FROM pinned")
             return list(itertools.chain(*result))
+
+    def get_pins(self):
+        """
+            Pinned sites, one row per space
+            @return [(str, str)]
+        """
+        try:
+            with SqlCursor(self) as sql:
+                result = sql.execute("SELECT netloc, space FROM pinned")
+                return [(row[0], row[1]) for row in result]
+        except Exception as e:
+            Logger.error("DatabaseSettings::get_pins(): %s", e)
+            return []
+
+    def set_pinned(self, uri, space, pinned):
+        """
+            Pin or unpin a site in one space
+            @param uri as str
+            @param space as str
+            @param pinned as bool
+        """
+        parsed = urlparse(uri)
+        if parsed.scheme not in ["http", "https"]:
+            return
+        try:
+            netloc = get_safe_netloc(uri)
+            with SqlCursor(self, True) as sql:
+                if pinned:
+                    sql.execute("INSERT OR IGNORE INTO pinned\
+                                 (netloc, space) VALUES (?, ?)",
+                                (netloc, space))
+                else:
+                    sql.execute("DELETE FROM pinned\
+                                 WHERE netloc=? AND space=?",
+                                (netloc, space))
+        except Exception as e:
+            Logger.error("DatabaseSettings::set_pinned(): %s", e)
+
+    def is_pinned(self, uri, space):
+        """
+            True if the site is pinned in that space
+            @param uri as str
+            @param space as str
+            @return bool
+        """
+        try:
+            with SqlCursor(self) as sql:
+                result = sql.execute("SELECT 1 FROM pinned\
+                                      WHERE netloc=? AND space=?",
+                                     (get_safe_netloc(uri), space))
+                return result.fetchone() is not None
+        except Exception as e:
+            Logger.error("DatabaseSettings::is_pinned(): %s", e)
+            return False
+
+    def delete_space_pins(self, space_id):
+        """
+            Drop every pin that belonged to a deleted space
+            @param space_id as str
+        """
+        try:
+            with SqlCursor(self, True) as sql:
+                sql.execute("DELETE FROM pinned WHERE space=?", (space_id,))
+        except Exception as e:
+            Logger.error("DatabaseSettings::delete_space_pins(): %s", e)
 
     def add_language(self, code, uri):
         """

@@ -13,6 +13,16 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.11.0" date="2026-12-14">
+      <description>
+        <p>Feature release. Spaces keep work and personal apart, each with its own logins.</p>
+        <ul>
+          <li>Create a space from the menu at the top of the sidebar, or right-click a site and choose Move to space, then New space.</li>
+          <li>Each space has its own cookies and saved site data. History and bookmarks stay shared. Pinned sites are per space.</li>
+          <li>Clear browsing data can clear one space, or all of them.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.10.2" date="2026-12-12">
       <description>
         <p>The "popular pages" start page shows the sites you visit, not a blank page, and says so when there are none yet.</p>
