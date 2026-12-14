@@ -442,3 +442,19 @@
 .space-c5 { background-color: #9141ac; }
 .space-c6 { background-color: #986a44; }
 .space-c7 { background-color: #5e5c64; }
+
+/* Colour swatches paint their own background, which hides the theme's
+   checked look. The ring and the white check are the selection. */
+button.space-swatch {
+  padding: 0;
+  min-width: 32px;
+  min-height: 32px;
+}
+button.space-swatch image {
+  color: white;
+  -gtk-icon-shadow: 0 1px black, 0 -1px black, 1px 0 black, -1px 0 black;
+}
+button.space-swatch:checked {
+  box-shadow: inset 0 0 0 2px white,
+              inset 0 0 0 4px alpha(black, 0.85);
+}

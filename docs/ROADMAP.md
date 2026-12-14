@@ -4,8 +4,10 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.11.0** (2026-12-14), a feature release. Spaces keep work and personal
-apart, each with its own logins. Before that, **0.10.0** (2026-12-11), the first
+Released: **0.11.1** (2026-12-14), a bugfix. Choosing a space colour shows a check
+on that swatch. Tried by hand the same day. Before that, **0.11.0** (2026-12-14),
+a feature release: Spaces keep work and personal apart, each with its own logins.
+Before that, **0.10.0** (2026-12-11), the first
 release of the revival, then **0.10.1** (tagline under the name in About); **0.10.2**
 (2026-12-12): popular-pages start page no longer blank (issue #1). `.deb` and Flatpak
 attached to the GitHub releases.
@@ -44,7 +46,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload` |
 | Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
 | Clear browsing data dialog | 🤖 | `clear_data`: chooser is the window's space, or All spaces. Clearing one space leaves the other's cookies |
-| Spaces | 🤖 | `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`. One space per window; separate cookies; move a page; pin per space. A restored window shows the space it was saved on. Create one from the arrow button at the top of the sidebar, or right-click a site → Move to space → New space… (that also moves the site). Creating a space that way was tried by hand on 2026-12-14. The rest of this row is scenario-only. Shipped in 0.11.0 |
+| Spaces | 🤖 | `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`. One space per window; separate cookies; move a page; pin per space. A restored window shows the space it was saved on. Create one from the arrow button at the top of the sidebar, or right-click a site → Move to space → New space… (that also moves the site). Creating a space that way was tried by hand on 2026-12-14. The colour picker marks the selected colour with a check; that was tried by hand the same day. The rest of this row is scenario-only. Spaces shipped in 0.11.0, the colour mark in 0.11.1 |
 | Favicons | 🤖 | `favicon` |
 | Cookies (store + persistent DB) | 🤖 | `cookies`. Cookie *policy* setting ❓ |
 | Ad / phishing / popup blockers | 🤖 | `content_blockers`: filters compile. Not yet checked that ads are actually hidden on a real site |

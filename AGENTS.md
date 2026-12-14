@@ -89,7 +89,7 @@ installed yet.
 
 ### Releases and packages
 
-Current release: **0.11.0** (2026-12-14), a feature release: Spaces. Versions continue upstream's numbering:
+Current release: **0.11.1** (2026-12-14), a bugfix: the space colour picker shows which colour is selected. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 

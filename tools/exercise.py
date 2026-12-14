@@ -820,9 +820,38 @@ def s_spaces_ui():
         # The sheet opens on a later frame. Closing in this same turn leaves
         # it mapped over the window.
         wait_for(lambda: False, 0.2)
+        swatches = [w for w in walk_widgets(dialog.widget)
+                    if isinstance(w, Gtk.ToggleButton)]
+        check(len(swatches) == len(PALETTE),
+              "colour swatches: %d" % len(swatches))
+        picked = [b for b in swatches if b.get_active()]
+        check(len(picked) == 1 and picked[0].color == work.color,
+              "edit dialog did not mark the space colour")
+        check(picked[0].get_child() is not None and
+              picked[0].get_child().get_visible(),
+              "selected colour has no mark")
+        check(all(b.get_child() is not None and
+                  not b.get_child().get_visible()
+                  for b in swatches if not b.get_active()),
+              "an unselected colour shows a mark")
+        other = next(b for b in swatches if b.color == PALETTE[2])
+        other.set_active(True)
+        check(other.get_active() and other.get_child().get_visible(),
+              "choosing a colour did not mark it")
+        check(not picked[0].get_active() and
+              not picked[0].get_child().get_visible(),
+              "the previous colour stayed marked")
+        check(dialog._SpaceDialog__color == PALETTE[2],
+              "chosen colour was not stored")
+        box = swatches[0].get_parent()
+        box.queue_draw()
+        wait_for(lambda: False, 0.3)
+        shot(box, "space-colors")
         dialog._SpaceDialog__entry.set_text("Job")
         dialog._SpaceDialog__save.emit("clicked")
         check(App().spaces.get(work.id).name == "Job", "space was not renamed")
+        check(App().spaces.get(work.id).color == PALETTE[2],
+              "saved colour is not the one that was marked")
         check(wait_for(lambda: not dialog.widget.get_mapped(), 2),
               "space dialog stayed open after Save")
         check("Job" in switcher._SpaceSwitcher__label.get_text(),

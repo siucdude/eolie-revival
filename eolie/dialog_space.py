@@ -70,15 +70,22 @@ class SpaceDialog:
         for index, color in enumerate(PALETTE):
             button = Gtk.ToggleButton()
             button.color = color
+            button.add_css_class("space-swatch")
             button.add_css_class("space-c%d" % index)
-            button.set_size_request(28, 28)
+            button.set_size_request(32, 32)
+            # The swatch colour is the button background, so the theme's
+            # checked style never shows. A check is the selected mark.
+            mark = Gtk.Image.new_from_icon_name("object-select-symbolic")
+            mark.set_pixel_size(16)
+            mark.set_visible(False)
+            button.set_child(mark)
             if first is None:
                 first = button
             else:
                 button.set_group(first)
+            button.connect("toggled", self.__on_color_toggled)
             if color == self.__color:
                 button.set_active(True)
-            button.connect("toggled", self.__on_color_toggled)
             colors.append(button)
 
         self.__emoji_button = Gtk.Button.new_with_label(
@@ -136,6 +143,9 @@ class SpaceDialog:
         """
             @param button as Gtk.ToggleButton
         """
+        mark = button.get_child()
+        if mark is not None:
+            mark.set_visible(button.get_active())
         if button.get_active():
             self.__color = button.color
 

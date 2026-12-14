@@ -1,5 +1,5 @@
 project('eolie',
-  version: '0.11.0',
+  version: '0.11.1',
   meson_version: '>= 0.64.0',
 )
 

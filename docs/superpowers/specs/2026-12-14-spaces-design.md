@@ -183,7 +183,10 @@ The user picked 1.
 - Switcher click opens a menu: the list of spaces (current one checked),
   then "New space…", "Edit space…", "Delete space…".
 - New/Edit space: an Adw dialog with name entry, colour picker (palette
-  swatches), optional emoji (Gtk.EmojiChooser).
+  swatches), optional emoji (Gtk.EmojiChooser). The chosen swatch shows a
+  check and an inset ring. The swatch colour itself does not change,
+  because that colour is the button background and would hide a normal
+  checked style.
 - Delete space: confirmation dialog naming how many pages it will close
   and saying its logins will be deleted; closes its pages (in every
   window) and removes its session folders. Default cannot be deleted.
