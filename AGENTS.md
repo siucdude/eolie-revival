@@ -29,6 +29,7 @@ browser the owner can use every day on their Linux desktop.
 | `AGENTS.md` (this) | How to work in the repo: setup, run, architecture, rules |
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
+| `.github/workflows/ci.yml`, `tools/ci.sh`, `tools/ci-docker.sh` | CI on every push, and the same run locally in Docker (see "CI") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
 | `packaging/` | `.deb` and Flatpak build scripts and the Flatpak manifest (see "Releases") |
 | `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
@@ -120,6 +121,7 @@ python3 /tmp/t.py'`), then `flatpak uninstall --user --delete-data org.gnome.Eol
 after such a run (on 2026-12-12 also after a `--headless` suite run on another laptop), which stops every Flatpak app from starting
 (`bwrap: Can't find source path /run/user/1000/doc/...`). Fix:
 `systemctl --user restart xdg-document-portal.service` (ask the owner first).
+On a desktop, run headless checks with `tools/ci-docker.sh` instead (see "CI").
 
 Branding (owner's decisions, 0.10.x): tagline **"The web, on a lighter breeze."**
 (shown under the name in About: `Adw.AboutDialog` developer-name), maintained by
@@ -146,9 +148,12 @@ python3 tools/exercise.py              # all scenarios (~2-3 min; needs a displa
 python3 tools/exercise.py tabs download # only scenarios whose name contains these
 EXERCISE_VERBOSE=1 python3 tools/exercise.py busy   # show idle callback counts
 EXERCISE_SHOTS=/tmp/shots python3 tools/exercise.py uribar  # shot(widget, name) PNGs
-python3 tools/exercise.py --headless   # PREFERRED: private headless mutter, real key presses
+python3 tools/exercise.py --headless   # private headless mutter, real key presses (CI, containers)
 python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-9 must report 0
 ```
+
+On a desktop, use `tools/ci-docker.sh` (see "CI" below) for `--headless`: it runs
+the same thing in a container, away from your session bus and document portal.
 
 `--headless` runs everything inside `dbus-run-session mutter --headless`; nothing
 appears on screen, and `keys("text", Gdk.KEY_Return)` sends **real** key presses
@@ -201,6 +206,31 @@ recorded). It drives features through the app's own code. A scenario fails on a
 failed check, any Python exception, any Eolie `ERROR` log line, or a GLib
 callback re-running >50 times in 2 idle seconds. Exit code 0 means all clean.
 A hang dumps every thread's stack after `EXERCISE_TIMEOUT` seconds (default 180).
+
+### CI: GitHub Actions and `tools/ci-docker.sh`
+
+Every push and pull request runs `.github/workflows/ci.yml` (also weekly, to
+catch Ubuntu updates of GTK/WebKitGTK): compile + `meson test`, the GTK4 audit,
+and every scenario with `--headless` (real keys and pointer, nothing skips), in
+clean `ubuntu:24.04` and `ubuntu:26.04` containers, as a normal user. 26.04 is
+marked experimental: it reports but does not fail the run yet. The run's
+summary page lists only what did not pass; widget screenshots are in its
+`screenshots-*` artifact. Read a failure with `gh run view --log-failed`.
+
+```bash
+tools/ci-docker.sh                       # what CI runs, locally (~3 min; first run builds an image)
+tools/ci-docker.sh suite address_bar     # only some scenarios
+tools/ci-docker.sh static                # compile + meson validation only (seconds)
+CI_IMAGE=ubuntu:26.04 tools/ci-docker.sh # newer GTK/WebKit (Pop!_OS 26.04-like)
+docker rmi eolie-ci:ubuntu-24.04         # after changing the package list in tools/ci.sh
+```
+
+`tools/ci.sh` holds the steps and the package list; both the workflow and
+`ci-docker.sh` call it, so they cannot drift apart. The containers have no GPU
+(software rendering), no GNOME settings-daemon schemas (like COSMIC), and WebKit
+runs unsandboxed (Docker blocks bubblewrap's namespaces; only the local test
+site is loaded). They are slower than a desktop: wait with `wait_for()`, never
+fixed sleeps.
 
 Workflow for a bug: **add or extend a scenario that fails first**, then fix,
 then rerun the whole suite. The scenarios call code, not real mouse clicks, so
