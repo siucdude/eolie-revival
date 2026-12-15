@@ -54,6 +54,10 @@ for mod in MODULES:
             continue
         if isinstance(obj, type):
             known.update(dir(obj))
+            # Newer PyGObject makes enums Python Enums, whose dir() hides
+            # methods such as UserContentFilterError.quark()
+            for klass in obj.__mro__:
+                known.update(vars(klass))
             gtype = getattr(obj, "__gtype__", None)
             if gtype is not None and gtype.is_a(GObject.Object) or \
                     gtype is not None and gtype.is_interface():
