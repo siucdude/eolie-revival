@@ -201,9 +201,10 @@ def load(uri):
     # Wait for this load's FINISHED (and Eolie's idle focus grab after it):
     # with the same URI already shown, "not loading" was true before the
     # load even started, and the late focus grab hit the next steps.
-    # Only a FINISHED after this load's STARTED counts: a previous load that
-    # failed (example.invalid) reports FINISHED once cancelled, while the
-    # page's URI is still the old one, which can be this one.
+    # Only a FINISHED after this load's COMMITTED counts: a previous load
+    # that failed (example.invalid) reports FINISHED once cancelled, while
+    # the page's URI is still the old one, which can be this one. (STARTED
+    # can carry an empty URI in a new tab; COMMITTED has the page's.)
     events = []
     webview = current()
     handler = webview.connect(
@@ -212,7 +213,7 @@ def load(uri):
 
     def finished():
         starts = [i for i, (event, at) in enumerate(events)
-                  if event == WebKit.LoadEvent.STARTED and at == uri]
+                  if event == WebKit.LoadEvent.COMMITTED and at == uri]
         return starts and any(event == WebKit.LoadEvent.FINISHED
                               for event, at in events[starts[0] + 1:]) and \
             current().get_uri() == uri
@@ -2479,6 +2480,39 @@ def s_toolbar_menu():
         App().settings.reset("block-scripts")
 
 
+def s_zoom():
+    # Zoom in/out/default and the main menu's zoom label after the tab
+    # changed site. WebKitGTK 2.52 on GTK 4.22 (Ubuntu 26.04) reports a NaN
+    # zoom level after a cross-site navigation, even right after
+    # set_zoom_level(1.0): the menu raised ValueError and did not open.
+    from eolie.menu_toolbar import ToolbarMenu
+    other = BASE.replace("127.0.0.1", "localhost")   # another site
+    check(load(BASE + "/index.html"), "index did not load")
+    check(load(other + "/page2.html"), "other site did not load")
+    page = current()
+    try:
+        check(page.get_zoom_percent() == 100, "zoom is %r, not 100 %%" %
+              page.get_zoom_percent())
+        menu = ToolbarMenu(page.get_uri(), window())
+        try:
+            label = [w for w in walk_widgets(menu)
+                     if isinstance(w, Gtk.Buildable) and
+                     w.get_buildable_id() == "default_zoom_button"]
+            check(label and label[0].get_label() == "100 %",
+                  "menu zoom label %r" % (label and label[0].get_label()))
+        finally:
+            menu.unparent()
+        check(page.zoom_in() == 110, "zoom in did not give 110 %")
+        check(App().websettings.get("zoom", page.uri) == 110,
+              "zoom in not saved for the site")
+        check(page.zoom_out() == 100, "zoom out did not give 100 %")
+        check(page.zoom_default() == 100, "default zoom is not 100 %")
+        check(App().websettings.get("zoom", page.uri) is None,
+              "default zoom did not forget the site's zoom")
+    finally:
+        App().websettings.set("zoom", page.uri, None)
+
+
 def s_settings_dialog():
     from eolie.dialog_settings import SettingsDialog
     dialog = SettingsDialog(window())
@@ -2900,7 +2934,7 @@ def s_fullscreen():
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
-             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
+             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
 

@@ -55,6 +55,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Night mode | 🤖 | `night_mode` |
 | Find in page | 🤖 | `find_in_page` |
 | Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
+| Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #42) |
 | Fullscreen | 🤖 | `fullscreen` |
 | Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. Underlining in pages ❓ |
 | Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
@@ -91,6 +92,22 @@ Still to do:
 - [ ] Audio/video: YouTube, a podcast page; look at the GStreamer warnings
 - [ ] Popover "non-top most parent" warnings
 - [x] Remaining `hasattr(...)` guards in `context.py` replaced with direct WebKit 6 calls (2026-12-11)
+
+Open from CI (2026-12-15):
+
+- [ ] Zoom after changing site (#42): on Pop!_OS 26.04 by hand, open a site, go to another
+      site in the same tab, open the main menu (shows 100 %), zoom in/out
+- [ ] Ubuntu 26.04 container only: `WebKitSnapshotError` while taking page thumbnails
+      (`save_as_image` / `spaces_move_pin` log it; no GPU there, may be the container).
+      Check on Pop!_OS 26.04 whether sidebar thumbnails appear
+- [ ] Ubuntu 26.04 container: `fullscreen` failed once (address bar 0% wide), passed in
+      the other runs. Make the 26.04 job blocking once it has been reliably green
+- [ ] The test profile's start page is https://search.brave.com (from the default settings),
+      so scenarios touch the internet. Point the test profile's home page at the local
+      test site
+- [ ] Three Docker runs (24.04) in a row ended with a segfault after all scenarios passed
+      (exit 139), none in the ~15 runs since. CI now prints Python stacks on a crash
+      (`PYTHONFAULTHANDLER`): look there if it comes back
 
 Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
 
@@ -219,7 +236,11 @@ bookmark `add()` with tags could deadlock.
       history left the pages in address-bar suggestions; only the sync code cleaned them up
 - [ ] Session restore and crash recovery
 - [ ] Media and WebRTC testing (video calls)
-- [ ] Basic automated tests (at least: app starts, opens a page, opens/closes a tab)
+- [x] Automated tests in CI (2026-12-15): `.github/workflows/ci.yml` runs compile,
+      `meson test`, the GTK4 audit and every `tools/exercise.py` scenario headless (real keys
+      and pointer) on each push, in `ubuntu:24.04` and `ubuntu:26.04` (experimental)
+      containers. Same run locally: `tools/ci-docker.sh`. First find: NaN zoom on 26.04
+      (MAINTAINER_NOTES #42)
 - [ ] Rebrand (name, app id, icon), if wanted
 - [ ] Update `README.md` / translations
 

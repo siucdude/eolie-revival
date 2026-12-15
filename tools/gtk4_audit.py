@@ -70,6 +70,7 @@ for obj in (str, bytes, list, dict, set, tuple, int, float, object):
 import sqlite3, threading, json, re as _re, hashlib, urllib.parse, time  # noqa
 import datetime, collections, pickle, io, os.path, itertools, functools  # noqa
 import logging, socket, base64, http.client, ssl, queue, random, shutil  # noqa
+import math  # noqa
 for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
             threading.Lock, threading.Event, _re.Pattern, _re.Match,
             hashlib.sha256(), urllib.parse.ParseResult, datetime.datetime,
@@ -77,7 +78,7 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
             collections.OrderedDict, collections.deque, io.TextIOWrapper,
             io.BytesIO, logging.Logger, socket.socket, queue.Queue,
             random.Random, json, os, os.path, time, shutil, base64, _re,
-            pickle, itertools, functools, urllib.parse):
+            pickle, itertools, functools, urllib.parse, math):
     known.update(dir(obj))
 
 # Non-GObject libraries Eolie calls (formerly pyOpenSSL, ElementTree,

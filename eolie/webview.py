@@ -11,6 +11,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 from gi.repository import WebKit, Gio, GLib
+import math
 import os
 
 from urllib.parse import urlparse
@@ -220,19 +221,28 @@ class WebView(WebKit.WebView):
         p = WebKit.PrintOperation.new(self)
         p.run_dialog()
 
+    def get_zoom_percent(self):
+        """
+            Current zoom
+            WebKitGTK 2.52 on GTK 4.22 can report a NaN zoom level after a
+            cross-site navigation, even right after set_zoom_level(): then
+            use the zoom Eolie set (the site's, else the window's).
+            @return int (100 is 100 %)
+        """
+        level = self.get_zoom_level()
+        if math.isfinite(level) and level > 0:
+            return round(level * 100)
+        saved = App().websettings.get("zoom", self.uri)
+        if saved is not None:
+            return saved
+        return round(self.window.zoom_level * 100)
+
     def zoom_in(self):
         """
             Zoom in view
             @return current zoom after zoom in
         """
-        parsed = urlparse(self.uri)
-        if parsed.netloc in ["http", "https"]:
-            current = App().websettings.get("zoom", self.uri)
-        else:
-            current = int(self.get_zoom_level() * 100)
-        if current is None:
-            current = int(self.window.zoom_level * 100)
-        current += 10
+        current = self.get_zoom_percent() + 10
         App().websettings.set("zoom", self.uri, current)
         self.set_zoom_level(current / 100)
         return current
@@ -242,14 +252,7 @@ class WebView(WebKit.WebView):
             Zoom out view
             @return current zoom after zoom out
         """
-        parsed = urlparse(self.uri)
-        if parsed.netloc in ["http", "https"]:
-            current = App().websettings.get("zoom", self.uri)
-        else:
-            current = int(self.get_zoom_level() * 100)
-        if current is None:
-            current = int(self.window.zoom_level * 100)
-        current -= 10
+        current = self.get_zoom_percent() - 10
         if current == 0:
             return 10
         App().websettings.set("zoom", self.uri, current)
