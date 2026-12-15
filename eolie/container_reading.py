@@ -118,7 +118,8 @@ class ReadingContainer:
         document_font_size = str(int(document_font_name[-2:]) * 1.3) + "pt"
         if self._reading_webview is None:
             self._reading_webview = WebView.new(webview.window, webview.space)
-            self._reading_webview.set_zoom_level(webview.get_zoom_level())
+            self._reading_webview.set_zoom_level(
+                webview.get_zoom_percent() / 100)
             self._reading_webview.connect("decide-policy",
                                           self.__on_decide_policy)
             self._reading_webview.show()

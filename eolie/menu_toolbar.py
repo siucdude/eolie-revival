@@ -62,7 +62,7 @@ class ToolbarMenu(Gtk.PopoverMenu):
             "clicked", self._on_zoom_button_clicked)
         webview = self.__window.container.webview
         builder.get_object("default_zoom_button").set_label(
-            "{} %".format(int(webview.get_zoom_level() * 100)))
+            "{} %".format(webview.get_zoom_percent()))
         netloc = get_safe_netloc(uri)
         parsed = urlparse(uri)
 
