@@ -206,15 +206,24 @@ def webviews():
 def load(uri):
     # Wait for this load's FINISHED (and Eolie's idle focus grab after it):
     # with the same URI already shown, "not loading" was true before the
-    # load even started, and the late focus grab hit the next steps
-    done = []
+    # load even started, and the late focus grab hit the next steps.
+    # Only a FINISHED after this load's STARTED counts: a previous load that
+    # failed (example.invalid) reports FINISHED once cancelled, while the
+    # page's URI is still the old one, which can be this one.
+    events = []
     webview = current()
     handler = webview.connect(
         "load-changed",
-        lambda w, event: done.append(1)
-        if event == WebKit.LoadEvent.FINISHED else None)
+        lambda w, event: events.append((event, w.get_uri())))
+
+    def finished():
+        starts = [i for i, (event, at) in enumerate(events)
+                  if event == WebKit.LoadEvent.STARTED and at == uri]
+        return starts and any(event == WebKit.LoadEvent.FINISHED
+                              for event, at in events[starts[0] + 1:]) and \
+            current().get_uri() == uri
     window().container.load_uri(uri)
-    ok = wait_for(lambda: done and current().get_uri() == uri, 15)
+    ok = wait_for(finished, 15)
     webview.disconnect(handler)
     wait_for(lambda: False, 0.1)
     return ok
@@ -4977,7 +4986,34 @@ def main():
         for p in dict.fromkeys(stray):
             print("  -", p)
     failed = any(s not in ("PASS", "SKIP") for _, s, _ in RESULTS) or stray
+    write_summary(stray)
     sys.exit(1 if failed else 0)
+
+
+def write_summary(stray):
+    """
+        Short Markdown report for GitHub's job page ($GITHUB_STEP_SUMMARY)
+        or $EXERCISE_SUMMARY: counts, then only what did not pass
+        @param stray as [str], errors/exceptions seen
+    """
+    path = os.environ.get("EXERCISE_SUMMARY") or \
+        os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    counts = collections.Counter(s for _, s, _ in RESULTS)
+    lines = ["### Feature scenarios: %s" % ", ".join(
+        "%d %s" % (n, s) for s, n in sorted(counts.items())), ""]
+    bad = [r for r in RESULTS if r[1] != "PASS"]
+    if bad:
+        lines += ["| Scenario | Result | Detail |", "|---|---|---|"]
+        lines += ["| `%s` | %s | %s |" % (name, status,
+                                           detail.replace("|", "\\|")[:300])
+                  for name, status, detail in bad]
+    if stray:
+        lines += ["", "Errors and exceptions seen:", ""]
+        lines += ["- `%s`" % p[:300] for p in dict.fromkeys(stray)]
+    with open(path, "a") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":
