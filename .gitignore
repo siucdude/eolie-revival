@@ -27,3 +27,5 @@ __pycache__/
 /.remember
 /.claude/settings.local.json
 /AGENTS.local.md
+/_ci_build
+/_ci_shots

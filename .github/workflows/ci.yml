@@ -1,0 +1,77 @@
+# Runs the same checks as tools/ci-docker.sh, in clean Ubuntu containers:
+# compile + meson validation, the GTK4 audit, and every tools/exercise.py
+# scenario under a private headless mutter (real key presses and pointer).
+# No AI involved: results are on the run's summary page, screenshots of the
+# scenarios' widgets in the "screenshots-…" artifact.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # Weekly, to catch Ubuntu updates (GTK, WebKitGTK) breaking Eolie with
+  # no commit of ours
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Owner's Zorin OS 18 base
+          - image: ubuntu:24.04
+            slug: ubuntu-24.04
+            experimental: false
+          # Newer GTK 4.22 / libadwaita / mutter, close to Pop!_OS 26.04.
+          # Doesn't fail the run until it has been reliable for a while.
+          - image: ubuntu:26.04
+            slug: ubuntu-26.04
+            experimental: true
+    continue-on-error: ${{ matrix.experimental }}
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packages
+        run: sh tools/ci.sh deps
+
+      # Real users aren't root: run the checks as a normal user
+      - name: Create test user
+        run: |
+          useradd --create-home ci
+          chown -R ci "$GITHUB_WORKSPACE"
+
+      - name: Compile and validate data files
+        run: runuser -u ci -- sh tools/ci.sh static
+
+      - name: GTK4 audit
+        if: ${{ !cancelled() }}
+        run: runuser -u ci -- sh tools/ci.sh audit
+
+      - name: Feature scenarios
+        if: ${{ !cancelled() }}
+        run: |
+          chmod a+w "$GITHUB_STEP_SUMMARY"
+          runuser -u ci -- sh tools/ci.sh suite
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-${{ matrix.slug }}
+          path: _ci_shots/
+          retention-days: 14
+          if-no-files-found: ignore
