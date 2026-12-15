@@ -136,8 +136,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # The browser hung up (cancelled download, closed page): not a bug
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
+
+
 build_site()
-SERVER = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+SERVER = Server(("127.0.0.1", 0), Handler)
 threading.Thread(target=SERVER.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:%d" % SERVER.server_address[1]
 

@@ -29,7 +29,7 @@ browser the owner can use every day on their Linux desktop.
 | `AGENTS.md` (this) | How to work in the repo: setup, run, architecture, rules |
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
-| `.github/workflows/ci.yml`, `tools/ci.sh`, `tools/ci-docker.sh` | CI on every push, and the same run locally in Docker (see "CI") |
+| `.github/workflows/ci.yml`, `tools/ci*.sh` | CI on every push, the same run locally in Docker, a short failure report (see "CI") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
 | `packaging/` | `.deb` and Flatpak build scripts and the Flatpak manifest (see "Releases") |
 | `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
@@ -215,7 +215,9 @@ and every scenario with `--headless` (real keys and pointer, nothing skips), in
 clean `ubuntu:24.04` and `ubuntu:26.04` containers, as a normal user. 26.04 is
 marked experimental: it reports but does not fail the run yet. The run's
 summary page lists only what did not pass; widget screenshots are in its
-`screenshots-*` artifact. Read a failure with `gh run view --log-failed`.
+`screenshots-*` artifact. `tools/ci-report.sh [run-id]` prints only what did not
+pass in each job (latest run of the current branch by default): read that, not
+the full logs (`gh run view --log` prints nothing with Ubuntu's gh 2.45).
 
 ```bash
 tools/ci-docker.sh                       # what CI runs, locally (~3 min; first run builds an image)
