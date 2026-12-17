@@ -1309,6 +1309,60 @@ def s_bookmarks():
           "bookmark not removed")
 
 
+def s_bookmark_export():
+    # Netscape export round-trips tags. A second bookmark cannot take
+    # an address that is already stored. Folder rows (uri == guid) are
+    # not links. Do not count <A> tags: earlier scenarios leave rows.
+    import os
+    uri = "https://export.example/page"
+    other = "https://export.example/other"
+    folder_uri = "exportfldguid"
+    first = App().bookmarks.add("Export me", uri, None, ["one", "two"])
+    second = App().bookmarks.add("Other", other, None, [])
+    folder_id = App().bookmarks.add("Export folder", folder_uri,
+                                    folder_uri, [])
+    path = os.path.join(TMP, "bookmarks.html")
+    try:
+        App().bookmarks.export_html(path)
+        text = open(path, encoding="utf-8").read()
+        check("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>" in text,
+              "not a Netscape bookmark file")
+        check('HREF="https://export.example/page"' in text, "uri missing")
+        check(">Export me</A>" in text, "title missing")
+        check('TAGS="one,two"' in text or 'TAGS="two,one"' in text,
+              "tags missing: %s" % text)
+        check("Export me" in text
+              and 'HREF="https://export.example/page"' in text
+              and 'HREF="https://export.example/other"' in text
+              and ('HREF="%s"' % folder_uri) not in text,
+              "folder rows or missing links in %s" % text)
+        App().bookmarks.remove(first)
+        App().bookmarks.remove(second)
+        App().bookmarks.import_html(path)
+        restored = App().bookmarks.get_exact_id(uri)
+        check(restored, "re-import missed the bookmark")
+        check(sorted(App().bookmarks.get_tags(restored)) == ["one", "two"],
+              "tags came back as %s" % App().bookmarks.get_tags(restored))
+        kept = App().bookmarks.add("Keep", other, None, [])
+        check(App().bookmarks.set_uri(kept, uri) is False,
+              "set_uri overwrote another bookmark's address")
+        check(App().bookmarks.get_uri(kept) == other, "uri changed on refusal")
+        check(App().bookmarks.get_exact_id(uri) != kept, "rows merged")
+    finally:
+        # get_exact_id arrives with the feature; cleanup must not hide
+        # a missing export_html. "Keep" duplicates `other`.
+        if hasattr(App().bookmarks, "get_exact_id"):
+            for item in (uri, other, folder_uri):
+                row = App().bookmarks.get_exact_id(item)
+                if row:
+                    App().bookmarks.remove(row)
+            row = App().bookmarks.get_exact_id(other)
+            if row:
+                App().bookmarks.remove(row)
+        elif folder_id:
+            App().bookmarks.remove(folder_id)
+
+
 def s_bookmark_tags():
     # Tag suggestions while typing a new tag (GTK3 EntryCompletion):
     # existing tags containing the text, picking one adds that tag
@@ -1934,7 +1988,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

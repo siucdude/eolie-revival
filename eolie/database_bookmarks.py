@@ -17,6 +17,7 @@ import os
 import shutil
 import tempfile
 import itertools
+from html import escape
 from urllib.parse import urlparse
 from threading import Lock
 
@@ -601,11 +602,17 @@ class DatabaseBookmarks:
             Set bookmark uri
             @param bookmark id as int
             @param uri as str
+            @return bool, False when another bookmark has this uri
         """
+        uri = uri.rstrip("/")
+        other = self.get_exact_id(uri)
+        if other is not None and other != bookmark_id:
+            return False
         with SqlCursor(self, True) as sql:
             sql.execute("UPDATE bookmarks\
                          SET uri=?\
-                         WHERE rowid=?", (uri.rstrip('/'), bookmark_id,))
+                         WHERE rowid=?", (uri, bookmark_id,))
+        return True
 
     def set_popularity(self, bookmark_id, popularity):
         """
@@ -808,10 +815,12 @@ class DatabaseBookmarks:
                     else:
                         a = dt.find("a")
                         uri = a.get("href")
-                        if a.get("tags") is None:
-                            tags = [parent_name]
+                        raw = a.get("tags")
+                        if raw is None:
+                            tags = [parent_name] if parent_name else []
                         else:
-                            tags = [a.get("tags")]
+                            tags = [part.strip() for part in raw.split(",")
+                                    if part.strip()]
                         title = a.contents[0]
                         if uri is None:
                             parent_name = title
@@ -989,6 +998,49 @@ class DatabaseBookmarks:
             result = sql.execute(request, filters)
             items = list(result)
         return items
+
+    def get_exact_id(self, uri):
+        """
+            Row whose uri column equals uri, slash stripped
+            @param uri as str
+            @return int or None
+        """
+        if not uri:
+            return None
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT rowid FROM bookmarks\
+                                  WHERE uri=?", (uri.rstrip("/"),))
+            row = result.fetchone()
+            if row is None:
+                return None
+            return row[0]
+
+    def export_html(self, path):
+        """
+            Write a Netscape bookmark file of every link
+            @param path as str
+        """
+        lines = [
+            "<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>",
+            '<META HTTP-EQUIV="Content-Type" '
+            'CONTENT="text/html; charset=UTF-8">',
+            "<TITLE>Bookmarks</TITLE>",
+            "<H1>Bookmarks</H1>",
+            "<DL><p>",
+        ]
+        for (bookmark_id, uri, title) in self.get_bookmarks(None):
+            if uri == self.get_guid(bookmark_id):
+                continue
+            tags = ",".join(self.get_tags(bookmark_id))
+            attrs = ' HREF="%s"' % escape(uri, quote=True)
+            if tags:
+                attrs += ' TAGS="%s"' % escape(tags, quote=True)
+            lines.append("<DT><A%s>%s</A>" % (attrs, escape(title)))
+        lines.append("</DL><p>")
+        f = Gio.File.new_for_path(path)
+        f.replace_contents("\n".join(lines).encode("utf-8"),
+                           None, False,
+                           Gio.FileCreateFlags.NONE, None)
 
     def get_cursor(self):
         """
