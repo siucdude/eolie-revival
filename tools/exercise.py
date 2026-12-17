@@ -1769,6 +1769,11 @@ def s_bookmark_folders():
             lambda: [w for w in walk_widgets(dialog.dialog)
                      if isinstance(w, Adw.AlertDialog) and w.get_mapped()], 3)
         check(alert, "folder delete did not ask")
+        # A click selects the row and then activates it, which opens
+        # the folder. Delete still has to apply to that folder.
+        dialog.bookmark_list.emit("row-activated", news_row)
+        check(dialog.delete_button.get_sensitive(),
+              "opening the folder turned Delete off")
         alert[0].emit("response", "delete")
         check(wait_for(lambda: not App().bookmarks.is_folder(news), 3),
               "News folder still stored")

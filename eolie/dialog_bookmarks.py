@@ -611,27 +611,48 @@ class BookmarksDialog:
 
     def _on_bookmark_selected(self, box, row):
         """
-            Edit applies to a link. Delete also applies to a folder
-            that is not one of the three roots.
+            Edit applies to a link. Delete applies to a link, a
+            non-root folder row, or the open sidebar folder.
             @param box as Gtk.ListBox
             @param row as Gtk.ListBoxRow or None
         """
         self._update_actions(row)
 
-    def _update_actions(self, row):
+    def _delete_target(self, row):
         """
-            Edit and Delete sensitivity for the selected list row.
-            A root selected in the sidebar leaves no list selection,
-            so Delete stays off until a deletable row is chosen.
+            What Delete removes. A selected link wins. A selected
+            non-root folder row wins. Otherwise the sidebar folder,
+            when its key is ("folder", guid) and guid is not a root.
+            All, tags, and the three roots are not deletable.
             @param row as LinkRow or None
+            @return (bookmark id, "link" or "folder") or (None, None)
         """
-        link = isinstance(row, LinkRow) and row.kind == "link"
-        folder = False
+        if isinstance(row, LinkRow) and row.kind == "link":
+            return row.bookmark_id, "link"
         if isinstance(row, LinkRow) and row.kind == "folder":
             guid = App().bookmarks.get_guid(row.bookmark_id)
-            folder = guid not in ("menu", "toolbar", "unfiled")
-        self.edit_button.set_sensitive(link)
-        self.delete_button.set_sensitive(link or folder)
+            if guid not in ("menu", "toolbar", "unfiled"):
+                return row.bookmark_id, "folder"
+        side = self.sidebar.get_selected_row()
+        key = getattr(side, "key", None) if side is not None else None
+        if (isinstance(key, tuple) and len(key) == 2 and
+                key[0] == "folder" and
+                key[1] not in ("menu", "toolbar", "unfiled")):
+            bookmark_id = App().bookmarks.get_id_by_guid(key[1])
+            if bookmark_id:
+                return bookmark_id, "folder"
+        return None, None
+
+    def _update_actions(self, row):
+        """
+            Edit follows a selected link. Delete follows _delete_target.
+            Opening a folder clears the list selection; Delete stays
+            on for that sidebar folder, and stays off for a root.
+            @param row as LinkRow or None
+        """
+        kind = self._delete_target(row)[1]
+        self.edit_button.set_sensitive(kind == "link")
+        self.delete_button.set_sensitive(kind is not None)
 
     def _selected_parent_guid(self):
         """
@@ -879,16 +900,17 @@ class BookmarksDialog:
 
     def _on_delete_clicked(self, button):
         """
-            Ask, then delete the selected link or folder
+            Ask, then delete the selected link or folder.
+            With no deletable list row, that is the open sidebar folder.
             @param button as Gtk.Button
         """
         row = self.bookmark_list.get_selected_row()
-        if not isinstance(row, LinkRow):
+        bookmark_id, kind = self._delete_target(row)
+        if kind == "folder":
+            self._confirm_delete_folder(bookmark_id)
             return
-        if row.kind == "folder":
-            self._confirm_delete_folder(row.bookmark_id)
+        if kind != "link":
             return
-        bookmark_id = row.bookmark_id
         title = App().bookmarks.get_title(bookmark_id) or row.uri
         self._present_alert(_("Delete bookmark?"), title,
                             self._on_delete_response, bookmark_id)
