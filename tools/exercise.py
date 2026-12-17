@@ -459,12 +459,29 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
-def walk_widgets(widget):
+def walk_widgets(widget, _seen=None):
+    # Presenting an Adw.AlertDialog parents it on the window's dialog
+    # host, next to the Adw.Dialog, not under it. A walk that starts at
+    # the dialog still has to see that alert (bookmark folder delete).
+    top = _seen is None
+    if _seen is None:
+        _seen = set()
+    if widget in _seen:
+        return
+    _seen.add(widget)
     yield widget
     child = widget.get_first_child()
     while child is not None:
-        yield from walk_widgets(child)
+        yield from walk_widgets(child, _seen)
         child = child.get_next_sibling()
+    if not top or not isinstance(widget, Adw.Dialog):
+        return
+    root = widget.get_root()
+    if root is None:
+        return
+    for extra in walk_widgets(root, _seen):
+        if isinstance(extra, Adw.AlertDialog):
+            yield extra
 
 
 def _rows(listbox):
@@ -1648,6 +1665,117 @@ def s_bookmark_folders_db():
             App().bookmarks.remove(row)
 
 
+def s_bookmark_folders():
+    from eolie.dialog_bookmarks import BookmarksDialog
+    from eolie.widget_bookmark_edit import BookmarkEditWidget
+    news = App().bookmarks.add_folder("News", "toolbar")
+    news_guid = App().bookmarks.get_guid(news)
+    story = App().bookmarks.add("Story", "https://folders-ui.example/story",
+                                None, ["reads"])
+    App().bookmarks.move_bookmark(story, news_guid)
+    loose = App().bookmarks.add("Loose", "https://folders-ui.example/loose",
+                                None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        keys = [row.key for row in _rows(dialog.sidebar)]
+        for guid in ("menu", "toolbar", "unfiled", news_guid):
+            check(("folder", guid) in keys, "sidebar missing %s" % guid)
+        toolbar = [row for row in _rows(dialog.sidebar)
+                   if row.key == ("folder", "toolbar")][0]
+        dialog.sidebar.select_row(toolbar)
+        shown = _rows(dialog.bookmark_list)
+        check(any(getattr(row, "kind", "") == "folder" and
+                  row.bookmark_id == news for row in shown),
+              "toolbar list has no News folder")
+        check(not any(getattr(row, "uri", "") ==
+                      "https://folders-ui.example/story" for row in shown),
+              "story is listed in the toolbar instead of inside News")
+        news_row = [row for row in shown if row.bookmark_id == news][0]
+        dialog.bookmark_list.emit("row-activated", news_row)
+        selected = dialog.sidebar.get_selected_row()
+        check(selected is not None and selected.key == ("folder", news_guid),
+              "activating News did not select it")
+        check("https://folders-ui.example/story" in dialog.listed_uris(),
+              "News does not list the story")
+        tag_id = App().bookmarks.get_tag_id("reads")
+        tag_row = [row for row in _rows(dialog.sidebar)
+                   if row.key == ("tag", tag_id)][0]
+        dialog.sidebar.select_row(tag_row)
+        check(dialog.listed_uris() == ["https://folders-ui.example/story"],
+              "tag filter: %s" % dialog.listed_uris())
+        dialog.search_entry.set_text("loose")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://folders-ui.example/loose"], 2),
+              "search stayed inside the tag")
+        dialog.search_entry.set_text("")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://folders-ui.example/story"], 2),
+              "clearing search did not restore the tag")
+        menu = [row for row in _rows(dialog.sidebar)
+                if row.key == ("folder", "menu")][0]
+        dialog.sidebar.select_row(menu)
+        check(not dialog.delete_button.get_sensitive(),
+              "Bookmarks Menu can be deleted")
+        unfiled = [row for row in _rows(dialog.sidebar)
+                   if row.key == ("folder", "unfiled")][0]
+        dialog.sidebar.select_row(unfiled)
+        dialog.new_bookmark_button.emit("clicked")
+        editor = wait_for(
+            lambda: [w for w in walk_widgets(dialog.dialog)
+                     if isinstance(w, BookmarkEditWidget)], 3)
+        check(editor, "new bookmark did not open the editor")
+        created = editor[0]._BookmarkEditWidget__bookmark_id
+        check(App().bookmarks.get_parent_guid(created) == "unfiled",
+              "new bookmark folder")
+        check(editor[0]._folder_guids[
+            editor[0].folder_dropdown.get_selected()] == "unfiled",
+              "dropdown does not show Other Bookmarks")
+        editor[0].folder_dropdown.set_selected(
+            editor[0]._folder_guids.index("toolbar"))
+        check(App().bookmarks.get_parent_guid(created) == "toolbar",
+              "dropdown did not move the bookmark")
+        dialog.sidebar.select_row(
+            [row for row in _rows(dialog.sidebar)
+             if row.key == ("folder", news_guid)][0])
+        dialog.new_folder_button.emit("clicked")
+        nested = [row for row in _rows(dialog.sidebar)
+                  if getattr(row, "key", None)
+                  and row.key[0] == "folder"
+                  and row.key[1] not in ("menu", "toolbar", "unfiled",
+                                         news_guid)]
+        check(nested, "new folder missing")
+        check(App().bookmarks.get_parent_guid(
+            App().bookmarks.get_id_by_guid(nested[0].key[1])) == news_guid,
+              "new folder parent")
+        dialog.sidebar.select_row(toolbar)
+        news_row = [row for row in _rows(dialog.bookmark_list)
+                    if getattr(row, "bookmark_id", None) == news][0]
+        dialog.bookmark_list.select_row(news_row)
+        dialog.delete_button.emit("clicked")
+        alert = wait_for(
+            lambda: [w for w in walk_widgets(dialog.dialog)
+                     if isinstance(w, Adw.AlertDialog) and w.get_mapped()], 3)
+        check(alert, "folder delete did not ask")
+        alert[0].emit("response", "delete")
+        check(wait_for(lambda: not App().bookmarks.is_folder(news), 3),
+              "News folder still stored")
+        check(App().bookmarks.get_parent_guid(story) == "toolbar",
+              "story was not moved up to the toolbar")
+    finally:
+        close_dialog(dialog.dialog)
+        for uri in ("https://folders-ui.example/story",
+                    "https://folders-ui.example/loose", "https://"):
+            row = App().bookmarks.get_exact_id(uri)
+            if row:
+                App().bookmarks.remove(row)
+        for guid in list(App().bookmarks.get_guids()):
+            row = App().bookmarks.get_id_by_guid(guid)
+            if row and App().bookmarks.is_folder(row):
+                App().bookmarks.remove(row)
+
+
 def s_cookies():
     load(BASE + "/index.html")   # the test server sets exercise=1
     found = []
@@ -2230,7 +2358,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

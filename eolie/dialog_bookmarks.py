@@ -15,26 +15,37 @@ from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
 
 from gettext import gettext as _
 
+from eolie.database_bookmarks import FOLDER_ROOTS
 from eolie.define import App, LoadingType
 from eolie.logger import Logger
 
 
 class SidebarRow(Gtk.ListBoxRow):
     """
-        One library section: all, popular, recent, unclassified, or a tag
+        One library section: all bookmarks, a folder, or a tag
     """
 
-    def __init__(self, key, title):
+    def __init__(self, key, title, depth=0):
         """
             Init row
-            @param key as str or ("tag", int)
+            @param key as str or (str, str or int)
             @param title as str
+            @param depth as int
         """
         super().__init__()
         self.key = key
+        self.depth = depth
+        self.set_title(title)
+
+    def set_title(self, title):
+        """
+            Show title as the row label, indented for nested folders
+            @param title as str
+        """
         label = Gtk.Label.new(title)
         label.set_halign(Gtk.Align.START)
-        label.set_margin_start(6)
+        label.set_ellipsize(Pango.EllipsizeMode.END)
+        label.set_margin_start(6 + 12 * self.depth)
         label.set_margin_end(6)
         label.set_margin_top(4)
         label.set_margin_bottom(4)
@@ -46,17 +57,19 @@ class LinkRow(Gtk.ListBoxRow):
         One bookmark link
     """
 
-    def __init__(self, bookmark_id, uri, title, on_click):
+    def __init__(self, bookmark_id, uri, title, on_click, kind="link"):
         """
             Init row
             @param bookmark_id as int
             @param uri as str
             @param title as str
             @param on_click as function(row, button)
+            @param kind as str ("link" or "folder")
         """
         super().__init__()
         self.bookmark_id = bookmark_id
         self.uri = uri
+        self.kind = kind
         self.__on_click = on_click
         self.__new_tab = False
         row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -66,27 +79,34 @@ class LinkRow(Gtk.ListBoxRow):
         row_box.set_margin_bottom(4)
         image = Gtk.Image.new()
         image.set_valign(Gtk.Align.CENTER)
-        path = App().art.get_favicon_path(uri)
-        if path is not None:
-            image.set_from_file(path)
+        if kind == "folder":
+            image.set_from_icon_name("folder-symbolic")
         else:
-            image.set_from_icon_name("user-bookmarks-symbolic")
+            path = App().art.get_favicon_path(uri)
+            if path is not None:
+                image.set_from_file(path)
+            else:
+                image.set_from_icon_name("user-bookmarks-symbolic")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         box.set_hexpand(True)
         name = Gtk.Label.new(title)
         name.set_halign(Gtk.Align.START)
         name.set_hexpand(True)
         name.set_ellipsize(Pango.EllipsizeMode.END)
-        address = Gtk.Label.new(uri)
-        address.add_css_class("dim-label")
-        address.set_halign(Gtk.Align.START)
-        address.set_hexpand(True)
-        address.set_ellipsize(Pango.EllipsizeMode.END)
         box.append(name)
-        box.append(address)
+        # Folders have a title and no address. A link keeps the dim URI.
+        if kind != "folder":
+            address = Gtk.Label.new(uri)
+            address.add_css_class("dim-label")
+            address.set_halign(Gtk.Align.START)
+            address.set_hexpand(True)
+            address.set_ellipsize(Pango.EllipsizeMode.END)
+            box.append(address)
         row_box.append(image)
         row_box.append(box)
         self.set_child(row_box)
+        if kind == "folder":
+            return
         # Button 0 hears every button. Plain button 1 is left for
         # row-activated so open_link runs once. Ctrl+click and buttons
         # 2 and 3 are claimed here so the list does not also activate.
@@ -198,16 +218,25 @@ class BookmarksDialog:
         split.set_content(Adw.NavigationPage.new(self.stack, _("Bookmarks")))
         split.set_show_content(True)
         header = Adw.HeaderBar.new()
+        self.new_bookmark_button = Gtk.Button.new_with_mnemonic(
+            _("New _bookmark"))
+        self.new_folder_button = Gtk.Button.new_with_mnemonic(
+            _("New _folder"))
         self.import_button = Gtk.Button.new_with_mnemonic(_("_Import"))
         self.export_button = Gtk.Button.new_with_mnemonic(_("_Export"))
         self.edit_button = Gtk.Button.new_with_mnemonic(_("_Edit"))
         self.delete_button = Gtk.Button.new_with_mnemonic(_("_Delete"))
         self.edit_button.set_sensitive(False)
         self.delete_button.set_sensitive(False)
+        self.new_bookmark_button.connect("clicked",
+                                         self._on_new_bookmark_clicked)
+        self.new_folder_button.connect("clicked", self._on_new_folder_clicked)
         self.import_button.connect("clicked", self._on_import_clicked)
         self.export_button.connect("clicked", self._on_export_clicked)
         self.edit_button.connect("clicked", self._on_edit_clicked)
         self.delete_button.connect("clicked", self._on_delete_clicked)
+        header.pack_start(self.new_bookmark_button)
+        header.pack_start(self.new_folder_button)
         for button in (self.import_button, self.export_button,
                        self.edit_button, self.delete_button):
             header.pack_end(button)
@@ -232,7 +261,9 @@ class BookmarksDialog:
         i = 0
         row = self.bookmark_list.get_row_at_index(i)
         while row is not None:
-            uris.append(row.uri)
+            # Folder rows are not links. All bookmarks never builds them.
+            if getattr(row, "kind", "link") == "link":
+                uris.append(row.uri)
             i += 1
             row = self.bookmark_list.get_row_at_index(i)
         return uris
@@ -282,23 +313,63 @@ class BookmarksDialog:
 #######################
     def _fill_sidebar(self):
         """
-            All / popular / recent / unclassified, then every tag
+            All bookmarks, the folder tree, a separator, then every tag.
+            The three roots are sidebar rows only: no bookmark is created
+            just to show them.
         """
-        for key, title in (
-                ("all", _("All bookmarks")),
-                ("popular", _("Popular")),
-                ("recent", _("Recent")),
-                ("unclassified", _("Unclassified"))):
-            self.sidebar.append(SidebarRow(key, title))
+        self.sidebar.append(SidebarRow("all", _("All bookmarks")))
+        seen = set()
+        for guid, unused_title in FOLDER_ROOTS:
+            self._append_folder(guid, self._root_title(guid), 0, seen)
+        separator = Gtk.ListBoxRow()
+        separator.set_selectable(False)
+        separator.set_activatable(False)
+        # Every sidebar row is read as .key, including this one.
+        separator.key = None
+        separator.set_child(Gtk.Separator.new(Gtk.Orientation.HORIZONTAL))
+        self.sidebar.append(separator)
         for (tag_id, title) in App().bookmarks.get_all_tags():
             self.sidebar.append(SidebarRow(("tag", tag_id), title))
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
 
+    def _root_title(self, guid):
+        """
+            Translated display name for a root guid. Stored parent_name
+            stays English.
+            @param guid as str
+            @return str
+        """
+        if guid == "menu":
+            return _("Bookmarks Menu")
+        if guid == "toolbar":
+            return _("Bookmarks Toolbar")
+        if guid == "unfiled":
+            return _("Other Bookmarks")
+        return guid
+
+    def _append_folder(self, guid, title, depth, seen):
+        """
+            One folder row, then its child folders, depth first
+            @param guid as str
+            @param title as str
+            @param depth as int
+            @param seen as set
+        """
+        if not guid or guid in seen:
+            return
+        seen.add(guid)
+        self.sidebar.append(SidebarRow(("folder", guid), title, depth))
+        folders, unused_links = App().bookmarks.list_children(guid)
+        for bookmark_id, uri, child_title in folders:
+            child = App().bookmarks.get_guid(bookmark_id)
+            self._append_folder(child, child_title, depth + 1, seen)
+
     def _links_for(self, key):
         """
-            Link rows for a sidebar key. Folder rows (uri == guid) stay out.
-            @param key as str or ("tag", int)
-            @return [(id, uri, title)]
+            Rows for a sidebar key. All bookmarks is links only.
+            A folder lists its subfolders first, then its links.
+            @param key as str or (str, str or int)
+            @return [(id, uri, title)] or [(id, uri, title, kind)]
         """
         db = App().bookmarks
         if key == "all":
@@ -307,6 +378,13 @@ class BookmarksDialog:
                 if uri == db.get_guid(bookmark_id):
                     continue
                 rows.append((bookmark_id, uri, title))
+            return rows
+        if isinstance(key, tuple) and key[0] == "folder":
+            folders, links = db.list_children(key[1])
+            rows = []
+            for bookmark_id, uri, title in folders:
+                rows.append((bookmark_id, "", title, "folder"))
+            rows.extend(links)
             return rows
         if key == "popular":
             return db.get_populars(50)
@@ -319,26 +397,42 @@ class BookmarksDialog:
     def _show_rows(self, rows):
         """
             Replace the link list
-            @param rows as [(id, uri, title)]
+            @param rows as [(id, uri, title)] or [(id, uri, title, kind)]
         """
         while (child := self.bookmark_list.get_row_at_index(0)) is not None:
             self.bookmark_list.remove(child)
-        for (bookmark_id, uri, title) in rows:
+        link_count = 0
+        for item in rows:
+            if len(item) == 4:
+                bookmark_id, uri, title, kind = item
+            else:
+                bookmark_id, uri, title = item
+                kind = "link"
+            if kind == "link":
+                link_count += 1
             self.bookmark_list.append(
-                LinkRow(bookmark_id, uri, title, self.open_link))
-        self.count_label.set_text(_("%s bookmarks") % len(rows))
+                LinkRow(bookmark_id, uri, title, self.open_link, kind))
+        self.count_label.set_text(_("%s bookmarks") % link_count)
         self.empty_label.set_visible(len(rows) == 0)
         self.bookmark_list.set_visible(len(rows) != 0)
+        self._update_actions(self.bookmark_list.get_selected_row())
 
     def _on_sidebar_selected(self, box, row):
         """
-            Show the selected section, unless a search is active
+            Show the selected section, unless a search is active.
+            Leave the editor so the list (and this selection) is visible.
             @param box as Gtk.ListBox
             @param row as SidebarRow or None
         """
-        if row is None or self.search_entry.get_text():
+        if row is None:
             return
-        self._show_rows(self._links_for(row.key))
+        self._show_bookmarks_page()
+        if self.search_entry.get_text():
+            return
+        key = getattr(row, "key", None)
+        if key is None:
+            return
+        self._show_rows(self._links_for(key))
 
     def _show_current(self):
         """
@@ -366,21 +460,191 @@ class BookmarksDialog:
 
     def _on_row_activated(self, box, row):
         """
-            Primary activation loads the link in the current tab
+            A folder selects its sidebar row. A link loads in this tab.
             @param box as Gtk.ListBox
             @param row as LinkRow
         """
+        if getattr(row, "kind", "link") == "folder":
+            guid = App().bookmarks.get_guid(row.bookmark_id)
+            self._select_sidebar_key(("folder", guid))
+            return
         self.open_link(row, 1)
 
     def _on_bookmark_selected(self, box, row):
         """
-            Edit and Delete apply only to a selected link
+            Edit applies to a link. Delete also applies to a folder
+            that is not one of the three roots.
             @param box as Gtk.ListBox
             @param row as Gtk.ListBoxRow or None
         """
-        link = isinstance(row, LinkRow)
+        self._update_actions(row)
+
+    def _update_actions(self, row):
+        """
+            Edit and Delete sensitivity for the selected list row.
+            A root selected in the sidebar leaves no list selection,
+            so Delete stays off until a deletable row is chosen.
+            @param row as LinkRow or None
+        """
+        link = isinstance(row, LinkRow) and row.kind == "link"
+        folder = False
+        if isinstance(row, LinkRow) and row.kind == "folder":
+            guid = App().bookmarks.get_guid(row.bookmark_id)
+            folder = guid not in ("menu", "toolbar", "unfiled")
         self.edit_button.set_sensitive(link)
-        self.delete_button.set_sensitive(link)
+        self.delete_button.set_sensitive(link or folder)
+
+    def _selected_parent_guid(self):
+        """
+            Folder to file into. All bookmarks and tags use unfiled.
+            @return str
+        """
+        row = self.sidebar.get_selected_row()
+        key = getattr(row, "key", None) if row is not None else None
+        if isinstance(key, tuple) and key[0] == "folder":
+            return key[1]
+        return "unfiled"
+
+    def _select_sidebar_key(self, key):
+        """
+            Select the sidebar row for key
+            @param key as str or tuple
+            @return SidebarRow or None
+        """
+        row = self.sidebar.get_row_at_index(0)
+        while row is not None:
+            if getattr(row, "key", None) == key:
+                self.sidebar.select_row(row)
+                return row
+            row = row.get_next_sibling()
+        return None
+
+    def _show_bookmarks_page(self):
+        """
+            Leave the editor without rebuilding the sidebar from its
+            unmap handler. The caller updates the list.
+        """
+        if self.stack.get_visible_child() is self._bookmarks_page:
+            return
+        visible = self.stack.get_visible_child()
+        if visible is not None:
+            try:
+                visible.disconnect_by_func(self._on_editor_unmapped)
+            except TypeError:
+                pass
+        self.stack.set_visible_child(self._bookmarks_page)
+        self._discard_editors()
+
+    def _on_new_bookmark_clicked(self, button):
+        """
+            Add a bookmark in the selected folder, or open the row that
+            already uses this address, and show the editor
+            @param button as Gtk.Button
+        """
+        self._show_bookmarks_page()
+        parent = self._selected_parent_guid()
+        bookmark_id = App().bookmarks.get_exact_id("https://")
+        if bookmark_id is None:
+            bookmark_id = App().bookmarks.add(
+                _("New bookmark"), "https://", None, [])
+        App().bookmarks.move_bookmark(bookmark_id, parent)
+        self._open_editor(bookmark_id)
+
+    def _on_new_folder_clicked(self, button):
+        """
+            Add a folder under the selection and rename it in place
+            @param button as Gtk.Button
+        """
+        self._show_bookmarks_page()
+        parent = self._selected_parent_guid()
+        bookmark_id = App().bookmarks.add_folder(_("New folder"), parent)
+        guid = App().bookmarks.get_guid(bookmark_id)
+        # Insert the row. Reloading the sidebar would drop the row
+        # objects the caller is still holding.
+        row = self._insert_folder_row(guid, _("New folder"), parent)
+        if row is not None:
+            self.sidebar.select_row(row)
+            self._begin_folder_rename(row, bookmark_id)
+
+    def _insert_folder_row(self, guid, title, parent_guid):
+        """
+            Add a folder sidebar row under parent_guid, after that
+            folder's current children
+            @param guid as str
+            @param title as str
+            @param parent_guid as str
+            @return SidebarRow or None
+        """
+        parent_row = None
+        row = self.sidebar.get_row_at_index(0)
+        while row is not None:
+            if getattr(row, "key", None) == ("folder", parent_guid):
+                parent_row = row
+                break
+            row = row.get_next_sibling()
+        if parent_row is None:
+            self.reload()
+            return self._select_sidebar_key(("folder", guid))
+        parent_depth = getattr(parent_row, "depth", 0)
+        nxt = parent_row.get_next_sibling()
+        while nxt is not None and getattr(nxt, "depth", 0) > parent_depth:
+            nxt = nxt.get_next_sibling()
+        new_row = SidebarRow(("folder", guid), title, parent_depth + 1)
+        if nxt is None:
+            self.sidebar.append(new_row)
+            return new_row
+        index = 0
+        cursor = self.sidebar.get_row_at_index(0)
+        while cursor is not None and cursor is not nxt:
+            index += 1
+            cursor = cursor.get_next_sibling()
+        self.sidebar.insert(new_row, index)
+        return new_row
+
+    def _begin_folder_rename(self, row, bookmark_id):
+        """
+            Replace the sidebar label with an entry, text selected
+            @param row as SidebarRow
+            @param bookmark_id as int
+        """
+        title = App().bookmarks.get_title(bookmark_id)
+        entry = Gtk.Entry.new()
+        entry.set_text(title)
+        entry.set_hexpand(True)
+        depth = getattr(row, "depth", 0)
+        entry.set_margin_start(6 + 12 * depth)
+        entry.set_margin_end(6)
+        entry.set_margin_top(4)
+        entry.set_margin_bottom(4)
+        entry.connect("activate", self._on_folder_rename_activate,
+                      row, bookmark_id)
+        row.set_child(entry)
+        # grab_focus() is true, so the idle callback must return false
+        GLib.idle_add(self._focus_rename_entry, entry)
+
+    def _focus_rename_entry(self, entry):
+        """
+            Focus the rename entry and select its text
+            @param entry as Gtk.Entry
+            @return False
+        """
+        if entry.get_parent() is None:
+            return False
+        entry.grab_focus()
+        entry.select_region(0, -1)
+        return False
+
+    def _on_folder_rename_activate(self, entry, row, bookmark_id):
+        """
+            Store the folder title and show it as a label again
+            @param entry as Gtk.Entry
+            @param row as SidebarRow
+            @param bookmark_id as int
+        """
+        title = entry.get_text()
+        App().bookmarks.rename_folder(bookmark_id, title)
+        if hasattr(row, "set_title"):
+            row.set_title(title)
 
     def _discard_editors(self):
         """
@@ -415,19 +679,26 @@ class BookmarksDialog:
 
     def _on_edit_clicked(self, button):
         """
-            Show the editor for the selected bookmark
+            Show the editor for the selected link
             @param button as Gtk.Button
         """
         row = self.bookmark_list.get_selected_row()
-        if not isinstance(row, LinkRow):
+        if not isinstance(row, LinkRow) or row.kind != "link":
             return
+        self._open_editor(row.bookmark_id)
+
+    def _open_editor(self, bookmark_id):
+        """
+            Push the editor for bookmark_id. Its own unmap handler is
+            connected first, so a save runs before the list is rebuilt.
+            @param bookmark_id as int
+        """
         from eolie.widget_bookmark_edit import BookmarkEditWidget
+        self._show_bookmarks_page()
         self._discard_editors()
-        editor = BookmarkEditWidget(row.bookmark_id, True)
+        editor = BookmarkEditWidget(bookmark_id, True)
         editor.show()
-        # Widget __on_unmap is connected first, so the save runs before
-        # this handler rebuilds the list and re-selects the same id.
-        editor.connect("unmap", self._on_editor_unmapped, row.bookmark_id)
+        editor.connect("unmap", self._on_editor_unmapped, bookmark_id)
         self.stack.add_named(editor, "edit")
         self.stack.set_visible_child(editor)
         # Adw.Dialog maps its page on a later frame. unmap() saves only
@@ -469,21 +740,48 @@ class BookmarksDialog:
 
     def _on_delete_clicked(self, button):
         """
-            Ask, then delete the selected bookmark
+            Ask, then delete the selected link or folder
             @param button as Gtk.Button
         """
         row = self.bookmark_list.get_selected_row()
         if not isinstance(row, LinkRow):
             return
+        if row.kind == "folder":
+            self._confirm_delete_folder(row.bookmark_id)
+            return
         bookmark_id = row.bookmark_id
         title = App().bookmarks.get_title(bookmark_id) or row.uri
-        alert = Adw.AlertDialog.new(_("Delete bookmark?"), title)
+        self._present_alert(_("Delete bookmark?"), title,
+                            self._on_delete_response, bookmark_id)
+
+    def _confirm_delete_folder(self, bookmark_id):
+        """
+            Ask before moving the folder's bookmarks up and removing it
+            @param bookmark_id as int
+        """
+        guid = App().bookmarks.get_guid(bookmark_id)
+        if guid in ("menu", "toolbar", "unfiled"):
+            return
+        title = App().bookmarks.get_title(bookmark_id) or _("Folder")
+        body = _("Bookmarks in \"%s\" move to the parent folder.") % title
+        self._present_alert(_("Delete folder?"), body,
+                            self._on_delete_folder_response, bookmark_id)
+
+    def _present_alert(self, heading, body, callback, bookmark_id):
+        """
+            Confirm with Cancel and Delete
+            @param heading as str
+            @param body as str
+            @param callback as function
+            @param bookmark_id as int
+        """
+        alert = Adw.AlertDialog.new(heading, body)
         alert.add_response("cancel", _("_Cancel"))
         alert.add_response("delete", _("_Delete"))
         alert.set_response_appearance("delete",
                                       Adw.ResponseAppearance.DESTRUCTIVE)
         alert.set_close_response("cancel")
-        alert.connect("response", self._on_delete_response, bookmark_id)
+        alert.connect("response", callback, bookmark_id)
         alert.present(self.dialog)
 
     def _on_delete_response(self, alert, response, bookmark_id):
@@ -496,6 +794,19 @@ class BookmarksDialog:
         if response != "delete":
             return
         App().bookmarks.remove(bookmark_id)
+        self.reload()
+        alert.close()
+
+    def _on_delete_folder_response(self, alert, response, bookmark_id):
+        """
+            Move the folder's children to its parent, then remove it
+            @param alert as Adw.AlertDialog
+            @param response as str
+            @param bookmark_id as int
+        """
+        if response != "delete":
+            return
+        App().bookmarks.delete_folder(bookmark_id)
         self.reload()
         alert.close()
 

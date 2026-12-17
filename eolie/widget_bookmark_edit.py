@@ -16,6 +16,7 @@ from gettext import gettext as _
 from locale import strcoll
 from time import time
 
+from eolie.database_bookmarks import FOLDER_ROOTS
 from eolie.define import App
 from eolie.utils import get_resource_path
 from eolie.widget_bookmark_rating import BookmarkRatingWidget
@@ -152,7 +153,14 @@ class BookmarkEditWidget(Gtk.Box):
             builder.get_object("back_button").hide()
         bookmark_rating = BookmarkRatingWidget(bookmark_id)
         bookmark_rating.show()
-        builder.get_object("bookmark_grid").attach(bookmark_rating, 2, 1, 1, 1)
+        grid = builder.get_object("bookmark_grid")
+        grid.attach(bookmark_rating, 2, 1, 1, 1)
+        # Folder sits on the address row's line. The startup check moves
+        # down so the two do not share a cell.
+        startup = builder.get_object("startup_button")
+        grid.remove(startup)
+        self.__add_folder_dropdown(grid)
+        grid.attach(startup, 0, 3, 3, 1)
         self.append(builder.get_object("widget"))
         # Connect signals manually (GTK4: builder.connect_signals removed)
         back_button = builder.get_object("back_button")
@@ -264,6 +272,83 @@ class BookmarkEditWidget(Gtk.Box):
 #######################
 # PRIVATE             #
 #######################
+    def __add_folder_dropdown(self, grid):
+        """
+            Folder row under the address. Choosing one moves the bookmark.
+            The initial selection must not move it.
+            @param grid as Gtk.Grid
+        """
+        labels, self._folder_guids = self.__folder_choices()
+        self.__ignore_folder = True
+        self.folder_dropdown = Gtk.DropDown.new_from_strings(labels)
+        self.folder_dropdown.set_hexpand(True)
+        self.folder_dropdown.connect("notify::selected",
+                                     self.__on_folder_selected)
+        parent = App().bookmarks.get_parent_guid(self.__bookmark_id)
+        if parent not in self._folder_guids:
+            parent = "unfiled"
+        self.folder_dropdown.set_selected(self._folder_guids.index(parent))
+        self.__ignore_folder = False
+        label = Gtk.Label.new(_("Folder:"))
+        label.set_halign(Gtk.Align.START)
+        label.show()
+        self.folder_dropdown.show()
+        grid.attach(label, 0, 2, 1, 1)
+        grid.attach(self.folder_dropdown, 1, 2, 2, 1)
+
+    def __folder_choices(self):
+        """
+            Depth-first folder labels and the guids they stand for.
+            Depth 0 is a leading space. Each deeper level adds an em dash.
+            @return ([str], [str])
+        """
+        labels = []
+        guids = []
+
+        def walk(guid, title, depth, seen):
+            if not guid or guid in seen:
+                return
+            seen.add(guid)
+            labels.append(("\u2014" * depth) + " " + title)
+            guids.append(guid)
+            folders, unused_links = App().bookmarks.list_children(guid)
+            for bookmark_id, uri, child_title in folders:
+                child = App().bookmarks.get_guid(bookmark_id)
+                walk(child, child_title, depth + 1, seen)
+
+        seen = set()
+        for guid, unused_title in FOLDER_ROOTS:
+            walk(guid, self.__root_title(guid), 0, seen)
+        return labels, guids
+
+    def __root_title(self, guid):
+        """
+            Translated root name. Stored parent_name stays English.
+            @param guid as str
+            @return str
+        """
+        if guid == "menu":
+            return _("Bookmarks Menu")
+        if guid == "toolbar":
+            return _("Bookmarks Toolbar")
+        if guid == "unfiled":
+            return _("Other Bookmarks")
+        return guid
+
+    def __on_folder_selected(self, dropdown, pspec):
+        """
+            Move the bookmark into the chosen folder
+            @param dropdown as Gtk.DropDown
+            @param pspec as GParamSpec
+        """
+        if self.__ignore_folder:
+            return
+        index = dropdown.get_selected()
+        if index >= len(self._folder_guids):
+            return
+        App().bookmarks.move_bookmark(self.__bookmark_id,
+                                      self._folder_guids[index])
+
     def __sort_tags(self, child1, child2):
         """
             Sort tags
