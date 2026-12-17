@@ -29,6 +29,15 @@ from eolie.logger import Logger
 from eolie.database_upgrade import DatabaseUpgrade
 
 
+# Stored parent_name for these guids stays English. Display translation
+# is a later task. Not a table: a folder is a bookmarks row.
+FOLDER_ROOTS = (
+    ("menu", "Bookmarks Menu"),
+    ("toolbar", "Bookmarks Toolbar"),
+    ("unfiled", "Other Bookmarks"),
+)
+
+
 class DatabaseBookmarks:
     """
         Eolie bookmarks db
@@ -355,6 +364,160 @@ class DatabaseBookmarks:
                                   AND parents.bookmark_id=bookmarks.rowid\
                                   ORDER BY position ASC", (guid,))
             return list(itertools.chain(*result))
+
+    def is_folder(self, bookmark_id):
+        """
+            True when this row is a folder: its uri is its guid
+            @param bookmark_id as int
+            @return bool
+        """
+        guid = self.get_guid(bookmark_id)
+        if not guid:
+            return False
+        return self.get_uri(bookmark_id) == guid
+
+    def add_folder(self, title, parent_guid):
+        """
+            Add a folder under parent_guid, after the current children
+            @param title as str
+            @param parent_guid as str
+            @return bookmark id as int
+        """
+        # add() strips a trailing slash from uri, which would make
+        # uri != guid and the row would not be a folder
+        guid = None
+        while (guid is None or guid != guid.rstrip("/") or
+                self.exists_guid(guid)):
+            guid = get_random_string(12)
+        bookmark_id = self.add(title, guid, guid, [])
+        self.set_parent(bookmark_id, parent_guid,
+                        self.__parent_display_name(parent_guid))
+        self.set_position(bookmark_id, len(self.get_children(parent_guid)))
+        return bookmark_id
+
+    def rename_folder(self, bookmark_id, title):
+        """
+            Rename a folder and the parent_name stored on its children
+            @param bookmark_id as int
+            @param title as str
+        """
+        self.set_title(bookmark_id, title)
+        with SqlCursor(self, True) as sql:
+            sql.execute("UPDATE parents\
+                         SET parent_name=?\
+                         WHERE parent_guid=?",
+                        (title, self.get_guid(bookmark_id)))
+
+    def can_move(self, bookmark_id, parent_guid):
+        """
+            False when parent_guid is this row or a descendant folder
+            @param bookmark_id as int
+            @param parent_guid as str
+            @return bool
+        """
+        own = self.get_guid(bookmark_id)
+        guid = parent_guid
+        seen = set()
+        while guid and guid not in seen:
+            if guid == own:
+                return False
+            if guid in ("menu", "toolbar", "unfiled", "places"):
+                break
+            seen.add(guid)
+            parent_id = self.get_id_by_guid(guid)
+            if parent_id is None:
+                break
+            guid = self.get_parent_guid(parent_id)
+        return True
+
+    def move_bookmark(self, bookmark_id, parent_guid, position=None):
+        """
+            Move a bookmark under parent_guid
+            @param bookmark_id as int
+            @param parent_guid as str
+            @param position as int or None to append
+            @return bool
+        """
+        if not self.can_move(bookmark_id, parent_guid):
+            return False
+        self.set_parent(bookmark_id, parent_guid,
+                        self.__parent_display_name(parent_guid))
+        if position is None:
+            position = len(self.get_children(parent_guid))
+        self.set_position(bookmark_id, position)
+        return True
+
+    def delete_folder(self, bookmark_id):
+        """
+            Delete a folder after moving its children to its parent.
+            Root guids and ordinary links are left in place.
+            @param bookmark_id as int
+            @return bool
+        """
+        guid = self.get_guid(bookmark_id)
+        if (guid in ("menu", "toolbar", "unfiled", "places") or
+                not self.is_folder(bookmark_id)):
+            return False
+        parent_guid = self.get_parent_guid(bookmark_id)
+        for child_guid in list(self.get_children(guid)):
+            child_id = self.get_id_by_guid(child_guid)
+            if child_id is not None:
+                self.move_bookmark(child_id, parent_guid)
+        self.remove(bookmark_id)
+        return True
+
+    def list_children(self, parent_guid):
+        """
+            Folders and links directly under parent_guid, each in
+            position order. unfiled also includes rows with no parent,
+            rows under places, and rows whose parent is not a root and
+            not an existing folder. The menu, toolbar and unfiled guids
+            themselves are never listed.
+            @param parent_guid as str
+            @return ([(int, str, str)], [(int, str, str)])
+        """
+        roots = ("menu", "toolbar", "unfiled")
+        seen = set()
+        ordered = []
+
+        def take(bookmark_id):
+            if bookmark_id is None or bookmark_id in seen:
+                return
+            guid = self.get_guid(bookmark_id)
+            if not guid or guid in roots:
+                return
+            seen.add(bookmark_id)
+            ordered.append((self.get_position(bookmark_id), len(ordered),
+                            bookmark_id))
+
+        for child_guid in self.get_children(parent_guid):
+            take(self.get_id_by_guid(child_guid))
+        if parent_guid == "unfiled":
+            for bookmark_id, stored_parent in self.__bookmark_parents():
+                if bookmark_id in seen:
+                    continue
+                guid = self.get_guid(bookmark_id)
+                if not guid or guid in roots:
+                    continue
+                if stored_parent is None or stored_parent == "places":
+                    take(bookmark_id)
+                    continue
+                if stored_parent in roots:
+                    continue
+                parent_id = self.get_id_by_guid(stored_parent)
+                if parent_id is None or not self.is_folder(parent_id):
+                    take(bookmark_id)
+        ordered.sort()
+        folders = []
+        links = []
+        for position, seq, bookmark_id in ordered:
+            row = (bookmark_id, self.get_uri(bookmark_id),
+                   self.get_title(bookmark_id))
+            if self.is_folder(bookmark_id):
+                folders.append(row)
+            else:
+                links.append(row)
+        return folders, links
 
     def get_mtime(self, bookmark_id):
         """
@@ -1058,6 +1221,35 @@ class DatabaseBookmarks:
 #######################
 # PRIVATE             #
 #######################
+    def __parent_display_name(self, parent_guid):
+        """
+            English name stored on parents.parent_name
+            @param parent_guid as str
+            @return str
+        """
+        for guid, title in FOLDER_ROOTS:
+            if guid == parent_guid:
+                return title
+        return self.get_title(self.get_id_by_guid(parent_guid))
+
+    def __bookmark_parents(self):
+        """
+            Every bookmark and the parent guid actually stored for it.
+            No parents row is None, not the unfiled get_parent_guid
+            fallback, so a loose bookmark is not counted twice.
+            @return [(int, str or None)]
+        """
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT bookmarks.rowid,\
+                                         parents.parent_guid\
+                                  FROM bookmarks\
+                                  LEFT JOIN parents\
+                                  ON parents.bookmark_id=bookmarks.rowid\
+                                  ORDER BY bookmarks.position ASC,\
+                                           bookmarks.rowid ASC,\
+                                           parents.id ASC")
+            return list(result)
+
     def __get_firefox_bookmarks(self, c):
         """
             Return firefox bookmarks

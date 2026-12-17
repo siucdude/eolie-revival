@@ -1595,6 +1595,59 @@ def s_bookmark_shortcuts():
     close_dialog(window().bookmarks_dialog.dialog)
 
 
+def s_bookmark_folders_db():
+    from eolie.database_bookmarks import FOLDER_ROOTS
+    check([guid for (guid, title) in FOLDER_ROOTS] ==
+          ["menu", "toolbar", "unfiled"], "roots")
+    folder_id = App().bookmarks.add_folder("News", "toolbar")
+    check(App().bookmarks.is_folder(folder_id), "new folder is a link")
+    guid = App().bookmarks.get_guid(folder_id)
+    check(App().bookmarks.get_uri(folder_id) == guid, "folder uri != guid")
+    check(App().bookmarks.get_parent_guid(folder_id) == "toolbar",
+          "folder parent")
+    link = App().bookmarks.add("Story", "https://folders.example/story",
+                               None, ["reads"])
+    check(App().bookmarks.move_bookmark(link, guid) is True, "move failed")
+    check(App().bookmarks.get_parent_guid(link) == guid, "link parent")
+    folders, links = App().bookmarks.list_children(guid)
+    check([row[0] for row in links] == [link], "link not listed in folder")
+    check(folders == [], "link listed as a folder")
+    # No parent row: shows under Other Bookmarks, and is not a folder.
+    loose = App().bookmarks.add("Loose", "https://folders.example/loose",
+                                None, [])
+    unused, unfiled_links = App().bookmarks.list_children("unfiled")
+    check(loose in [row[0] for row in unfiled_links],
+          "bookmark with no folder missing from Other Bookmarks")
+    check(App().bookmarks.can_move(folder_id, guid) is False,
+          "folder can be moved into itself")
+    child = App().bookmarks.add_folder("Nested", guid)
+    check(App().bookmarks.can_move(folder_id,
+                                   App().bookmarks.get_guid(child)) is False,
+          "folder can be moved into its child")
+    App().bookmarks.rename_folder(folder_id, "Renamed news")
+    check(App().bookmarks.get_title(folder_id) == "Renamed news", "title")
+    check(App().bookmarks.get_parent_name(link) == "Renamed news",
+          "child parent_name not updated")
+    check(App().bookmarks.delete_folder(folder_id) is True, "delete failed")
+    check(not App().bookmarks.is_folder(folder_id) and
+          App().bookmarks.get_uri(folder_id) == "",
+          "folder row still present")
+    check(App().bookmarks.get_parent_guid(link) == "toolbar",
+          "link was deleted with the folder or left behind")
+    check(App().bookmarks.get_exact_id("https://folders.example/story") == link,
+          "link row gone")
+    check(sorted(App().bookmarks.get_tags(link)) == ["reads"],
+          "tags dropped when the folder was deleted")
+    # A row whose guid is a root is not a folder delete can remove.
+    phantom = App().bookmarks.add("Menu root", "menu", "menu", [])
+    check(App().bookmarks.delete_folder(phantom) is False,
+          "root guid menu was deleted")
+    App().bookmarks.remove(phantom)
+    for row in (link, loose, child):
+        if App().bookmarks.get_uri(row):
+            App().bookmarks.remove(row)
+
+
 def s_cookies():
     load(BASE + "/index.html")   # the test server sets exercise=1
     found = []
@@ -2177,7 +2230,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
