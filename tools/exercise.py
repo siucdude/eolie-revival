@@ -1827,6 +1827,16 @@ def s_bookmark_drag():
                 App().bookmarks.remove(row_id)
 
 
+def _folder_titled(title):
+    """True when a folder row with this title is stored."""
+    for guid in App().bookmarks.get_guids():
+        row = App().bookmarks.get_id_by_guid(guid)
+        if (row and App().bookmarks.is_folder(row) and
+                App().bookmarks.get_title(row) == title):
+            return True
+    return False
+
+
 def s_bookmark_import_tree():
     # Chromium JSON keeps folders. A flat Netscape file, with no H3,
     # still imports its comma-separated tags into Other Bookmarks.
@@ -1881,18 +1891,51 @@ def s_bookmark_import_tree():
               ["one", "two"], "flat tags")
         check(App().bookmarks.get_parent_guid(flat_id) == "unfiled",
               "flat import folder")
+        # An H3 with no nested DL is a label, not a folder. html.parser
+        # swallows the next DT when the heading is not closed.
+        loose = os.path.join(TMP, "loose-heading.html")
+        with open(loose, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><H3>Kept</H3>"
+                         "<DT><A HREF=\"https://old.example/a\">Old</A>"
+                         "</DL><p>\n")
+        App().bookmarks.import_html(loose)
+        old = App().bookmarks.get_exact_id("https://old.example/a")
+        check(old, "unclosed heading dropped the link")
+        check(App().bookmarks.get_parent_guid(old) == "unfiled",
+              "unclosed heading folder")
+        check(App().bookmarks.get_tags(old) == ["Kept"],
+              "unclosed heading tags: %s" % App().bookmarks.get_tags(old))
+        check(not _folder_titled("Kept"), "Kept heading became a folder")
+        closed = os.path.join(TMP, "closed-heading.html")
+        with open(closed, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><H3>Label</H3></DT>"
+                         "<DT><A HREF=\"https://old.example/b\">Also</A>"
+                         "</DL><p>\n")
+        App().bookmarks.import_html(closed)
+        also = App().bookmarks.get_exact_id("https://old.example/b")
+        check(also, "closed heading dropped the link")
+        check(App().bookmarks.get_parent_guid(also) == "unfiled",
+              "closed heading folder")
+        check(App().bookmarks.get_tags(also) == ["Label"],
+              "closed heading tags: %s" % App().bookmarks.get_tags(also))
+        check(not _folder_titled("Label"), "Label heading became a folder")
     finally:
         db = App().bookmarks
         for uri in ("https://tree.example/story",
                     "https://tree.example/phone",
-                    "https://tree.example/flat"):
+                    "https://tree.example/flat",
+                    "https://old.example/a",
+                    "https://old.example/b"):
             row = db.get_exact_id(uri)
             if row:
                 db.remove(row)
         for guid in list(db.get_guids()):
             row = db.get_id_by_guid(guid)
             if (row and db.is_folder(row) and
-                    db.get_title(row) in ("News", "Mobile bookmarks")):
+                    db.get_title(row) in ("News", "Mobile bookmarks",
+                                          "Kept", "Label")):
                 db.remove(row)
 
 

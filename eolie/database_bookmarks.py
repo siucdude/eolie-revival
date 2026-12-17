@@ -1231,59 +1231,89 @@ class DatabaseBookmarks:
                 return child
         return None
 
-    def __import_html_block(self, node, parent_guid, heading):
+    def __import_html_block(self, node, parent_guid, heading, label=False):
         """
             Walk a DL, or a P html.parser left in its place.
+            A label heading (H3 with no DL) stays in effect for the
+            rest of this list: those links go to unfiled.
             @param node as BeautifulSoup element
             @param parent_guid as str
             @param heading as str, open H3 text, or "" when none is open
+            @param label as bool
+            @return (heading, label) as (str, bool)
         """
         for child in node.children:
             name = getattr(child, "name", None)
             if name == "dt":
-                self.__import_html_dt(child, parent_guid, heading)
+                heading, label = self.__import_html_dt(
+                    child, parent_guid, heading, label)
             elif name in ("dl", "p"):
-                self.__import_html_block(child, parent_guid, heading)
+                heading, label = self.__import_html_block(
+                    child, parent_guid, heading, label)
+        return heading, label
 
-    def __import_html_dt(self, dt, parent_guid, heading):
+    def __import_html_dt(self, dt, parent_guid, heading, label=False):
         """
-            An H3 directly under this DT opens a folder. html.parser
-            nests the folder's DL, and the next items of this list,
-            inside the DT. The next items stay on parent_guid.
+            An H3 with a nested DL opens a folder. html.parser puts that
+            DL, and the next items of this list, inside the DT. An H3
+            with no DL is only a label: do not add a folder, and the
+            following links land in unfiled with that text as a tag.
             @param dt as BeautifulSoup element
             @param parent_guid as str
             @param heading as str
+            @param label as bool
+            @return (heading, label) as (str, bool)
         """
         h3 = self.__html_direct(dt, "h3")
         if h3 is not None:
             title = h3.get_text(strip=True)
-            folder_guid = parent_guid
-            folder_heading = heading
+            nested = self.__html_direct(dt, "dl")
+            if nested is not None:
+                folder_guid = parent_guid
+                folder_heading = heading
+                if title:
+                    folder_id = self.add_folder(title, parent_guid)
+                    folder_guid = self.get_guid(folder_id)
+                    folder_heading = title
+                seen_dl = False
+                for child in dt.children:
+                    name = getattr(child, "name", None)
+                    if name == "dl" and not seen_dl:
+                        seen_dl = True
+                        self.__import_html_block(child, folder_guid,
+                                                 folder_heading, False)
+                    elif seen_dl and name == "dt":
+                        heading, label = self.__import_html_dt(
+                            child, parent_guid, heading, label)
+                    elif seen_dl and name in ("dl", "p"):
+                        heading, label = self.__import_html_block(
+                            child, parent_guid, heading, label)
+                return heading, label
             if title:
-                folder_id = self.add_folder(title, parent_guid)
-                folder_guid = self.get_guid(folder_id)
-                folder_heading = title
-            seen_dl = False
+                heading = title
+            label = True
             for child in dt.children:
                 name = getattr(child, "name", None)
-                if name == "dl" and not seen_dl:
-                    seen_dl = True
-                    self.__import_html_block(child, folder_guid,
-                                             folder_heading)
-                elif seen_dl and name == "dt":
-                    self.__import_html_dt(child, parent_guid, heading)
-                elif seen_dl and name in ("dl", "p"):
-                    self.__import_html_block(child, parent_guid, heading)
-            return
+                if name == "dt":
+                    heading, label = self.__import_html_dt(
+                        child, "unfiled", heading, True)
+                elif name in ("dl", "p"):
+                    heading, label = self.__import_html_block(
+                        child, "unfiled", heading, True)
+            return heading, True
+        link_parent = "unfiled" if label else parent_guid
         anchor = self.__html_direct(dt, "a")
         if anchor is not None:
-            self.__import_html_link(anchor, parent_guid, heading)
+            self.__import_html_link(anchor, link_parent, heading)
         for child in dt.children:
             name = getattr(child, "name", None)
             if name == "dt":
-                self.__import_html_dt(child, parent_guid, heading)
+                heading, label = self.__import_html_dt(
+                    child, parent_guid, heading, label)
             elif name in ("dl", "p"):
-                self.__import_html_block(child, parent_guid, heading)
+                heading, label = self.__import_html_block(
+                    child, parent_guid, heading, label)
+        return heading, label
 
     def __import_html_link(self, anchor, parent_guid, heading):
         """
