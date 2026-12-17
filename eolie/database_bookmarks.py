@@ -1255,7 +1255,8 @@ class DatabaseBookmarks:
     def __import_html_dt(self, dt, parent_guid, heading, label=False):
         """
             An H3 with a nested DL opens a folder. html.parser puts that
-            DL, and the next items of this list, inside the DT. An H3
+            DL, and the next items of this list, inside the DT. Links
+            inside that folder are not tagged with its title. An H3
             with no DL is only a label: do not add a folder, and the
             following links land in unfiled with that text as a tag.
             @param dt as BeautifulSoup element
@@ -1270,18 +1271,17 @@ class DatabaseBookmarks:
             nested = self.__html_direct(dt, "dl")
             if nested is not None:
                 folder_guid = parent_guid
-                folder_heading = heading
                 if title:
                     folder_id = self.add_folder(title, parent_guid)
                     folder_guid = self.get_guid(folder_id)
-                    folder_heading = title
                 seen_dl = False
                 for child in dt.children:
                     name = getattr(child, "name", None)
                     if name == "dl" and not seen_dl:
                         seen_dl = True
+                        # Empty heading: the folder name is not a tag.
                         self.__import_html_block(child, folder_guid,
-                                                 folder_heading, False)
+                                                 "", False)
                     elif seen_dl and name == "dt":
                         heading, label = self.__import_html_dt(
                             child, parent_guid, heading, label)
@@ -1304,7 +1304,7 @@ class DatabaseBookmarks:
         link_parent = "unfiled" if label else parent_guid
         anchor = self.__html_direct(dt, "a")
         if anchor is not None:
-            self.__import_html_link(anchor, link_parent, heading)
+            self.__import_html_link(anchor, link_parent, heading, label)
         for child in dt.children:
             name = getattr(child, "name", None)
             if name == "dt":
@@ -1315,13 +1315,15 @@ class DatabaseBookmarks:
                     child, parent_guid, heading, label)
         return heading, label
 
-    def __import_html_link(self, anchor, parent_guid, heading):
+    def __import_html_link(self, anchor, parent_guid, heading, label=False):
         """
             Import one A. TAGS splits on commas. When TAGS is absent,
-            the open H3 text is a tag and the link stays in that folder.
+            the open heading is a tag only when label is true (an H3
+            with no nested folder). A real folder's name is not a tag.
             @param anchor as BeautifulSoup element
             @param parent_guid as str
             @param heading as str
+            @param label as bool
         """
         uri = anchor.get("href")
         title = anchor.get_text(strip=True)
@@ -1331,7 +1333,7 @@ class DatabaseBookmarks:
             return
         raw = anchor.get("tags")
         if raw is None:
-            tags = [heading] if heading else []
+            tags = [heading] if label and heading else []
         else:
             tags = [part.strip() for part in raw.split(",") if part.strip()]
         bookmark_id = self.add(title, uri, None, tags, 0)

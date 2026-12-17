@@ -1926,13 +1926,41 @@ def s_bookmark_import_tree():
         check(App().bookmarks.get_tags(also) == ["Label"],
               "closed heading tags: %s" % App().bookmarks.get_tags(also))
         check(not _folder_titled("Label"), "Label heading became a folder")
+        # A nested H3/DL is a folder. A missing TAGS attribute must
+        # not copy that folder name onto the link.
+        nested = os.path.join(TMP, "nested-folder.html")
+        with open(nested, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><H3>Clippings</H3>\n"
+                         "<DL><p><DT><A HREF=\"https://tree.example/clip\">"
+                         "Clip</A>\n"
+                         "</DL><p></DL><p>\n")
+        App().bookmarks.import_html(nested)
+        clip = App().bookmarks.get_exact_id("https://tree.example/clip")
+        check(clip, "nested html link missing")
+        parent_guid = App().bookmarks.get_parent_guid(clip)
+        parent = App().bookmarks.get_id_by_guid(parent_guid)
+        check(parent and App().bookmarks.get_title(parent) == "Clippings",
+              "nested html parent is %s" %
+              App().bookmarks.get_parent_name(clip))
+        check(parent_guid not in ("menu", "toolbar", "unfiled",
+                                  "Bookmarks Menu", "Bookmarks Toolbar",
+                                  "Other Bookmarks"),
+              "parent guid is a root name used as a tag: %s" % parent_guid)
+        check(App().bookmarks.get_tags(clip) == [],
+              "folder name imported as a tag: %s" %
+              App().bookmarks.get_tags(clip))
+        check(App().bookmarks.get_parent_guid(clip) ==
+              App().bookmarks.get_guid(parent),
+              "link is not inside the folder")
     finally:
         db = App().bookmarks
         for uri in ("https://tree.example/story",
                     "https://tree.example/phone",
                     "https://tree.example/flat",
                     "https://old.example/a",
-                    "https://old.example/b"):
+                    "https://old.example/b",
+                    "https://tree.example/clip"):
             row = db.get_exact_id(uri)
             if row:
                 db.remove(row)
@@ -1940,7 +1968,7 @@ def s_bookmark_import_tree():
             row = db.get_id_by_guid(guid)
             if (row and db.is_folder(row) and
                     db.get_title(row) in ("News", "Mobile bookmarks",
-                                          "Kept", "Label")):
+                                          "Kept", "Label", "Clippings")):
                 db.remove(row)
 
 
