@@ -467,6 +467,17 @@ def walk_widgets(widget):
         child = child.get_next_sibling()
 
 
+def _rows(listbox):
+    rows = []
+    row = listbox.get_row_at_index(0)
+    i = 0
+    while row is not None:
+        rows.append(row)
+        i += 1
+        row = listbox.get_row_at_index(i)
+    return rows
+
+
 def s_downloads_popover():
     # Open the downloads popover, start a download while it is open (GTK3
     # 'size-allocate' hookup crashed here), use "open download folder".
@@ -1363,6 +1374,59 @@ def s_bookmark_export():
             App().bookmarks.remove(folder_id)
 
 
+def s_bookmark_library():
+    # The library lists every link, filters by tag, and searches title
+    # and address across the whole set. Folder rows (uri == guid) stay out.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    link = App().bookmarks.add("Library page",
+                               "https://library.example/a", None, ["Reads"])
+    folder = App().bookmarks.add("Not a link", "folder-guid-1",
+                                 "folder-guid-1", [])
+    other = App().bookmarks.add("Other page",
+                                "https://library.example/b", None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5),
+              "library did not open")
+        check(dialog.dialog.get_title() == "Bookmarks", "title")
+        check(sorted(dialog.listed_uris()) == [
+            "https://library.example/a", "https://library.example/b"],
+              "all-bookmarks list: %s" % dialog.listed_uris())
+        reads = [row for row in _rows(dialog.sidebar)
+                 if row.key == ("tag", App().bookmarks.get_tag_id("Reads"))]
+        check(reads, "Reads tag missing from the sidebar")
+        dialog.sidebar.select_row(reads[0])
+        check(dialog.listed_uris() == ["https://library.example/a"],
+              "tag filter: %s" % dialog.listed_uris())
+        dialog.search_entry.set_text("other")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://library.example/b"], 2),
+              "search ignored the sidebar: %s" % dialog.listed_uris())
+        dialog.search_entry.set_text("")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://library.example/a"], 2),
+              "clearing search did not restore the tag")
+        before = len(webviews())
+        link_row = [r for r in _rows(dialog.bookmark_list)
+                    if r.uri == "https://library.example/a"][0]
+        dialog.open_link(link_row, 3)
+        check(len(webviews()) == before + 1, "middle click did not open a tab")
+        check(dialog.dialog.get_mapped(), "middle click closed the library")
+        App().bookmarks.remove(link)
+        App().bookmarks.remove(other)
+        fresh = BookmarksDialog(window())
+        fresh.show()
+        check(wait_for(lambda: fresh.empty_label.get_visible(), 2),
+              "empty library has no message")
+        close_dialog(fresh.dialog)
+    finally:
+        close_dialog(dialog.dialog)
+        for row in (link, folder, other):
+            if App().bookmarks.get_uri(row):
+                App().bookmarks.remove(row)
+
+
 def s_bookmark_tags():
     # Tag suggestions while typing a new tag (GTK3 EntryCompletion):
     # existing tags containing the text, picking one adds that tag
@@ -1988,7 +2052,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
