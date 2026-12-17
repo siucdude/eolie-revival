@@ -372,8 +372,8 @@ class Application(Gtk.Application, NightApplication):
         self.add_action(shortcut_action)
         self.set_accels_for_action("win.shortcut::expose", ["<Alt>e"])
         self.set_accels_for_action("win.shortcut::show_sidebar", ["F9"])
-        self.set_accels_for_action("win.shortcut::uri",
-                                   ["<Control>l", "<Control>b"])
+        self.set_accels_for_action("win.shortcut::uri", ["<Control>l"])
+        self.set_accels_for_action("win.shortcut::bookmarks", ["<Control>b"])
         self.set_accels_for_action("win.shortcut::new_page", ["<Control>t"])
         self.set_accels_for_action("win.shortcut::last_page",
                                    ["<Control><Shift>t"])

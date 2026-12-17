@@ -36,7 +36,7 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 - **Per-site control.** Choose per site whether to allow scripts, images, media and popups, or set a custom user agent.
 - **Reader mode and night mode.** Comfortable reading, day or night.
 - **Private browsing.** Private pages keep no history, cookies or cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
-- **Bookmarks with tags.** Import them from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file.
+- **Bookmarks with tags.** Open them from the app menu or with Ctrl+B; they still use tags, and can be imported from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file.
 - **Password manager.** Saved in your system keyring.
 - **Downloads, history calendar, spell checking, find in page** and more.
 

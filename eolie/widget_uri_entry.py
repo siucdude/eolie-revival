@@ -183,10 +183,10 @@ class UriEntry(Gtk.Overlay):
             Gtk.EntryIconPosition.PRIMARY,
             "channel-insecure-symbolic")
 
-    def focus(self, child="bookmarks"):
+    def focus(self, child=None):
         """
-            Focus wanted child entry
-            @param child as str
+            Focus the address bar. child opens the popover on that page.
+            @param child as str or None
         """
         root = self.get_root()
         if root is not None:
@@ -196,7 +196,8 @@ class UriEntry(Gtk.Overlay):
         if parsed.scheme in ["http", "https", "file"]:
             self.set_text_entry(uri)
             self.__entry.select_region(0, -1)
-        self.__popover.popup(child)
+        if child:
+            self.__popover.popup(child)
 
     def set_default_placeholder(self):
         """

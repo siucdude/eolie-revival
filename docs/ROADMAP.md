@@ -181,7 +181,7 @@ bookmark `add()` with tags could deadlock.
 
 Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 
-- [ ] Bookmark manager, phase 1: Bookmarks in the app menu, Ctrl+B opens a
+- [x] Bookmark manager, phase 1: Bookmarks in the app menu, Ctrl+B opens a
       library dialog (search, edit, HTML export). Tags stay the sidebar
 - [ ] Bookmark manager, phase 2: folders (one per bookmark), drag to move,
       Chrome and HTML import keep the tree. Tags stay labels

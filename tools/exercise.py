@@ -717,8 +717,8 @@ def s_address_bar_enter():
     for typed, expected in (("example.invalid", "http://example.invalid"),
                             ("eolie test words", None)):
         load(BASE + "/index.html")
-        uri_entry.focus()   # as Ctrl+L / a click
-        wait_for(lambda: popover.get_visible(), 3)
+        uri_entry.focus()   # Ctrl+L: focus and select, popover stays down
+        check(not popover.get_visible(), "Ctrl+L opened the popover")
         keys(typed)
         check(wait_for(lambda: entry.get_text().startswith(typed), 3),
               "typed %r, address bar shows %r" % (typed, entry.get_text()))
@@ -737,8 +737,8 @@ def s_address_bar_enter():
         check(wait_for(lambda: not popover.get_visible(), 3),
               "suggestions still shown after Enter")
     load(BASE + "/index.html")
-    uri_entry.focus()
-    wait_for(lambda: popover.get_visible(), 3)
+    uri_entry.focus()   # Ctrl+L: focus and select, popover stays down
+    check(not popover.get_visible(), "Ctrl+L opened the popover")
     keys("abc", Gdk.KEY_Escape)
     check(wait_for(lambda: not popover.get_visible(), 3),
           "Escape did not close the address bar suggestions")
@@ -1559,6 +1559,42 @@ def s_bookmark_tags():
         wait_for(lambda: False, 0.3)
 
 
+def s_bookmark_shortcuts():
+    # Menu item and win.shortcut::bookmarks open one library dialog.
+    # Ctrl+B is checked with a real keypress last: keys() skips unless
+    # the suite is running under headless mutter.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    action = window().lookup_action("shortcut")
+    action.activate(GLib.Variant("s", "bookmarks"))
+    dialog = wait_for(
+        lambda: getattr(window(), "bookmarks_dialog", None), 3)
+    check(dialog and dialog.dialog.get_mapped(), "Ctrl+B action did not open")
+    again = window().bookmarks_dialog
+    action.activate(GLib.Variant("s", "bookmarks"))
+    check(window().bookmarks_dialog is again, "second open built another dialog")
+    check(window().bookmarks_dialog.dialog.get_mapped(),
+          "second open did not present")
+    close_dialog(again.dialog)
+    # The app menu item uses the same window action.
+    from eolie.menu_application import ApplicationMenu
+    menu = ApplicationMenu(window())
+    labels = []
+    for i in range(menu.get_n_items()):
+        labels.append(menu.get_item_attribute_value(i, "label"))
+    check(any(item is not None and "Bookmarks" in item.get_string()
+              for item in labels), "menu has no Bookmarks item: %s" % labels)
+    accels = App().get_accels_for_action("win.shortcut::bookmarks")
+    check("<Control>b" in accels, "Ctrl+B accel: %s" % accels)
+    uri_accels = App().get_accels_for_action("win.shortcut::uri")
+    check("<Control>b" not in uri_accels, "Ctrl+B still focuses the address bar")
+    check("<Control>l" in uri_accels, "Ctrl+L missing")
+    keys((Gdk.KEY_Control_L, Gdk.KEY_b))
+    check(wait_for(lambda: window().bookmarks_dialog and
+                   window().bookmarks_dialog.dialog.get_mapped(), 3),
+          "Ctrl+B did not open the library")
+    close_dialog(window().bookmarks_dialog.dialog)
+
+
 def s_cookies():
     load(BASE + "/index.html")   # the test server sets exercise=1
     found = []
@@ -2141,7 +2177,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

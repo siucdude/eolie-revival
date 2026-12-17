@@ -158,6 +158,25 @@ class Window(Adw.ApplicationWindow, WindowState):
             popover.popdown()
         return closed
 
+    def show_bookmarks(self):
+        """
+            Present this window's bookmark library
+        """
+        dialog = getattr(self, "bookmarks_dialog", None)
+        if dialog is None:
+            from eolie.dialog_bookmarks import BookmarksDialog
+            dialog = BookmarksDialog(self)
+            self.bookmarks_dialog = dialog
+            dialog.dialog.connect("closed", self._on_bookmarks_closed)
+        dialog.show()
+
+    def _on_bookmarks_closed(self, dialog):
+        """
+            Drop the library once it has closed
+            @param dialog as Adw.Dialog
+        """
+        self.bookmarks_dialog = None
+
     def mark(self, mark):
         """
             Change window toolbar color
@@ -405,6 +424,8 @@ class Window(Adw.ApplicationWindow, WindowState):
             if self.is_fullscreen and self.__fullscreen_revealer is not None:
                 self.__fullscreen_revealer.set_reveal_child(True)
             self.toolbar.title.entry.focus()
+        elif string == "bookmarks":
+            self.show_bookmarks()
         elif string == "fullscreen":
             if self.is_fullscreen:
                 self.unfullscreen()
