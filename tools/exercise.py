@@ -1776,6 +1776,46 @@ def s_bookmark_folders():
                 App().bookmarks.remove(row)
 
 
+def s_bookmark_drag():
+    from eolie.dialog_bookmarks import BookmarksDialog
+    folder = App().bookmarks.add_folder("Shelf", "unfiled")
+    guid = App().bookmarks.get_guid(folder)
+    first = App().bookmarks.add("First", "https://drag.example/1", None, [])
+    second = App().bookmarks.add("Second", "https://drag.example/2", None, [])
+    App().bookmarks.move_bookmark(first, guid, 0)
+    App().bookmarks.move_bookmark(second, guid, 1)
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        dialog.reorder_dropped(guid, [second, first])
+        unused, links = App().bookmarks.list_children(guid)
+        check([row[0] for row in links] == [second, first],
+              "reorder: %s" % [row[0] for row in links])
+        check(dialog.move_dropped(str(first), "toolbar") is True,
+              "drop on a folder did not move")
+        check(App().bookmarks.get_parent_guid(first) == "toolbar",
+              "parent after drop")
+        toolbar_folders, toolbar_links = App().bookmarks.list_children(
+            "toolbar")
+        check(first in [row[0] for row in toolbar_links],
+              "toolbar list missed the dropped bookmark")
+        check(dialog.move_dropped(str(folder), guid) is False,
+              "dropped a folder onto itself")
+        shelf = [row for row in _rows(dialog.sidebar)
+                 if row.key == ("folder", guid)][0]
+        dialog.sidebar.select_row(shelf)
+        row = dialog.bookmark_list.get_row_at_index(0)
+        sources = [c for c in row.observe_controllers()
+                   if isinstance(c, Gtk.DragSource)]
+        check(sources, "bookmark row has no drag source")
+    finally:
+        close_dialog(dialog.dialog)
+        for row_id in (first, second, folder):
+            if App().bookmarks.get_uri(row_id):
+                App().bookmarks.remove(row_id)
+
+
 def s_cookies():
     load(BASE + "/index.html")   # the test server sets exercise=1
     found = []
@@ -2358,7 +2398,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

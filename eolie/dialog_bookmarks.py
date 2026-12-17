@@ -11,7 +11,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
+from gi.repository import Gtk, Adw, Gdk, Gio, GLib, GObject, Pango
 
 from gettext import gettext as _
 
@@ -20,22 +20,56 @@ from eolie.define import App, LoadingType
 from eolie.logger import Logger
 
 
+def _drop_text(value):
+    """
+        Bookmark id carried by a drop. GTK passes a GValue; PyGObject
+        has already turned a string GValue into str.
+        @param value as GValue or str
+        @return str or None
+    """
+    if hasattr(value, "get_string"):
+        return value.get_string()
+    return value
+
+
 class SidebarRow(Gtk.ListBoxRow):
     """
         One library section: all bookmarks, a folder, or a tag
     """
 
-    def __init__(self, key, title, depth=0):
+    def __init__(self, key, title, depth=0, dialog=None):
         """
             Init row
             @param key as str or (str, str or int)
             @param title as str
             @param depth as int
+            @param dialog as BookmarksDialog
         """
         super().__init__()
         self.key = key
         self.depth = depth
+        self.__dialog = dialog
         self.set_title(title)
+        # A folder row accepts a dragged bookmark. All and tags do not.
+        if isinstance(key, tuple) and key[0] == "folder":
+            drop_target = Gtk.DropTarget.new(GObject.TYPE_STRING,
+                                             Gdk.DragAction.MOVE)
+            drop_target.connect("drop", self.__on_drop)
+            self.add_controller(drop_target)
+
+    def __on_drop(self, target, value, x, y):
+        """
+            Move the dragged bookmark into this folder
+            @param target as Gtk.DropTarget
+            @param value as GValue or str
+            @param x as float
+            @param y as float
+            @return bool
+        """
+        text = _drop_text(value)
+        if self.__dialog is None or not text:
+            return False
+        return bool(self.__dialog.move_dropped(text, self.key[1]))
 
     def set_title(self, title):
         """
@@ -57,7 +91,8 @@ class LinkRow(Gtk.ListBoxRow):
         One bookmark link
     """
 
-    def __init__(self, bookmark_id, uri, title, on_click, kind="link"):
+    def __init__(self, bookmark_id, uri, title, on_click, kind="link",
+                 dialog=None):
         """
             Init row
             @param bookmark_id as int
@@ -65,12 +100,14 @@ class LinkRow(Gtk.ListBoxRow):
             @param title as str
             @param on_click as function(row, button)
             @param kind as str ("link" or "folder")
+            @param dialog as BookmarksDialog
         """
         super().__init__()
         self.bookmark_id = bookmark_id
         self.uri = uri
         self.kind = kind
         self.__on_click = on_click
+        self.__dialog = dialog
         self.__new_tab = False
         row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         row_box.set_margin_start(6)
@@ -105,6 +142,15 @@ class LinkRow(Gtk.ListBoxRow):
         row_box.append(image)
         row_box.append(box)
         self.set_child(row_box)
+        drag_source = Gtk.DragSource.new()
+        drag_source.set_actions(Gdk.DragAction.MOVE)
+        drag_source.connect("prepare", self.__on_drag_prepare)
+        self.add_controller(drag_source)
+        # Folders take a move. A link in the same folder is reordered.
+        drop_target = Gtk.DropTarget.new(GObject.TYPE_STRING,
+                                         Gdk.DragAction.MOVE)
+        drop_target.connect("drop", self.__on_drop)
+        self.add_controller(drop_target)
         if kind == "folder":
             return
         # Button 0 hears every button. Plain button 1 is left for
@@ -160,6 +206,33 @@ class LinkRow(Gtk.ListBoxRow):
         # open_link(row, 1) is the current tab. Ctrl+click is still
         # button 1, so pass 2 to take the new-tab path once.
         self.__on_click(self, button if button != 1 else 2)
+
+    def __on_drag_prepare(self, source, x, y):
+        """
+            Offer this bookmark id as drag data
+            @param source as Gtk.DragSource
+            @param x as float
+            @param y as float
+            @return Gdk.ContentProvider
+        """
+        return Gdk.ContentProvider.new_for_value("%s" % self.bookmark_id)
+
+    def __on_drop(self, target, value, x, y):
+        """
+            Move into this folder, or reorder a link beside this one
+            @param target as Gtk.DropTarget
+            @param value as GValue or str
+            @param x as float
+            @param y as float
+            @return bool
+        """
+        text = _drop_text(value)
+        if self.__dialog is None or not text:
+            return False
+        if self.kind == "folder":
+            guid = App().bookmarks.get_guid(self.bookmark_id)
+            return bool(self.__dialog.move_dropped(text, guid))
+        return bool(self.__dialog._drop_on_link(text, self.bookmark_id))
 
 
 class BookmarksDialog:
@@ -308,9 +381,75 @@ class BookmarksDialog:
                 self.sidebar.select_row(row)
         self._show_current()
 
+    def move_dropped(self, text, target_guid):
+        """
+            Move the dragged bookmark under target_guid and refresh.
+            A folder dropped on itself is refused.
+            @param text as str
+            @param target_guid as str
+            @return bool
+        """
+        try:
+            bookmark_id = int(text)
+        except (TypeError, ValueError):
+            return False
+        bookmarks = App().bookmarks
+        moved = bookmarks.can_move(bookmark_id, target_guid)
+        if moved:
+            moved = bookmarks.move_bookmark(bookmark_id, target_guid)
+        self.reload()
+        return moved
+
+    def reorder_dropped(self, parent_guid, ordered_ids):
+        """
+            Store this child order and refresh the library
+            @param parent_guid as str
+            @param ordered_ids as [int]
+        """
+        App().bookmarks.reorder_children(parent_guid, ordered_ids)
+        self.reload()
+
 #######################
 # PRIVATE             #
 #######################
+    def _drop_on_link(self, text, target_id):
+        """
+            Same-folder drop onto a link: reorder, do not change parent.
+            The dragged id moves to the target's index among link rows.
+            @param text as str
+            @param target_id as int
+            @return bool
+        """
+        try:
+            dragged_id = int(text)
+        except (TypeError, ValueError):
+            return False
+        bookmarks = App().bookmarks
+        parent = bookmarks.get_parent_guid(dragged_id)
+        if parent != bookmarks.get_parent_guid(target_id):
+            return False
+        folders, links = bookmarks.list_children(parent)
+        folder_ids = [bookmark_id for bookmark_id, unused_uri, unused_title
+                      in folders]
+        link_ids = [bookmark_id for bookmark_id, unused_uri, unused_title
+                    in links]
+        if target_id not in link_ids:
+            return False
+        target_index = link_ids.index(target_id)
+        child_ids = folder_ids + link_ids
+        if dragged_id not in child_ids:
+            return False
+        child_ids.remove(dragged_id)
+        # Link index, counted after the folders that stay in front.
+        # A dragged folder uses the link index on the whole child list.
+        if dragged_id in link_ids:
+            target_index += len(folder_ids)
+        if target_index > len(child_ids):
+            target_index = len(child_ids)
+        child_ids.insert(target_index, dragged_id)
+        self.reorder_dropped(parent, child_ids)
+        return True
+
     def _fill_sidebar(self):
         """
             All bookmarks, the folder tree, a separator, then every tag.
@@ -358,7 +497,7 @@ class BookmarksDialog:
         if not guid or guid in seen:
             return
         seen.add(guid)
-        self.sidebar.append(SidebarRow(("folder", guid), title, depth))
+        self.sidebar.append(SidebarRow(("folder", guid), title, depth, self))
         folders, unused_links = App().bookmarks.list_children(guid)
         for bookmark_id, uri, child_title in folders:
             child = App().bookmarks.get_guid(bookmark_id)
@@ -411,7 +550,7 @@ class BookmarksDialog:
             if kind == "link":
                 link_count += 1
             self.bookmark_list.append(
-                LinkRow(bookmark_id, uri, title, self.open_link, kind))
+                LinkRow(bookmark_id, uri, title, self.open_link, kind, self))
         self.count_label.set_text(_("%s bookmarks") % link_count)
         self.empty_label.set_visible(len(rows) == 0)
         self.bookmark_list.set_visible(len(rows) != 0)
@@ -589,7 +728,7 @@ class BookmarksDialog:
         nxt = parent_row.get_next_sibling()
         while nxt is not None and getattr(nxt, "depth", 0) > parent_depth:
             nxt = nxt.get_next_sibling()
-        new_row = SidebarRow(("folder", guid), title, parent_depth + 1)
+        new_row = SidebarRow(("folder", guid), title, parent_depth + 1, self)
         if nxt is None:
             self.sidebar.append(new_row)
             return new_row

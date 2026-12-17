@@ -447,6 +447,21 @@ class DatabaseBookmarks:
         self.set_position(bookmark_id, position)
         return True
 
+    def reorder_children(self, parent_guid, ordered_ids):
+        """
+            Set position to 0..n-1 in this order. Ids are already
+            children of parent_guid.
+            @param parent_guid as str
+            @param ordered_ids as [int]
+        """
+        with SqlCursor(self, True) as sql:
+            position = 0
+            for bookmark_id in ordered_ids:
+                sql.execute("UPDATE bookmarks\
+                             SET position=?\
+                             WHERE rowid=?", (position, bookmark_id))
+                position += 1
+
     def delete_folder(self, bookmark_id):
         """
             Delete a folder after moving its children to its parent.
