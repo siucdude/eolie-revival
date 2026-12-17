@@ -11,7 +11,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Adw, Pango
+from gi.repository import Gtk, Adw, Gdk, Pango
 
 from gettext import gettext as _
 
@@ -57,6 +57,7 @@ class LinkRow(Gtk.ListBoxRow):
         self.bookmark_id = bookmark_id
         self.uri = uri
         self.__on_click = on_click
+        self.__new_tab = False
         row_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         row_box.set_margin_start(6)
         row_box.set_margin_end(6)
@@ -85,21 +86,59 @@ class LinkRow(Gtk.ListBoxRow):
         row_box.append(image)
         row_box.append(box)
         self.set_child(row_box)
-        # Button 0: every mouse button, so middle-click shares open_link.
+        # Button 0 hears every button. Plain button 1 is left for
+        # row-activated so open_link runs once. Ctrl+click and buttons
+        # 2 and 3 are claimed here so the list does not also activate.
         gesture = Gtk.GestureClick.new()
         gesture.set_button(0)
+        gesture.connect("pressed", self.__on_click_pressed)
         gesture.connect("released", self.__on_click_released)
         self.add_controller(gesture)
 
-    def __on_click_released(self, gesture, n_press, x, y):
+    def __opens_new_tab(self, gesture):
         """
-            Open this link with the button that was released
+            True for button 2, button 3, or button 1 with Control
+            @param gesture as Gtk.GestureClick
+            @return bool
+        """
+        button = gesture.get_current_button()
+        state = gesture.get_current_event_state()
+        if state is None:
+            state = 0
+        if button in (2, 3):
+            return True
+        return (button == 1 and
+                bool(state & Gdk.ModifierType.CONTROL_MASK))
+
+    def __on_click_pressed(self, gesture, n_press, x, y):
+        """
+            Claim a new-tab click before the list box can activate the row
             @param gesture as Gtk.GestureClick
             @param n_press as int
             @param x as float
             @param y as float
         """
-        self.__on_click(self, gesture.get_current_button())
+        self.__new_tab = self.__opens_new_tab(gesture)
+        if self.__new_tab:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+
+    def __on_click_released(self, gesture, n_press, x, y):
+        """
+            Open a foreground tab. Plain button 1 is not handled here.
+            @param gesture as Gtk.GestureClick
+            @param n_press as int
+            @param x as float
+            @param y as float
+        """
+        new_tab = self.__new_tab or self.__opens_new_tab(gesture)
+        self.__new_tab = False
+        if not new_tab:
+            return
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        button = gesture.get_current_button()
+        # open_link(row, 1) is the current tab. Ctrl+click is still
+        # button 1, so pass 2 to take the new-tab path once.
+        self.__on_click(self, button if button != 1 else 2)
 
 
 class BookmarksDialog:
@@ -179,6 +218,8 @@ class BookmarksDialog:
         """
             button 1 loads row.uri in the current tab and closes the dialog.
             button 2 or 3 opens a new foreground tab and leaves the dialog up.
+            Plain clicks call this once, from row-activated. Ctrl+click is
+            passed as button 2 by the row gesture.
             @param row as LinkRow
             @param button as int
         """

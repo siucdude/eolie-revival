@@ -1413,6 +1413,17 @@ def s_bookmark_library():
         dialog.open_link(link_row, 3)
         check(len(webviews()) == before + 1, "middle click did not open a tab")
         check(dialog.dialog.get_mapped(), "middle click closed the library")
+        window().container.load_uri(BASE + "/page2.html")
+        check(current().uri == BASE + "/page2.html",
+              "could not retarget the current tab")
+        dialog.open_link(link_row, 1)
+        check(len(webviews()) == before + 1,
+              "plain activation opened a tab")
+        check(wait_for(lambda: not dialog.dialog.get_mapped(), 2),
+              "plain activation left the library open")
+        check(current().uri == "https://library.example/a",
+              "plain activation did not load the current tab: %s" %
+              current().uri)
         App().bookmarks.remove(link)
         App().bookmarks.remove(other)
         fresh = BookmarksDialog(window())
@@ -1421,7 +1432,10 @@ def s_bookmark_library():
               "empty library has no message")
         close_dialog(fresh.dialog)
     finally:
-        close_dialog(dialog.dialog)
+        # open_link(row, 1) already closed it. A second close is an
+        # Adwaita critical ("not presented") and does not emit closed.
+        if dialog.dialog.get_mapped():
+            close_dialog(dialog.dialog)
         for row in (link, folder, other):
             if App().bookmarks.get_uri(row):
                 App().bookmarks.remove(row)
