@@ -1187,10 +1187,21 @@ def s_import_bookmarks():
     finally:
         if adw.get_mapped():
             close_dialog(adw)
-        # Later scenarios share this profile. Drop the row this one imported.
+        # Later scenarios share this profile. Drop the row this one imported
+        # and the News folder the tree importer created for it. A leftover
+        # folder is what s_bookmark_folders would treat as its own.
         row = App().bookmarks.get_id("https://brave-Default.example")
+        news_id = None
         if row:
+            parent_guid = App().bookmarks.get_parent_guid(row)
+            parent_id = App().bookmarks.get_id_by_guid(parent_guid)
+            if (parent_id is not None and
+                    App().bookmarks.is_folder(parent_id) and
+                    App().bookmarks.get_title(parent_id) == "News"):
+                news_id = parent_id
             App().bookmarks.remove(row)
+        if news_id is not None and App().bookmarks.get_uri(news_id):
+            App().bookmarks.remove(news_id)
 
 
 def s_page_popover():
@@ -1816,6 +1827,75 @@ def s_bookmark_drag():
                 App().bookmarks.remove(row_id)
 
 
+def s_bookmark_import_tree():
+    # Chromium JSON keeps folders. A flat Netscape file, with no H3,
+    # still imports its comma-separated tags into Other Bookmarks.
+    import json
+    path = os.path.join(TMP, "chrome-bookmarks.json")
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump({"roots": {
+            "bookmark_bar": {"children": [
+                {"type": "folder", "name": "News", "children": [
+                    {"type": "url", "name": "Story",
+                     "url": "https://tree.example/story"}]}]},
+            "other": {"children": []},
+            "synced": {"name": "Mobile bookmarks", "children": [
+                {"type": "url", "name": "Phone",
+                 "url": "https://tree.example/phone"}]},
+        }}, handle)
+    try:
+        App().bookmarks.import_chromium(path)
+        story = App().bookmarks.get_exact_id("https://tree.example/story")
+        check(story, "nested chrome url missing")
+        parent = App().bookmarks.get_id_by_guid(
+            App().bookmarks.get_parent_guid(story))
+        check(parent and App().bookmarks.get_title(parent) == "News",
+              "story parent is %s" % App().bookmarks.get_parent_name(story))
+        check(App().bookmarks.get_parent_guid(parent) == "toolbar",
+              "News is not under the toolbar folder")
+        check(App().bookmarks.get_tags(story) == [],
+              "folder name imported as a tag: %s" %
+              App().bookmarks.get_tags(story))
+        phone = App().bookmarks.get_exact_id("https://tree.example/phone")
+        mobile = App().bookmarks.get_id_by_guid(
+            App().bookmarks.get_parent_guid(phone))
+        check(mobile and App().bookmarks.get_title(mobile) ==
+              "Mobile bookmarks", "synced root")
+        check(App().bookmarks.get_parent_guid(mobile) == "unfiled",
+              "synced folder parent")
+        html_path = os.path.join(TMP, "nested.html")
+        App().bookmarks.export_html(html_path)
+        text = open(html_path, encoding="utf-8").read()
+        check("<H3>News</H3>" in text, "export has no folder heading")
+        check("Bookmarks Toolbar" in text and "Other Bookmarks" in text,
+              "export roots: %s" % text)
+        # Flat file, no H3, still imports tags into Other Bookmarks.
+        flat = os.path.join(TMP, "flat.html")
+        with open(flat, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><A HREF=\"https://tree.example/flat\" "
+                         "TAGS=\"one,two\">Flat</A></DL><p>\n")
+        App().bookmarks.import_html(flat)
+        flat_id = App().bookmarks.get_exact_id("https://tree.example/flat")
+        check(flat_id and sorted(App().bookmarks.get_tags(flat_id)) ==
+              ["one", "two"], "flat tags")
+        check(App().bookmarks.get_parent_guid(flat_id) == "unfiled",
+              "flat import folder")
+    finally:
+        db = App().bookmarks
+        for uri in ("https://tree.example/story",
+                    "https://tree.example/phone",
+                    "https://tree.example/flat"):
+            row = db.get_exact_id(uri)
+            if row:
+                db.remove(row)
+        for guid in list(db.get_guids()):
+            row = db.get_id_by_guid(guid)
+            if (row and db.is_folder(row) and
+                    db.get_title(row) in ("News", "Mobile bookmarks")):
+                db.remove(row)
+
+
 def s_cookies():
     load(BASE + "/index.html")   # the test server sets exercise=1
     found = []
@@ -2398,7 +2478,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

@@ -183,7 +183,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 
 - [x] Bookmark manager, phase 1: Bookmarks in the app menu, Ctrl+B opens a
       library dialog (search, edit, HTML export). Tags stay the sidebar
-- [ ] Bookmark manager, phase 2: folders (one per bookmark), drag to move,
+- [x] Bookmark manager, phase 2: folders (one per bookmark), drag to move,
       Chrome and HTML import keep the tree. Tags stay labels
 - [ ] **Bookmarks toolbar** (later, after the manager): a bar under the header
       of the `toolbar` folder's links, with an overflow chevron and a setting
