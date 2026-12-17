@@ -12,6 +12,7 @@
 
 from gi.repository import Gtk, GLib
 
+from gettext import gettext as _
 from locale import strcoll
 from time import time
 
@@ -280,6 +281,12 @@ class BookmarkEditWidget(Gtk.Box):
         if self.__updated:
             App().bookmarks.set_title(self.__bookmark_id,
                                       self.__title_entry.get_text())
-            App().bookmarks.set_uri(self.__bookmark_id,
-                                    self.__uri_entry.get_text())
+            uri = self.__uri_entry.get_text().strip()
+            if not App().bookmarks.set_uri(self.__bookmark_id, uri):
+                self.__uri_entry.add_css_class("error")
+                self.__uri_entry.set_tooltip_text(
+                    _("A bookmark with this address already exists"))
+            else:
+                self.__uri_entry.remove_css_class("error")
+                self.__uri_entry.set_tooltip_text("")
             App().bookmarks.clean_tags()

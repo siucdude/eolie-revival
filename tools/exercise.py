@@ -1164,9 +1164,16 @@ def s_import_bookmarks():
     dialog = ImportBookmarksDialog(window())
     dialog.show()
     adw = dialog._ImportBookmarksDialog__dialog
-    wait_for(lambda: False, 0.5)
-    check(adw.get_mapped(), "import dialog did not open")
-    close_dialog(adw)
+    try:
+        wait_for(lambda: False, 0.5)
+        check(adw.get_mapped(), "import dialog did not open")
+    finally:
+        if adw.get_mapped():
+            close_dialog(adw)
+        # Later scenarios share this profile. Drop the row this one imported.
+        row = App().bookmarks.get_id("https://brave-Default.example")
+        if row:
+            App().bookmarks.remove(row)
 
 
 def s_page_popover():
@@ -1439,6 +1446,74 @@ def s_bookmark_library():
         for row in (link, folder, other):
             if App().bookmarks.get_uri(row):
                 App().bookmarks.remove(row)
+
+
+def _editor(dialog):
+    """BookmarkEditWidget inside the library dialog, if edit opened one."""
+    from eolie.widget_bookmark_edit import BookmarkEditWidget
+    for widget in walk_widgets(dialog.dialog):
+        if isinstance(widget, BookmarkEditWidget):
+            return widget
+    return None
+
+
+def _alert(widget):
+    """A mapped Adw.AlertDialog. present() parents it on the window's
+    dialog host, not under the Adw.Dialog it was given, so walk both."""
+    seen = []
+    for root in (widget, widget.get_root()):
+        if root is None or root in seen:
+            continue
+        seen.append(root)
+        for child in walk_widgets(root):
+            if isinstance(child, Adw.AlertDialog) and child.get_mapped():
+                return child
+    return None
+
+
+def s_bookmark_library_edit():
+    # Edit saves the title and refuses a colliding address. Export writes
+    # the library. Delete asks, then removes the bookmark.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    uri = "https://edit.example/a"
+    taken = "https://edit.example/taken"
+    bookmark_id = App().bookmarks.add("Editable", uri, None, ["Keep"])
+    taken_id = App().bookmarks.add("Taken", taken, None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    path = os.path.join(TMP, "from-dialog.html")
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        row = dialog.bookmark_list.get_row_at_index(0)
+        while row is not None and row.bookmark_id != bookmark_id:
+            row = row.get_next_sibling()
+        dialog.bookmark_list.select_row(row)
+        dialog.edit_button.emit("clicked")
+        editor = wait_for(lambda: _editor(dialog), 3)
+        check(editor, "edit did not show the bookmark editor")
+        editor._BookmarkEditWidget__title_entry.set_text("Renamed")
+        editor._BookmarkEditWidget__uri_entry.set_text(taken)
+        editor.unmap()
+        check(App().bookmarks.get_title(bookmark_id) == "Renamed",
+              "title not saved")
+        check(App().bookmarks.get_uri(bookmark_id) == uri,
+              "colliding address was saved")
+        check("error" in editor._BookmarkEditWidget__uri_entry.get_css_classes(),
+              "colliding address shows no error")
+        dialog.export_to(path)
+        check("Renamed" in open(path, encoding="utf-8").read(),
+              "export_to did not write the file")
+        dialog.delete_button.emit("clicked")
+        alert = wait_for(lambda: _alert(dialog.dialog), 3)
+        check(alert, "delete did not ask")
+        alert.emit("response", "delete")
+        check(wait_for(lambda: App().bookmarks.get_exact_id(uri) is None, 3),
+              "bookmark not deleted")
+    finally:
+        close_dialog(dialog.dialog)
+        for row_id in (bookmark_id, taken_id):
+            if App().bookmarks.get_uri(row_id):
+                App().bookmarks.remove(row_id)
 
 
 def s_bookmark_tags():
@@ -2066,7 +2141,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

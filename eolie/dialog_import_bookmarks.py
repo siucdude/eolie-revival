@@ -149,6 +149,13 @@ class ImportBookmarksDialog:
         """
         self.__dialog.present(self.__window)
 
+    def connect_closed(self, callback):
+        """
+            Run callback when the dialog closes
+            @param callback as function
+        """
+        self.__dialog.connect("closed", callback)
+
 #######################
 # PRIVATE             #
 #######################
