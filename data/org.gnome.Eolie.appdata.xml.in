@@ -13,6 +13,16 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.11.2" date="2026-12-18">
+      <description>
+        <p>A bookmark library, and finished downloads open on the desktop.</p>
+        <ul>
+          <li>Bookmarks is in the app menu. Ctrl+B opens the library: search, edit, folders, and drag a bookmark into a folder.</li>
+          <li>Import from Chrome or an HTML file keeps the folders. Export writes Netscape HTML. Tags stay labels.</li>
+          <li>Opening a finished download, or the folder it is in, opens it.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.11.1" date="2026-12-14">
       <description>
         <p>The colour you pick for a space shows a check, so you can see which one is selected.</p>

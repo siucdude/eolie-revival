@@ -1,31 +1,36 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.11.1 (2026-12-14)**. When this file
+against the code and the releases as of **Eolie 0.11.2 (2026-12-18)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
 
-## Release 0.11.1 (bugfix, 2026-12-14)
+## Release 0.11.2 (2026-12-18)
 
-Publish this on https://eolie.io in place of 0.11.0. It is a bugfix on the Spaces
-release, not a new feature. The GitHub release is
-https://github.com/siucdude/eolie-revival/releases/tag/v0.11.1
-and its notes lead with this fix. Copy the SHA-256 checksums from those notes.
-Do not invent them.
+Publish this on https://eolie.io in place of 0.11.1. The
+GitHub release is
+https://github.com/siucdude/eolie-revival/releases/tag/v0.11.2
+and its notes lead with the bookmark library. Copy the SHA-256 checksums from those
+notes. Do not invent them.
 
-Replace every **0.11.0** on the site with **0.11.1**, including the home badge, the
-download buttons, the install commands, and the user-agent example (`Eolie/0.11.1`).
+Replace every **0.11.1** on the site with **0.11.2**, including the home badge, the
+download buttons, the install commands, and the user-agent example (`Eolie/0.11.2`).
 
 Download files, attached to that release:
 
-- `eolie_0.11.1_all.deb`
-- `eolie-0.11.1.flatpak`
+- `eolie_0.11.2_all.deb`
+- `eolie-0.11.2.flatpak`
 
-What changed: in New space and Edit space, the colour you pick shows a check and
-a ring, so you can see which one is selected. The swatch keeps its own colour.
+What changed:
 
-Spaces, added in 0.11.0, are otherwise the same. Keep that feature on the site.
-Use the wording below, and add that the chosen colour is marked with a check.
+- Bookmarks is in the app menu. Ctrl+B opens a library: search, edit, put a
+  bookmark in a folder, and drag it from one folder to another.
+- Import from Chrome or an HTML file keeps the folders. Export writes Netscape
+  HTML. Tags stay labels on a bookmark. There is no bookmarks toolbar yet.
+- Opening a finished download, or the folder it is in, opens it on the desktop.
+
+Spaces, added in 0.11.0, stay as they are, including the colour check from 0.11.1.
+Keep that feature on the site. Use the wording below.
 
 ### What the site may say about Spaces
 
@@ -80,10 +85,13 @@ bookmarks. It doesn't.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.11.1)
+### Features (all present in 0.11.2)
 
-- Spaces. Work and personal stay apart, each with its own logins. See "Release
-  0.11.1" above for the wording and for how a person creates one.
+- A bookmark library. Bookmarks is in the app menu, and Ctrl+B opens it. Search,
+  edit, folders, drag between folders, and HTML export. Chrome and HTML import
+  keep the folders. Tags stay labels. There is no bookmarks toolbar yet.
+- Spaces. Work and personal stay apart, each with its own logins. See "What the
+  site may say about Spaces" below for the wording and for how a person creates one.
 - Clean, native design: GTK 4 and libadwaita, so it fits GNOME, COSMIC and other
   modern Linux desktops.
 - WebKitGTK 6.0 engine.
@@ -92,8 +100,7 @@ bookmarks. It doesn't.
 - Per-site control of scripts, images, media, popups and the user agent.
 - Reader mode and night mode.
 - Private browsing (no history, cookies or cache kept), opened with Ctrl+Shift+P.
-- Bookmarks with tags. They can be imported from Firefox, Chrome, Brave, Chromium,
-  Vivaldi, Edge or an HTML file.
+- Bookmarks can also be imported from Firefox, Brave, Chromium, Vivaldi or Edge.
 - A password manager that stores passwords in the system keyring.
 - Downloads, a history calendar, spell checking and find in page.
 
@@ -115,12 +122,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.11.1**.
+`eolie-<version>.flatpak`. The current version is **0.11.2**.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.11.1_all.deb
+sudo apt install ./eolie_0.11.2_all.deb
 ```
 
 apt installs the dependencies. To update, install the newer .deb the same way. To
@@ -130,7 +137,7 @@ remove Eolie: `sudo apt remove eolie`.
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.11.1.flatpak
+flatpak install --user eolie-0.11.2.flatpak
 flatpak run org.gnome.Eolie
 ```
 
@@ -227,9 +234,9 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.11.1** (2026-12-14) is the current release, a bugfix on the Spaces feature
-  release 0.11.0. The section "Release 0.11.1" at the top of this file is what
-  the site should publish for it.
+  **0.11.2** (2026-12-18) is the current release: a bookmark library, and opening
+  a finished download or its folder. The section "Release 0.11.2" at the top of
+  this file is what the site should publish for it.
 - `docs/ROADMAP.md` lists what's done and what's planned. Only "done" items count as
   features.
 - `README.md` has the same install steps for testers. Keep the two in step.
