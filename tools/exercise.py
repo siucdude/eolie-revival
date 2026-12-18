@@ -477,14 +477,26 @@ def s_downloads_popover():
     # A finished download is listed, the folder button opens that folder,
     # and activating the row opens the file. Both must use FileLauncher:
     # UriLauncher goes through the OpenURI portal, which refuses file://.
+    # s_download already left file.bin, so this run is named file_1.bin.
+    # Match that destination, and open the row before the folder button:
+    # the folder button hides the popover and drops the rows.
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
     from eolie.popover_downloads import DownloadsPopover, DownloadRow
     load(BASE + "/index.html")
+    before = {d.get_destination()
+              for d in App().download_manager.get_finished()}
     current().get_network_session().download_uri(BASE + "/file.bin")
-    target = os.path.join(DOWNLOAD_DIR, "file.bin")
-    check(wait_for(lambda: os.path.exists(target), 15),
-          "download did not finish")
+
+    def new_destination():
+        for download in App().download_manager.get_finished():
+            dest = download.get_destination() or ""
+            if dest and dest not in before and os.path.exists(dest):
+                return dest
+        return None
+
+    target = wait_for(new_destination, 15)
+    check(target, "download did not finish")
     button = window().toolbar.end._ToolbarEnd__download_button
     button.show()
     # A grabbing popup opened without real input is dismissed by the
@@ -499,27 +511,35 @@ def s_downloads_popover():
         rows = wait_for(lambda: [w for w in walk_widgets(popover)
                                  if isinstance(w, DownloadRow) and
                                  w.finished and
-                                 (w.download.get_destination() or ""
-                                  ).endswith("file.bin")], 5)
-        check(rows, "finished download not listed")
+                                 w.download.get_destination() == target], 5)
+        check(rows, "finished download not listed (%s)" % target)
         open_button = [w for w in walk_widgets(popover)
                        if isinstance(w, Gtk.Button) and
                        w.get_buildable_id() == "open_button"]
         check(open_button, "open-folder button missing")
         FILE_LAUNCHED.clear()
         LAUNCHED.clear()
+        listbox = [w for w in walk_widgets(popover)
+                   if isinstance(w, Gtk.ListBox)][0]
+        listbox.emit("row-activated", rows[0])
+
+        def opened_target():
+            for uri in FILE_LAUNCHED:
+                if not uri or not uri.startswith("file:"):
+                    continue
+                if GLib.filename_from_uri(uri)[0] == target:
+                    return True
+            return False
+
+        check(wait_for(opened_target, 5),
+              "finished download was not opened (%s, launched %s)" %
+              (target, FILE_LAUNCHED))
+        FILE_LAUNCHED.clear()
         open_button[0].emit("clicked")
         check(wait_for(lambda: any(u and u.rstrip("/").endswith("downloads")
                                    for u in FILE_LAUNCHED), 5),
               "open-folder button did not use FileLauncher (%s; "
               "uri launcher saw %s)" % (FILE_LAUNCHED, LAUNCHED))
-        FILE_LAUNCHED.clear()
-        listbox = [w for w in walk_widgets(popover)
-                   if isinstance(w, Gtk.ListBox)][0]
-        listbox.emit("row-activated", rows[0])
-        check(wait_for(lambda: any(u and u.endswith("file.bin")
-                                   for u in FILE_LAUNCHED), 5),
-              "finished download was not opened (%s)" % FILE_LAUNCHED)
     finally:
         popover.popdown()
         wait_for(lambda: False, 0.5)
