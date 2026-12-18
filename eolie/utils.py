@@ -11,7 +11,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import gi
-from gi.repository import Gdk, GLib, Gtk, Pango, GdkPixbuf
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, GdkPixbuf
 
 import os
 from math import pi
@@ -362,11 +362,18 @@ def open_uri(window, uri):
     """
         Open uri (or an absolute file path) with the desktop's default
         handler. GTK4 replacement for GTK3 Gtk.show_uri_on_window().
+        A local file uses Gtk.FileLauncher. Gtk.UriLauncher sends the URI to
+        the OpenURI portal, and that portal refuses the file scheme, so a
+        download and its folder never opened.
         @param window as Gtk.Window/None
         @param uri as str
     """
     if uri.startswith("/"):
-        uri = GLib.filename_to_uri(uri, None)
+        local = Gio.File.new_for_path(uri)
+    elif uri.startswith("file:"):
+        local = Gio.File.new_for_uri(uri)
+    else:
+        local = None
 
     def on_launched(launcher, result):
         try:
@@ -374,7 +381,10 @@ def open_uri(window, uri):
         except GLib.Error as e:
             Logger.warning("open_uri(%s): %s", uri, e.message)
 
-    Gtk.UriLauncher.new(uri).launch(window, None, on_launched)
+    if local is not None:
+        Gtk.FileLauncher.new(local).launch(window, None, on_launched)
+    else:
+        Gtk.UriLauncher.new(uri).launch(window, None, on_launched)
 
 
 def remove_widget(widget):

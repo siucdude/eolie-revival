@@ -11,7 +11,7 @@ isn't covered here.
   (2016–2021) and abandoned upstream in 2021.
 - **Eolie Revival** brings it back: it is ported to **GTK 4, libadwaita and
   WebKitGTK 6.0**, so it runs on current Linux desktops. It is maintained by
-  **Excolo LLC**.
+  **ExColo**.
 - It is free software under the **GPL-3.0-or-later** licence.
 - Its engine is **WebKitGTK**, the same engine family as GNOME Web and Safari. It is
   not based on Chromium or Firefox.
@@ -28,7 +28,7 @@ isn't covered here.
   not as a fact: the original author never documented why he chose the name.
 - Tone: plain and short, with no hype. The audience is Linux desktop users who want a
   light, native browser that isn't Chromium.
-- Write **Eolie**, not "EOLIE" or "Eolie Browser". **Excolo LLC** has that exact
+- Write **Eolie**, not "EOLIE" or "Eolie Browser". **ExColo** has that exact
   capitalisation.
 
 ## 3. Facts the site may state
@@ -119,7 +119,7 @@ app library until the user logs out completely or restarts once.
   - Opt-in, anonymous usage statistics and crash reports are planned (off by
     default).
   - What can be said: Eolie sends no browsing history, page addresses or searches
-    to Excolo LLC.
+    to ExColo.
 - Invent features, benchmarks, user numbers or reviews.
 - Use Firefox, Chrome, Brave or Safari logos.
 
@@ -170,7 +170,7 @@ The app follows the system's light or dark style, so the site can support both.
    - Can I import my bookmarks? (Yes, see the list in section 3.)
    - Where are my passwords stored? (In the system keyring.)
    - How do I report a bug?
-5. **About:** the revival story, credit to Cédric Bellegarde, Excolo LLC, the
+5. **About:** the revival story, credit to Cédric Bellegarde, ExColo, the
    licence.
 6. **Privacy:** what the site itself collects, and the browser facts from section 4.
    Have the owner review this page before it goes live.

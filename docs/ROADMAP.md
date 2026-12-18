@@ -9,7 +9,7 @@ Released (2026-12-11): **0.10.0**, the first release of the revival, then **0.10
 longer blank (issue #1). `.deb` and Flatpak attached to the GitHub releases;
 build steps in `AGENTS.md` → "Releases and packages". Also in 0.10.x: TLS details from
 `Gio.TlsCertificate` (pyOpenSSL dropped), `Eolie/<version>` in the user agent,
-eolie.io as website, Excolo LLC as maintainer, COSMIC validated (app icon needs one
+eolie.io as website, ExColo as maintainer, COSMIC validated (app icon needs one
 full logout after the first install).
 
 Earlier (2026-12-11, evening, Pop!_OS 26.04 / COSMIC): full `tools/exercise.py` suite
@@ -38,7 +38,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Back / forward + history menu | 🤖 | `back_forward` |
 | History | 🤖 | `history`. URL-bar suggestions ❓ |
 | Bookmarks: add / edit / remove | 🤖 | `bookmarks` (DB + edit widget). Import ❓ |
-| Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload` |
+| Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload`. Opening a finished file and the folder button: `downloads_popover` (FileLauncher; the OpenURI portal refuses `file:`) |
 | Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
 | Clear browsing data dialog | 🤖 | `clear_data`: data verified gone from WebKit |
 | Favicons | 🤖 | `favicon` |
@@ -69,7 +69,7 @@ Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
 - [x] Ad blocker never compiled (dead better.fyi list aborted EasyList; shared mutable default list)
 - [x] Content-blocker noise (empty lists, first-run NOT_FOUND)
 - [x] Fresh profile skipped pinned/startup pages
-- [x] `Gtk.show_uri_on_window` removed: added `utils.open_uri` (`Gtk.UriLauncher`)
+- [x] `Gtk.show_uri_on_window` removed: added `utils.open_uri` (`Gtk.FileLauncher` for local files, `Gtk.UriLauncher` otherwise)
 - [x] Back/forward history menu (`popover.forall`)
 - [x] Spell-check language list (GtkSpell → Hunspell files)
 - [x] `target=_blank` tabs used a bare WebContext (`related-view`)

@@ -98,7 +98,7 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
 3. `git tag -a vX.Y.Z` **before** building: a build from the tag reports the plain
    version; otherwise it is `X.Y.Z+<commit>[-dirty]` (About dialog, user agent).
 4. `packaging/build-deb.sh` → `dist/eolie_X.Y.Z_all.deb` (needs only meson and
-   dpkg-deb; maintainer `Excolo LLC <hello@eolie.io>`, override with `DEB_MAINTAINER`).
+   dpkg-deb; maintainer `ExColo <hello@eolie.io>`, override with `DEB_MAINTAINER`).
    Check it without root: `apt-get install --simulate ./dist/eolie_X.Y.Z_all.deb`.
 5. `packaging/build-flatpak.sh` → `dist/eolie-X.Y.Z.flatpak` (GNOME 51 runtime). Once:
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
@@ -122,7 +122,7 @@ after such a run (on 2026-12-12 also after a `--headless` suite run on another l
 
 Branding (owner's decisions, 0.10.x): tagline **"The web, on a lighter breeze."**
 (shown under the name in About: `Adw.AboutDialog` developer-name), maintained by
-**Excolo LLC**, website **https://eolie.io**, contact **hello@eolie.io**. GitHub
+**ExColo**, website **https://eolie.io**, contact **hello@eolie.io**. GitHub
 stays the source and issue tracker. Cédric Bellegarde stays credited as original
 author. Default user agent `Mozilla/5.0 (X11; Ubuntu; Linux x86_64)
 AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Eolie/<version>
@@ -193,8 +193,9 @@ without real input need `set_autohide(False)` in tests (Wayland drops the grab).
 
 It starts the real app under its own app id, with a **throwaway profile** (temp
 XDG dirs), in-memory GSettings and a local HTTP test site. It never touches
-`~/.local/share/eolie` or opens real apps (`Gtk.UriLauncher` launches are only
-recorded). It drives features through the app's own code. A scenario fails on a
+`~/.local/share/eolie` or opens real apps (`Gtk.UriLauncher` and
+`Gtk.FileLauncher` launches are only recorded). It drives features through
+the app's own code. A scenario fails on a
 failed check, any Python exception, any Eolie `ERROR` log line, or a GLib
 callback re-running >50 times in 2 idle seconds. Exit code 0 means all clean.
 A hang dumps every thread's stack after `EXERCISE_TIMEOUT` seconds (default 180).
@@ -257,7 +258,10 @@ and the reasoning behind each.
   `icon-name` (`button.get/set_icon_name`).
 - `Gtk.Overlay` children: `remove_overlay()`, there is no `Overlay.remove()`.
 - `Gtk.show_uri_on_window`, `Gtk.get_current_event_time` are gone. Use
-  `utils.open_uri(window, uri_or_path)` (wraps `Gtk.UriLauncher`).
+  `utils.open_uri(window, uri_or_path)`. A local path or `file:` URI goes
+  through `Gtk.FileLauncher`. `Gtk.UriLauncher` uses the OpenURI portal,
+  which refuses the `file` scheme, so a download or its folder never opens.
+  `mailto:` and `https:` stay on `Gtk.UriLauncher`.
 - `StyleContext.get_color(state)` is gone. Use `widget.get_color()` (GTK 4.10+).
 - GTK CSS wants a `;` before `}`, or it logs a theme parser warning.
 - `get_toplevel()` → `get_root()`. `add()` → `append()` / `set_child()`.
