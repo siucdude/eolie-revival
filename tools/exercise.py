@@ -1521,13 +1521,20 @@ def s_bookmark_library_edit():
         check(editor, "edit did not show the bookmark editor")
         editor._BookmarkEditWidget__title_entry.set_text("Renamed")
         editor._BookmarkEditWidget__uri_entry.set_text(taken)
-        editor.unmap()
+        editor.back_button.emit("clicked")
+        check(dialog.stack.get_visible_child() is editor,
+              "colliding address closed the editor")
         check(App().bookmarks.get_title(bookmark_id) == "Renamed",
               "title not saved")
         check(App().bookmarks.get_uri(bookmark_id) == uri,
               "colliding address was saved")
         check("error" in editor._BookmarkEditWidget__uri_entry.get_css_classes(),
               "colliding address shows no error")
+        editor._BookmarkEditWidget__uri_entry.set_text(uri)
+        editor.back_button.emit("clicked")
+        check(wait_for(
+            lambda: dialog.stack.get_visible_child_name() == "bookmarks", 3),
+            "back did not return to the list")
         dialog.export_to(path)
         check("Renamed" in open(path, encoding="utf-8").read(),
               "export_to did not write the file")
@@ -1834,12 +1841,18 @@ def s_bookmark_drag():
 
 def _folder_titled(title):
     """True when a folder row with this title is stored."""
+    return _folders_titled(title) > 0
+
+
+def _folders_titled(title):
+    """How many folder rows have this title."""
+    count = 0
     for guid in App().bookmarks.get_guids():
         row = App().bookmarks.get_id_by_guid(guid)
         if (row and App().bookmarks.is_folder(row) and
                 App().bookmarks.get_title(row) == title):
-            return True
-    return False
+            count += 1
+    return count
 
 
 def s_bookmark_import_tree():
@@ -1878,6 +1891,13 @@ def s_bookmark_import_tree():
               "Mobile bookmarks", "synced root")
         check(App().bookmarks.get_parent_guid(mobile) == "unfiled",
               "synced folder parent")
+        App().bookmarks.import_chromium(path)
+        check(_folders_titled("News") == 1,
+              "chrome reimport duplicated News")
+        check(_folders_titled("Mobile bookmarks") == 1,
+              "chrome reimport duplicated the synced folder")
+        check(App().bookmarks.get_exact_id("https://tree.example/story") ==
+              story, "reimport replaced the story row")
         html_path = os.path.join(TMP, "nested.html")
         App().bookmarks.export_html(html_path)
         text = open(html_path, encoding="utf-8").read()
@@ -1953,6 +1973,52 @@ def s_bookmark_import_tree():
         check(App().bookmarks.get_parent_guid(clip) ==
               App().bookmarks.get_guid(parent),
               "link is not inside the folder")
+        App().bookmarks.import_html(nested)
+        check(_folders_titled("Clippings") == 1,
+              "html reimport duplicated Clippings")
+        # An unclosed DD swallows the rest of the list. html.parser
+        # nests those DT/DL nodes inside the DD, and they must still
+        # import: the next link, and a folder whose DL sits in the DD.
+        described = os.path.join(TMP, "described.html")
+        with open(described, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p>"
+                         "<DT><A HREF=\"https://dd.example/one\">One</A>\n"
+                         "<DD>desc\n"
+                         "<DT><A HREF=\"https://dd.example/two\">Two</A>\n"
+                         "<DT><H3>Notes</H3>\n"
+                         "<DD>folder text\n"
+                         "<DL><p>"
+                         "<DT><A HREF=\"https://dd.example/inside\">"
+                         "Inside</A>\n"
+                         "<DD>link text\n"
+                         "<DT><A HREF=\"https://dd.example/next\">Next</A>\n"
+                         "</DL><p>"
+                         "<DT><A HREF=\"https://dd.example/after\">After</A>\n"
+                         "</DL><p>\n")
+        App().bookmarks.import_html(described)
+        one = App().bookmarks.get_exact_id("https://dd.example/one")
+        two = App().bookmarks.get_exact_id("https://dd.example/two")
+        inside = App().bookmarks.get_exact_id("https://dd.example/inside")
+        nxt = App().bookmarks.get_exact_id("https://dd.example/next")
+        after = App().bookmarks.get_exact_id("https://dd.example/after")
+        check(one and two, "description dropped a following link")
+        check(App().bookmarks.get_parent_guid(one) == "unfiled" and
+              App().bookmarks.get_parent_guid(two) == "unfiled",
+              "loose links left Other Bookmarks")
+        check(inside and nxt, "folder description dropped a link")
+        notes = App().bookmarks.get_id_by_guid(
+            App().bookmarks.get_parent_guid(inside))
+        check(notes and App().bookmarks.get_title(notes) == "Notes" and
+              App().bookmarks.get_parent_guid(nxt) ==
+              App().bookmarks.get_guid(notes),
+              "described folder did not keep both links")
+        check(App().bookmarks.get_tags(inside) == [] and
+              App().bookmarks.get_tags(nxt) == [],
+              "described folder name became a tag")
+        check(after and App().bookmarks.get_parent_guid(after) == "unfiled",
+              "link after the folder was pulled inside it")
+        check(_folders_titled("Notes") == 1, "Notes folder count")
     finally:
         db = App().bookmarks
         for uri in ("https://tree.example/story",
@@ -1960,7 +2026,12 @@ def s_bookmark_import_tree():
                     "https://tree.example/flat",
                     "https://old.example/a",
                     "https://old.example/b",
-                    "https://tree.example/clip"):
+                    "https://tree.example/clip",
+                    "https://dd.example/one",
+                    "https://dd.example/two",
+                    "https://dd.example/inside",
+                    "https://dd.example/next",
+                    "https://dd.example/after"):
             row = db.get_exact_id(uri)
             if row:
                 db.remove(row)
@@ -1968,7 +2039,8 @@ def s_bookmark_import_tree():
             row = db.get_id_by_guid(guid)
             if (row and db.is_folder(row) and
                     db.get_title(row) in ("News", "Mobile bookmarks",
-                                          "Kept", "Label", "Clippings")):
+                                          "Kept", "Label", "Clippings",
+                                          "Notes")):
                 db.remove(row)
 
 

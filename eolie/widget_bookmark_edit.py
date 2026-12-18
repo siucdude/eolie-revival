@@ -164,12 +164,14 @@ class BookmarkEditWidget(Gtk.Box):
         self.append(builder.get_object("widget"))
         # Connect signals manually (GTK4: builder.connect_signals removed)
         back_button = builder.get_object("back_button")
+        self.back_button = back_button
         if back_button:
             back_button.connect("clicked", self._on_back_clicked)
         self.__new_tag_entry.connect("activate", self._on_new_tag_entry_activate)
         self.__new_tag_entry.connect("icon-press", self._on_new_tag_entry_activate)
         self.__title_entry.connect("changed", self._on_entry_changed)
         self.__uri_entry.connect("changed", self._on_entry_changed)
+        self.__uri_entry.connect("notify::has-focus", self.__on_uri_focus)
         del_button = builder.get_object("del_button")
         if del_button:
             del_button.connect("clicked", self._on_del_clicked)
@@ -182,12 +184,38 @@ class BookmarkEditWidget(Gtk.Box):
 #######################
 # PROTECTED           #
 #######################
+    def commit(self):
+        """
+            Save the title. Save the address unless another bookmark
+            already has it. A collision keeps the previous address and
+            marks the field while this editor is still on screen.
+            @return bool, False when the address collides
+        """
+        if not self.__updated:
+            return True
+        App().bookmarks.set_title(self.__bookmark_id,
+                                  self.__title_entry.get_text())
+        uri = self.__uri_entry.get_text().strip()
+        if not App().bookmarks.set_uri(self.__bookmark_id, uri):
+            self.__uri_entry.add_css_class("error")
+            self.__uri_entry.set_tooltip_text(
+                _("A bookmark with this address already exists"))
+            return False
+        self.__uri_entry.remove_css_class("error")
+        self.__uri_entry.set_tooltip_text("")
+        App().bookmarks.clean_tags()
+        self.__updated = False
+        return True
+
     def _on_back_clicked(self, button):
         """
-            Destroy self
+            Return to the list. A colliding address stays on this page.
             @param button as Gtk.Button
         """
-        GLib.idle_add(self.hide)
+        if not self.commit():
+            return
+        # hide() may return true, and idle_add would then repeat
+        GLib.idle_add(lambda: self.hide() and False)
         GLib.timeout_add(2000, remove_widget, self)
 
     def _on_del_clicked(self, button):
@@ -357,21 +385,23 @@ class BookmarkEditWidget(Gtk.Box):
         """
         return strcoll(child1.label, child2.label)
 
+    def __on_uri_focus(self, entry, pspec):
+        """
+            Show a colliding address while the field is still visible.
+            Leaving the field is what a click on Back does first.
+            @param entry as Gtk.Entry
+            @param pspec as GParamSpec
+        """
+        if entry.has_focus():
+            return
+        self.commit()
+
     def __on_unmap(self, widget):
         """
-            Save uri and title
+            Save uri and title. Back and the library sidebar already
+            refused to leave when the address collides, so this is the
+            path that still runs when the popover or the dialog closes.
             @param widget as Gtk.Widget
         """
         self.__suggestions_popover.popdown()
-        if self.__updated:
-            App().bookmarks.set_title(self.__bookmark_id,
-                                      self.__title_entry.get_text())
-            uri = self.__uri_entry.get_text().strip()
-            if not App().bookmarks.set_uri(self.__bookmark_id, uri):
-                self.__uri_entry.add_css_class("error")
-                self.__uri_entry.set_tooltip_text(
-                    _("A bookmark with this address already exists"))
-            else:
-                self.__uri_entry.remove_css_class("error")
-                self.__uri_entry.set_tooltip_text("")
-            App().bookmarks.clean_tags()
+        self.commit()

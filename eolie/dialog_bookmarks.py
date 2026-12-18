@@ -687,6 +687,10 @@ class BookmarksDialog:
         if self.stack.get_visible_child() is self._bookmarks_page:
             return
         visible = self.stack.get_visible_child()
+        # A colliding address keeps the editor up, error style and all.
+        if visible is not None and hasattr(visible, "commit"):
+            if not visible.commit():
+                return
         if visible is not None:
             try:
                 visible.disconnect_by_func(self._on_editor_unmapped)

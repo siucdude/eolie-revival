@@ -29,8 +29,9 @@ from eolie.logger import Logger
 from eolie.database_upgrade import DatabaseUpgrade
 
 
-# Stored parent_name for these guids stays English. Display translation
-# is a later task. Not a table: a folder is a bookmarks row.
+# Stored parent_name for these guids stays English. The dialog translates
+# them when it draws the sidebar and the folder menu. Not a table: a
+# folder is a bookmarks row.
 FOLDER_ROOTS = (
     ("menu", "Bookmarks Menu"),
     ("toolbar", "Bookmarks Toolbar"),
@@ -1020,7 +1021,9 @@ class DatabaseBookmarks:
                 if "synced" in roots:
                     synced = roots.get("synced") or {}
                     name = synced.get("name") or "Mobile bookmarks"
-                    folder_id = self.add_folder(name, "unfiled")
+                    folder_id = self.__existing_folder("unfiled", name)
+                    if folder_id is None:
+                        folder_id = self.add_folder(name, "unfiled")
                     self.__import_chromium_children(
                         synced.get("children") or [],
                         self.get_guid(folder_id))
@@ -1076,7 +1079,9 @@ class DatabaseBookmarks:
                     if not title or bookmark_guid == "root":
                         continue
                     uri = bookmark_guid
-                    rowid = self.get_id(uri)
+                    # get_id() is a LIKE on the netloc, so a guid never
+                    # matches. Reuse the folder row that already has it.
+                    rowid = self.get_id_by_guid(bookmark_guid)
                     if rowid is None:
                         # Bookmarks and folder
                         bookmark_id = self.add(title, uri, bookmark_guid,
@@ -1205,8 +1210,10 @@ class DatabaseBookmarks:
                 continue
             kind = child.get("type")
             if kind == "folder":
-                folder_id = self.add_folder(child.get("name") or "",
-                                            parent_guid)
+                name = child.get("name") or ""
+                folder_id = self.__existing_folder(parent_guid, name)
+                if folder_id is None:
+                    folder_id = self.add_folder(name, parent_guid)
                 self.__import_chromium_children(
                     child.get("children") or [],
                     self.get_guid(folder_id))
@@ -1218,6 +1225,22 @@ class DatabaseBookmarks:
                     continue
                 bookmark_id = self.add(title, uri, None, [], 0)
                 self.move_bookmark(bookmark_id, parent_guid, position)
+
+    def __existing_folder(self, parent_guid, title):
+        """
+            Folder with this title already under parent_guid.
+            An empty title is not reused: two unnamed folders stay two.
+            @param parent_guid as str
+            @param title as str
+            @return bookmark id as int or None
+        """
+        if not title:
+            return None
+        folders, unused_links = self.list_children(parent_guid)
+        for bookmark_id, uri, child_title in folders:
+            if child_title == title:
+                return bookmark_id
+        return None
 
     def __html_direct(self, node, name):
         """
@@ -1231,22 +1254,62 @@ class DatabaseBookmarks:
                 return child
         return None
 
+    def __html_nested_dl(self, node):
+        """
+            The folder list under an H3. html.parser does not close a
+            Netscape DD, so that DL is often inside the DD rather than
+            a sibling of the H3.
+            @param node as BeautifulSoup element
+            @return element or None
+        """
+        found = self.__html_direct(node, "dl")
+        if found is not None:
+            return found
+        for child in getattr(node, "children", []):
+            if getattr(child, "name", None) != "dd":
+                continue
+            found = self.__html_direct(child, "dl")
+            if found is not None:
+                return found
+        return None
+
     def __import_html_block(self, node, parent_guid, heading, label=False):
         """
-            Walk a DL, or a P html.parser left in its place.
-            A label heading (H3 with no DL) stays in effect for the
-            rest of this list: those links go to unfiled.
+            Walk a DL, a P html.parser left in its place, or a DD.
+            A DD is transparent: an unclosed description becomes the
+            parent of every following DT. A label heading (H3 with no
+            DL) stays in effect for the rest of this list: those links
+            go to unfiled.
             @param node as BeautifulSoup element
             @param parent_guid as str
             @param heading as str, open H3 text, or "" when none is open
             @param label as bool
             @return (heading, label) as (str, bool)
         """
-        for child in node.children:
+        return self.__import_html_skip(node, None, parent_guid,
+                                       heading, label)
+
+    def __import_html_skip(self, node, skip, parent_guid, heading, label):
+        """
+            Walk children, treating DD as transparent. skip is a DL
+            already imported as this heading's folder.
+            @param node as BeautifulSoup element
+            @param skip as element or None
+            @param parent_guid as str
+            @param heading as str
+            @param label as bool
+            @return (heading, label) as (str, bool)
+        """
+        for child in getattr(node, "children", []):
+            if child is skip:
+                continue
             name = getattr(child, "name", None)
             if name == "dt":
                 heading, label = self.__import_html_dt(
                     child, parent_guid, heading, label)
+            elif name == "dd":
+                heading, label = self.__import_html_skip(
+                    child, skip, parent_guid, heading, label)
             elif name in ("dl", "p"):
                 heading, label = self.__import_html_block(
                     child, parent_guid, heading, label)
@@ -1255,10 +1318,11 @@ class DatabaseBookmarks:
     def __import_html_dt(self, dt, parent_guid, heading, label=False):
         """
             An H3 with a nested DL opens a folder. html.parser puts that
-            DL, and the next items of this list, inside the DT. Links
-            inside that folder are not tagged with its title. An H3
-            with no DL is only a label: do not add a folder, and the
-            following links land in unfiled with that text as a tag.
+            DL, and the next items of this list, inside the DT or inside
+            an unclosed DD. Links inside that folder are not tagged with
+            its title. An H3 with no DL is only a label: do not add a
+            folder, and the following links land in unfiled with that
+            text as a tag.
             @param dt as BeautifulSoup element
             @param parent_guid as str
             @param heading as str
@@ -1268,52 +1332,28 @@ class DatabaseBookmarks:
         h3 = self.__html_direct(dt, "h3")
         if h3 is not None:
             title = h3.get_text(strip=True)
-            nested = self.__html_direct(dt, "dl")
+            nested = self.__html_nested_dl(dt)
             if nested is not None:
                 folder_guid = parent_guid
                 if title:
-                    folder_id = self.add_folder(title, parent_guid)
+                    folder_id = self.__existing_folder(parent_guid, title)
+                    if folder_id is None:
+                        folder_id = self.add_folder(title, parent_guid)
                     folder_guid = self.get_guid(folder_id)
-                seen_dl = False
-                for child in dt.children:
-                    name = getattr(child, "name", None)
-                    if name == "dl" and not seen_dl:
-                        seen_dl = True
-                        # Empty heading: the folder name is not a tag.
-                        self.__import_html_block(child, folder_guid,
-                                                 "", False)
-                    elif seen_dl and name == "dt":
-                        heading, label = self.__import_html_dt(
-                            child, parent_guid, heading, label)
-                    elif seen_dl and name in ("dl", "p"):
-                        heading, label = self.__import_html_block(
-                            child, parent_guid, heading, label)
-                return heading, label
+                # Empty heading: the folder name is not a tag.
+                self.__import_html_block(nested, folder_guid, "", False)
+                return self.__import_html_skip(dt, nested, parent_guid,
+                                               heading, label)
             if title:
                 heading = title
-            label = True
-            for child in dt.children:
-                name = getattr(child, "name", None)
-                if name == "dt":
-                    heading, label = self.__import_html_dt(
-                        child, "unfiled", heading, True)
-                elif name in ("dl", "p"):
-                    heading, label = self.__import_html_block(
-                        child, "unfiled", heading, True)
-            return heading, True
+            return self.__import_html_skip(dt, None, "unfiled",
+                                           heading, True)
         link_parent = "unfiled" if label else parent_guid
         anchor = self.__html_direct(dt, "a")
         if anchor is not None:
             self.__import_html_link(anchor, link_parent, heading, label)
-        for child in dt.children:
-            name = getattr(child, "name", None)
-            if name == "dt":
-                heading, label = self.__import_html_dt(
-                    child, parent_guid, heading, label)
-            elif name in ("dl", "p"):
-                heading, label = self.__import_html_block(
-                    child, parent_guid, heading, label)
-        return heading, label
+        follow = "unfiled" if label else parent_guid
+        return self.__import_html_skip(dt, None, follow, heading, label)
 
     def __import_html_link(self, anchor, parent_guid, heading, label=False):
         """
