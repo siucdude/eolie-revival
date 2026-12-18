@@ -183,6 +183,18 @@ bookmark `add()` with tags could deadlock.
 - [ ] Translations: `po/` was never imported (git-ignored); bring back from upstream
 - [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
+## Bookmarks
+
+Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
+
+- [x] Bookmark manager, phase 1: Bookmarks in the app menu, Ctrl+B opens a
+      library dialog (search, edit, HTML export). Tags stay the sidebar
+- [x] Bookmark manager, phase 2: folders (one per bookmark), drag to move,
+      Chrome and HTML import keep the tree. Tags stay labels
+- [ ] **Bookmarks toolbar** (later, after the manager): a bar under the header
+      of the `toolbar` folder's links, with an overflow chevron and a setting
+      to hide it. Not part of the manager work
+
 ## Next: telemetry, then sync
 
 - [x] Default user agent carries `Eolie/<version>` (owner's choice, 0.10.0), to count

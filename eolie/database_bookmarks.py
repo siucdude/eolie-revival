@@ -17,6 +17,7 @@ import os
 import shutil
 import tempfile
 import itertools
+from html import escape
 from urllib.parse import urlparse
 from threading import Lock
 
@@ -26,6 +27,16 @@ from eolie.localized import LocalizedCollation
 from eolie.sqlcursor import SqlCursor
 from eolie.logger import Logger
 from eolie.database_upgrade import DatabaseUpgrade
+
+
+# Stored parent_name for these guids stays English. The dialog translates
+# them when it draws the sidebar and the folder menu. Not a table: a
+# folder is a bookmarks row.
+FOLDER_ROOTS = (
+    ("menu", "Bookmarks Menu"),
+    ("toolbar", "Bookmarks Toolbar"),
+    ("unfiled", "Other Bookmarks"),
+)
 
 
 class DatabaseBookmarks:
@@ -355,6 +366,175 @@ class DatabaseBookmarks:
                                   ORDER BY position ASC", (guid,))
             return list(itertools.chain(*result))
 
+    def is_folder(self, bookmark_id):
+        """
+            True when this row is a folder: its uri is its guid
+            @param bookmark_id as int
+            @return bool
+        """
+        guid = self.get_guid(bookmark_id)
+        if not guid:
+            return False
+        return self.get_uri(bookmark_id) == guid
+
+    def add_folder(self, title, parent_guid):
+        """
+            Add a folder under parent_guid, after the current children
+            @param title as str
+            @param parent_guid as str
+            @return bookmark id as int
+        """
+        # add() strips a trailing slash from uri, which would make
+        # uri != guid and the row would not be a folder
+        guid = None
+        while (guid is None or guid != guid.rstrip("/") or
+                self.exists_guid(guid)):
+            guid = get_random_string(12)
+        bookmark_id = self.add(title, guid, guid, [])
+        self.set_parent(bookmark_id, parent_guid,
+                        self.__parent_display_name(parent_guid))
+        self.set_position(bookmark_id, len(self.get_children(parent_guid)))
+        return bookmark_id
+
+    def rename_folder(self, bookmark_id, title):
+        """
+            Rename a folder and the parent_name stored on its children
+            @param bookmark_id as int
+            @param title as str
+        """
+        self.set_title(bookmark_id, title)
+        with SqlCursor(self, True) as sql:
+            sql.execute("UPDATE parents\
+                         SET parent_name=?\
+                         WHERE parent_guid=?",
+                        (title, self.get_guid(bookmark_id)))
+
+    def can_move(self, bookmark_id, parent_guid):
+        """
+            False when parent_guid is this row or a descendant folder
+            @param bookmark_id as int
+            @param parent_guid as str
+            @return bool
+        """
+        own = self.get_guid(bookmark_id)
+        guid = parent_guid
+        seen = set()
+        while guid and guid not in seen:
+            if guid == own:
+                return False
+            if guid in ("menu", "toolbar", "unfiled", "places"):
+                break
+            seen.add(guid)
+            parent_id = self.get_id_by_guid(guid)
+            if parent_id is None:
+                break
+            guid = self.get_parent_guid(parent_id)
+        return True
+
+    def move_bookmark(self, bookmark_id, parent_guid, position=None):
+        """
+            Move a bookmark under parent_guid
+            @param bookmark_id as int
+            @param parent_guid as str
+            @param position as int or None to append
+            @return bool
+        """
+        if not self.can_move(bookmark_id, parent_guid):
+            return False
+        self.set_parent(bookmark_id, parent_guid,
+                        self.__parent_display_name(parent_guid))
+        if position is None:
+            position = len(self.get_children(parent_guid))
+        self.set_position(bookmark_id, position)
+        return True
+
+    def reorder_children(self, parent_guid, ordered_ids):
+        """
+            Set position to 0..n-1 in this order. Ids are already
+            children of parent_guid.
+            @param parent_guid as str
+            @param ordered_ids as [int]
+        """
+        with SqlCursor(self, True) as sql:
+            position = 0
+            for bookmark_id in ordered_ids:
+                sql.execute("UPDATE bookmarks\
+                             SET position=?\
+                             WHERE rowid=?", (position, bookmark_id))
+                position += 1
+
+    def delete_folder(self, bookmark_id):
+        """
+            Delete a folder after moving its children to its parent.
+            Root guids and ordinary links are left in place.
+            @param bookmark_id as int
+            @return bool
+        """
+        guid = self.get_guid(bookmark_id)
+        if (guid in ("menu", "toolbar", "unfiled", "places") or
+                not self.is_folder(bookmark_id)):
+            return False
+        parent_guid = self.get_parent_guid(bookmark_id)
+        for child_guid in list(self.get_children(guid)):
+            child_id = self.get_id_by_guid(child_guid)
+            if child_id is not None:
+                self.move_bookmark(child_id, parent_guid)
+        self.remove(bookmark_id)
+        return True
+
+    def list_children(self, parent_guid):
+        """
+            Folders and links directly under parent_guid, each in
+            position order. unfiled also includes rows with no parent,
+            rows under places, and rows whose parent is not a root and
+            not an existing folder. The menu, toolbar and unfiled guids
+            themselves are never listed.
+            @param parent_guid as str
+            @return ([(int, str, str)], [(int, str, str)])
+        """
+        roots = ("menu", "toolbar", "unfiled")
+        seen = set()
+        ordered = []
+
+        def take(bookmark_id):
+            if bookmark_id is None or bookmark_id in seen:
+                return
+            guid = self.get_guid(bookmark_id)
+            if not guid or guid in roots:
+                return
+            seen.add(bookmark_id)
+            ordered.append((self.get_position(bookmark_id), len(ordered),
+                            bookmark_id))
+
+        for child_guid in self.get_children(parent_guid):
+            take(self.get_id_by_guid(child_guid))
+        if parent_guid == "unfiled":
+            for bookmark_id, stored_parent in self.__bookmark_parents():
+                if bookmark_id in seen:
+                    continue
+                guid = self.get_guid(bookmark_id)
+                if not guid or guid in roots:
+                    continue
+                if stored_parent is None or stored_parent == "places":
+                    take(bookmark_id)
+                    continue
+                if stored_parent in roots:
+                    continue
+                parent_id = self.get_id_by_guid(stored_parent)
+                if parent_id is None or not self.is_folder(parent_id):
+                    take(bookmark_id)
+        ordered.sort()
+        folders = []
+        links = []
+        for position, seq, bookmark_id in ordered:
+            row = (bookmark_id, self.get_uri(bookmark_id),
+                   self.get_title(bookmark_id))
+            if self.is_folder(bookmark_id):
+                folders.append(row)
+            else:
+                links.append(row)
+        return folders, links
+
     def get_mtime(self, bookmark_id):
         """
             Get bookmark mtime
@@ -601,11 +781,17 @@ class DatabaseBookmarks:
             Set bookmark uri
             @param bookmark id as int
             @param uri as str
+            @return bool, False when another bookmark has this uri
         """
+        uri = uri.rstrip("/")
+        other = self.get_exact_id(uri)
+        if other is not None and other != bookmark_id:
+            return False
         with SqlCursor(self, True) as sql:
             sql.execute("UPDATE bookmarks\
                          SET uri=?\
-                         WHERE rowid=?", (uri.rstrip('/'), bookmark_id,))
+                         WHERE rowid=?", (uri, bookmark_id,))
+        return True
 
     def set_popularity(self, bookmark_id, popularity):
         """
@@ -785,102 +971,64 @@ class DatabaseBookmarks:
 
     def import_html(self, path):
         """
-            Import html bookmarks
+            Import Netscape bookmark HTML, keeping nested folders.
+            A file with no H3 still imports links into unfiled.
             @param path as str
         """
         try:
             from bs4 import BeautifulSoup
-            SqlCursor.add(self)
             f = Gio.File.new_for_path(path)
             if not f.query_exists():
                 return
             (status, content, tag) = f.load_contents(None)
-            if status:
-                data = content.decode("utf-8")
-                soup = BeautifulSoup(data, "html.parser")
-                parent_name = ""
-                position = 0
-                for dt in soup.findAll("dt"):
-                    h3 = dt.find("h3")
-                    if h3 is not None:
-                        parent_name = h3.contents[0]
-                        continue
-                    else:
-                        a = dt.find("a")
-                        uri = a.get("href")
-                        if a.get("tags") is None:
-                            tags = [parent_name]
-                        else:
-                            tags = [a.get("tags")]
-                        title = a.contents[0]
-                        if uri is None:
-                            parent_name = title
-                            continue
-                        elif not uri.startswith('http') or not title:
-                            continue
-                        uri = uri.rstrip('/')
-                        rowid = self.get_id(uri)
-                        if rowid is None:
-                            if not tags:
-                                tags = [parent_name]
-                            # Add bookmark
-                            bookmark_id = self.add(title, uri, None,
-                                                   tags, 0)
-                            # Set position
-                            self.set_position(bookmark_id, position)
-                            position += 1
-            SqlCursor.remove(self)
+            if not status:
+                return
+            soup = BeautifulSoup(content.decode("utf-8"), "html.parser")
+            SqlCursor.add(self)
+            try:
+                for dl in soup.find_all("dl"):
+                    if dl.find_parent("dl") is None:
+                        self.__import_html_block(dl, "unfiled", "")
+            finally:
+                SqlCursor.remove(self)
         except Exception as e:
             Logger.error("DatabaseBookmarks::import_html(): %s", e)
 
     def import_chromium(self, path):
         """
             Chromium-family importer (Chromium, Chrome, Brave, Vivaldi...)
-            As Eolie doesn't sync with Chromium, we do not handle parent
-            guid and just import parents as tags
+            bookmark_bar goes under toolbar, other under unfiled, and
+            synced becomes a folder under unfiled. Folder names are not tags.
             @param path as str, the profile's "Bookmarks" JSON file
         """
         try:
-            SqlCursor.add(self)
             import json
-            status = False
             f = Gio.File.new_for_path(path)
-            if f.query_exists():
-                (status, content, tag) = f.load_contents(None)
-            if status:
-                data = content.decode("utf-8")
-                j = json.loads(data)
-                parents = []
-                # Setup initial parents
-                for root in j["roots"]:
-                    parents.append(("", j["roots"][root]["children"]))
-                # Walk parents and children
-                while parents:
-                    (parent_name, children) = parents.pop(0)
-                    bookmarks = []
-                    for child in children:
-                        if child["type"] == "folder":
-                            parents.append((child["name"], child["children"]))
-                        elif child["type"] == "url":
-                            bookmarks.append((child["name"],
-                                              child["url"]))
-                    position = 0
-                    for bookmark in bookmarks:
-                        tags = [parent_name]
-                        title = bookmark[0]
-                        uri = bookmark[1]
-                        if not uri.startswith('http') or not title:
-                            continue
-                        uri = uri.rstrip('/')
-                        rowid = self.get_id(uri)
-                        if rowid is None:
-                            # Add bookmark
-                            bookmark_id = self.add(title, uri, None,
-                                                   tags, 0)
-                            # Set position
-                            self.set_position(bookmark_id, position)
-                            position += 1
-            SqlCursor.remove(self)
+            if not f.query_exists():
+                return
+            (status, content, tag) = f.load_contents(None)
+            if not status:
+                return
+            roots = json.loads(content.decode("utf-8")).get("roots") or {}
+            SqlCursor.add(self)
+            try:
+                bar = roots.get("bookmark_bar") or {}
+                self.__import_chromium_children(
+                    bar.get("children") or [], "toolbar")
+                other = roots.get("other") or {}
+                self.__import_chromium_children(
+                    other.get("children") or [], "unfiled")
+                if "synced" in roots:
+                    synced = roots.get("synced") or {}
+                    name = synced.get("name") or "Mobile bookmarks"
+                    folder_id = self.__existing_folder("unfiled", name)
+                    if folder_id is None:
+                        folder_id = self.add_folder(name, "unfiled")
+                    self.__import_chromium_children(
+                        synced.get("children") or [],
+                        self.get_guid(folder_id))
+            finally:
+                SqlCursor.remove(self)
         except Exception as e:
             Logger.error("DatabaseBookmarks::import_chromium(): %s", e)
 
@@ -915,9 +1063,6 @@ class DatabaseBookmarks:
                     uri = uri.rstrip('/')
                     rowid = self.get_id(uri)
                     if rowid is None:
-                        # If bookmark is not tagged, we use parent name
-                        if not tags:
-                            tags = [parent_name]
                         # Bookmarks and folder
                         bookmark_id = self.add(title, uri, bookmark_guid,
                                                tags, 0)
@@ -934,7 +1079,9 @@ class DatabaseBookmarks:
                     if not title or bookmark_guid == "root":
                         continue
                     uri = bookmark_guid
-                    rowid = self.get_id(uri)
+                    # get_id() is a LIKE on the netloc, so a guid never
+                    # matches. Reuse the folder row that already has it.
+                    rowid = self.get_id_by_guid(bookmark_guid)
                     if rowid is None:
                         # Bookmarks and folder
                         bookmark_id = self.add(title, uri, bookmark_guid,
@@ -990,6 +1137,49 @@ class DatabaseBookmarks:
             items = list(result)
         return items
 
+    def get_exact_id(self, uri):
+        """
+            Row whose uri column equals uri, slash stripped
+            @param uri as str
+            @return int or None
+        """
+        if not uri:
+            return None
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT rowid FROM bookmarks\
+                                  WHERE uri=?", (uri.rstrip("/"),))
+            row = result.fetchone()
+            if row is None:
+                return None
+            return row[0]
+
+    def export_html(self, path):
+        """
+            Write a Netscape bookmark file of the folder tree.
+            Root headings are the English FOLDER_ROOTS names. The dialog
+            translates those; the file does not, so other browsers and the
+            exercise can find them.
+            @param path as str
+        """
+        lines = [
+            "<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>",
+            '<META HTTP-EQUIV="Content-Type" '
+            'CONTENT="text/html; charset=UTF-8">',
+            "<TITLE>Bookmarks</TITLE>",
+            "<H1>Bookmarks</H1>",
+            "<DL><p>",
+        ]
+        for guid, title in FOLDER_ROOTS:
+            lines.append("<DT><H3>%s</H3>" % escape(title))
+            lines.append("<DL><p>")
+            self.__export_html_children(lines, guid)
+            lines.append("</DL><p>")
+        lines.append("</DL><p>")
+        f = Gio.File.new_for_path(path)
+        f.replace_contents("\n".join(lines).encode("utf-8"),
+                           None, False,
+                           Gio.FileCreateFlags.NONE, None)
+
     def get_cursor(self):
         """
             Return a new sqlite cursor
@@ -1006,6 +1196,237 @@ class DatabaseBookmarks:
 #######################
 # PRIVATE             #
 #######################
+    def __import_chromium_children(self, children, parent_guid):
+        """
+            Walk a Chromium children array under parent_guid.
+            A folder is a folder row. A url is a link with no tags.
+            @param children as [dict]
+            @param parent_guid as str
+        """
+        if not isinstance(children, list):
+            return
+        for position, child in enumerate(children):
+            if not isinstance(child, dict):
+                continue
+            kind = child.get("type")
+            if kind == "folder":
+                name = child.get("name") or ""
+                folder_id = self.__existing_folder(parent_guid, name)
+                if folder_id is None:
+                    folder_id = self.add_folder(name, parent_guid)
+                self.__import_chromium_children(
+                    child.get("children") or [],
+                    self.get_guid(folder_id))
+            elif kind == "url":
+                title = child.get("name") or ""
+                uri = child.get("url") or ""
+                if (not uri.startswith("http") or not title or
+                        self.get_exact_id(uri) is not None):
+                    continue
+                bookmark_id = self.add(title, uri, None, [], 0)
+                self.move_bookmark(bookmark_id, parent_guid, position)
+
+    def __existing_folder(self, parent_guid, title):
+        """
+            Folder with this title already under parent_guid.
+            An empty title is not reused: two unnamed folders stay two.
+            @param parent_guid as str
+            @param title as str
+            @return bookmark id as int or None
+        """
+        if not title:
+            return None
+        folders, unused_links = self.list_children(parent_guid)
+        for bookmark_id, uri, child_title in folders:
+            if child_title == title:
+                return bookmark_id
+        return None
+
+    def __html_direct(self, node, name):
+        """
+            First direct child element with this tag name
+            @param node as BeautifulSoup element
+            @param name as str
+            @return element or None
+        """
+        for child in getattr(node, "children", []):
+            if getattr(child, "name", None) == name:
+                return child
+        return None
+
+    def __html_nested_dl(self, node):
+        """
+            The folder list under an H3. html.parser does not close a
+            Netscape DD, so that DL is often inside the DD rather than
+            a sibling of the H3.
+            @param node as BeautifulSoup element
+            @return element or None
+        """
+        found = self.__html_direct(node, "dl")
+        if found is not None:
+            return found
+        for child in getattr(node, "children", []):
+            if getattr(child, "name", None) != "dd":
+                continue
+            found = self.__html_direct(child, "dl")
+            if found is not None:
+                return found
+        return None
+
+    def __import_html_block(self, node, parent_guid, heading, label=False):
+        """
+            Walk a DL, a P html.parser left in its place, or a DD.
+            A DD is transparent: an unclosed description becomes the
+            parent of every following DT. A label heading (H3 with no
+            DL) stays in effect for the rest of this list: those links
+            go to unfiled.
+            @param node as BeautifulSoup element
+            @param parent_guid as str
+            @param heading as str, open H3 text, or "" when none is open
+            @param label as bool
+            @return (heading, label) as (str, bool)
+        """
+        return self.__import_html_skip(node, None, parent_guid,
+                                       heading, label)
+
+    def __import_html_skip(self, node, skip, parent_guid, heading, label):
+        """
+            Walk children, treating DD as transparent. skip is a DL
+            already imported as this heading's folder.
+            @param node as BeautifulSoup element
+            @param skip as element or None
+            @param parent_guid as str
+            @param heading as str
+            @param label as bool
+            @return (heading, label) as (str, bool)
+        """
+        for child in getattr(node, "children", []):
+            if child is skip:
+                continue
+            name = getattr(child, "name", None)
+            if name == "dt":
+                heading, label = self.__import_html_dt(
+                    child, parent_guid, heading, label)
+            elif name == "dd":
+                heading, label = self.__import_html_skip(
+                    child, skip, parent_guid, heading, label)
+            elif name in ("dl", "p"):
+                heading, label = self.__import_html_block(
+                    child, parent_guid, heading, label)
+        return heading, label
+
+    def __import_html_dt(self, dt, parent_guid, heading, label=False):
+        """
+            An H3 with a nested DL opens a folder. html.parser puts that
+            DL, and the next items of this list, inside the DT or inside
+            an unclosed DD. Links inside that folder are not tagged with
+            its title. An H3 with no DL is only a label: do not add a
+            folder, and the following links land in unfiled with that
+            text as a tag.
+            @param dt as BeautifulSoup element
+            @param parent_guid as str
+            @param heading as str
+            @param label as bool
+            @return (heading, label) as (str, bool)
+        """
+        h3 = self.__html_direct(dt, "h3")
+        if h3 is not None:
+            title = h3.get_text(strip=True)
+            nested = self.__html_nested_dl(dt)
+            if nested is not None:
+                folder_guid = parent_guid
+                if title:
+                    folder_id = self.__existing_folder(parent_guid, title)
+                    if folder_id is None:
+                        folder_id = self.add_folder(title, parent_guid)
+                    folder_guid = self.get_guid(folder_id)
+                # Empty heading: the folder name is not a tag.
+                self.__import_html_block(nested, folder_guid, "", False)
+                return self.__import_html_skip(dt, nested, parent_guid,
+                                               heading, label)
+            if title:
+                heading = title
+            return self.__import_html_skip(dt, None, "unfiled",
+                                           heading, True)
+        link_parent = "unfiled" if label else parent_guid
+        anchor = self.__html_direct(dt, "a")
+        if anchor is not None:
+            self.__import_html_link(anchor, link_parent, heading, label)
+        follow = "unfiled" if label else parent_guid
+        return self.__import_html_skip(dt, None, follow, heading, label)
+
+    def __import_html_link(self, anchor, parent_guid, heading, label=False):
+        """
+            Import one A. TAGS splits on commas. When TAGS is absent,
+            the open heading is a tag only when label is true (an H3
+            with no nested folder). A real folder's name is not a tag.
+            @param anchor as BeautifulSoup element
+            @param parent_guid as str
+            @param heading as str
+            @param label as bool
+        """
+        uri = anchor.get("href")
+        title = anchor.get_text(strip=True)
+        if not uri or not uri.startswith("http") or not title:
+            return
+        if self.get_exact_id(uri) is not None:
+            return
+        raw = anchor.get("tags")
+        if raw is None:
+            tags = [heading] if label and heading else []
+        else:
+            tags = [part.strip() for part in raw.split(",") if part.strip()]
+        bookmark_id = self.add(title, uri, None, tags, 0)
+        self.move_bookmark(bookmark_id, parent_guid)
+
+    def __export_html_children(self, lines, parent_guid):
+        """
+            Append nested H3/DL for folders and A lines for links
+            @param lines as [str]
+            @param parent_guid as str
+        """
+        folders, links = self.list_children(parent_guid)
+        for bookmark_id, uri, title in folders:
+            lines.append("<DT><H3>%s</H3>" % escape(title))
+            lines.append("<DL><p>")
+            self.__export_html_children(lines, self.get_guid(bookmark_id))
+            lines.append("</DL><p>")
+        for bookmark_id, uri, title in links:
+            tags = ",".join(self.get_tags(bookmark_id))
+            attrs = ' HREF="%s"' % escape(uri, quote=True)
+            if tags:
+                attrs += ' TAGS="%s"' % escape(tags, quote=True)
+            lines.append("<DT><A%s>%s</A>" % (attrs, escape(title)))
+
+    def __parent_display_name(self, parent_guid):
+        """
+            English name stored on parents.parent_name
+            @param parent_guid as str
+            @return str
+        """
+        for guid, title in FOLDER_ROOTS:
+            if guid == parent_guid:
+                return title
+        return self.get_title(self.get_id_by_guid(parent_guid))
+
+    def __bookmark_parents(self):
+        """
+            Every bookmark and the parent guid actually stored for it.
+            No parents row is None, not the unfiled get_parent_guid
+            fallback, so a loose bookmark is not counted twice.
+            @return [(int, str or None)]
+        """
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT bookmarks.rowid,\
+                                         parents.parent_guid\
+                                  FROM bookmarks\
+                                  LEFT JOIN parents\
+                                  ON parents.bookmark_id=bookmarks.rowid\
+                                  ORDER BY bookmarks.position ASC,\
+                                           bookmarks.rowid ASC,\
+                                           parents.id ASC")
+            return list(result)
+
     def __get_firefox_bookmarks(self, c):
         """
             Return firefox bookmarks

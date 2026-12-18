@@ -37,6 +37,7 @@ class ApplicationMenu(Gio.Menu):
         action.connect("activate",
                        self.__on_private_clicked)
         self.append(_("New private page"), "app.new-private")
+        self.append(_("_Bookmarks"), "win.shortcut::bookmarks")
 
         # Blockers submenu
         blockers_menu = Gio.Menu()

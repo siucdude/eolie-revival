@@ -1339,12 +1339,40 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
-def walk_widgets(widget):
+def walk_widgets(widget, _seen=None):
+    # Presenting an Adw.AlertDialog parents it on the window's dialog
+    # host, next to the Adw.Dialog, not under it. A walk that starts at
+    # the dialog still has to see that alert (bookmark folder delete).
+    top = _seen is None
+    if _seen is None:
+        _seen = set()
+    if widget in _seen:
+        return
+    _seen.add(widget)
     yield widget
     child = widget.get_first_child()
     while child is not None:
-        yield from walk_widgets(child)
+        yield from walk_widgets(child, _seen)
         child = child.get_next_sibling()
+    if not top or not isinstance(widget, Adw.Dialog):
+        return
+    root = widget.get_root()
+    if root is None:
+        return
+    for extra in walk_widgets(root, _seen):
+        if isinstance(extra, Adw.AlertDialog):
+            yield extra
+
+
+def _rows(listbox):
+    rows = []
+    row = listbox.get_row_at_index(0)
+    i = 0
+    while row is not None:
+        rows.append(row)
+        i += 1
+        row = listbox.get_row_at_index(i)
+    return rows
 
 
 def s_downloads_popover():
@@ -1701,8 +1729,8 @@ def s_address_bar_enter():
     for typed, expected in (("example.invalid", "http://example.invalid"),
                             ("eolie test words", None)):
         load(BASE + "/index.html")
-        uri_entry.focus()   # as Ctrl+L / a click
-        wait_for(lambda: popover.get_visible(), 3)
+        uri_entry.focus()   # Ctrl+L: focus and select, popover stays down
+        check(not popover.get_visible(), "Ctrl+L opened the popover")
         keys(typed)
         check(wait_for(lambda: entry.get_text().startswith(typed), 3),
               "typed %r, address bar shows %r" % (typed, entry.get_text()))
@@ -1721,8 +1749,8 @@ def s_address_bar_enter():
         check(wait_for(lambda: not popover.get_visible(), 3),
               "suggestions still shown after Enter")
     load(BASE + "/index.html")
-    uri_entry.focus()
-    wait_for(lambda: popover.get_visible(), 3)
+    uri_entry.focus()   # Ctrl+L: focus and select, popover stays down
+    check(not popover.get_visible(), "Ctrl+L opened the popover")
     keys("abc", Gdk.KEY_Escape)
     check(wait_for(lambda: not popover.get_visible(), 3),
           "Escape did not close the address bar suggestions")
@@ -2148,9 +2176,27 @@ def s_import_bookmarks():
     dialog = ImportBookmarksDialog(window())
     dialog.show()
     adw = dialog._ImportBookmarksDialog__dialog
-    wait_for(lambda: False, 0.5)
-    check(adw.get_mapped(), "import dialog did not open")
-    close_dialog(adw)
+    try:
+        wait_for(lambda: False, 0.5)
+        check(adw.get_mapped(), "import dialog did not open")
+    finally:
+        if adw.get_mapped():
+            close_dialog(adw)
+        # Later scenarios share this profile. Drop the row this one imported
+        # and the News folder the tree importer created for it. A leftover
+        # folder is what s_bookmark_folders would treat as its own.
+        row = App().bookmarks.get_id("https://brave-Default.example")
+        news_id = None
+        if row:
+            parent_guid = App().bookmarks.get_parent_guid(row)
+            parent_id = App().bookmarks.get_id_by_guid(parent_guid)
+            if (parent_id is not None and
+                    App().bookmarks.is_folder(parent_id) and
+                    App().bookmarks.get_title(parent_id) == "News"):
+                news_id = parent_id
+            App().bookmarks.remove(row)
+        if news_id is not None and App().bookmarks.get_uri(news_id):
+            App().bookmarks.remove(news_id)
 
 
 def s_page_popover():
@@ -2304,6 +2350,202 @@ def s_bookmarks():
           "bookmark not removed")
 
 
+def s_bookmark_export():
+    # Netscape export round-trips tags. A second bookmark cannot take
+    # an address that is already stored. Folder rows (uri == guid) are
+    # not links. Do not count <A> tags: earlier scenarios leave rows.
+    import os
+    uri = "https://export.example/page"
+    other = "https://export.example/other"
+    folder_uri = "exportfldguid"
+    first = App().bookmarks.add("Export me", uri, None, ["one", "two"])
+    second = App().bookmarks.add("Other", other, None, [])
+    folder_id = App().bookmarks.add("Export folder", folder_uri,
+                                    folder_uri, [])
+    path = os.path.join(TMP, "bookmarks.html")
+    try:
+        App().bookmarks.export_html(path)
+        text = open(path, encoding="utf-8").read()
+        check("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>" in text,
+              "not a Netscape bookmark file")
+        check('HREF="https://export.example/page"' in text, "uri missing")
+        check(">Export me</A>" in text, "title missing")
+        check('TAGS="one,two"' in text or 'TAGS="two,one"' in text,
+              "tags missing: %s" % text)
+        check("Export me" in text
+              and 'HREF="https://export.example/page"' in text
+              and 'HREF="https://export.example/other"' in text
+              and ('HREF="%s"' % folder_uri) not in text,
+              "folder rows or missing links in %s" % text)
+        App().bookmarks.remove(first)
+        App().bookmarks.remove(second)
+        App().bookmarks.import_html(path)
+        restored = App().bookmarks.get_exact_id(uri)
+        check(restored, "re-import missed the bookmark")
+        check(sorted(App().bookmarks.get_tags(restored)) == ["one", "two"],
+              "tags came back as %s" % App().bookmarks.get_tags(restored))
+        kept = App().bookmarks.add("Keep", other, None, [])
+        check(App().bookmarks.set_uri(kept, uri) is False,
+              "set_uri overwrote another bookmark's address")
+        check(App().bookmarks.get_uri(kept) == other, "uri changed on refusal")
+        check(App().bookmarks.get_exact_id(uri) != kept, "rows merged")
+    finally:
+        # get_exact_id arrives with the feature; cleanup must not hide
+        # a missing export_html. "Keep" duplicates `other`.
+        if hasattr(App().bookmarks, "get_exact_id"):
+            for item in (uri, other, folder_uri):
+                row = App().bookmarks.get_exact_id(item)
+                if row:
+                    App().bookmarks.remove(row)
+            row = App().bookmarks.get_exact_id(other)
+            if row:
+                App().bookmarks.remove(row)
+        elif folder_id:
+            App().bookmarks.remove(folder_id)
+
+
+def s_bookmark_library():
+    # The library lists every link, filters by tag, and searches title
+    # and address across the whole set. Folder rows (uri == guid) stay out.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    link = App().bookmarks.add("Library page",
+                               "https://library.example/a", None, ["Reads"])
+    folder = App().bookmarks.add("Not a link", "folder-guid-1",
+                                 "folder-guid-1", [])
+    other = App().bookmarks.add("Other page",
+                                "https://library.example/b", None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5),
+              "library did not open")
+        check(dialog.dialog.get_title() == "Bookmarks", "title")
+        check(sorted(dialog.listed_uris()) == [
+            "https://library.example/a", "https://library.example/b"],
+              "all-bookmarks list: %s" % dialog.listed_uris())
+        reads = [row for row in _rows(dialog.sidebar)
+                 if row.key == ("tag", App().bookmarks.get_tag_id("Reads"))]
+        check(reads, "Reads tag missing from the sidebar")
+        dialog.sidebar.select_row(reads[0])
+        check(dialog.listed_uris() == ["https://library.example/a"],
+              "tag filter: %s" % dialog.listed_uris())
+        dialog.search_entry.set_text("other")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://library.example/b"], 2),
+              "search ignored the sidebar: %s" % dialog.listed_uris())
+        dialog.search_entry.set_text("")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://library.example/a"], 2),
+              "clearing search did not restore the tag")
+        before = len(webviews())
+        link_row = [r for r in _rows(dialog.bookmark_list)
+                    if r.uri == "https://library.example/a"][0]
+        dialog.open_link(link_row, 3)
+        check(len(webviews()) == before + 1, "middle click did not open a tab")
+        check(dialog.dialog.get_mapped(), "middle click closed the library")
+        window().container.load_uri(BASE + "/page2.html")
+        check(current().uri == BASE + "/page2.html",
+              "could not retarget the current tab")
+        dialog.open_link(link_row, 1)
+        check(len(webviews()) == before + 1,
+              "plain activation opened a tab")
+        check(wait_for(lambda: not dialog.dialog.get_mapped(), 2),
+              "plain activation left the library open")
+        check(current().uri == "https://library.example/a",
+              "plain activation did not load the current tab: %s" %
+              current().uri)
+        App().bookmarks.remove(link)
+        App().bookmarks.remove(other)
+        fresh = BookmarksDialog(window())
+        fresh.show()
+        check(wait_for(lambda: fresh.empty_label.get_visible(), 2),
+              "empty library has no message")
+        close_dialog(fresh.dialog)
+    finally:
+        # open_link(row, 1) already closed it. A second close is an
+        # Adwaita critical ("not presented") and does not emit closed.
+        if dialog.dialog.get_mapped():
+            close_dialog(dialog.dialog)
+        for row in (link, folder, other):
+            if App().bookmarks.get_uri(row):
+                App().bookmarks.remove(row)
+
+
+def _editor(dialog):
+    """BookmarkEditWidget inside the library dialog, if edit opened one."""
+    from eolie.widget_bookmark_edit import BookmarkEditWidget
+    for widget in walk_widgets(dialog.dialog):
+        if isinstance(widget, BookmarkEditWidget):
+            return widget
+    return None
+
+
+def _alert(widget):
+    """A mapped Adw.AlertDialog. present() parents it on the window's
+    dialog host, not under the Adw.Dialog it was given, so walk both."""
+    seen = []
+    for root in (widget, widget.get_root()):
+        if root is None or root in seen:
+            continue
+        seen.append(root)
+        for child in walk_widgets(root):
+            if isinstance(child, Adw.AlertDialog) and child.get_mapped():
+                return child
+    return None
+
+
+def s_bookmark_library_edit():
+    # Edit saves the title and refuses a colliding address. Export writes
+    # the library. Delete asks, then removes the bookmark.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    uri = "https://edit.example/a"
+    taken = "https://edit.example/taken"
+    bookmark_id = App().bookmarks.add("Editable", uri, None, ["Keep"])
+    taken_id = App().bookmarks.add("Taken", taken, None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    path = os.path.join(TMP, "from-dialog.html")
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        row = dialog.bookmark_list.get_row_at_index(0)
+        while row is not None and row.bookmark_id != bookmark_id:
+            row = row.get_next_sibling()
+        dialog.bookmark_list.select_row(row)
+        dialog.edit_button.emit("clicked")
+        editor = wait_for(lambda: _editor(dialog), 3)
+        check(editor, "edit did not show the bookmark editor")
+        editor._BookmarkEditWidget__title_entry.set_text("Renamed")
+        editor._BookmarkEditWidget__uri_entry.set_text(taken)
+        editor.back_button.emit("clicked")
+        check(dialog.stack.get_visible_child() is editor,
+              "colliding address closed the editor")
+        check(App().bookmarks.get_title(bookmark_id) == "Renamed",
+              "title not saved")
+        check(App().bookmarks.get_uri(bookmark_id) == uri,
+              "colliding address was saved")
+        check("error" in editor._BookmarkEditWidget__uri_entry.get_css_classes(),
+              "colliding address shows no error")
+        editor._BookmarkEditWidget__uri_entry.set_text(uri)
+        editor.back_button.emit("clicked")
+        check(wait_for(
+            lambda: dialog.stack.get_visible_child_name() == "bookmarks", 3),
+            "back did not return to the list")
+        dialog.export_to(path)
+        check("Renamed" in open(path, encoding="utf-8").read(),
+              "export_to did not write the file")
+        dialog.delete_button.emit("clicked")
+        alert = wait_for(lambda: _alert(dialog.dialog), 3)
+        check(alert, "delete did not ask")
+        alert.emit("response", "delete")
+        check(wait_for(lambda: App().bookmarks.get_exact_id(uri) is None, 3),
+              "bookmark not deleted")
+    finally:
+        close_dialog(dialog.dialog)
+        for row_id in (bookmark_id, taken_id):
+            if App().bookmarks.get_uri(row_id):
+                App().bookmarks.remove(row_id)
+
+
 def s_bookmark_tags():
     # Tag suggestions while typing a new tag (GTK3 EntryCompletion):
     # existing tags containing the text, picking one adds that tag
@@ -2345,6 +2587,456 @@ def s_bookmark_tags():
         host.destroy()
         App().bookmarks.remove(bookmark_id)
         wait_for(lambda: False, 0.3)
+
+
+def s_bookmark_shortcuts():
+    # Menu item and win.shortcut::bookmarks open one library dialog.
+    # Ctrl+B is checked with a real keypress last: keys() skips unless
+    # the suite is running under headless mutter.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    action = window().lookup_action("shortcut")
+    action.activate(GLib.Variant("s", "bookmarks"))
+    dialog = wait_for(
+        lambda: getattr(window(), "bookmarks_dialog", None), 3)
+    check(dialog and dialog.dialog.get_mapped(), "Ctrl+B action did not open")
+    again = window().bookmarks_dialog
+    action.activate(GLib.Variant("s", "bookmarks"))
+    check(window().bookmarks_dialog is again, "second open built another dialog")
+    check(window().bookmarks_dialog.dialog.get_mapped(),
+          "second open did not present")
+    close_dialog(again.dialog)
+    # The app menu item uses the same window action.
+    from eolie.menu_application import ApplicationMenu
+    menu = ApplicationMenu(window())
+    labels = []
+    for i in range(menu.get_n_items()):
+        labels.append(menu.get_item_attribute_value(i, "label"))
+    check(any(item is not None and "Bookmarks" in item.get_string()
+              for item in labels), "menu has no Bookmarks item: %s" % labels)
+    accels = App().get_accels_for_action("win.shortcut::bookmarks")
+    check("<Control>b" in accels, "Ctrl+B accel: %s" % accels)
+    uri_accels = App().get_accels_for_action("win.shortcut::uri")
+    check("<Control>b" not in uri_accels, "Ctrl+B still focuses the address bar")
+    check("<Control>l" in uri_accels, "Ctrl+L missing")
+    keys((Gdk.KEY_Control_L, Gdk.KEY_b))
+    check(wait_for(lambda: window().bookmarks_dialog and
+                   window().bookmarks_dialog.dialog.get_mapped(), 3),
+          "Ctrl+B did not open the library")
+    close_dialog(window().bookmarks_dialog.dialog)
+
+
+def s_bookmark_folders_db():
+    from eolie.database_bookmarks import FOLDER_ROOTS
+    check([guid for (guid, title) in FOLDER_ROOTS] ==
+          ["menu", "toolbar", "unfiled"], "roots")
+    folder_id = App().bookmarks.add_folder("News", "toolbar")
+    check(App().bookmarks.is_folder(folder_id), "new folder is a link")
+    guid = App().bookmarks.get_guid(folder_id)
+    check(App().bookmarks.get_uri(folder_id) == guid, "folder uri != guid")
+    check(App().bookmarks.get_parent_guid(folder_id) == "toolbar",
+          "folder parent")
+    link = App().bookmarks.add("Story", "https://folders.example/story",
+                               None, ["reads"])
+    check(App().bookmarks.move_bookmark(link, guid) is True, "move failed")
+    check(App().bookmarks.get_parent_guid(link) == guid, "link parent")
+    folders, links = App().bookmarks.list_children(guid)
+    check([row[0] for row in links] == [link], "link not listed in folder")
+    check(folders == [], "link listed as a folder")
+    # No parent row: shows under Other Bookmarks, and is not a folder.
+    loose = App().bookmarks.add("Loose", "https://folders.example/loose",
+                                None, [])
+    unused, unfiled_links = App().bookmarks.list_children("unfiled")
+    check(loose in [row[0] for row in unfiled_links],
+          "bookmark with no folder missing from Other Bookmarks")
+    check(App().bookmarks.can_move(folder_id, guid) is False,
+          "folder can be moved into itself")
+    child = App().bookmarks.add_folder("Nested", guid)
+    check(App().bookmarks.can_move(folder_id,
+                                   App().bookmarks.get_guid(child)) is False,
+          "folder can be moved into its child")
+    App().bookmarks.rename_folder(folder_id, "Renamed news")
+    check(App().bookmarks.get_title(folder_id) == "Renamed news", "title")
+    check(App().bookmarks.get_parent_name(link) == "Renamed news",
+          "child parent_name not updated")
+    check(App().bookmarks.delete_folder(folder_id) is True, "delete failed")
+    check(not App().bookmarks.is_folder(folder_id) and
+          App().bookmarks.get_uri(folder_id) == "",
+          "folder row still present")
+    check(App().bookmarks.get_parent_guid(link) == "toolbar",
+          "link was deleted with the folder or left behind")
+    check(App().bookmarks.get_exact_id("https://folders.example/story") == link,
+          "link row gone")
+    check(sorted(App().bookmarks.get_tags(link)) == ["reads"],
+          "tags dropped when the folder was deleted")
+    # A row whose guid is a root is not a folder delete can remove.
+    phantom = App().bookmarks.add("Menu root", "menu", "menu", [])
+    check(App().bookmarks.delete_folder(phantom) is False,
+          "root guid menu was deleted")
+    App().bookmarks.remove(phantom)
+    for row in (link, loose, child):
+        if App().bookmarks.get_uri(row):
+            App().bookmarks.remove(row)
+
+
+def s_bookmark_folders():
+    from eolie.dialog_bookmarks import BookmarksDialog
+    from eolie.widget_bookmark_edit import BookmarkEditWidget
+    news = App().bookmarks.add_folder("News", "toolbar")
+    news_guid = App().bookmarks.get_guid(news)
+    story = App().bookmarks.add("Story", "https://folders-ui.example/story",
+                                None, ["reads"])
+    App().bookmarks.move_bookmark(story, news_guid)
+    loose = App().bookmarks.add("Loose", "https://folders-ui.example/loose",
+                                None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        keys = [row.key for row in _rows(dialog.sidebar)]
+        for guid in ("menu", "toolbar", "unfiled", news_guid):
+            check(("folder", guid) in keys, "sidebar missing %s" % guid)
+        toolbar = [row for row in _rows(dialog.sidebar)
+                   if row.key == ("folder", "toolbar")][0]
+        dialog.sidebar.select_row(toolbar)
+        shown = _rows(dialog.bookmark_list)
+        check(any(getattr(row, "kind", "") == "folder" and
+                  row.bookmark_id == news for row in shown),
+              "toolbar list has no News folder")
+        check(not any(getattr(row, "uri", "") ==
+                      "https://folders-ui.example/story" for row in shown),
+              "story is listed in the toolbar instead of inside News")
+        news_row = [row for row in shown if row.bookmark_id == news][0]
+        dialog.bookmark_list.emit("row-activated", news_row)
+        selected = dialog.sidebar.get_selected_row()
+        check(selected is not None and selected.key == ("folder", news_guid),
+              "activating News did not select it")
+        check("https://folders-ui.example/story" in dialog.listed_uris(),
+              "News does not list the story")
+        tag_id = App().bookmarks.get_tag_id("reads")
+        tag_row = [row for row in _rows(dialog.sidebar)
+                   if row.key == ("tag", tag_id)][0]
+        dialog.sidebar.select_row(tag_row)
+        check(dialog.listed_uris() == ["https://folders-ui.example/story"],
+              "tag filter: %s" % dialog.listed_uris())
+        dialog.search_entry.set_text("loose")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://folders-ui.example/loose"], 2),
+              "search stayed inside the tag")
+        dialog.search_entry.set_text("")
+        check(wait_for(lambda: dialog.listed_uris() == [
+            "https://folders-ui.example/story"], 2),
+              "clearing search did not restore the tag")
+        menu = [row for row in _rows(dialog.sidebar)
+                if row.key == ("folder", "menu")][0]
+        dialog.sidebar.select_row(menu)
+        check(not dialog.delete_button.get_sensitive(),
+              "Bookmarks Menu can be deleted")
+        unfiled = [row for row in _rows(dialog.sidebar)
+                   if row.key == ("folder", "unfiled")][0]
+        dialog.sidebar.select_row(unfiled)
+        dialog.new_bookmark_button.emit("clicked")
+        editor = wait_for(
+            lambda: [w for w in walk_widgets(dialog.dialog)
+                     if isinstance(w, BookmarkEditWidget)], 3)
+        check(editor, "new bookmark did not open the editor")
+        created = editor[0]._BookmarkEditWidget__bookmark_id
+        check(App().bookmarks.get_parent_guid(created) == "unfiled",
+              "new bookmark folder")
+        check(editor[0]._folder_guids[
+            editor[0].folder_dropdown.get_selected()] == "unfiled",
+              "dropdown does not show Other Bookmarks")
+        editor[0].folder_dropdown.set_selected(
+            editor[0]._folder_guids.index("toolbar"))
+        check(App().bookmarks.get_parent_guid(created) == "toolbar",
+              "dropdown did not move the bookmark")
+        dialog.sidebar.select_row(
+            [row for row in _rows(dialog.sidebar)
+             if row.key == ("folder", news_guid)][0])
+        dialog.new_folder_button.emit("clicked")
+        nested = [row for row in _rows(dialog.sidebar)
+                  if getattr(row, "key", None)
+                  and row.key[0] == "folder"
+                  and row.key[1] not in ("menu", "toolbar", "unfiled",
+                                         news_guid)]
+        check(nested, "new folder missing")
+        check(App().bookmarks.get_parent_guid(
+            App().bookmarks.get_id_by_guid(nested[0].key[1])) == news_guid,
+              "new folder parent")
+        dialog.sidebar.select_row(toolbar)
+        news_row = [row for row in _rows(dialog.bookmark_list)
+                    if getattr(row, "bookmark_id", None) == news][0]
+        dialog.bookmark_list.select_row(news_row)
+        dialog.delete_button.emit("clicked")
+        alert = wait_for(
+            lambda: [w for w in walk_widgets(dialog.dialog)
+                     if isinstance(w, Adw.AlertDialog) and w.get_mapped()], 3)
+        check(alert, "folder delete did not ask")
+        # A click selects the row and then activates it, which opens
+        # the folder. Delete still has to apply to that folder.
+        dialog.bookmark_list.emit("row-activated", news_row)
+        check(dialog.delete_button.get_sensitive(),
+              "opening the folder turned Delete off")
+        alert[0].emit("response", "delete")
+        check(wait_for(lambda: not App().bookmarks.is_folder(news), 3),
+              "News folder still stored")
+        check(App().bookmarks.get_parent_guid(story) == "toolbar",
+              "story was not moved up to the toolbar")
+    finally:
+        close_dialog(dialog.dialog)
+        for uri in ("https://folders-ui.example/story",
+                    "https://folders-ui.example/loose", "https://"):
+            row = App().bookmarks.get_exact_id(uri)
+            if row:
+                App().bookmarks.remove(row)
+        for guid in list(App().bookmarks.get_guids()):
+            row = App().bookmarks.get_id_by_guid(guid)
+            if row and App().bookmarks.is_folder(row):
+                App().bookmarks.remove(row)
+
+
+def s_bookmark_drag():
+    from eolie.dialog_bookmarks import BookmarksDialog
+    folder = App().bookmarks.add_folder("Shelf", "unfiled")
+    guid = App().bookmarks.get_guid(folder)
+    first = App().bookmarks.add("First", "https://drag.example/1", None, [])
+    second = App().bookmarks.add("Second", "https://drag.example/2", None, [])
+    App().bookmarks.move_bookmark(first, guid, 0)
+    App().bookmarks.move_bookmark(second, guid, 1)
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        dialog.reorder_dropped(guid, [second, first])
+        unused, links = App().bookmarks.list_children(guid)
+        check([row[0] for row in links] == [second, first],
+              "reorder: %s" % [row[0] for row in links])
+        check(dialog.move_dropped(str(first), "toolbar") is True,
+              "drop on a folder did not move")
+        check(App().bookmarks.get_parent_guid(first) == "toolbar",
+              "parent after drop")
+        toolbar_folders, toolbar_links = App().bookmarks.list_children(
+            "toolbar")
+        check(first in [row[0] for row in toolbar_links],
+              "toolbar list missed the dropped bookmark")
+        check(dialog.move_dropped(str(folder), guid) is False,
+              "dropped a folder onto itself")
+        shelf = [row for row in _rows(dialog.sidebar)
+                 if row.key == ("folder", guid)][0]
+        dialog.sidebar.select_row(shelf)
+        row = dialog.bookmark_list.get_row_at_index(0)
+        sources = [c for c in row.observe_controllers()
+                   if isinstance(c, Gtk.DragSource)]
+        check(sources, "bookmark row has no drag source")
+    finally:
+        close_dialog(dialog.dialog)
+        for row_id in (first, second, folder):
+            if App().bookmarks.get_uri(row_id):
+                App().bookmarks.remove(row_id)
+
+
+def _folder_titled(title):
+    """True when a folder row with this title is stored."""
+    return _folders_titled(title) > 0
+
+
+def _folders_titled(title):
+    """How many folder rows have this title."""
+    count = 0
+    for guid in App().bookmarks.get_guids():
+        row = App().bookmarks.get_id_by_guid(guid)
+        if (row and App().bookmarks.is_folder(row) and
+                App().bookmarks.get_title(row) == title):
+            count += 1
+    return count
+
+
+def s_bookmark_import_tree():
+    # Chromium JSON keeps folders. A flat Netscape file, with no H3,
+    # still imports its comma-separated tags into Other Bookmarks.
+    import json
+    path = os.path.join(TMP, "chrome-bookmarks.json")
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump({"roots": {
+            "bookmark_bar": {"children": [
+                {"type": "folder", "name": "News", "children": [
+                    {"type": "url", "name": "Story",
+                     "url": "https://tree.example/story"}]}]},
+            "other": {"children": []},
+            "synced": {"name": "Mobile bookmarks", "children": [
+                {"type": "url", "name": "Phone",
+                 "url": "https://tree.example/phone"}]},
+        }}, handle)
+    try:
+        App().bookmarks.import_chromium(path)
+        story = App().bookmarks.get_exact_id("https://tree.example/story")
+        check(story, "nested chrome url missing")
+        parent = App().bookmarks.get_id_by_guid(
+            App().bookmarks.get_parent_guid(story))
+        check(parent and App().bookmarks.get_title(parent) == "News",
+              "story parent is %s" % App().bookmarks.get_parent_name(story))
+        check(App().bookmarks.get_parent_guid(parent) == "toolbar",
+              "News is not under the toolbar folder")
+        check(App().bookmarks.get_tags(story) == [],
+              "folder name imported as a tag: %s" %
+              App().bookmarks.get_tags(story))
+        phone = App().bookmarks.get_exact_id("https://tree.example/phone")
+        mobile = App().bookmarks.get_id_by_guid(
+            App().bookmarks.get_parent_guid(phone))
+        check(mobile and App().bookmarks.get_title(mobile) ==
+              "Mobile bookmarks", "synced root")
+        check(App().bookmarks.get_parent_guid(mobile) == "unfiled",
+              "synced folder parent")
+        App().bookmarks.import_chromium(path)
+        check(_folders_titled("News") == 1,
+              "chrome reimport duplicated News")
+        check(_folders_titled("Mobile bookmarks") == 1,
+              "chrome reimport duplicated the synced folder")
+        check(App().bookmarks.get_exact_id("https://tree.example/story") ==
+              story, "reimport replaced the story row")
+        html_path = os.path.join(TMP, "nested.html")
+        App().bookmarks.export_html(html_path)
+        text = open(html_path, encoding="utf-8").read()
+        check("<H3>News</H3>" in text, "export has no folder heading")
+        check("Bookmarks Toolbar" in text and "Other Bookmarks" in text,
+              "export roots: %s" % text)
+        # Flat file, no H3, still imports tags into Other Bookmarks.
+        flat = os.path.join(TMP, "flat.html")
+        with open(flat, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><A HREF=\"https://tree.example/flat\" "
+                         "TAGS=\"one,two\">Flat</A></DL><p>\n")
+        App().bookmarks.import_html(flat)
+        flat_id = App().bookmarks.get_exact_id("https://tree.example/flat")
+        check(flat_id and sorted(App().bookmarks.get_tags(flat_id)) ==
+              ["one", "two"], "flat tags")
+        check(App().bookmarks.get_parent_guid(flat_id) == "unfiled",
+              "flat import folder")
+        # An H3 with no nested DL is a label, not a folder. html.parser
+        # swallows the next DT when the heading is not closed.
+        loose = os.path.join(TMP, "loose-heading.html")
+        with open(loose, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><H3>Kept</H3>"
+                         "<DT><A HREF=\"https://old.example/a\">Old</A>"
+                         "</DL><p>\n")
+        App().bookmarks.import_html(loose)
+        old = App().bookmarks.get_exact_id("https://old.example/a")
+        check(old, "unclosed heading dropped the link")
+        check(App().bookmarks.get_parent_guid(old) == "unfiled",
+              "unclosed heading folder")
+        check(App().bookmarks.get_tags(old) == ["Kept"],
+              "unclosed heading tags: %s" % App().bookmarks.get_tags(old))
+        check(not _folder_titled("Kept"), "Kept heading became a folder")
+        closed = os.path.join(TMP, "closed-heading.html")
+        with open(closed, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><H3>Label</H3></DT>"
+                         "<DT><A HREF=\"https://old.example/b\">Also</A>"
+                         "</DL><p>\n")
+        App().bookmarks.import_html(closed)
+        also = App().bookmarks.get_exact_id("https://old.example/b")
+        check(also, "closed heading dropped the link")
+        check(App().bookmarks.get_parent_guid(also) == "unfiled",
+              "closed heading folder")
+        check(App().bookmarks.get_tags(also) == ["Label"],
+              "closed heading tags: %s" % App().bookmarks.get_tags(also))
+        check(not _folder_titled("Label"), "Label heading became a folder")
+        # A nested H3/DL is a folder. A missing TAGS attribute must
+        # not copy that folder name onto the link.
+        nested = os.path.join(TMP, "nested-folder.html")
+        with open(nested, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p><DT><H3>Clippings</H3>\n"
+                         "<DL><p><DT><A HREF=\"https://tree.example/clip\">"
+                         "Clip</A>\n"
+                         "</DL><p></DL><p>\n")
+        App().bookmarks.import_html(nested)
+        clip = App().bookmarks.get_exact_id("https://tree.example/clip")
+        check(clip, "nested html link missing")
+        parent_guid = App().bookmarks.get_parent_guid(clip)
+        parent = App().bookmarks.get_id_by_guid(parent_guid)
+        check(parent and App().bookmarks.get_title(parent) == "Clippings",
+              "nested html parent is %s" %
+              App().bookmarks.get_parent_name(clip))
+        check(parent_guid not in ("menu", "toolbar", "unfiled",
+                                  "Bookmarks Menu", "Bookmarks Toolbar",
+                                  "Other Bookmarks"),
+              "parent guid is a root name used as a tag: %s" % parent_guid)
+        check(App().bookmarks.get_tags(clip) == [],
+              "folder name imported as a tag: %s" %
+              App().bookmarks.get_tags(clip))
+        check(App().bookmarks.get_parent_guid(clip) ==
+              App().bookmarks.get_guid(parent),
+              "link is not inside the folder")
+        App().bookmarks.import_html(nested)
+        check(_folders_titled("Clippings") == 1,
+              "html reimport duplicated Clippings")
+        # An unclosed DD swallows the rest of the list. html.parser
+        # nests those DT/DL nodes inside the DD, and they must still
+        # import: the next link, and a folder whose DL sits in the DD.
+        described = os.path.join(TMP, "described.html")
+        with open(described, "w", encoding="utf-8") as handle:
+            handle.write("<!DOCTYPE NETSCAPE-BOOKMARK-FILE-1>\n"
+                         "<DL><p>"
+                         "<DT><A HREF=\"https://dd.example/one\">One</A>\n"
+                         "<DD>desc\n"
+                         "<DT><A HREF=\"https://dd.example/two\">Two</A>\n"
+                         "<DT><H3>Notes</H3>\n"
+                         "<DD>folder text\n"
+                         "<DL><p>"
+                         "<DT><A HREF=\"https://dd.example/inside\">"
+                         "Inside</A>\n"
+                         "<DD>link text\n"
+                         "<DT><A HREF=\"https://dd.example/next\">Next</A>\n"
+                         "</DL><p>"
+                         "<DT><A HREF=\"https://dd.example/after\">After</A>\n"
+                         "</DL><p>\n")
+        App().bookmarks.import_html(described)
+        one = App().bookmarks.get_exact_id("https://dd.example/one")
+        two = App().bookmarks.get_exact_id("https://dd.example/two")
+        inside = App().bookmarks.get_exact_id("https://dd.example/inside")
+        nxt = App().bookmarks.get_exact_id("https://dd.example/next")
+        after = App().bookmarks.get_exact_id("https://dd.example/after")
+        check(one and two, "description dropped a following link")
+        check(App().bookmarks.get_parent_guid(one) == "unfiled" and
+              App().bookmarks.get_parent_guid(two) == "unfiled",
+              "loose links left Other Bookmarks")
+        check(inside and nxt, "folder description dropped a link")
+        notes = App().bookmarks.get_id_by_guid(
+            App().bookmarks.get_parent_guid(inside))
+        check(notes and App().bookmarks.get_title(notes) == "Notes" and
+              App().bookmarks.get_parent_guid(nxt) ==
+              App().bookmarks.get_guid(notes),
+              "described folder did not keep both links")
+        check(App().bookmarks.get_tags(inside) == [] and
+              App().bookmarks.get_tags(nxt) == [],
+              "described folder name became a tag")
+        check(after and App().bookmarks.get_parent_guid(after) == "unfiled",
+              "link after the folder was pulled inside it")
+        check(_folders_titled("Notes") == 1, "Notes folder count")
+    finally:
+        db = App().bookmarks
+        for uri in ("https://tree.example/story",
+                    "https://tree.example/phone",
+                    "https://tree.example/flat",
+                    "https://old.example/a",
+                    "https://old.example/b",
+                    "https://tree.example/clip",
+                    "https://dd.example/one",
+                    "https://dd.example/two",
+                    "https://dd.example/inside",
+                    "https://dd.example/next",
+                    "https://dd.example/after"):
+            row = db.get_exact_id(uri)
+            if row:
+                db.remove(row)
+        for guid in list(db.get_guids()):
+            row = db.get_id_by_guid(guid)
+            if (row and db.is_folder(row) and
+                    db.get_title(row) in ("News", "Mobile bookmarks",
+                                          "Kept", "Label", "Clippings",
+                                          "Notes")):
+                db.remove(row)
 
 
 def s_cookies():
@@ -2929,7 +3621,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_tags, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
