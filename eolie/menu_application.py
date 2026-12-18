@@ -122,12 +122,12 @@ class ApplicationMenu(Gio.Menu):
         about.set_application_icon("org.gnome.Eolie")
         about.set_version(App().version)
         # The line under the name shows the tagline (owner's choice);
-        # Excolo LLC is in the comments, credits and copyright
+        # ExColo is in the comments, credits and copyright
         about.set_developer_name(_("The web, on a lighter breeze."))
         about.set_comments(_(
             "This is a revival of Eolie by Cédric Bellegarde, "
             "ported to GTK 4, libadwaita and WebKitGTK 6. "
-            "Maintained by Excolo LLC."))
+            "Maintained by ExColo."))
         about.set_website(WEBSITE_URL)
         about.set_issue_url(REVIVAL_URL + "/issues")
         about.set_support_url("mailto:hello@eolie.io")
@@ -138,11 +138,11 @@ class ApplicationMenu(Gio.Menu):
         about.set_developers(["Cédric Bellegarde (original author)",
                               "Bilal Elmoussaoui"])
         about.add_credit_section(_("Revival and GTK 4 port"),
-                                 ["Excolo LLC https://eolie.io",
+                                 ["ExColo https://eolie.io",
                                   "siucdude https://github.com/siucdude"])
         about.set_translator_credits(_("translator-credits"))
         about.set_copyright("© 2016–2021 Cédric Bellegarde\n"
-                            "© 2025–2026 Excolo LLC and Eolie revival "
+                            "© 2025–2026 ExColo and Eolie revival "
                             "contributors")
         about.set_license_type(Gtk.License.GPL_3_0)
         about.set_debug_info(debug_info())

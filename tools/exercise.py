@@ -89,11 +89,17 @@ GLib.idle_add = _counting(GLib.idle_add)
 GLib.timeout_add = _counting(GLib.timeout_add)
 
 # Never open real apps from tests: record what would have been launched.
+# Local files must go through FileLauncher. UriLauncher uses the OpenURI
+# portal, which refuses the file scheme, so a download never opened.
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Adw, GObject, Graphene  # noqa: E402
 LAUNCHED = []
+FILE_LAUNCHED = []
 Gtk.UriLauncher.launch = lambda self, parent, cancellable, callback, *a: \
     LAUNCHED.append(self.get_uri())
+Gtk.FileLauncher.launch = lambda self, parent, cancellable, callback, *a: \
+    FILE_LAUNCHED.append(self.get_file().get_uri()
+                         if self.get_file() is not None else None)
 
 from eolie.application import Application  # noqa: E402
 from eolie.define import App, EOLIE_DATA_PATH, LoadingType  # noqa: E402
@@ -1342,41 +1348,74 @@ def walk_widgets(widget):
 
 
 def s_downloads_popover():
-    # Open the downloads popover, start a download while it is open (GTK3
-    # 'size-allocate' hookup crashed here), use "open download folder".
+    # A finished download is listed, the folder button opens that folder,
+    # and activating the row opens the file. Both must use FileLauncher:
+    # UriLauncher goes through the OpenURI portal, which refuses file://.
+    # s_download already left file.bin, so this run is named file_1.bin.
+    # Match that destination, and open the row before the folder button:
+    # the folder button hides the popover and drops the rows.
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
-    from eolie.popover_downloads import DownloadsPopover
+    from eolie.popover_downloads import DownloadsPopover, DownloadRow
     load(BASE + "/index.html")
+    before = {d.get_destination()
+              for d in App().download_manager.get_finished()}
+    current().get_network_session().download_uri(BASE + "/file.bin")
+
+    def new_destination():
+        for download in App().download_manager.get_finished():
+            dest = download.get_destination() or ""
+            if dest and dest not in before and os.path.exists(dest):
+                return dest
+        return None
+
+    target = wait_for(new_destination, 15)
+    check(target, "download did not finish")
     button = window().toolbar.end._ToolbarEnd__download_button
-    button.set_active(True)
-    popover = wait_for(lambda: [w for w in walk_widgets(button)
-                                if isinstance(w, DownloadsPopover) and
-                                w.get_mapped()], 5)
-    check(popover, "downloads popover did not open (popovers: %s)" % [
-        (type(w).__name__, w.get_mapped()) for w in walk_widgets(window())
-        if isinstance(w, Gtk.Popover)])
-    popover = popover[0]
+    button.show()
+    # A grabbing popup opened without real input is dismissed by the
+    # compositor at once (a click opens it in the app).
+    popover = DownloadsPopover(window())
+    popover.set_autohide(False)
+    popover.set_parent(button)
+    popover.popup()
+    check(wait_for(lambda: popover.get_mapped(), 5),
+          "downloads popover did not open")
     try:
-        rows_before = len([w for w in walk_widgets(popover)
-                           if isinstance(w, Gtk.ListBoxRow)])
-        current().get_network_session().download_uri(BASE + "/file.bin")
-        check(wait_for(lambda: len([w for w in walk_widgets(popover)
-                                    if isinstance(w, Gtk.ListBoxRow)]) >
-                       rows_before, 15),
-              "running download not listed in the open popover")
+        rows = wait_for(lambda: [w for w in walk_widgets(popover)
+                                 if isinstance(w, DownloadRow) and
+                                 w.finished and
+                                 w.download.get_destination() == target], 5)
+        check(rows, "finished download not listed (%s)" % target)
         open_button = [w for w in walk_widgets(popover)
                        if isinstance(w, Gtk.Button) and
                        w.get_buildable_id() == "open_button"]
         check(open_button, "open-folder button missing")
+        FILE_LAUNCHED.clear()
         LAUNCHED.clear()
+        listbox = [w for w in walk_widgets(popover)
+                   if isinstance(w, Gtk.ListBox)][0]
+        listbox.emit("row-activated", rows[0])
+
+        def opened_target():
+            for uri in FILE_LAUNCHED:
+                if not uri or not uri.startswith("file:"):
+                    continue
+                if GLib.filename_from_uri(uri)[0] == target:
+                    return True
+            return False
+
+        check(wait_for(opened_target, 5),
+              "finished download was not opened (%s, launched %s)" %
+              (target, FILE_LAUNCHED))
+        FILE_LAUNCHED.clear()
         open_button[0].emit("clicked")
-        check(wait_for(lambda: any(u.rstrip("/").endswith("downloads")
-                                   for u in LAUNCHED), 5),
-              "open-folder button launched nothing (%s)" % LAUNCHED)
+        check(wait_for(lambda: any(u and u.rstrip("/").endswith("downloads")
+                                   for u in FILE_LAUNCHED), 5),
+              "open-folder button did not use FileLauncher (%s; "
+              "uri launcher saw %s)" % (FILE_LAUNCHED, LAUNCHED))
     finally:
         popover.popdown()
-        button.set_active(False)
         wait_for(lambda: False, 0.5)
 
 
@@ -1910,11 +1949,11 @@ def s_save_as_image():
     # Context menu "Save page as image": WebKit 6 snapshots are Gdk.Texture;
     # the GTK3 code passed them to pixbuf_get_from_surface and failed.
     load(BASE + "/index.html")
-    LAUNCHED.clear()
+    FILE_LAUNCHED.clear()
     current()._WebViewMenuSignals__on_save_as_image_activate(None, None)
-    shots = wait_for(lambda: [u for u in LAUNCHED
-                              if "eolie-snapshot-" in (u or "")], 10)
-    check(shots, "no snapshot image opened (launched %s)" % LAUNCHED)
+    shots = wait_for(lambda: [u for u in FILE_LAUNCHED
+                              if u and "eolie-snapshot-" in u], 10)
+    check(shots, "no snapshot image opened (launched %s)" % FILE_LAUNCHED)
     path = GLib.filename_from_uri(shots[0])[0]
     with open(path, "rb") as f:
         check(f.read(8) == b"\x89PNG\r\n\x1a\n", "snapshot is not a PNG")
@@ -2828,7 +2867,7 @@ def s_about():
         shot(about, "about")
         # Under the name: the tagline, not the company
         check(about.get_developer_name() == "The web, on a lighter breeze."
-              and "Excolo LLC" in about.get_comments(),
+              and "ExColo" in about.get_comments(),
               "under the name: %r" % about.get_developer_name())
         info = about.get_debug_info()
         for needle in ("GTK 4.", "WebKitGTK", "libadwaita", "Session:"):

@@ -216,6 +216,6 @@ Contributions are welcome, from humans and AI assistants alike. Start with:
 Eolie was created by **Cédric Bellegarde**
 ([original project](https://gitlab.gnome.org/World/eolie)).
 Revival and GTK 4 port by **[siucdude](https://github.com/siucdude)**, maintained by
-**Excolo LLC** ([eolie.io](https://eolie.io), <hello@eolie.io>).
+**ExColo** ([eolie.io](https://eolie.io), <hello@eolie.io>).
 
 Licensed under the [GNU General Public License v3.0 or later](COPYING).

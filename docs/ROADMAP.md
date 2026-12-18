@@ -13,7 +13,7 @@ release of the revival, then **0.10.1** (tagline under the name in About); **0.1
 attached to the GitHub releases.
 Build steps are in `AGENTS.md` → "Releases and packages". Also in 0.10.x: TLS details from
 `Gio.TlsCertificate` (pyOpenSSL dropped), `Eolie/<version>` in the user agent,
-eolie.io as website, Excolo LLC as maintainer, COSMIC validated (app icon needs one
+eolie.io as website, ExColo as maintainer, COSMIC validated (app icon needs one
 full logout after the first install).
 
 Earlier (2026-12-11, evening, Pop!_OS 26.04 / COSMIC): full `tools/exercise.py` suite
@@ -43,7 +43,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Back / forward + history menu | 🤖 | `back_forward` |
 | History | 🤖 | `history`. URL-bar suggestions ❓ |
 | Bookmarks: add / edit / remove | 🤖 | `bookmarks` (DB + edit widget). Import ❓ |
-| Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload` |
+| Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload`. Opening a finished file and the folder button: `downloads_popover` (FileLauncher; the OpenURI portal refuses `file:`) |
 | Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
 | Clear browsing data dialog | 🤖 | `clear_data`: chooser is the window's space, or All spaces. Clearing one space leaves the other's cookies |
 | Spaces | 🤖 | `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`. One space per window; separate cookies; move a page; pin per space. A restored window shows the space it was saved on. Create one from the arrow button at the top of the sidebar, or right-click a site → Move to space → New space… (that also moves the site). Creating a space that way was tried by hand on 2026-12-14. The colour picker marks the selected colour with a check; that was tried by hand the same day. The rest of this row is scenario-only. Spaces shipped in 0.11.0, the colour mark in 0.11.1 |
@@ -75,7 +75,7 @@ Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
 - [x] Ad blocker never compiled (dead better.fyi list aborted EasyList; shared mutable default list)
 - [x] Content-blocker noise (empty lists, first-run NOT_FOUND)
 - [x] Fresh profile skipped pinned/startup pages
-- [x] `Gtk.show_uri_on_window` removed: added `utils.open_uri` (`Gtk.UriLauncher`)
+- [x] `Gtk.show_uri_on_window` removed: added `utils.open_uri` (`Gtk.FileLauncher` for local files, `Gtk.UriLauncher` otherwise)
 - [x] Back/forward history menu (`popover.forall`)
 - [x] Spell-check language list (GtkSpell → Hunspell files)
 - [x] `target=_blank` tabs used a bare WebContext (`related-view`)

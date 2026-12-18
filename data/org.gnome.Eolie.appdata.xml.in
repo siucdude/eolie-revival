@@ -7,7 +7,7 @@
   <name>Eolie</name>
   <summary>Web browser</summary>
   <developer id="io.eolie">
-    <name>Excolo LLC</name>
+    <name>ExColo</name>
   </developer>
   <description>
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
@@ -40,7 +40,7 @@
     </release>
     <release version="0.10.0" date="2026-12-11">
       <description>
-        <p>First release of the Eolie revival, maintained by Excolo LLC.</p>
+        <p>First release of the Eolie revival, maintained by ExColo.</p>
         <ul>
           <li>Ported to GTK 4, libadwaita and WebKitGTK 6.0</li>
           <li>Runs on current desktops, including COSMIC</li>

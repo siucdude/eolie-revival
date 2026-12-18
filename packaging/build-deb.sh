@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
-maintainer=${DEB_MAINTAINER:-"Excolo LLC <hello@eolie.io>"}
+maintainer=${DEB_MAINTAINER:-"ExColo <hello@eolie.io>"}
 build=dist/deb-build
 root=dist/deb-root
 rm -rf "$build" "$root"
@@ -28,7 +28,7 @@ Source: https://github.com/siucdude/eolie-revival
 
 Files: *
 Copyright: 2016-2021 Cédric Bellegarde
-           2025-2026 Eolie revival contributors, Excolo LLC
+           2025-2026 Eolie revival contributors, ExColo
 License: GPL-3.0-or-later
  On Debian systems, the full text of the GNU General Public License
  version 3 can be found in /usr/share/common-licenses/GPL-3.
@@ -52,7 +52,7 @@ Priority: optional
 Homepage: https://eolie.io
 Description: Web browser for GNOME (GTK 4, libadwaita, WebKitGTK)
  Eolie is a web browser built on WebKitGTK. This revival, maintained by
- Excolo LLC, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
+ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 CONTROL
 # Byte-compile on install, clean up on removal (no dh_python3 here)
 cat > "$root/DEBIAN/postinst" <<POSTINST
