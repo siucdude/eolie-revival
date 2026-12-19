@@ -19,7 +19,8 @@
 - Root guids, already produced by `DatabaseBookmarks.__clean_guid`: `menu`, `toolbar`, `unfiled`. Display names: "Bookmarks Menu", "Bookmarks Toolbar", "Other Bookmarks". Translate at display time. Store `parent_name` as the English display name for roots.
 - Do not convert existing tags into folders. Chrome and HTML imports done before phase 2 stay tags.
 - Do not remove the address-bar popover Bookmarks page. Do not put bookmarks in `SitesManager`.
-- The bookmarks toolbar is not this plan. Leave that roadmap checkbox unchecked.
+- The bookmarks toolbar is not this plan. It landed later in
+  `eolie/toolbar_bookmarks.py`. Do not rebuild it from this plan.
 - New user-visible strings go through `gettext` (`from gettext import gettext as _`).
 - Log with `eolie.logger.Logger`, not `print`.
 - `GLib.idle_add` callbacks must return a falsy value. `grab_focus()` returns True.

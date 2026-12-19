@@ -3039,6 +3039,137 @@ def s_bookmark_import_tree():
                 db.remove(row)
 
 
+def s_bookmark_toolbar():
+    # The toolbar folder is a bar under the header. A link opens in the
+    # current tab, a folder opens a menu, and a narrow bar keeps the rest
+    # behind the chevron. The bar hides when the folder is empty, the
+    # setting is off, or both.
+    bar = window().bookmarks_bar
+    check(bar is not None and bar.get_parent() is not None,
+          "bookmarks bar is not in the window")
+    check(not bar.get_visible(), "empty toolbar folder still shows the bar")
+    db = App().bookmarks
+    ids = []
+    handler = None
+    webview = None
+    try:
+        news = db.add("News", BASE + "/page2.html", None, [])
+        maps = db.add("Maps", BASE + "/page3.html", None, [])
+        ids.extend((news, maps))
+        check(db.move_bookmark(news, "toolbar"), "could not file News")
+        check(db.move_bookmark(maps, "toolbar"), "could not file Maps")
+        folder = db.add_folder("Work", "toolbar")
+        ids.append(folder)
+        tasks = db.add("Tasks", BASE + "/index.html", None, [])
+        ids.append(tasks)
+        check(db.move_bookmark(tasks, db.get_guid(folder)),
+              "could not file Tasks")
+        nested = db.add_folder("Deep", db.get_guid(folder))
+        ids.append(nested)
+        deep = db.add("Deep link", BASE + "/page3.html?deep=1", None, [])
+        ids.append(deep)
+        check(db.move_bookmark(deep, db.get_guid(nested)),
+              "could not file the nested link")
+        bar.refresh()
+        check(bar.get_visible(), "bar stays hidden with toolbar bookmarks")
+        check(wait_for(lambda: bar.get_mapped(), 3),
+              "bar never appeared under the header")
+        shot(bar, "bookmarks-bar")
+        titles = [button.bookmark_title for button in bar.buttons]
+        check(titles[:3] == ["News", "Maps", "Work"],
+              "bar titles %s" % titles)
+        check(load(BASE + "/index.html"), "could not open the start page")
+        news_button = bar.buttons[0]
+        done = []
+        webview = current()
+        handler = webview.connect(
+            "load-changed",
+            lambda w, event: done.append(1)
+            if event == WebKit.LoadEvent.FINISHED else None)
+        news_button.emit("clicked")
+        opened = wait_for(
+            lambda: done and (current().get_uri() or "").startswith(
+                BASE + "/page2.html"), 15)
+        check(opened, "click opened %s" % current().get_uri())
+        folders = [button for button in bar.buttons
+                   if isinstance(button, Gtk.MenuButton)]
+        check(folders, "folder is not a menu")
+        model = folders[0].get_menu_model()
+        labels = []
+        deep_menu = None
+        for index in range(model.get_n_items()):
+            value = model.get_item_attribute_value(
+                index, Gio.MENU_ATTRIBUTE_LABEL, None)
+            labels.append(None if value is None else value.get_string())
+            link = model.get_item_link(index, Gio.MENU_LINK_SUBMENU)
+            if link is not None:
+                deep_menu = link
+        check(labels == ["Tasks", "Deep"], "folder menu %s" % labels)
+        check(deep_menu is not None and deep_menu.get_n_items() == 1,
+              "nested folder has no submenu")
+        nested_label = deep_menu.get_item_attribute_value(
+            0, Gio.MENU_ATTRIBUTE_LABEL, None)
+        check(nested_label is not None and
+              nested_label.get_string() == "Deep link",
+              "nested folder menu")
+        App().settings.set_value("show-bookmarks-bar",
+                                 GLib.Variant("b", False))
+        check(not bar.get_visible(), "setting did not hide the bar")
+        action = App().lookup_action("bookmarks-bar")
+        # The app-menu action is created the first time that menu opens.
+        if action is None:
+            from eolie.menu_application import ApplicationMenu
+            ApplicationMenu(window())
+            action = App().lookup_action("bookmarks-bar")
+        check(action is not None and
+              action.get_state().get_boolean() is False,
+              "menu check stayed on")
+        App().settings.set_value("show-bookmarks-bar",
+                                 GLib.Variant("b", True))
+        check(bar.get_visible(), "setting did not show the bar")
+        check(action.get_state().get_boolean() is True,
+              "menu check stayed off")
+        for index in range(12):
+            row = db.add("Extra %d" % index,
+                         BASE + "/page2.html?n=%d" % index, None, [])
+            ids.append(row)
+            check(db.move_bookmark(row, "toolbar"),
+                  "could not file Extra %d" % index)
+        bar.refresh()
+        bar.refit(20000)
+        check(all(button.get_visible() for button in bar.buttons),
+              "wide bar hid a bookmark")
+        check(not bar.overflow.get_visible(),
+              "wide bar still shows the chevron")
+        bar.overflow.set_visible(True)
+        first = bar.buttons[0].measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        over = bar.overflow.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        check(first > 0 and over > 0, "bookmark buttons measured 0")
+        bar.refit(first + over + bar.get_spacing() + 8)
+        check(bar.buttons[0].get_visible() and bar.overflow.get_visible(),
+              "mid width lost the first bookmark or the chevron")
+        check(not bar.buttons[-1].get_visible(),
+              "mid width showed the tail")
+        bar.refit(40)
+        check(bar.overflow.get_visible(), "narrow bar hid the chevron")
+        check(not any(button.get_visible() for button in bar.buttons),
+              "narrow bar still shows a bookmark button")
+        overflow = bar.overflow.get_menu_model()
+        check(overflow is not None and
+              overflow.get_n_items() == len(bar.buttons),
+              "chevron is missing bookmarks")
+    finally:
+        if handler is not None and webview is not None:
+            webview.disconnect(handler)
+        App().settings.set_value("show-bookmarks-bar",
+                                 GLib.Variant("b", True))
+        for row in ids:
+            if db.get_uri(row):
+                db.remove(row)
+        bar.refresh()
+        check(not bar.get_visible(), "bar stayed up after cleanup")
+
+
 def s_cookies():
     load(BASE + "/index.html")   # the test server sets exercise=1
     found = []
@@ -3621,7 +3752,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
