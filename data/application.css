@@ -46,11 +46,11 @@
     min-height: 2px;
 }
 
+/* Download notice and the certificate popover. The theme draws them;
+   the old rule forced a grey box with white text. */
 .dark {
-    border-color: rgb(51, 57, 59);
-    background-color: rgb(51, 57, 59);
-    box-shadow: 1px 1px 5px 5px alpha(black, 0.4);
-    color: white;
+    background-color: @popover_bg_color;
+    color: @popover_fg_color;
 }
 
 .big-padding {
@@ -92,15 +92,16 @@
 }
 
 .sidebar-item-title {
-    padding: 0px;
-    box-shadow: 1px 1px 3px 3px alpha(shade(@window_bg_color, 1.3), 0.9);
-    background-color: alpha(shade(@window_bg_color, 1.3), 0.9);
+    padding: 2px 4px;
+    background-color: alpha(@window_bg_color, 0.86);
     color: @window_fg_color;
-    text-shadow: 1px 1px shade(@window_bg_color, 1.3);
+    border-radius: 8px;
+    box-shadow: none;
+    text-shadow: none;
 }
 
 .sidebar-item-image {
-    background-color: shade(@window_bg_color, 1.3);
+    background-color: transparent;
 }
 
 .sidebar-item-image-overlay {
@@ -110,34 +111,40 @@
     color: white;
 }
 
+/* Site rail and page cards. :visited is the current page (StateFlags.VISITED). */
 .sidebar-item {
-    transition: box-shadow 200ms linear;
-    border: 2px solid alpha(@window_fg_color, 0.3);
-    padding: 0px;
+    transition: background-color 200ms linear;
+    border: none;
+    padding: 2px;
     margin: 2px;
-    background-color: shade(@window_bg_color, 1.3);
-    border-radius: 2px;
+    background-color: transparent;
+    background-image: none;
+    border-radius: 10px;
     outline-width: 0px;
-    opacity: 0.9;
+    box-shadow: none;
+    opacity: 1;
 }
 
 .sidebar-item:hover {
-    box-shadow: 0px 0px 2px 2px alpha(@window_fg_color, 0.2);
+    background-color: alpha(@window_fg_color, 0.08);
+    box-shadow: none;
     opacity: 1;
 }
 
 .sidebar-item:visited {
-    border: 2px solid @accent_bg_color;
+    background-color: alpha(@accent_bg_color, 0.24);
+    box-shadow: inset 0 0 0 2px @accent_bg_color;
     opacity: 1;
 }
 
 .sidebar-item:visited:hover {
-    box-shadow: 0px 0px 2px 2px alpha(@accent_bg_color, 0.4);
+    background-color: alpha(@accent_bg_color, 0.32);
+    box-shadow: inset 0 0 0 2px @accent_bg_color;
     opacity: 1;
 }
 
 .site-manager-child {
-   background-color: shade(@window_bg_color, 1.3);
+    background-color: transparent;
 }
 
 .invalid-entry {
@@ -156,15 +163,23 @@
     background-image: none;
 }
 
-.uribar {
-    background-color: transparent;
+/* Pill on the header bar. currentColor is the header bar's text, so a
+   dark header (Yaru) still gets a light tint. The accent ring is focus. */
+entry.uribar {
+    background-color: alpha(currentColor, 0.10);
     background-image: none;
-    border-radius: 2px;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    min-height: 34px;
+    margin-top: 4px;
+    margin-bottom: 4px;
 }
 
-.uribar:focus {
-    background-color: alpha(@accent_bg_color, 0.1);
+entry.uribar:focus {
+    background-color: alpha(currentColor, 0.16);
     background-image: none;
+    box-shadow: inset 0 0 0 2px @accent_bg_color;
 }
 
 .no-border {
@@ -180,12 +195,10 @@
 }
 
 .download-popover {
-    border: 1px solid black;
-    border-radius: 4px;
-    padding: 5px;
-    color: white;
-    background-color: black;
-    opacity: 0.7;
+    background-color: @popover_bg_color;
+    color: @popover_fg_color;
+    border-radius: 12px;
+    padding: 6px;
 }
 
 .download-failed {

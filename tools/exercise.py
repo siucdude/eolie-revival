@@ -1241,6 +1241,7 @@ def s_sites_sidebar():
     load(BASE + "/index.html")
     check(wait_for(lambda: window().container.sites_manager.sort, 5),
           "the open page never appeared in the sites sidebar")
+    shot(window().container.sites_manager, "sites-sidebar")
 
 
 def sidebar_rows():
@@ -1409,6 +1410,7 @@ def s_downloads_popover():
     popover.popup()
     check(wait_for(lambda: popover.get_mapped(), 5),
           "downloads popover did not open")
+    shot(popover, "downloads-popover")
     try:
         rows = wait_for(lambda: [w for w in walk_widgets(popover)
                                  if isinstance(w, DownloadRow) and
