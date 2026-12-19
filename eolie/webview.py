@@ -675,3 +675,5 @@ class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
         WebViewNavigation._on_load_changed(self, webview, event)
         WebViewArtwork._on_load_changed(self, webview, event)
         WebViewNightMode._on_load_changed(self, webview, event)
+        if event == WebKit.LoadEvent.FINISHED:
+            App().schedule_save_state()

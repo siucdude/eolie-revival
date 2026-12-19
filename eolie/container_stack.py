@@ -122,6 +122,7 @@ class StackContainer:
             webview.set_title(webview.uri)
         elif loading_type == LoadingType.BACKGROUND or self.in_expose:
             webview.load_uri(webview.uri)
+        App().schedule_save_state()
 
     def remove_webview(self, webview):
         """
@@ -194,6 +195,7 @@ class StackContainer:
         # unparent() left it in Stack's child list and in the sidebars.
         self._stack.remove(webview)
         webview.run_dispose()
+        App().schedule_save_state()
 
         # Closing a background page must not switch spaces. An empty current
         # space still gets a start page, and the window stays open.
