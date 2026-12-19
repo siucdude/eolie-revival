@@ -71,6 +71,8 @@ class Application(Gtk.Application, NightApplication):
         """
         self.__version = version
         self.__state_cache = []
+        self.__save_state_id = None
+        self.__quitting = False
         self.__data_dir = data_dir
         set_data_dir(data_dir)
         self.__app_id = app_id
@@ -246,6 +248,8 @@ class Application(Gtk.Application, NightApplication):
             Quit application
             @param vacuum as bool
         """
+        self.__quitting = True
+        self.__cancel_save_state()
         self.__save_state()
         for window in self.windows:
             window.hide()
@@ -497,6 +501,39 @@ class Application(Gtk.Application, NightApplication):
             Logger.error("Application::__vacuum(): %s ", e)
         self.art.vacuum()
 
+    def schedule_save_state(self):
+        """
+            Write the open pages soon. Quit still saves immediately.
+            A kill never reaches quit(), so Restore session has to
+            reach disk while the browser is running.
+        """
+        if self.__quitting:
+            return
+        if not self.settings.get_boolean("remember-session"):
+            return
+        if self.__save_state_id:
+            return
+        self.__save_state_id = GLib.timeout_add(
+            1000, self.__on_save_state_timeout)
+
+    def __cancel_save_state(self):
+        """
+            Drop a pending session write
+        """
+        if self.__save_state_id:
+            GLib.source_remove(self.__save_state_id)
+            self.__save_state_id = None
+
+    def __on_save_state_timeout(self):
+        """
+            Write the session once
+            @return False
+        """
+        self.__save_state_id = None
+        if not self.__quitting:
+            self.__save_state()
+        return False
+
     def __save_state(self):
         """
             Save windows state
@@ -508,8 +545,12 @@ class Application(Gtk.Application, NightApplication):
                 window_states.append(state)
             for window_state in self.__state_cache:
                 window_states.append(window_state)
-            dump(window_states,
-                 open(EOLIE_DATA_PATH + "/session_states.bin", "wb"))
+            # Close and fsync: a kill after quit()'s write, or during the
+            # delayed write, must find a finished file
+            with open(EOLIE_DATA_PATH + "/session_states.bin", "wb") as handle:
+                dump(window_states, handle)
+                handle.flush()
+                os.fsync(handle.fileno())
         except Exception as e:
             Logger.error("Application::__save_state(): %s", e)
 
@@ -521,6 +562,7 @@ class Application(Gtk.Application, NightApplication):
         for state in self.__state_cache:
             if state.wid == window_id:
                 self.__state_cache.remove(state)
+                self.schedule_save_state()
                 break
 
     def __restore_state(self):
@@ -672,6 +714,7 @@ class Application(Gtk.Application, NightApplication):
                 self.__state_cache.append(window.state)
                 GLib.timeout_add(10000, self.__clean_state_cache, state.wid)
             window.destroy()
+            self.schedule_save_state()
         else:
             self.quit(True)
 

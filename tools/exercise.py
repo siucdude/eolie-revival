@@ -665,6 +665,41 @@ def s_spaces_restore():
         first.present()
 
 
+def s_session_crash():
+    # Restore session used to write session_states.bin only from quit().
+    # A kill never gets there. With the setting on, a finished load is
+    # on disk without quitting.
+    import pickle
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+    if os.path.exists(path):
+        os.remove(path)
+    App().settings.reset("remember-session")
+
+    def saved_uris():
+        if not os.path.exists(path):
+            return []
+        with open(path, "rb") as handle:
+            states = pickle.load(handle)
+        return [view.uri for state in states
+                for view in getattr(state, "webview_states", [])]
+
+    off = BASE + "/page3.html"
+    on = BASE + "/page2.html"
+    try:
+        check(load(off), "page did not load")
+        wait_for(lambda: False, 1.5)
+        check(off not in saved_uris(),
+              "session was written while Restore session is off")
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        check(load(on), "page did not load with Restore session on")
+        check(wait_for(lambda: on in saved_uris(), 5),
+              "open page was not saved without quitting: %s" % saved_uris())
+    finally:
+        App().settings.reset("remember-session")
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def s_spaces_switch():
     # One window shows one space: the sidebar, the count and Ctrl+Tab
     # stay inside it, and closing its last page does not close the window
@@ -3620,7 +3655,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
