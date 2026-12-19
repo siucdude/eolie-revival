@@ -191,9 +191,9 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       library dialog (search, edit, HTML export). Tags stay the sidebar
 - [x] Bookmark manager, phase 2: folders (one per bookmark), drag to move,
       Chrome and HTML import keep the tree. Tags stay labels
-- [ ] **Bookmarks toolbar** (later, after the manager): a bar under the header
-      of the `toolbar` folder's links, with an overflow chevron and a setting
-      to hide it. Not part of the manager work
+- [x] **Bookmarks toolbar** 🤖: a bar under the header of the `toolbar` folder's
+      links and folders, with an overflow chevron and a setting to hide it
+      (`eolie/toolbar_bookmarks.py`, scenario `bookmark_toolbar`)
 
 ## Next: telemetry, then sync
 

@@ -5,8 +5,8 @@ Status: approved 2026-12-17
 
 A bookmark library: a menu item, Ctrl+B, and a dialog where bookmarks can be
 found, edited, exported, and (in the second phase) filed in folders. Tags stay
-labels. A bookmarks toolbar is later work, recorded on `docs/ROADMAP.md`, and
-is not part of this spec's implementation.
+labels. The bookmarks toolbar was later work. It now lives in
+`eolie/toolbar_bookmarks.py` and is not part of this spec's library work.
 
 ## Problem
 
@@ -285,11 +285,11 @@ stays a tag list under Other Bookmarks.
 
 ## Later: bookmarks toolbar
 
-Not implemented from this spec. The `toolbar` folder is the source, so
-phase 2 already gives it a place to live (Chrome's bookmark bar imports
-into it, and the user can drag links onto Bookmarks Toolbar).
+Implemented in `eolie/toolbar_bookmarks.py`. The `toolbar` folder is the
+source. Phase 2 already gave it a place to live (Chrome's bookmark bar
+imports into it, and the user can drag links onto Bookmarks Toolbar).
 
-When it is built, separately:
+The bar:
 
 - A horizontal bar under the header, hidden when `get_children("toolbar")`
   is empty.
@@ -305,7 +305,6 @@ When it is built, separately:
 - Floccus / XBEL sync, lock file, and encryption. The guid, parent guid,
   position, title, and URI stored here are the fields that sync will need.
   Tags are not written into that file by this work.
-- A bookmarks toolbar (above).
 - Replacing the address-bar popover's Bookmarks page.
 - Putting bookmarks in the sites sidebar.
 - Popularity stars as a column in the library. They stay on the edit form.

@@ -25,10 +25,10 @@ class SettingsDialog:
         Dialog showing Eolie settings
     """
 
-    __BOOLEAN = ["night-mode", "use-system-fonts", "remember-session",
-                 "open-downloads", "enable-plugins", "developer-extras",
-                 "do-not-track", "autoplay-videos", "remember-passwords",
-                 "enable-suggestions"]
+    __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
+                 "remember-session", "open-downloads", "enable-plugins",
+                 "developer-extras", "do-not-track", "autoplay-videos",
+                 "remember-passwords", "enable-suggestions"]
 
     __RANGE = ["min-font-size", "max-popular-items"]
     # (GSettings key, WebKit.Settings property)

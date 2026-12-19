@@ -18,6 +18,7 @@ from time import time
 
 from eolie.database_bookmarks import FOLDER_ROOTS
 from eolie.define import App
+from eolie.toolbar_bookmarks import BookmarksBar
 from eolie.utils import get_resource_path
 from eolie.widget_bookmark_rating import BookmarkRatingWidget
 from eolie.utils import remove_widget
@@ -405,3 +406,4 @@ class BookmarkEditWidget(Gtk.Box):
         """
         self.__suggestions_popover.popdown()
         self.commit()
+        BookmarksBar.refresh_all()
