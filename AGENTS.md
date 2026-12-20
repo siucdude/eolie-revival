@@ -101,6 +101,9 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
 4. `packaging/build-deb.sh` → `dist/eolie_X.Y.Z_all.deb` (needs only meson and
    dpkg-deb; maintainer `ExColo <hello@eolie.io>`, override with `DEB_MAINTAINER`).
    Check it without root: `apt-get install --simulate ./dist/eolie_X.Y.Z_all.deb`.
+   The install command for people is `sudo apt install ./eolie_X.Y.Z_all.deb`.
+   `dpkg -i` does not download `python3-sentry-sdk`, so it leaves the package
+   unpacked; `sudo apt install -f` finishes that.
 5. `packaging/build-flatpak.sh` → `dist/eolie-X.Y.Z.flatpak` (GNOME 51 runtime). Once:
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
    runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data

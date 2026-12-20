@@ -67,7 +67,10 @@ Download the package for your system from the
 sudo apt install ./eolie_0.12.0_all.deb
 ```
 
-`apt` installs the dependencies too. To remove it: `sudo apt remove eolie`.
+Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
+stops on `python3-sentry-sdk` and leaves Eolie unpacked. If that already
+happened, finish it with `sudo apt install -f`. `apt` installs that package
+from Ubuntu's universe archive. To remove Eolie: `sudo apt remove eolie`.
 
 ### Any distribution: Flatpak
 
