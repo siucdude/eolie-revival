@@ -88,7 +88,15 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         grid.set_margin_top(MARGIN_SMALL)
 
         grid.set_margin_bottom(MARGIN_SMALL)
+        self.__audio_button = Gtk.Button.new_from_icon_name(
+            "audio-speakers-symbolic")
+        self.__audio_button.add_css_class("flat")
+        self.__audio_button.add_css_class("audio-toggle")
+        self.__audio_button.set_valign(Gtk.Align.CENTER)
+        self.__audio_button.set_visible(False)
+        self.__audio_button.connect("clicked", self.__on_audio_clicked)
         grid.append(self.__indicator_label)
+        grid.append(self.__audio_button)
         grid.append(close_button)
 
         overlay = Gtk.Overlay.new()
@@ -134,6 +142,14 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
         """
         return self.__webview
 
+    @property
+    def audio_button(self):
+        """
+            Speaker for this page
+            @return Gtk.Button
+        """
+        return self.__audio_button
+
 #######################
 # PROTECTED           #
 #######################
@@ -162,17 +178,12 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
 
     def _on_webview_is_playing_audio(self, webview, playing):
         """
-            Update favicon
+            Show the speaker. The overlay image stays the load spinner.
             @param webview as WebView
             @param playing as bool
         """
-        if webview.is_playing_audio():
-            self.__indicator_image.set_from_icon_name(
-                "audio-speakers-symbolic")
-            self.__indicator_image.show()
-        else:
-            self.__indicator_image.hide()
-            image_set_from_surface(self.__indicator_image, None)
+        webview.note_audible(bool(playing))
+        self.__sync_audio_button()
 
     def _on_webview_title_changed(self, webview, title):
         """
@@ -202,6 +213,7 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
             self.__indicator_image.remove_css_class(
                 "image-rotate")
             self.__indicator_image.hide()
+        self.__sync_audio_button()
 
     def _on_webview_snapshot_changed(self, webview, surface):
         """
@@ -225,6 +237,21 @@ class PagesManagerGenericChild(SignalsHelper, GesturesHelper):
 #######################
 # PRIVATE             #
 #######################
+    def __sync_audio_button(self):
+        """
+            Show or hide the speaker for this page
+        """
+        from eolie.webview import sync_audio_button
+        sync_audio_button(self.__audio_button, [self.__webview])
+
+    def __on_audio_clicked(self, button):
+        """
+            Mute or unmute this page
+            @param button as Gtk.Button
+        """
+        from eolie.webview import toggle_tab_mute
+        toggle_tab_mute([self.__webview])
+
     def __on_close_button_clicked(self, button):
         """
             Destroy self

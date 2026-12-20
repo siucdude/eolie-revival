@@ -136,6 +136,12 @@
     opacity: 1;
 }
 
+.sidebar-item button.audio-toggle {
+    padding: 0;
+    min-width: 16px;
+    min-height: 16px;
+}
+
 .site-manager-child {
    background-color: shade(@window_bg_color, 1.3);
 }

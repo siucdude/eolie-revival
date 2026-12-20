@@ -10,7 +10,11 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gdk, GLib, GObject, WebKit
+import gi
+gi.require_version("Graphene", "1.0")
+from gi.repository import Gtk, Gdk, GLib, GObject, WebKit, Graphene
+
+from gettext import gettext as _
 
 from eolie.widget_label_indicator import LabelIndicator
 from eolie.utils import (get_resource_path, resize_favicon, texture_to_surface,
@@ -32,6 +36,10 @@ class SitesManagerChild(Gtk.ListBoxRow):
     # Row being dragged in this process (the drag data is only its netloc,
     # which an ephemeral row can share with a normal one)
     _dragged = None
+    # True once a DropTarget accepted this drag. A later cancel must not
+    # also tear the row out. The reorder exercise ends a successful drop
+    # with drag-end(None, False), so delete_data alone cannot mean tear-off.
+    _drop_accepted = False
 
     def __init__(self, netloc, window, is_ephemeral):
         """
@@ -62,6 +70,15 @@ class SitesManagerChild(Gtk.ListBoxRow):
         self.__indicator_label.show()
         builder.get_object("grid").attach(self.__indicator_label, 1, 0, 1, 1)
         self.__image = builder.get_object("image")
+        self.__audio_button = Gtk.Button.new_from_icon_name(
+            "audio-speakers-symbolic")
+        self.__audio_button.add_css_class("flat")
+        self.__audio_button.add_css_class("audio-toggle")
+        self.__audio_button.set_valign(Gtk.Align.CENTER)
+        self.__audio_button.set_visible(False)
+        self.__audio_button.set_tooltip_text(_("Mute tab"))
+        self.__audio_button.connect("clicked", self.__on_audio_clicked)
+        builder.get_object("grid").attach(self.__audio_button, 2, 0, 1, 1)
         self.set_child(widget)
         # Add GestureClick controller (GTK4: button-press-event removed)
         click = Gtk.GestureClick.new()
@@ -73,6 +90,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         drag_source.set_actions(Gdk.DragAction.MOVE)
         drag_source.connect("prepare", self.__on_drag_prepare)
         drag_source.connect("drag-begin", self.__on_drag_begin)
+        drag_source.connect("drag-cancel", self.__on_drag_cancel)
         drag_source.connect("drag-end", self.__on_drag_end)
         self.add_controller(drag_source)
         drop_target = Gtk.DropTarget.new(GObject.TYPE_STRING,
@@ -104,6 +122,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
                             self.__on_webview_favicon_changed)
             self.__indicator_label.add()
             self.__indicator_label.mark(webview)
+            self.__sync_audio_button()
             self.__netloc_label.set_text(get_safe_netloc(webview.uri))
             favicon_path = App().art.get_favicon_path(webview.uri)
             if favicon_path is not None:
@@ -123,6 +142,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
             self.__indicator_label.mark(webview)
             if self.__webviews:
                 self.__set_favicon(self.__webviews[0])
+            self.__sync_audio_button()
 
     def show_label(self, show):
         """
@@ -162,6 +182,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
             self.__image.add_css_class("image-rotate")
         elif event == WebKit.LoadEvent.FINISHED:
             self.__set_favicon(webview)
+        self.__sync_audio_button()
 
     @property
     def indicator_label(self):
@@ -203,6 +224,14 @@ class SitesManagerChild(Gtk.ListBoxRow):
         """
         return self.__netloc
 
+    @property
+    def audio_button(self):
+        """
+            Speaker for the pages in this row
+            @return Gtk.Button
+        """
+        return self.__audio_button
+
 #######################
 # PROTECTED           #
 #######################
@@ -238,43 +267,75 @@ class SitesManagerChild(Gtk.ListBoxRow):
             @param x as float
             @param y as float
         """
+        if self.__audio_hit(gesture.get_widget(), x, y):
+            return
         button = gesture.get_current_button()
         widget = gesture.get_widget()
         self._on_button_press_event(widget, button)
 
+    def __audio_hit(self, widget, x, y):
+        """
+            True when the press landed on the speaker
+            @param widget as Gtk.Widget
+            @param x as float
+            @param y as float
+            @return bool
+        """
+        button = self.__audio_button
+        if not button.get_visible() or button.get_width() <= 0:
+            return False
+        ok, point = widget.compute_point(button, Graphene.Point().init(x, y))
+        if not ok:
+            return False
+        return (0 <= point.x < button.get_width() and
+                0 <= point.y < button.get_height())
+
+    def __sync_audio_button(self):
+        """
+            Show or hide the speaker for this row
+        """
+        from eolie.webview import sync_audio_button
+        sync_audio_button(self.__audio_button, self.__webviews)
+
+    def __on_audio_clicked(self, button):
+        """
+            Mute or unmute the audible pages in this row
+            @param button as Gtk.Button
+        """
+        from eolie.webview import toggle_tab_mute
+        toggle_tab_mute(self.__webviews)
+
     def __set_favicon(self, webview):
         """
-            Set webview favicon
+            Set webview favicon. Sound uses the speaker button, not this image.
             @param webview as WebView
         """
-        if webview.is_playing_audio():
-            self.__image.set_from_icon_name("audio-speakers-symbolic")
+        self.__image.remove_css_class("image-rotate")
+        artwork = App().art.get_icon_theme_artwork(webview.uri,
+                                                   webview.is_ephemeral)
+        if artwork is not None:
+            self.__image.set_from_icon_name(
+                artwork)
         else:
-            self.__image.remove_css_class("image-rotate")
-            artwork = App().art.get_icon_theme_artwork(webview.uri,
-                                                       webview.is_ephemeral)
-            if artwork is not None:
-                self.__image.set_from_icon_name(
-                    artwork)
+            texture = webview.get_favicon()
+            if texture is not None:
+                # WebKit 6 returns a Gdk.Texture
+                surface = get_round_surface(texture_to_surface(texture),
+                                            webview.get_scale_factor(),
+                                            texture.get_width() / 4)
+                image_set_from_surface(self.__image, resize_favicon(surface))
             else:
-                texture = webview.get_favicon()
-                if texture is not None:
-                    # WebKit 6 returns a Gdk.Texture
-                    surface = get_round_surface(texture_to_surface(texture),
-                                                webview.get_scale_factor(),
-                                                texture.get_width() / 4)
-                    image_set_from_surface(self.__image, resize_favicon(surface))
-                else:
-                    surface = get_char_surface(get_safe_netloc(webview.uri)[0])
-                    image_set_from_surface(self.__image, surface)
+                surface = get_char_surface(get_safe_netloc(webview.uri)[0])
+                image_set_from_surface(self.__image, surface)
 
     def __on_webview_is_playing_audio(self, webview, playing):
         """
-            Update favicon
+            Show the speaker without replacing the favicon
             @param webview as WebView
             @param playing as bool
         """
-        self.__set_favicon(webview)
+        webview.note_audible(bool(playing))
+        self.__sync_audio_button()
 
     def __on_webview_favicon_changed(self, webview, *ignore):
         """
@@ -312,6 +373,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
             @return Gdk.ContentProvider
         """
         SitesManagerChild._dragged = self
+        SitesManagerChild._drop_accepted = False
         return Gdk.ContentProvider.new_for_value(self.__netloc)
 
     def __on_drag_begin(self, source, drag):
@@ -322,14 +384,44 @@ class SitesManagerChild(Gtk.ListBoxRow):
         """
         source.set_icon(Gtk.WidgetPaintable.new(self.__image), 0, 0)
 
+    def __on_drag_cancel(self, source, drag, reason):
+        """
+            No drop target tears this row out into a new window.
+            Escape cancels the drag and leaves the pages here.
+            drag may be None when a test emits the signal.
+            @param source as Gtk.DragSource
+            @param drag as Gdk.Drag
+            @param reason as Gdk.DragCancelReason
+            @return bool
+        """
+        if (int(reason) == int(Gdk.DragCancelReason.NO_TARGET) and
+                not SitesManagerChild._drop_accepted and
+                SitesManagerChild._dragged is self):
+            self.__tear_off()
+            return True
+        return False
+
+    def __tear_off(self):
+        """
+            Open this row's pages in a new window
+        """
+        from eolie.menu_move_to import move_webviews
+        webviews = list(self.__webviews)
+        if not webviews:
+            return
+        # A following drag-end must not move them again.
+        SitesManagerChild._drop_accepted = True
+        move_webviews(webviews, self.__window, App().get_new_window())
+
     def __on_drag_end(self, source, drag, delete_data):
         """
-            Forget dragged row
+            Forget dragged row. drag is None when the exercise emits this.
             @param source as Gtk.DragSource
             @param drag as Gdk.Drag
             @param delete_data as bool
         """
         SitesManagerChild._dragged = None
+        SitesManagerChild._drop_accepted = False
 
     def __drop_above(self, y):
         """
@@ -381,5 +473,6 @@ class SitesManagerChild(Gtk.ListBoxRow):
         dragged = SitesManagerChild._dragged
         if dragged is None or dragged is self:
             return False
+        SitesManagerChild._drop_accepted = True
         self.emit("moved", dragged, self.__drop_above(y))
         return True

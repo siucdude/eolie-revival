@@ -29,6 +29,44 @@ def _install(window, action):
     window.add_action(action)
 
 
+def move_webviews(webviews, source, target):
+    """
+        Move pages from one window to another.
+        An empty window takes the first page's space and shows it.
+        A window that already has pages keeps its space and parks the rest.
+        @param webviews as [WebView]
+        @param source as Window
+        @param target as Window
+    """
+    if target is None:
+        return
+    # A window with no pages takes the page's space. A window that
+    # already has pages keeps its own space and parks the page.
+    empty = not target.container.webviews
+    parked = None
+    for webview in list(webviews):
+        title = webview.title
+        space_id = webview.space
+        source.container.remove_webview(webview)
+        webview.set_window(target)
+        if empty:
+            # set_space() on an empty window would open a start page.
+            target.space = space_id
+            target.container.add_webview(webview, LoadingType.FOREGROUND)
+            target.set_space(space_id)
+            empty = False
+        else:
+            target.container.add_webview(webview, LoadingType.OFFLOAD)
+            if title:
+                webview.set_title(title)
+            parked = webview
+    if parked is not None:
+        space = App().spaces.get(parked.space)
+        name = space.name if space is not None else parked.space
+        target.toolbar.title.show_message(
+            _("Moved to this window, in “%s”") % name)
+
+
 class MoveToMenu(Gio.Menu):
     """
         Menu allowing to move webviews to a window
@@ -67,7 +105,7 @@ class MoveToMenu(Gio.Menu):
 #######################
     def __on_action_activate(self, action, variant):
         """
-            Moves webviews to window
+            Move the pages to the chosen window
             @param action as Gio.SimpleAction
             @param variant as GLib.Variant
         """
@@ -80,30 +118,4 @@ class MoveToMenu(Gio.Menu):
                 if window_str == str(candidate):
                     target = candidate
                     break
-        if target is None:
-            return
-        # A window with no pages takes the page's space. A window that
-        # already has pages keeps its own space and parks the page.
-        empty = not target.container.webviews
-        parked = None
-        for webview in self.__webviews:
-            title = webview.title
-            space_id = webview.space
-            self.__window.container.remove_webview(webview)
-            webview.set_window(target)
-            if empty:
-                # set_space() on an empty window would open a start page.
-                target.space = space_id
-                target.container.add_webview(webview, LoadingType.FOREGROUND)
-                target.set_space(space_id)
-                empty = False
-            else:
-                target.container.add_webview(webview, LoadingType.OFFLOAD)
-                if title:
-                    webview.set_title(title)
-                parked = webview
-        if parked is not None:
-            space = App().spaces.get(parked.space)
-            name = space.name if space is not None else parked.space
-            target.toolbar.title.show_message(
-                _("Moved to this window, in “%s”") % name)
+        move_webviews(self.__webviews, self.__window, target)

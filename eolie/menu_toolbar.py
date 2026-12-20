@@ -262,4 +262,5 @@ class ToolbarMenu(Gtk.PopoverMenu):
         action.set_state(param)
         value = param.get_boolean()
         App().websettings.set("audio", uri, value)
-        self.__window.container.webview.update_sound_policy()
+        from eolie.webview import apply_site_audio
+        apply_site_audio(uri)

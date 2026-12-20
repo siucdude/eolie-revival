@@ -15,6 +15,7 @@ import os
 
 from urllib.parse import urlparse
 from time import time
+from gettext import gettext as _
 
 from eolie.define import App, LoadingType, LoadingState
 from eolie.context import Context
@@ -204,14 +205,81 @@ class WebView(WebKit.WebView):
 
     def update_sound_policy(self):
         """
-            Update sound policy
+            Mute this page when its site disallows audio or this tab is muted.
+            The visible page is left alone: this used to mute whichever
+            page was on screen, including when called for a background one.
         """
-        value = App().websettings.get("audio", self.uri)
-        self.__window.container.webview.set_is_muted(not value)
-        if value:
-            emit_signal(self, "is-playing-audio", self.is_playing_audio())
-        else:
-            emit_signal(self, "is-playing-audio", False)
+        self.__apply_mute()
+        self.__emit_playing()
+
+    @property
+    def tab_muted(self):
+        """
+            True when this tab was muted from its speaker button
+            @return bool
+        """
+        return self.__tab_muted
+
+    @property
+    def audible(self):
+        """
+            True once this page has made sound since the last navigation
+            @return bool
+        """
+        return self.__audible
+
+    def wants_audio_button(self):
+        """
+            The speaker shows while the page is audible or the tab is muted
+            @return bool
+        """
+        return self.__audible or self.__tab_muted
+
+    def set_tab_muted(self, muted):
+        """
+            Mute or unmute this tab. The site's Allow audio switch is kept.
+            @param muted as bool
+        """
+        self.__tab_muted = bool(muted)
+        self.__apply_mute()
+        self.__emit_playing()
+
+    def note_audible(self, playing):
+        """
+            Remember that this page made sound, so the speaker stays while
+            the tab is muted. WebKit may report that a muted page stopped.
+            A page that stops on its own hides the speaker again.
+            @param playing as bool
+        """
+        if playing:
+            self.__audible = True
+        elif not self.__tab_muted:
+            self.__audible = False
+
+    def clear_audible(self):
+        """
+            A new load is not the page that was just playing
+        """
+        self.__audible = False
+
+    def __apply_mute(self):
+        """
+            Effective mute is the site switch off, or this tab muted
+        """
+        site_on = bool(App().websettings.get("audio", self.uri))
+        # set_is_muted notifies is-playing-audio. That handler only
+        # emits the custom signal; it must not call set_is_muted again.
+        self.set_is_muted((not site_on) or self.__tab_muted)
+
+    def __emit_playing(self):
+        """
+            Tell the tab strip whether this page is making sound
+        """
+        site_on = bool(App().websettings.get("audio", self.uri))
+        playing = bool(site_on and WebKit.WebView.is_playing_audio(self))
+        if playing:
+            self.__audible = True
+        emit_signal(self, "is-playing-audio", playing)
 
     def print(self):
         """
@@ -517,6 +585,9 @@ class WebView(WebKit.WebView):
         self._title = None
         self.__related = related
         self.__shown = False
+        # Tab mute is not the site's Allow audio switch, and it is not saved.
+        self.__tab_muted = False
+        self.__audible = False
         self.set_hexpand(True)
         self.set_vexpand(True)
         self.clear_text_entry()
@@ -635,15 +706,12 @@ class WebView(WebKit.WebView):
 
     def __on_notify_is_playing_audio(self, webview, param):
         """
-            Send custom signal
+            Send custom signal. Do not mute from here: set_is_muted notifies
+            this property, and muting again would recurse.
             @param webview as WebView
             @param param as GParam
         """
-        value = App().websettings.get("audio", self.uri)
-        if value:
-            emit_signal(self, "is-playing-audio", self.is_playing_audio())
-        else:
-            emit_signal(self, "is-playing-audio", False)
+        self.__emit_playing()
 
     def __on_child_destroy(self, webview):
         """
@@ -670,6 +738,8 @@ class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
             @param webview as WebView
             @param event as WebKit.LoadEvent
         """
+        if event == WebKit.LoadEvent.STARTED:
+            self.clear_audible()
         WebViewCredentials._on_load_changed(self, webview, event)
         WebViewHelpers._on_load_changed(self, webview, event)
         WebViewNavigation._on_load_changed(self, webview, event)
@@ -677,3 +747,49 @@ class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
         WebViewNightMode._on_load_changed(self, webview, event)
         if event == WebKit.LoadEvent.FINISHED:
             App().schedule_save_state()
+
+
+def apply_site_audio(uri):
+    """
+        Apply Allow audio to every open page of that site, not only the
+        one on screen.
+        @param uri as str
+    """
+    from eolie.utils import get_safe_netloc
+    netloc = get_safe_netloc(uri)
+    for window in App().windows:
+        for webview in list(window.container.webviews):
+            if get_safe_netloc(webview.uri or "") == netloc:
+                webview.update_sound_policy()
+
+
+def sync_audio_button(button, webviews):
+    """
+        Show the speaker while a page is audible or muted from its tab.
+        @param button as Gtk.Button
+        @param webviews as [WebView]
+    """
+    pages = [webview for webview in webviews if webview.wants_audio_button()]
+    if not pages:
+        button.set_visible(False)
+        return
+    if all(webview.tab_muted for webview in pages):
+        button.set_icon_name("audio-volume-muted-symbolic")
+        button.set_tooltip_text(_("Unmute tab"))
+    else:
+        button.set_icon_name("audio-speakers-symbolic")
+        button.set_tooltip_text(_("Mute tab"))
+    button.set_visible(True)
+
+
+def toggle_tab_mute(webviews):
+    """
+        Mute the pages that show a speaker, or unmute them when all are muted
+        @param webviews as [WebView]
+    """
+    pages = [webview for webview in webviews if webview.wants_audio_button()]
+    if not pages:
+        return
+    mute = any(not webview.tab_muted for webview in pages)
+    for webview in pages:
+        webview.set_tab_muted(mute)
