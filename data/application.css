@@ -188,8 +188,9 @@ entry.uribar:focus {
     box-shadow: inset 0 0 0 2px @accent_bg_color;
 }
 
-/* Idle address: one row over the entry. The entry keeps the theme focus
-   ring, and only while it is uncovered (.covered hides the frame). */
+/* Idle address: one row over the entry. The entry stays mapped so a
+   popover can parent to it. .covered hides its frame. The row is opaque:
+   an alpha wash let the entry's placeholder show through the URI. */
 .uribar.covered {
     background: none;
     border: none;
@@ -198,7 +199,7 @@ entry.uribar:focus {
 }
 
 .location-row {
-    background-color: alpha(@headerbar_fg_color, 0.08);
+    background-color: mix(@headerbar_bg_color, @headerbar_fg_color, 0.08);
     color: @headerbar_fg_color;
     border-radius: 10px;
     box-shadow: inset 0 0 0 1px alpha(@headerbar_fg_color, 0.18);

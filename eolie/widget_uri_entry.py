@@ -51,7 +51,10 @@ class UriEntry(Gtk.Overlay):
         self.__entry.show()
         self.__entry.add_css_class("uribar")
         self.__entry.add_css_class("covered")
-        self.__entry.set_placeholder_text(_("Search or enter address"))
+        # Placeholder is restored when the row uncovers the entry. While
+        # covered, the entry stays mapped and its prompt would show
+        # through the URI.
+        self.__entry.set_placeholder_text("")
         self.__signal_id = self.__entry.connect("changed",
                                                 self.__on_entry_changed)
         self.__entry.connect("icon-release", self.__on_entry_icon_release)
@@ -335,10 +338,14 @@ class UriEntry(Gtk.Overlay):
     def __show_location_row(self):
         """
             Cover the entry. It stays mapped so a popover can parent to it.
+            The row is a light wash, so the entry must draw no prompt or icon.
         """
         if self.__popover.is_visible():
             return
         self.__entry.add_css_class("covered")
+        self.__entry.set_placeholder_text("")
+        self.__entry.set_icon_from_icon_name(
+            Gtk.EntryIconPosition.PRIMARY, None)
         self.__display.set_visible(True)
 
     def __hide_location_row(self):
@@ -347,26 +354,36 @@ class UriEntry(Gtk.Overlay):
         """
         self.__display.set_visible(False)
         self.__entry.remove_css_class("covered")
+        self.__entry.set_placeholder_text(_("Search or enter address"))
+        self.__entry.set_icon_from_icon_name(
+            Gtk.EntryIconPosition.PRIMARY, self.__lock_button.get_icon_name())
+        self.__entry.set_icon_tooltip_text(
+            Gtk.EntryIconPosition.PRIMARY,
+            self.__lock_button.get_tooltip_text() or "")
 
     def __set_primary_icon(self, name, tooltip):
         """
-            Lock on the row and the entry's primary icon stay in step
+            Lock on the row. The entry icon follows only while uncovered,
+            or it shows through the URI.
             @param name as str
             @param tooltip as str
         """
+        self.__lock_button.set_icon_name(name)
+        self.__lock_button.set_tooltip_text(tooltip or "")
+        if self.__entry.has_css_class("covered"):
+            return
         self.__entry.set_icon_from_icon_name(
             Gtk.EntryIconPosition.PRIMARY, name)
         self.__entry.set_icon_tooltip_text(
             Gtk.EntryIconPosition.PRIMARY, tooltip or "")
-        self.__lock_button.set_icon_name(name)
-        self.__lock_button.set_tooltip_text(tooltip or "")
 
     def __open_security_popover(self, parent):
         """
             TLS details, or the save-password prompt
             @param parent as Gtk.Widget
         """
-        if self.__entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) == \
+        # The lock button keeps the icon while the entry is covered.
+        if self.__lock_button.get_icon_name() == \
                 "dialog-password-symbolic":
             self.__update_secure_content_indicator()
             from eolie.popover_credentials import CredentialsPopover
