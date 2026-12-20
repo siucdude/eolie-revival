@@ -40,6 +40,9 @@ class SitesManagerChild(Gtk.ListBoxRow):
     # also tear the row out. The reorder exercise ends a successful drop
     # with drag-end(None, False), so delete_data alone cannot mean tear-off.
     _drop_accepted = False
+    # True while the pointer is over the row being dragged. Releasing
+    # there is not a tear-off: the row was put back.
+    _over_origin = False
 
     def __init__(self, netloc, window, is_ephemeral):
         """
@@ -74,12 +77,19 @@ class SitesManagerChild(Gtk.ListBoxRow):
             "audio-speakers-symbolic")
         self.__audio_button.add_css_class("flat")
         self.__audio_button.add_css_class("audio-toggle")
+        self.__audio_button.set_halign(Gtk.Align.END)
         self.__audio_button.set_valign(Gtk.Align.CENTER)
+        self.__audio_button.set_margin_end(4)
+        # A third grid column raises the row's minimum past the 50px
+        # rail. The paned would grow and save that width.
+        self.__audio_button.set_size_request(16, 16)
         self.__audio_button.set_visible(False)
         self.__audio_button.set_tooltip_text(_("Mute tab"))
         self.__audio_button.connect("clicked", self.__on_audio_clicked)
-        builder.get_object("grid").attach(self.__audio_button, 2, 0, 1, 1)
-        self.set_child(widget)
+        overlay = Gtk.Overlay()
+        overlay.set_child(widget)
+        overlay.add_overlay(self.__audio_button)
+        self.set_child(overlay)
         # Add GestureClick controller (GTK4: button-press-event removed)
         click = Gtk.GestureClick.new()
         click.set_button(0)  # Listen to all buttons
@@ -374,6 +384,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         """
         SitesManagerChild._dragged = self
         SitesManagerChild._drop_accepted = False
+        SitesManagerChild._over_origin = False
         return Gdk.ContentProvider.new_for_value(self.__netloc)
 
     def __on_drag_begin(self, source, drag):
@@ -397,7 +408,8 @@ class SitesManagerChild(Gtk.ListBoxRow):
         if (int(reason) == int(Gdk.DragCancelReason.NO_TARGET) and
                 not SitesManagerChild._drop_accepted and
                 SitesManagerChild._dragged is self):
-            self.__tear_off()
+            if not SitesManagerChild._over_origin:
+                self.__tear_off()
             return True
         return False
 
@@ -411,7 +423,12 @@ class SitesManagerChild(Gtk.ListBoxRow):
             return
         # A following drag-end must not move them again.
         SitesManagerChild._drop_accepted = True
-        move_webviews(webviews, self.__window, App().get_new_window())
+        window = self.__window
+        window.defer_destroy = True
+        try:
+            move_webviews(webviews, window, App().get_new_window())
+        finally:
+            window.defer_destroy = False
 
     def __on_drag_end(self, source, drag, delete_data):
         """
@@ -422,6 +439,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         """
         SitesManagerChild._dragged = None
         SitesManagerChild._drop_accepted = False
+        SitesManagerChild._over_origin = False
 
     def __drop_above(self, y):
         """
@@ -442,7 +460,10 @@ class SitesManagerChild(Gtk.ListBoxRow):
         dragged = SitesManagerChild._dragged
         if dragged is None or dragged is self:
             self.__on_drop_leave(target)
+            if dragged is self:
+                SitesManagerChild._over_origin = True
             return 0
+        SitesManagerChild._over_origin = False
         # (CSS names are inverted: "drag-up" draws the line at the bottom)
         if self.__drop_above(y):
             self.remove_css_class("drag-up")

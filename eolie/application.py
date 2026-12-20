@@ -18,6 +18,7 @@ gi.require_version('Secret', '1')
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Gio, GLib, Gdk, WebKit, Adw
 import os
+import tempfile
 
 from threading import current_thread
 from gettext import gettext as _
@@ -546,12 +547,25 @@ class Application(Gtk.Application, NightApplication):
                 window_states.append(state)
             for window_state in self.__state_cache:
                 window_states.append(window_state)
-            # Close and fsync: a kill after quit()'s write, or during the
-            # delayed write, must find a finished file
-            with open(EOLIE_DATA_PATH + "/session_states.bin", "wb") as handle:
-                dump(window_states, handle)
-                handle.flush()
-                os.fsync(handle.fileno())
+            # A kill mid-write must keep the previous file. "wb" would
+            # truncate it before dump() finishes, and restore then skips
+            # pins and startup pages. Write aside, fsync, then replace.
+            directory = EOLIE_DATA_PATH
+            path = os.path.join(directory, "session_states.bin")
+            fd, tmp = tempfile.mkstemp(prefix=".session-", suffix=".bin",
+                                       dir=directory)
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    dump(window_states, handle)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(tmp, path)
+            except Exception:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
         except Exception as e:
             Logger.error("Application::__save_state(): %s", e)
 
@@ -710,6 +724,17 @@ class Application(Gtk.Application, NightApplication):
         """
             Close window
         """
+        # Tear-off of the last pages closes this window from inside
+        # drag-cancel. Destroying it there finalizes the drag widget
+        # before GTK finishes the drag. Wait until that handler returns.
+        if getattr(window, "defer_destroy", False):
+            def later():
+                if getattr(window, "defer_destroy", False):
+                    return True
+                self.__close_window(window)
+                return False
+            GLib.idle_add(later)
+            return
         if len(self.get_windows()) > 1:
             state = window.state
             if state is not None:

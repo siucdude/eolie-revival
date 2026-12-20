@@ -203,7 +203,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 
 - [x] **Telemetry server** (owner's own server): PHP + MySQL pings at
       `https://stats.eolie.io/v1/ping` and Bugsink at `https://errors.eolie.io`.
-      Live 2026-12-20. Contract: `~/code/builer/eolie/docs/TELEMETRY-CONTRACT.md`
+      Live 2026-12-20. The ping contract is kept with the stats server.
 - [x] 🤖 **Opt-in telemetry in Eolie**: one Settings switch, off by default, asked
       once on first start (`telemetry`). One ping a day: version, distro, desktop,
       GTK/WebKit versions and feature on/off. No install id, URLs, titles, searches

@@ -1438,6 +1438,13 @@ def s_tab_mute_tearoff():
         source.emit("drag-cancel", None, Gdk.DragCancelReason.USER_CANCELLED)
         source.emit("drag-end", None, False)
         check(len(App().windows) == 1, "Escape opened a window")
+        drop = controller(Gtk.DropTarget)
+        source.emit("prepare", 1.0, 1.0)
+        drop.emit("motion", 1.0, 1.0)
+        source.emit("drag-cancel", None, Gdk.DragCancelReason.NO_TARGET)
+        source.emit("drag-end", None, False)
+        check(len(App().windows) == 1,
+              "dropping the row on itself opened a window")
         check(page2 in list(home.container.webviews) and
               page3 in list(home.container.webviews),
               "Escape moved the pages")
