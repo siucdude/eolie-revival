@@ -147,6 +147,10 @@ class ApplicationMenu(Gio.Menu):
         about.add_link(_("Donate to the Linux Foundation"), DONATE_URL)
         about.add_link(_("Original Eolie"),
                        "https://gitlab.gnome.org/World/eolie")
+        from eolie.update_check import notice
+        available = notice()
+        if available is not None:
+            about.add_link(available[0], available[1])
         about.set_developers(["Cédric Bellegarde (original author)",
                               "Bilal Elmoussaoui"])
         about.add_credit_section(_("Revival and GTK 4 port"),

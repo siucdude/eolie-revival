@@ -55,6 +55,7 @@ from eolie.logger import Logger
 from eolie.spaces import SpacesManager
 from eolie.webview_state import WebViewState
 from eolie.telemetry import start as start_telemetry
+from eolie.update_check import start as start_update_check
 
 
 class Application(Gtk.Application, NightApplication):
@@ -718,6 +719,7 @@ class Application(Gtk.Application, NightApplication):
         # GTK4: Gdk.notify_startup_complete() removed, handled automatically
         active_window.present()
         start_telemetry(active_window)
+        start_update_check(active_window)
         return 0
 
     def __close_window(self, window):

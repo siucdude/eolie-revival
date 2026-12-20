@@ -4058,6 +4058,130 @@ def s_settings_page():
         wait_for(lambda: False, 0.5)
 
 
+def s_update_check():
+    # Once a day, a release build compares itself with the latest GitHub
+    # release. About shows a link. A development build does not ask, and
+    # this app never calls the live URL.
+    import json
+    import eolie.update_check as update_check
+
+    def boom():
+        raise AssertionError("update check contacted GitHub")
+
+    real_get = update_check._http_get
+    real_notice = update_check.notice
+    update_check._http_get = boom
+    settings = App().settings
+    keys = ("update-check-day", "update-check-version")
+    try:
+        for key in keys:
+            settings.reset(key)
+        update_check._attempted = None
+        update_check.start(window())
+        check(update_check.check() is False,
+              "exercise app ran a live update check")
+        check(update_check.parse_version("0.11.2") == (0, 11, 2) and
+              update_check.parse_version("v0.11.10") == (0, 11, 10) and
+              update_check.parse_version("0.11.2+exercise") is None and
+              update_check.parse_version("0.11") is None,
+              "version parse")
+        check(update_check.notice(current="0.11.2") is None,
+              "an empty result showed a link")
+
+        seen = []
+
+        def latest():
+            seen.append(1)
+            return 200, json.dumps({
+                "tag_name": "v9.9.9",
+                "draft": False,
+                "prerelease": False,
+            }).encode()
+
+        update_check._attempted = None
+        check(update_check.check(get=latest, today="2026-10-02") is True,
+              "the check did not run")
+        check(seen == [1] and
+              settings.get_string("update-check-day") == "2026-10-02" and
+              settings.get_string("update-check-version") == "9.9.9",
+              "latest release was not stored")
+        check(update_check.check(get=latest, today="2026-10-02") is False and
+              seen == [1], "the same day was checked twice")
+        title, url = update_check.notice(current="0.11.2")
+        check(title == "Version 9.9.9 is available" and url.endswith(
+              "/releases/tag/v9.9.9"), "notice %s %s" % (title, url))
+        check(update_check.notice() is None,
+              "the development build would show the link")
+        check(update_check.notice(current="9.9.9") is None,
+              "the current release looked newer")
+
+        def failed():
+            seen.append("fail")
+            return 500, b""
+
+        update_check._attempted = None
+        check(update_check.check(get=failed, today="2026-10-03") is True,
+              "a failed answer was not recorded")
+        check(settings.get_string("update-check-day") == "2026-10-03" and
+              settings.get_string("update-check-version") == "9.9.9" and
+              seen[-1] == "fail",
+              "a failed answer changed the known release")
+
+        def offline():
+            raise OSError("offline")
+
+        update_check._attempted = None
+        before = settings.get_string("update-check-day")
+        check(update_check.check(get=offline, today="2026-11-01") is True,
+              "an offline check did not return")
+        check(settings.get_string("update-check-day") == before,
+              "offline burned the day")
+        check(update_check.check(get=offline, today="2026-11-01") is False,
+              "offline retried in the same run")
+
+        def preview():
+            return 200, json.dumps({
+                "tag_name": "v9.9.9", "prerelease": True}).encode()
+
+        update_check._attempted = None
+        settings.set_string("update-check-version", "0.12.0")
+        check(update_check.check(get=preview, today="2026-12-01") is True,
+              "a pre-release check did not run")
+        check(settings.get_string("update-check-version") == "0.12.0",
+              "a pre-release replaced the release")
+
+        update_check.notice = lambda current=None: (
+            "Version 9.9.9 is available",
+            "https://github.com/siucdude/eolie-revival/releases/tag/v9.9.9")
+        from eolie.menu_application import ApplicationMenu
+        ApplicationMenu(window())
+        App().activate_action("about", None)
+        about = wait_for(lambda: [w for w in walk_widgets(window())
+                                  if isinstance(w, Adw.AboutDialog)], 5)
+        check(about, "About did not open for the update link")
+        about = about[0]
+
+        def update_labels():
+            return [w.get_label() for w in walk_widgets(about)
+                    if isinstance(w, Gtk.Label) and w.get_label()]
+
+        try:
+            # The link is built when the dialog is presented, a moment
+            # after the dialog itself is in the window.
+            check(wait_for(lambda: any(
+                label == "Version 9.9.9 is available"
+                for label in update_labels()), 5),
+                  "About has no update link: %s" % update_labels())
+        finally:
+            close_dialog(about)
+    finally:
+        update_check._http_get = real_get
+        update_check.notice = real_notice
+        update_check._attempted = None
+        for key in keys:
+            settings.reset(key)
+
+
 def s_about():
     # Menu > About: Adw.AboutDialog with the revival's links and a
     # Troubleshooting page (GTK3 GtkAboutDialog .ui did not load in GTK4)
@@ -4143,7 +4267,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

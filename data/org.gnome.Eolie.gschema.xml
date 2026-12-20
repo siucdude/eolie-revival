@@ -231,6 +231,16 @@
          <summary>UTC month of the last usage ping the server accepted</summary>
          <description />
       </key>
+      <key type="s" name="update-check-day">
+         <default>""</default>
+         <summary>UTC day of the last update check that got an answer</summary>
+         <description />
+      </key>
+      <key type="s" name="update-check-version">
+         <default>""</default>
+         <summary>Newest release version the update check has seen</summary>
+         <description />
+      </key>
    </schema>
 </schemalist>
 

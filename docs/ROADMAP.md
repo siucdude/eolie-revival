@@ -209,6 +209,13 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       GTK/WebKit versions and feature on/off. No install id, URLs, titles, searches
       or IPs. Any answer other than 200 is not retried that day. Crash reports use
       `sentry-sdk` with the contract's scrubbing
+- [x] 🤖 **Update check**: once a day, a release build asks GitHub for the latest
+      release and About shows a link when that release is newer. A development
+      build does not ask. Nothing is downloaded or installed (`update_check`)
+- [ ] **Ask before a crash report** (later): keep the scrubber, write that text
+      in the profile, and do not upload it just because reporting is on. On the
+      next start, show the report. Send it only if the person submits it, and
+      leave a refused report on disk. Firefox's crash reporter works this way
 - [ ] **Bookmark sync, floccus-compatible** (after telemetry): read/write floccus' XBEL
       file on WebDAV (e.g. the owner's server or Nextcloud), so bookmarks sync with
       Firefox/Chrome/Edge (floccus add-on) and phones. First study floccus' file details
