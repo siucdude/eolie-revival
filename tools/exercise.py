@@ -391,9 +391,20 @@ def s_uribar_layout():
     long = BASE + "/index.html?" + "q=" * 80
     load(long)
     uri_entry = window().toolbar.title.entry
+
+    def entry_paint():
+        # The Gtk.Entry stays mapped under the row. Its placeholder and
+        # lock must not paint there, or they show through the URI.
+        entry = uri_entry.widget
+        return (entry.get_placeholder_text() or "",
+                entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) or "")
+
     check(not uri_entry.editing, "the entry is showing before it is focused")
     label = uri_entry.placeholder
     check(label.get_text() == long, "idle bar shows %r" % label.get_text())
+    paint = entry_paint()
+    check(paint == ("", ""),
+          "idle entry paints %r under the address" % (paint,))
     button = uri_entry.location_button
     icons = uri_entry._UriEntry__icons
     lock = uri_entry.lock_button
@@ -418,6 +429,12 @@ def s_uribar_layout():
     check(not uri_entry.popover.get_visible(), "focus opened the popover")
     check(uri_entry.editing and entry.get_text() == long,
           "editing shows %r" % entry.get_text())
+    from gettext import gettext as _
+    prompt, icon = entry_paint()
+    check(prompt == _("Search or enter address"),
+          "focused entry placeholder is %r" % prompt)
+    check(icon == lock.get_icon_name(),
+          "focused entry icon %r, lock is %r" % (icon, lock.get_icon_name()))
     controller = [c for c in [entry.observe_controllers().get_item(i)
                               for i in range(entry.observe_controllers()
                                              .get_n_items())]
@@ -426,6 +443,9 @@ def s_uribar_layout():
     check(wait_for(lambda: not uri_entry.editing, 3),
           "Escape left the entry up")
     check(label.get_text() == long, "URI label lost the address")
+    paint = entry_paint()
+    check(paint == ("", ""),
+          "after Escape the entry paints %r under the address" % (paint,))
 
 
 def close_dialog(dialog):
