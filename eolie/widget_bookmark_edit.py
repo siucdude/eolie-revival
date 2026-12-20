@@ -226,6 +226,7 @@ class BookmarkEditWidget(Gtk.Box):
         """
         self.disconnect_by_func(self.__on_unmap)
         App().bookmarks.remove(self.__bookmark_id)
+        BookmarksBar.refresh_all()
         if isinstance(self.get_parent(), Gtk.Popover):
             self.get_parent().hide()
         else:

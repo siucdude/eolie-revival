@@ -18,6 +18,7 @@ from gettext import gettext as _
 from eolie.database_bookmarks import FOLDER_ROOTS
 from eolie.define import App, LoadingType
 from eolie.logger import Logger
+from eolie.toolbar_bookmarks import BookmarksBar
 
 
 def _drop_text(value):
@@ -960,6 +961,7 @@ class BookmarksDialog:
             return
         App().bookmarks.remove(bookmark_id)
         self.reload()
+        BookmarksBar.refresh_all()
         alert.close()
 
     def _on_delete_folder_response(self, alert, response, bookmark_id):
@@ -973,6 +975,7 @@ class BookmarksDialog:
             return
         App().bookmarks.delete_folder(bookmark_id)
         self.reload()
+        BookmarksBar.refresh_all()
         alert.close()
 
     def _on_import_clicked(self, button):

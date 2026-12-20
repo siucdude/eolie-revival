@@ -3238,6 +3238,9 @@ def s_bookmark_toolbar():
     bar = window().bookmarks_bar
     check(bar is not None and bar.get_parent() is not None,
           "bookmarks bar is not in the window")
+    # Earlier scenarios remove toolbar rows straight from the database,
+    # after a dialog close has already drawn the bar. Read the folder again.
+    bar.refresh()
     check(not bar.get_visible(), "empty toolbar folder still shows the bar")
     db = App().bookmarks
     ids = []
