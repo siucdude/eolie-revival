@@ -589,6 +589,29 @@
             </child>
           </object>
         </child>
+        <child>
+          <object class="AdwPreferencesGroup" id="telemetry_group">
+            <property name="title" translatable="yes">Help improve Eolie</property>
+            <property name="visible">True</property>
+            <property name="can-focus">False</property>
+            <child>
+              <object class="AdwActionRow">
+                <property name="title" translatable="yes">Send anonymous statistics and crash reports</property>
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="activatable-widget">telemetry_boolean</property>
+                <child>
+                  <object class="GtkSwitch" id="telemetry_boolean">
+                    <property name="name">telemetry</property>
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
       </object>
     </child>
   </object>

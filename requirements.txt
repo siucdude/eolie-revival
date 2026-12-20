@@ -3,3 +3,4 @@
 PyGObject
 pycairo
 beautifulsoup4
+sentry-sdk

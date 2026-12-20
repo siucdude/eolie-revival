@@ -211,6 +211,26 @@
          <summary>Enable spell checking</summary>
          <description />
       </key>
+      <key type="b" name="telemetry">
+         <default>false</default>
+         <summary>Send anonymous usage statistics and crash reports</summary>
+         <description>Off until the person turns it on. No pages, titles, searches or install id.</description>
+      </key>
+      <key type="b" name="telemetry-asked">
+         <default>false</default>
+         <summary>The first-start statistics question has been answered</summary>
+         <description />
+      </key>
+      <key type="s" name="telemetry-ping-day">
+         <default>""</default>
+         <summary>UTC day of the last usage ping attempt</summary>
+         <description />
+      </key>
+      <key type="s" name="telemetry-ping-month">
+         <default>""</default>
+         <summary>UTC month of the last usage ping the server accepted</summary>
+         <description />
+      </key>
    </schema>
 </schemalist>
 
