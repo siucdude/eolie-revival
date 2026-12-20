@@ -76,6 +76,17 @@ class ApplicationMenu(Gio.Menu):
         App().add_action(sidebar_action)
         section.append(_("_Sidebar"), "app.sidebar")
 
+        show_bookmarks_bar = App().settings.get_value("show-bookmarks-bar")
+        if App().lookup_action("bookmarks-bar") is None:
+            bookmarks_bar_action = Gio.SimpleAction.new_stateful(
+                "bookmarks-bar",
+                None,
+                GLib.Variant.new_boolean(show_bookmarks_bar))
+            bookmarks_bar_action.connect(
+                "change-state", self.__on_bookmarks_bar_change_state)
+            App().add_action(bookmarks_bar_action)
+        section.append(_("Bookmarks toolbar"), "app.bookmarks-bar")
+
         value = App().settings.get_value("night-mode")
         action = Gio.SimpleAction.new_stateful(
             "night-mode",
@@ -170,6 +181,16 @@ class ApplicationMenu(Gio.Menu):
         """
         action.set_state(value)
         App().settings.set_value("show-sidebar", GLib.Variant("b", value))
+
+    def __on_bookmarks_bar_change_state(self, action, value):
+        """
+            Show or hide the bookmarks toolbar
+            @param action as Gio.SimpleAction
+            @param value as bool
+        """
+        action.set_state(value)
+        App().settings.set_value("show-bookmarks-bar",
+                                 GLib.Variant("b", value))
 
     def __on_blocker_change_state(self, action, value, blocker):
         """

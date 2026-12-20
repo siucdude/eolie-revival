@@ -36,6 +36,11 @@
          <summary>Show sidebar(sites manager)</summary>
          <description />
       </key>
+      <key type="b" name="show-bookmarks-bar">
+         <default>true</default>
+         <summary>Show the bookmarks toolbar</summary>
+         <description />
+      </key>
       <key type="i" name="sidebar-position">
          <default>50</default>
          <summary>Minimum sidebar position</summary>

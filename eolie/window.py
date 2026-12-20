@@ -15,6 +15,7 @@ from gi.repository import Gtk, GLib, Gio, Gdk, Adw
 from eolie.define import App, LoadingType
 from eolie.spaces import DEFAULT_SPACE, resolve_space
 from eolie.toolbar import Toolbar
+from eolie.toolbar_bookmarks import BookmarksBar
 from eolie.container import Container
 from eolie.utils import get_resource_path, get_current_monitor_model, emit_signal
 from eolie.helper_task import TaskHelper
@@ -118,6 +119,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__container.overlay.add_overlay(self.__fullscreen_revealer)
         self.__container.sites_manager.hide()
         self.__toolbar.hide()
+        self.__bookmarks_bar.set_fullscreen(True)
         if force:
             Gtk.ApplicationWindow.fullscreen(self)
         self.__motion_ctrl = Gtk.EventControllerMotion.new()
@@ -140,6 +142,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__fullscreen_toolbar = None
         self.__fullscreen_revealer = None
         self.__toolbar.show()
+        self.__bookmarks_bar.set_fullscreen(False)
         # Do not count container.webviews as destroy may be pending on somes
         # Reason: we do not remove/destroy view to let stack animation run
         count = len(self.container.space_webviews)
@@ -191,6 +194,7 @@ class Window(Adw.ApplicationWindow, WindowState):
             @param dialog as Adw.Dialog
         """
         self.bookmarks_dialog = None
+        BookmarksBar.refresh_all()
 
     def mark(self, mark):
         """
@@ -282,6 +286,14 @@ class Window(Adw.ApplicationWindow, WindowState):
             return self.__fullscreen_toolbar
 
     @property
+    def bookmarks_bar(self):
+        """
+            Get the bookmarks toolbar
+            @return BookmarksBar
+        """
+        return self.__bookmarks_bar
+
+    @property
     def zoom_level(self):
         """
            Get zoom level for window
@@ -339,8 +351,11 @@ class Window(Adw.ApplicationWindow, WindowState):
         # Use Adw.ToolbarView with the inner Adw.HeaderBar as the top bar.
         # ToolbarView must receive the HeaderBar directly (not a Gtk.Box wrapper)
         # for proper CSD integration, shadow, and title sizing.
+        # The bookmarks bar is a second top bar, so it sits under the header.
         toolbar_view = Adw.ToolbarView()
         toolbar_view.add_top_bar(self.__toolbar.headerbar)
+        self.__bookmarks_bar = BookmarksBar(self)
+        toolbar_view.add_top_bar(self.__bookmarks_bar)
         toolbar_view.set_content(self.__container)
         toolbar_view.show()
         self.set_content(toolbar_view)
