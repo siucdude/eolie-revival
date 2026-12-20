@@ -230,6 +230,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 - [x] Remove Firefox Sync code and its dependencies (2026-12-11). Found on the way: clearing
       history left the pages in address-bar suggestions; only the sync code cleaned them up
 - [ ] Session restore and crash recovery
+- [x] 🤖 Idle address bar is a row: the site lock, the URI, and the end buttons. The entry shows only while typing (`uribar_layout`, `address_bar_click`, `security_icon`)
 - [ ] Media and WebRTC testing (video calls)
 - [ ] Basic automated tests (at least: app starts, opens a page, opens/closes a tab)
 - [ ] Rebrand (name, app id, icon), if wanted

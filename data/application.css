@@ -167,6 +167,46 @@
     background-image: none;
 }
 
+/* Idle address: one row over the entry. The entry keeps the theme focus
+   ring, and only while it is uncovered (.covered hides the frame). */
+.uribar.covered {
+    background: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+}
+
+.location-row {
+    background-color: alpha(@headerbar_fg_color, 0.08);
+    color: @headerbar_fg_color;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px alpha(@headerbar_fg_color, 0.18);
+}
+
+.location-row button,
+.location-row label {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border-color: transparent;
+    color: @headerbar_fg_color;
+}
+
+.location-row button.location-url {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.location-row button.location-url label {
+    font-weight: normal;
+}
+
+@media (prefers-contrast: more) {
+    .location-row {
+        box-shadow: inset 0 0 0 1px @headerbar_fg_color;
+    }
+}
+
 .no-border {
     border: none;
 }

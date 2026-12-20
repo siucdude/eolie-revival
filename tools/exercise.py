@@ -384,36 +384,48 @@ def shot(widget, name):
 
 
 def s_uribar_layout():
-    # A long address must not run under the bookmark/reader icons at the
-    # end of the entry: GTK3 set padding from size-allocate; the port used
-    # notify::width, which GTK4 widgets do not have, so it never ran.
+    # Idle, the address is a row: lock, the URI, then the end buttons.
+    # A long URI ellipsizes in its own button and must not run under the
+    # icons. The Gtk.Entry is uncovered only while it is focused, and
+    # focusing it (Ctrl+L) does not open the suggestions popover.
     long = BASE + "/index.html?" + "q=" * 80
     load(long)
     uri_entry = window().toolbar.title.entry
-    entry = uri_entry.widget
+    check(not uri_entry.editing, "the entry is showing before it is focused")
+    label = uri_entry.placeholder
+    check(label.get_text() == long, "idle bar shows %r" % label.get_text())
+    button = uri_entry.location_button
     icons = uri_entry._UriEntry__icons
-    wait_for(lambda: False, 0.5)
+    lock = uri_entry.lock_button
+    check(wait_for(lambda: button.get_width() > 20 and icons.get_width() > 1,
+                   3), "address row has no size")
     shot(window().toolbar.headerbar, "uribar")
-    text = [w for w in walk_widgets(entry) if isinstance(w, Gtk.Text)][0]
-    # where the visible text area ends vs. where the icons start (entry
-    # coordinates)
-    ok, text_end = text.compute_point(entry, Graphene.Point().init(
-        text.get_width(), 0))
-    ok2, icons_start = icons.compute_point(entry, Graphene.Point().init(0, 0))
-    check(ok and ok2, "could not map coordinates")
-    check(text_end.x <= icons_start.x + 1,
-          "address text area (ends at %d) runs under the icons (start at %d)"
-          % (text_end.x, icons_start.x))
-    # The page title shown in the bar starts where typed text starts, not
-    # over the padlock (its margin was set in the entry's coordinates, but
-    # it lives in the overlay, which starts 9 px further left)
-    placeholder = uri_entry._UriEntry__placeholder
-    text = [w for w in walk_widgets(entry) if isinstance(w, Gtk.Text)][0]
-    ok, title_at = placeholder.compute_point(entry, Graphene.Point().init(0, 0))
-    ok2, text_at = text.compute_point(entry, Graphene.Point().init(0, 0))
-    check(ok and ok2 and abs(title_at.x - text_at.x) <= 1,
-          "page title starts at x %d, typed text at %d (over the padlock)"
-          % (title_at.x, text_at.x))
+    ok, label_end = label.compute_point(uri_entry, Graphene.Point().init(
+        label.get_width(), 0))
+    ok2, icons_start = icons.compute_point(uri_entry, Graphene.Point().init(
+        0, 0))
+    check(ok and ok2, "could not map the URI label and the icons")
+    check(label_end.x <= icons_start.x + 1,
+          "URI label (ends at %d) runs under the icons (start at %d)"
+          % (label_end.x, icons_start.x))
+    ok, lock_end = lock.compute_point(uri_entry, Graphene.Point().init(
+        lock.get_width(), 0))
+    ok2, label_at = label.compute_point(uri_entry, Graphene.Point().init(0, 0))
+    check(ok and ok2 and label_at.x >= lock_end.x - 1,
+          "URI label starts at %d, lock ends at %d" % (label_at.x, lock_end.x))
+    uri_entry.focus()
+    entry = uri_entry.widget
+    check(not uri_entry.popover.get_visible(), "focus opened the popover")
+    check(uri_entry.editing and entry.get_text() == long,
+          "editing shows %r" % entry.get_text())
+    controller = [c for c in [entry.observe_controllers().get_item(i)
+                              for i in range(entry.observe_controllers()
+                                             .get_n_items())]
+                  if isinstance(c, Gtk.EventControllerKey)][0]
+    controller.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(wait_for(lambda: not uri_entry.editing, 3),
+          "Escape left the entry up")
+    check(label.get_text() == long, "URI label lost the address")
 
 
 def close_dialog(dialog):
@@ -1661,29 +1673,27 @@ def s_address_bar_typing():
 
 
 def s_address_bar_click():
-    # A real click on the address bar must reach the entry. GTK3 let clicks
-    # through the title/placeholder overlay (set_overlay_pass_through); the
-    # GTK4 port dropped it, so clicking where the title shows hit a label
-    # and the address bar could not be clicked into. Uses GTK's own picking,
-    # as a pointer click does; the icons at the end must stay clickable.
+    # Idle, the URI is a button. A click on it uncovers the entry and opens
+    # suggestions. The old title overlay sat on the entry and ate the click.
+    # The icons at the end stay clickable, and letters are not eaten.
     load(BASE + "/index.html")
     uri_entry = window().toolbar.title.entry
     entry = uri_entry.widget
+    button = uri_entry.location_button
     icons = uri_entry._UriEntry__icons
-    wait_for(lambda: False, 0.3)
-    width, height = entry.get_width(), entry.get_height()
-    ok, icons_at = icons.compute_point(entry, Graphene.Point().init(0, 0))
-    for fraction in (0.1, 0.3, 0.5):
-        x = width * fraction
-        if x >= icons_at.x:
-            continue
-        ok, point = entry.compute_point(window(), Graphene.Point().init(
-            x, height / 2))
+    check(wait_for(lambda: button.get_width() > 20, 3),
+          "address row has no size")
+    check(not uri_entry.editing, "entry is up before the click")
+    shot(window().toolbar.headerbar, "location-row")
+    width, height = button.get_width(), button.get_height()
+    for fraction in (0.2, 0.5, 0.8):
+        ok, point = button.compute_point(window(), Graphene.Point().init(
+            width * fraction, height / 2))
         picked = window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
-        check(picked is not None and (picked is entry or
-                                      picked.is_ancestor(entry)),
-              "a click at %d%% of the address bar hits %s, not the entry" %
-              (fraction * 100, type(picked).__name__))
+        check(picked is not None and (picked is button or
+                                      picked.is_ancestor(button)),
+              "a click at %d%% of the address hits %s, not the URI" %
+              (fraction * 100, type(picked).__name__ if picked else None))
     buttons = [w for w in walk_widgets(icons)
                if isinstance(w, Gtk.Button) and w.get_mapped()]
     check(buttons, "no address bar icon shown")
@@ -1691,26 +1701,28 @@ def s_address_bar_click():
         buttons[0].get_width() / 2, buttons[0].get_height() / 2))
     picked = window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
     check(picked is buttons[0] or picked.is_ancestor(buttons[0]),
-          "address bar icon not clickable (hits %s)" % type(picked).__name__)
-    # Letters typed must reach the text (key handler must not eat them)
+          "address bar icon not clickable (hits %s)" %
+          (type(picked).__name__ if picked else None))
+    uri_entry.focus()
     controller = [c for c in [entry.observe_controllers().get_item(i)
                               for i in range(entry.observe_controllers()
                                              .get_n_items())]
                   if isinstance(c, Gtk.EventControllerKey)][0]
     check(not controller.emit("key-pressed", Gdk.keyval_from_name("a"), 0,
                               0), "the address bar's key handler eats letters")
-    # What a click does next: focus, then the press handler opens the
-    # bookmarks popover; keyboard focus must stay in the entry
+    window().container.webview.grab_focus()
+    check(wait_for(lambda: not uri_entry.editing, 3), "still editing")
     popover = uri_entry.popover
-    entry.grab_focus()
-    uri_entry._UriEntry__on_entry_press(width / 2, height / 2, None)
+    button.emit("clicked")
     try:
         check(wait_for(lambda: popover.get_visible(), 5),
               "clicking the address bar did not open its popover")
         wait_for(lambda: False, 1)
         check(popover.get_visible(), "address bar popover closed by itself")
+        check(uri_entry.editing, "click did not show the entry")
         focus = window().get_focus()
-        check(focus is not None and focus.is_ancestor(entry),
+        check(focus is not None and (focus is entry or
+                                     focus.is_ancestor(entry)),
               "after a click, keyboard focus is on %s, not the address bar"
               % type(focus).__name__)
     finally:
@@ -2235,13 +2247,14 @@ def s_page_popover():
 
 
 def s_security_icon():
-    # Clicking the address bar's security icon opens the TLS popover
-    # (GTK3 handler signature took an extra event: TypeError on click).
+    # The idle row's lock opens the TLS popover (the entry's primary icon
+    # still does, once the entry is uncovered). GTK3's handler took an
+    # extra event argument and raised TypeError on click.
     from eolie.popover_tls import TLSPopover
     load(BASE + "/index.html")
-    entry = window().toolbar.title.entry.widget
-    entry.emit("icon-release", Gtk.EntryIconPosition.PRIMARY)
-    popover = wait_for(lambda: [w for w in walk_widgets(entry)
+    uri_entry = window().toolbar.title.entry
+    uri_entry.lock_button.emit("clicked")
+    popover = wait_for(lambda: [w for w in walk_widgets(window())
                                 if isinstance(w, TLSPopover)], 5)
     check(popover, "security icon click opened no popover")
     popover[0].popdown()
