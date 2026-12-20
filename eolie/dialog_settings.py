@@ -18,6 +18,7 @@ from eolie.utils import get_resource_path, get_current_monitor_model
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
 from eolie.define import App
+from eolie.telemetry import HELP_TEXT
 
 
 class SettingsDialog:
@@ -28,7 +29,7 @@ class SettingsDialog:
     __BOOLEAN = ["night-mode", "use-system-fonts", "remember-session",
                  "open-downloads", "enable-plugins", "developer-extras",
                  "do-not-track", "autoplay-videos", "remember-passwords",
-                 "enable-suggestions"]
+                 "enable-suggestions", "telemetry"]
 
     __RANGE = ["min-font-size", "max-popular-items"]
     # (GSettings key, WebKit.Settings property)
@@ -53,6 +54,7 @@ class SettingsDialog:
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/SettingsDialog.ui"))
         self.__settings_dialog = builder.get_object("settings_dialog")
+        builder.get_object("telemetry_group").set_description(_(HELP_TEXT))
         self.__start_page_custom_entry = builder.get_object(
             "start-page-custom_entry")
         for dic in [self.__LOCKED_ON, self.__LOCKED_OFF]:

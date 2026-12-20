@@ -3480,6 +3480,194 @@ def s_settings_subpages():
         wait_for(lambda: False, 0.5)
 
 
+def s_telemetry():
+    # Opt-in statistics: off until answered, one ping a day, no pages or
+    # install id. The exercise app must not contact stats.eolie.io.
+    import eolie.telemetry as telemetry
+    from eolie.spaces import PALETTE
+    keys = ("telemetry", "telemetry-asked",
+            "telemetry-ping-day", "telemetry-ping-month")
+    sent = []
+
+    def fake(body):
+        sent.append(body)
+        return fake.status
+
+    fake.status = 400
+
+    def boom(body):
+        raise AssertionError("telemetry contacted the server")
+
+    real_post = telemetry._http_post
+    telemetry._http_post = boom
+    try:
+        for key in keys:
+            App().settings.reset(key)
+        check(not App().settings.get_boolean("telemetry") and
+              not App().settings.get_boolean("telemetry-asked"),
+              "statistics are on, or the question is already answered")
+        check(telemetry.ping() is False, "exercise app sent a live ping")
+        check(telemetry.parse_os_release('ID="zorin"\n') == "zorin" and
+              telemetry.parse_os_release("NAME=Zorin\n") == "unknown" and
+              telemetry.parse_os_release("ID=not a distro\n") == "unknown",
+              "os-release ID")
+        check(telemetry.desktop_name("") == "unknown" and
+              telemetry.desktop_name("ubuntu:GNOME") == "ubuntu:GNOME" and
+              telemetry.desktop_name("has space") == "unknown",
+              "desktop name")
+        check(telemetry.normalize_version("0.11.2") == "0.11.2" and
+              telemetry.normalize_version("0.11.2+abc-dirty") ==
+              "0.11.2+abc-dirty" and
+              telemetry.normalize_version("nope") is None,
+              "version")
+        check(telemetry.scrub("/home/siucdude/code x") == "~/code x" and
+              "<url>" in telemetry.scrub("see https://example.com/a?q=1") and
+              "example.com" not in telemetry.scrub(
+                  "see https://example.com/a?q=1"),
+              "home path or URL left in a crash message")
+        check(telemetry._before_send({"message": "https://example.com"}, {})
+              is None, "a crash report was kept while reports are off")
+        event = {
+            "server_name": "laptop",
+            "user": {"id": "1"},
+            "request": {"url": "https://example.com"},
+            "breadcrumbs": [{"message": "https://example.com"}],
+            "modules": {"eolie": "0"},
+            "extra": {"sys.argv": ["eolie", "https://example.com"]},
+            "message": "fail /home/siucdude/x https://example.com/a",
+            "exception": {"values": [{
+                "value": "/home/siucdude https://example.com/q",
+                "stacktrace": {"frames": [{
+                    "vars": {"uri": "https://secret.example/a"},
+                    "abs_path": "/home/siucdude/code/eolie/webview.py",
+                    "context_line": "load('https://example.com/a')",
+                    "pre_context": ["/home/siucdude/a"],
+                }]},
+            }]},
+        }
+        out = telemetry.scrub_event(event, {})
+        frame = out["exception"]["values"][0]["stacktrace"]["frames"][0]
+        check("server_name" not in out and "user" not in out and
+              "request" not in out and "breadcrumbs" not in out and
+              "modules" not in out and
+              "sys.argv" not in (out.get("extra") or {}) and
+              "vars" not in frame and frame["abs_path"].startswith("~/") and
+              "<url>" in out["message"] and "example.com" not in out["message"] and
+              "<url>" in frame["context_line"] and
+              frame["pre_context"] == ["~/a"],
+              "crash event was not scrubbed: %s" % out)
+        two = telemetry.crash_options("0.11.2", 2)
+        three = telemetry.crash_options("0.11.2", 3)
+        check(two["send_default_pii"] is False and
+              two["include_local_variables"] is False and
+              two["server_name"] == "" and two["max_breadcrumbs"] == 0 and
+              "data_collection" not in two, "sentry 2 options")
+        check(three["data_collection"] == {
+            "user_info": False, "stack_frame_variables": False} and
+              "send_default_pii" not in three and
+              three["release"] == "eolie@0.11.2", "sentry 3 options")
+
+        from eolie.dialog_settings import SettingsDialog
+        settings = SettingsDialog(window())
+        root = settings._SettingsDialog__settings_dialog
+        try:
+            groups = [w for w in walk_widgets(root)
+                      if isinstance(w, Adw.PreferencesGroup) and
+                      w.get_title() == "Help improve Eolie"]
+            check(groups and groups[0].get_description() == telemetry.HELP_TEXT,
+                  "Settings is missing the statistics text")
+            switch = [w for w in walk_widgets(groups[0])
+                      if isinstance(w, Gtk.Switch)]
+            check(switch and switch[0].get_name() == "telemetry" and
+                  not switch[0].get_active(),
+                  "statistics switch is not off")
+        finally:
+            root.close()
+            wait_for(lambda: False, 0.2)
+
+        dialog = telemetry.ask(window())
+        check(dialog is not None and dialog.get_body() == telemetry.HELP_TEXT,
+              "first-start question")
+        dialog.emit("response", "off")
+        check(App().settings.get_boolean("telemetry-asked") and
+              not App().settings.get_boolean("telemetry"),
+              "No thanks did not keep statistics off")
+        if dialog.get_visible():
+            close_dialog(dialog)
+
+        for key in ("telemetry", "telemetry-asked"):
+            App().settings.reset(key)
+        dialog = telemetry.ask(window())
+        check(dialog is not None, "question did not show again")
+        dialog.emit("response", "on")
+        check(App().settings.get_boolean("telemetry") and
+              App().settings.get_boolean("telemetry-asked"),
+              "Turn on did not enable statistics")
+        if dialog.get_visible():
+            close_dialog(dialog)
+        # Flipping the switch in this app must not open a connection.
+        App().settings.set_boolean("telemetry", False)
+        App().settings.set_boolean("telemetry", True)
+
+        check(telemetry.ping(post=fake, today="2026-10-02") is True,
+              "ping was not sent")
+        body = json.loads(sent[-1].decode("utf-8"))
+        check(body["schema"] == 1 and isinstance(body["schema"], int) and
+              body["first_this_month"] is True and
+              set(body["features"]) == {
+                  "block_ads", "block_popups", "block_phishing",
+                  "block_scripts", "night_mode", "remember_session",
+                  "remember_passwords", "suggestions", "spell_check",
+                  "spaces"} and
+              all(isinstance(value, bool) for value in body["features"].values()) and
+              body["features"]["spaces"] is False and
+              "://" not in sent[-1].decode("utf-8") and
+              "/home/" not in sent[-1].decode("utf-8"),
+              "ping body: %s" % body)
+        check(App().settings.get_string("telemetry-ping-day") == "2026-10-02" and
+              App().settings.get_string("telemetry-ping-month") == "",
+              "a refused ping was stored as accepted")
+        check(telemetry.ping(post=fake, today="2026-10-02") is False and
+              len(sent) == 1, "a refused ping was retried the same day")
+
+        def offline(body):
+            raise OSError("offline")
+        check(telemetry.ping(post=offline, today="2026-09-01") is True and
+              App().settings.get_string("telemetry-ping-day") != "2026-09-01",
+              "a lost connection was counted as an answer")
+        check(telemetry.ping(post=fake, today="2026-09-01") is False,
+              "a lost connection was retried in the same run")
+        fake.status = 200
+        check(telemetry.ping(post=fake, today="2026-10-03") is True,
+              "the next day's ping was not sent")
+        check(json.loads(sent[-1])["first_this_month"] is True and
+              App().settings.get_string("telemetry-ping-month") == "2026-10",
+              "an accepted ping did not store the month")
+        check(telemetry.ping(post=fake, today="2026-10-20") is True and
+              json.loads(sent[-1])["first_this_month"] is False,
+              "first_this_month stayed true the same month")
+        check(telemetry.ping(post=fake, today="2026-11-01") is True and
+              json.loads(sent[-1])["first_this_month"] is True and
+              App().settings.get_string("telemetry-ping-month") == "2026-11",
+              "a new month was not counted")
+        work = App().spaces.add("Telemetry", PALETTE[1])
+        try:
+            check(telemetry.feature_flags()["spaces"] is True,
+                  "more than one space was not reported")
+        finally:
+            App().spaces.remove(work.id)
+        before = len(sent)
+        App().settings.set_boolean("telemetry", False)
+        check(telemetry.ping(post=fake, today="2026-12-01") is False and
+              len(sent) == before, "a ping was sent while statistics are off")
+    finally:
+        telemetry._http_post = real_post
+        telemetry._dialog = None
+        telemetry._attempted = None
+        for key in keys:
+            App().settings.reset(key)
+
+
 def s_settings_page():
     # Every section and row is labelled (the GTK4 .ui lost all titles) and
     # every switch shows its setting: GTK4 switches have "active" (knob)
@@ -3623,7 +3811,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

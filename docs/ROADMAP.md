@@ -201,12 +201,14 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       Eolie in site statistics until telemetry exists: Safari's format,
       `define.py` `default_user_agent()`
 
-- [ ] **Telemetry server** (owner's own server): self-hosted Aptabase (usage stats) and
-      GlitchTip (crash reports), on two subdomains, behind HTTPS, with backups
-- [ ] **Opt-in telemetry in Eolie**: switch in Settings, off by default, asked once on
-      first start. Sends only version, distro, desktop, GTK/WebKit versions and feature
-      counts (never URLs, titles, searches or IPs). Crash reports via `sentry-sdk`
-      with `send_default_pii=False`. Aptabase App Key and GlitchTip DSN from the server
+- [x] **Telemetry server** (owner's own server): PHP + MySQL pings at
+      `https://stats.eolie.io/v1/ping` and Bugsink at `https://errors.eolie.io`.
+      Live 2026-12-20. Contract: `~/code/builer/eolie/docs/TELEMETRY-CONTRACT.md`
+- [x] 🤖 **Opt-in telemetry in Eolie**: one Settings switch, off by default, asked
+      once on first start (`telemetry`). One ping a day: version, distro, desktop,
+      GTK/WebKit versions and feature on/off. No install id, URLs, titles, searches
+      or IPs. Any answer other than 200 is not retried that day. Crash reports use
+      `sentry-sdk` with the contract's scrubbing
 - [ ] **Bookmark sync, floccus-compatible** (after telemetry): read/write floccus' XBEL
       file on WebDAV (e.g. the owner's server or Nextcloud), so bookmarks sync with
       Firefox/Chrome/Edge (floccus add-on) and phones. First study floccus' file details

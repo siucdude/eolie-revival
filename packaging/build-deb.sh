@@ -45,7 +45,7 @@ Maintainer: $maintainer
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-gi (>= 3.42), python3-gi-cairo, python3-cairo,
  python3-bs4, gir1.2-gtk-4.0 (>= 4.14), gir1.2-adw-1 (>= 1.5), gir1.2-webkit-6.0,
- gir1.2-soup-3.0, gir1.2-secret-1, gir1.2-graphene-1.0
+ gir1.2-soup-3.0, gir1.2-secret-1, gir1.2-graphene-1.0, python3-sentry-sdk
 Recommends: gstreamer1.0-plugins-good, gstreamer1.0-libav
 Section: web
 Priority: optional

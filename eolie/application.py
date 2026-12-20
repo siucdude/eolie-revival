@@ -53,6 +53,7 @@ from eolie.utils import wanted_loading_type, ask_confirmation
 from eolie.logger import Logger
 from eolie.spaces import SpacesManager
 from eolie.webview_state import WebViewState
+from eolie.telemetry import start as start_telemetry
 
 
 class Application(Gtk.Application, NightApplication):
@@ -660,6 +661,7 @@ class Application(Gtk.Application, NightApplication):
                                                         loading_type)
         # GTK4: Gdk.notify_startup_complete() removed, handled automatically
         active_window.present()
+        start_telemetry(active_window)
         return 0
 
     def __close_window(self, window):
