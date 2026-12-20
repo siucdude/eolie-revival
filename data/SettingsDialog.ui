@@ -22,7 +22,6 @@
     <property name="page-increment">10</property>
   </object>
   <object class="AdwPreferencesWindow" id="settings_dialog">
-    <property name="can-focus">False</property>
     <property name="modal">True</property>
     <property name="default-width">650</property>
     <property name="default-height">650</property>
@@ -30,12 +29,11 @@
       <object class="AdwPreferencesPage">
         <property name="title" translatable="yes">General</property>
         <property name="visible">True</property>
-        <property name="can-focus">False</property>
         <property name="icon-name">applications-system-symbolic</property>        <child>
           <object class="AdwPreferencesGroup">
             <property name="title" translatable="yes">Appearance</property>
             <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
+            <child>
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Auto switch to night mode</property>
                 <property name="visible">True</property>
@@ -166,7 +164,7 @@
           <object class="AdwPreferencesGroup">
             <property name="title" translatable="yes">Startup</property>
             <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
+            <child>
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Restore session</property>
                 <property name="visible">True</property>
@@ -190,7 +188,6 @@
                   <!-- n-columns=1 n-rows=2 -->
                   <object class="GtkGrid">
                     <property name="visible">True</property>
-                    <property name="can-focus">False</property>
                     <property name="margin-top">5</property>
                     <property name="margin-bottom">5</property>
                     <property name="row-spacing">5</property>
@@ -335,7 +332,7 @@
           <object class="AdwPreferencesGroup">
             <property name="title" translatable="yes">Others</property>
             <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
+            <child>
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Default zoom level</property>
                 <property name="visible">True</property>

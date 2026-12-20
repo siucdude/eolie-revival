@@ -2548,6 +2548,68 @@ def s_bookmarks():
           "bookmark not removed")
 
 
+def s_bookmark_star():
+    # The star's popover edits the bookmark. GTK3 Glade files set
+    # can-focus=False on every container; in GTK4 that keeps all children
+    # from the keyboard too, so typing a title went to the page. Delete
+    # looked for a Gtk.Popover parent, got GtkPopoverContent, and raised.
+    uri = BASE + "/page2.html"
+    load(uri)
+    star = window().toolbar.title.entry.icons._UriEntryIcons__bookmark_button
+
+    def shown():
+        popovers = [c for c in iter_children(star)
+                    if isinstance(c, Gtk.Popover) and c.get_mapped()]
+        return popovers[0] if popovers else None
+    star.emit("clicked")
+    bookmark_id = None
+    try:
+        popover = wait_for(shown, 3)
+        check(popover, "the star did not open its popover")
+        bookmark_id = App().bookmarks.get_id(uri)
+        check(bookmark_id, "the star did not add the bookmark")
+        editor = popover.get_child()
+        focus = window().get_focus()
+        check(focus is not None and focus.is_ancestor(popover),
+              "with the popover open, the keyboard is on %s" %
+              type(focus).__name__)
+        for name in ("title_entry", "uri_entry", "new_tag_entry"):
+            entry = getattr(editor, "_BookmarkEditWidget__" + name)
+            # The entry hands focus to its Gtk.Text child
+            entry.grab_focus()
+            focus = window().get_focus()
+            check(focus is not None and focus.is_ancestor(entry),
+                  "%s cannot take the keyboard" % name)
+        editor._BookmarkEditWidget__title_entry.set_text("Starred")
+        popover.popdown()
+        check(wait_for(lambda: App().bookmarks.get_title(bookmark_id) ==
+                       "Starred", 3),
+              "the title was not saved when the popover closed")
+        check(wait_for(lambda: star.get_icon_name() == "starred-symbolic",
+                       3), "the star is not filled for a bookmarked page")
+        star.emit("clicked")
+        popover = wait_for(shown, 3)
+        check(popover, "the star did not open its popover again")
+        trash = [w for w in walk_widgets(popover.get_child())
+                 if isinstance(w, Gtk.Button) and
+                 w.get_icon_name() == "user-trash-symbolic"]
+        check(trash, "no delete button in the popover")
+        trash[0].emit("clicked")
+        check(wait_for(lambda: App().bookmarks.get_id(uri) is None, 3),
+              "delete did not remove the bookmark")
+        check(wait_for(lambda: shown() is None, 3),
+              "delete did not close the popover")
+        check(wait_for(lambda: star.get_icon_name() ==
+                       "non-starred-symbolic", 3),
+              "the star stays filled after delete")
+    finally:
+        popover = shown()
+        if popover is not None:
+            popover.popdown()
+        if bookmark_id is not None and App().bookmarks.get_uri(bookmark_id):
+            App().bookmarks.remove(bookmark_id)
+        wait_for(lambda: False, 0.3)
+
 def s_bookmark_export():
     # Netscape export round-trips tags. A second bookmark cannot take
     # an address that is already stored. Folder rows (uri == guid) are
@@ -2712,6 +2774,13 @@ def s_bookmark_library_edit():
         dialog.edit_button.emit("clicked")
         editor = wait_for(lambda: _editor(dialog), 3)
         check(editor, "edit did not show the bookmark editor")
+        check(wait_for(lambda: editor.get_mapped(), 3), "editor not shown")
+        for name in ("title_entry", "uri_entry", "new_tag_entry"):
+            entry = getattr(editor, "_BookmarkEditWidget__" + name)
+            entry.grab_focus()
+            focus = dialog.dialog.get_root().get_focus()
+            check(focus is not None and focus.is_ancestor(entry),
+                  "library editor: %s cannot take the keyboard" % name)
         editor._BookmarkEditWidget__title_entry.set_text("Renamed")
         editor._BookmarkEditWidget__uri_entry.set_text(taken)
         editor.back_button.emit("clicked")
@@ -2737,6 +2806,20 @@ def s_bookmark_library_edit():
         alert.emit("response", "delete")
         check(wait_for(lambda: App().bookmarks.get_exact_id(uri) is None, 3),
               "bookmark not deleted")
+        # The editor's own trash button deletes and goes back to the list
+        dialog._open_editor(taken_id)
+        editor = wait_for(lambda: _editor(dialog), 3)
+        check(editor, "no editor for the second bookmark")
+        trash = [w for w in walk_widgets(editor)
+                 if isinstance(w, Gtk.Button) and
+                 w.get_icon_name() == "user-trash-symbolic"]
+        check(trash, "no delete button in the library editor")
+        trash[0].emit("clicked")
+        check(wait_for(lambda: App().bookmarks.get_exact_id(taken) is None,
+                       3), "the editor's delete did not remove the bookmark")
+        check(wait_for(
+            lambda: dialog.stack.get_visible_child_name() == "bookmarks", 3),
+            "the editor's delete did not return to the list")
     finally:
         close_dialog(dialog.dialog)
         for row_id in (bookmark_id, taken_id):
@@ -4265,7 +4348,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

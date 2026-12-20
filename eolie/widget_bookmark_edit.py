@@ -227,10 +227,16 @@ class BookmarkEditWidget(Gtk.Box):
         self.disconnect_by_func(self.__on_unmap)
         App().bookmarks.remove(self.__bookmark_id)
         BookmarksBar.refresh_all()
-        if isinstance(self.get_parent(), Gtk.Popover):
-            self.get_parent().hide()
+        # A stack page (library, address bar list) goes back to the list.
+        # The star's popover closes: GTK4 puts its child in a
+        # GtkPopoverContent, not directly in the Gtk.Popover.
+        parent = self.get_parent()
+        if isinstance(parent, Gtk.Stack):
+            parent.set_visible_child_name("bookmarks")
         else:
-            self.get_parent().set_visible_child_name("bookmarks")
+            popover = self.get_ancestor(Gtk.Popover)
+            if popover is not None:
+                popover.popdown()
 
     def _on_new_tag_entry_activate(self, entry, ignore1=None, ignore2=None):
         """

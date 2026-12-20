@@ -6,7 +6,6 @@
   <!-- n-columns=2 n-rows=2 -->
   <object class="GtkGrid" id="widget">
     <property name="visible">True</property>
-    <property name="can-focus">False</property>
     <property name="hexpand">True</property>
     <property name="vexpand">True</property>
     <property name="row-spacing">5</property>
@@ -83,7 +82,6 @@
       <object class="GtkBox" id="edit_box">
         <property name="visible">True</property>
         <property name="sensitive">False</property>
-        <property name="can-focus">False</property>
         <property name="margin-start">12</property>
         <property name="margin-end">12</property>
         <property name="margin-top">12</property>
@@ -95,7 +93,6 @@
         <child>
           <object class="GtkGrid">
             <property name="visible">True</property>
-            <property name="can-focus">False</property>
             <property name="halign">start</property>
             <property name="hexpand">True</property>
             <property name="row-spacing">6</property>

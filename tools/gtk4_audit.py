@@ -14,7 +14,9 @@ Find GTK3 leftovers in eolie/ that only fail at run time.
    function with that name is deprecated, or the class is.
 5. Places that hide failures: hasattr() on library objects, bare
    `except:` and `except Exception: pass`.
-Exit code 1 if 1-3 find anything.
+10. Text fields that can never take the keyboard: a .ui container with
+   can-focus=False (Glade's GTK3 default) blocks every child in GTK4.
+Exit code 1 if 1-3 or 6-10 find anything.
 """
 import ast
 import os
@@ -418,5 +420,33 @@ else:
                           (name, oid))
                     problems += 1
 
-print("\n%d problem(s) in sections 1-3 and 6-9" % problems)
+# --- 10. text fields under can-focus=False -----------------------------------
+# GTK3: can-focus=False on a container meant only that container. GTK4:
+# neither it nor anything inside can take the keyboard. Glade set it on
+# every container, so the bookmark editor's fields ignored typing.
+print("\n== 10. text fields blocked by a can-focus=False container ==")
+TEXT_INPUTS = (Gtk.Editable, Gtk.TextView)
+for f in sorted(os.listdir(data)):
+    if not f.endswith(".ui"):
+        continue
+    builder = Gtk.Builder()
+    try:
+        builder.add_from_file(os.path.join(data, f))
+    except GLib.Error:
+        continue   # reported in section 3
+    for obj in builder.get_objects():
+        # Gtk.Text sits inside each Gtk.Entry and is checked through it
+        if not isinstance(obj, TEXT_INPUTS) or isinstance(obj, Gtk.Text):
+            continue
+        widget = obj
+        while widget is not None:
+            if not widget.get_can_focus():
+                print("data/%s: %s %s is inside %s with can-focus=False" %
+                      (f, type(obj).__name__, obj.get_buildable_id(),
+                       widget.get_buildable_id() or type(widget).__name__))
+                problems += 1
+                break
+            widget = widget.get_parent()
+
+print("\n%d problem(s) in sections 1-3 and 6-10" % problems)
 sys.exit(1 if problems else 0)
