@@ -234,6 +234,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       second after a load, a new tab, or a closed tab, so a kill keeps them
       (scenario `session_crash`)
 - [x] 🤖 Per-tab mute, and dragging a site out to a new window (`tab_mute_tearoff`). A speaker on the site row and on the overview card mutes that tab. The site's Allow audio switch is unchanged. A drag that ends off the sidebar opens that row's pages in a new window
+- [x] 🤖 Idle address bar is a row: the site lock, the URI, and the end buttons. The entry shows only while typing (`uribar_layout`, `address_bar_click`, `security_icon`)
 - [ ] Media and WebRTC testing (video calls)
 - [ ] Basic automated tests (at least: app starts, opens a page, opens/closes a tab)
 - [ ] Rebrand (name, app id, icon), if wanted

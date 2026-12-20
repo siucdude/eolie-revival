@@ -50,6 +50,8 @@ class UriEntry(Gtk.Overlay):
         self.__entry = Gtk.Entry.new()
         self.__entry.show()
         self.__entry.add_css_class("uribar")
+        self.__entry.add_css_class("covered")
+        self.__entry.set_placeholder_text(_("Search or enter address"))
         self.__signal_id = self.__entry.connect("changed",
                                                 self.__on_entry_changed)
         self.__entry.connect("icon-release", self.__on_entry_icon_release)
@@ -79,28 +81,42 @@ class UriEntry(Gtk.Overlay):
         self.__icons = UriEntryIcons(self.__entry, window)
         self.__icons.show()
 
-        self.__placeholder = Gtk.Label.new()
-        self.__placeholder.show()
-        self.__placeholder.set_property("halign", Gtk.Align.START)
-        self.__placeholder.set_hexpand(True)
-        self.__placeholder.set_ellipsize(Pango.EllipsizeMode.END)
-        self.__placeholder.add_css_class("placeholder")
-        self.__placeholder.set_opacity(0.8)
-
-        # Clicks on the title/placeholder must reach the entry below (GTK3:
-        # set_overlay_pass_through, gone in GTK4: can_target). The icons
-        # are a separate overlay so they stay clickable.
-        self.__placeholder.set_can_target(False)
-        self.__placeholder.set_valign(Gtk.Align.CENTER)
-        self.__icons.set_halign(Gtk.Align.END)
-        self.__icons.set_valign(Gtk.Align.CENTER)
+        # Idle bar, the way GNOME Web does it: a row of the lock, the URI
+        # as a label, and the end buttons. The Gtk.Entry
+        # stays underneath and is uncovered only while it is focused, so
+        # it keeps libadwaita's own focus ring and popovers can stay
+        # parented to a mapped entry.
+        self.__location_label = Gtk.Label.new()
+        self.__location_label.set_halign(Gtk.Align.START)
+        self.__location_label.set_hexpand(True)
+        self.__location_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.__location_label.set_xalign(0)
+        self.__location_label.set_text(_("Search or enter address"))
+        self.__location_button = Gtk.Button()
+        self.__location_button.set_child(self.__location_label)
+        self.__location_button.set_hexpand(True)
+        self.__location_button.add_css_class("location-url")
+        self.__location_button.add_css_class("flat")
+        self.__location_button.set_focus_on_click(False)
+        self.__location_button.connect("clicked", self.__on_location_clicked)
+        self.__lock_button = Gtk.Button.new_from_icon_name(
+            "system-search-symbolic")
+        self.__lock_button.add_css_class("entry-icon")
+        self.__lock_button.add_css_class("flat")
+        self.__lock_button.set_focus_on_click(False)
+        self.__lock_button.connect("clicked", self.__on_lock_clicked)
+        self.__display = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        self.__display.add_css_class("location-row")
+        self.__display.set_hexpand(True)
+        self.__display.append(self.__lock_button)
+        self.__display.append(self.__location_button)
+        self.__display.append(self.__icons)
 
         self.__progress = SmoothProgressBar()
 
         self.set_child(self.__entry)
         self.connect("get-child-position", self.__on_get_child_position)
-        self.add_overlay(self.__placeholder)
-        self.add_overlay(self.__icons)
+        self.add_overlay(self.__display)
         self.add_overlay(self.__progress)
 
         # Inline completion: text the entry holds after we completed it.
@@ -140,10 +156,6 @@ class UriEntry(Gtk.Overlay):
         # completion compares typed text against this, so keep it in step
         self.__current_value = text
         self.__completed_text = None
-        if text:
-            self.__placeholder.set_opacity(0)
-        else:
-            self.__placeholder.set_opacity(0.8)
         self.__signal_id = self.__entry.connect("changed",
                                                 self.__on_entry_changed)
 
@@ -158,17 +170,17 @@ class UriEntry(Gtk.Overlay):
         self.__update_secure_content_indicator()
         bookmark_id = App().bookmarks.get_id(uri)
         self.__icons.set_bookmarked(bookmark_id is not None)
+        self.__show_location_text(uri)
 
     def set_title(self, title):
         """
-            Set toolbar title
+            Set the window title. The idle bar shows the URI.
             @param title as str
         """
-        if title is None:
-            self.set_default_placeholder()
-        else:
-            self.__window.set_title(title)
-            self.__placeholder.set_text(title)
+        if not title:
+            return
+        self.__window.set_title(title)
+        if not self.editing:
             self.set_text_entry("")
 
     def set_insecure_content(self):
@@ -176,18 +188,16 @@ class UriEntry(Gtk.Overlay):
             Mark uri as insecure
         """
         self.__secure_content = False
-        self.__entry.set_icon_tooltip_text(
-            Gtk.EntryIconPosition.PRIMARY,
+        self.__set_primary_icon(
+            "channel-insecure-symbolic",
             _("This page contains insecure content"))
-        self.__entry.set_icon_from_icon_name(
-            Gtk.EntryIconPosition.PRIMARY,
-            "channel-insecure-symbolic")
 
     def focus(self, child=None):
         """
             Focus the address bar. child opens the popover on that page.
             @param child as str or None
         """
+        self.__hide_location_row()
         root = self.get_root()
         if root is not None:
             root.set_focus(self.__entry)
@@ -203,14 +213,14 @@ class UriEntry(Gtk.Overlay):
         """
             Show search placeholder
         """
-        if self.__placeholder.get_text() == _("Search or enter address"):
+        if self.__location_label.get_text() == _("Search or enter address") \
+                and self.__lock_button.get_icon_name() == \
+                "system-search-symbolic":
             return
         self.set_text_entry("")
-        self.__placeholder.set_text(_("Search or enter address"))
-        self.__entry.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY,
-                                             "system-search-symbolic")
-        self.__entry.set_icon_tooltip_text(Gtk.EntryIconPosition.PRIMARY,
-                                           "")
+        self.__location_label.set_text(_("Search or enter address"))
+        self.__location_button.set_tooltip_text("")
+        self.__set_primary_icon("system-search-symbolic", "")
 
     def update_style(self):
         """
@@ -238,10 +248,34 @@ class UriEntry(Gtk.Overlay):
     @property
     def placeholder(self):
         """
-            Get placeholder
+            URI label shown on the idle row
             @return Gtk.Label
         """
-        return self.__placeholder
+        return self.__location_label
+
+    @property
+    def editing(self):
+        """
+            True while the entry is uncovered
+            @return bool
+        """
+        return not self.__display.get_visible()
+
+    @property
+    def lock_button(self):
+        """
+            Site lock on the idle row
+            @return Gtk.Button
+        """
+        return self.__lock_button
+
+    @property
+    def location_button(self):
+        """
+            URI button on the idle row
+            @return Gtk.Button
+        """
+        return self.__location_button
 
     @property
     def popover(self):
@@ -280,6 +314,71 @@ class UriEntry(Gtk.Overlay):
         if uri is not None:
             bookmark_id = App().bookmarks.get_id(uri)
             self.__icons.set_bookmarked(bookmark_id is not None)
+        self.__entry.set_icon_from_icon_name(
+            Gtk.EntryIconPosition.SECONDARY, None)
+        self.__update_secure_content_indicator()
+        self.__show_location_row()
+
+    def __show_location_text(self, uri):
+        """
+            Idle row label. Internal pages stay on the search prompt.
+            @param uri as str
+        """
+        parsed = urlparse(uri or "")
+        if not uri or parsed.scheme in ["populars", "about"]:
+            text = _("Search or enter address")
+        else:
+            text = uri
+        self.__location_label.set_text(text)
+        self.__location_button.set_tooltip_text(uri or "")
+
+    def __show_location_row(self):
+        """
+            Cover the entry. It stays mapped so a popover can parent to it.
+        """
+        if self.__popover.is_visible():
+            return
+        self.__entry.add_css_class("covered")
+        self.__display.set_visible(True)
+
+    def __hide_location_row(self):
+        """
+            Uncover the entry for typing
+        """
+        self.__display.set_visible(False)
+        self.__entry.remove_css_class("covered")
+
+    def __set_primary_icon(self, name, tooltip):
+        """
+            Lock on the row and the entry's primary icon stay in step
+            @param name as str
+            @param tooltip as str
+        """
+        self.__entry.set_icon_from_icon_name(
+            Gtk.EntryIconPosition.PRIMARY, name)
+        self.__entry.set_icon_tooltip_text(
+            Gtk.EntryIconPosition.PRIMARY, tooltip or "")
+        self.__lock_button.set_icon_name(name)
+        self.__lock_button.set_tooltip_text(tooltip or "")
+
+    def __open_security_popover(self, parent):
+        """
+            TLS details, or the save-password prompt
+            @param parent as Gtk.Widget
+        """
+        if self.__entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) == \
+                "dialog-password-symbolic":
+            self.__update_secure_content_indicator()
+            from eolie.popover_credentials import CredentialsPopover
+            popover = CredentialsPopover(self.__window)
+        else:
+            from eolie.popover_tls import TLSPopover
+            popover = TLSPopover(self.__window)
+        popover.set_parent(parent)
+        if parent is self.__entry:
+            popover.set_pointing_to(
+                self.__entry.get_icon_area(Gtk.EntryIconPosition.PRIMARY))
+        popover.popup()
 
     def __update_secure_content_indicator(self):
         """
@@ -287,27 +386,19 @@ class UriEntry(Gtk.Overlay):
         """
         webview = self.__window.container.webview
         if time() - webview.ctime < 10:
-            self.__entry.set_icon_from_icon_name(
-                Gtk.EntryIconPosition.PRIMARY, "dialog-password-symbolic")
-            self.__entry.set_icon_tooltip_text(
-                Gtk.EntryIconPosition.PRIMARY,
+            self.__set_primary_icon(
+                "dialog-password-symbolic",
                 _("Save password for: %s") % webview.credentials_uri)
         else:
             uri = webview.uri
             parsed = urlparse(uri)
-            self.__entry.set_icon_tooltip_text(Gtk.EntryIconPosition.PRIMARY,
-                                               "")
             if (parsed.scheme == "https" and self.__secure_content) or\
                     parsed.scheme == "file":
-                self.__entry.set_icon_from_icon_name(
-                    Gtk.EntryIconPosition.PRIMARY,
-                    "channel-secure-symbolic")
+                self.__set_primary_icon("channel-secure-symbolic", "")
             elif parsed.scheme in ["http", "https"]:
                 self.set_insecure_content()
             else:
-                self.__entry.set_icon_from_icon_name(
-                    Gtk.EntryIconPosition.PRIMARY,
-                    "system-search-symbolic")
+                self.__set_primary_icon("system-search-symbolic", "")
 
     def __populate_completion(self, value):
         """
@@ -361,52 +452,11 @@ class UriEntry(Gtk.Overlay):
 
     def __update_layout(self):
         """
-            Placeholder starts where the entry's text starts; the text stops
-            where the icons at the end start
+            Header-bar foreground for the entry text
         """
         self.__layout_id = None
         if self.get_parent() is not None:
             self.update_style()
-        text = self.__entry.get_first_child()
-        while text is not None and not isinstance(text, Gtk.Text):
-            text = text.get_next_sibling()
-        if text is None or not self.__icons.get_mapped():
-            return False
-        ok, bounds = text.compute_bounds(self.__entry)
-        ok2, icons = self.__icons.compute_bounds(self.__entry)
-        if not (ok and ok2):
-            return False
-        width = self.__entry.get_width()
-        if self.get_direction() == Gtk.TextDirection.RTL:
-            text_start = width - bounds.get_x() - bounds.get_width()
-            icons_width = icons.get_x() + icons.get_width()
-        else:
-            text_start = bounds.get_x()
-            icons_width = width - icons.get_x()
-        # Space between the text's own end (without our margin) and the
-        # entry's end edge, already used by the entry's padding
-        own_end = width - text_start - bounds.get_width() - \
-            text.get_margin_end()
-        margin_end = max(0, int(icons_width - own_end))
-        if text.get_margin_end() != margin_end:
-            text.set_margin_end(margin_end)
-        # The placeholder is our overlay child: its margins are in our
-        # coordinates, and the entry does not start at our x 0
-        ok3, own_text = text.compute_bounds(self)
-        ok4, own_icons = self.__icons.compute_bounds(self)
-        if not (ok3 and ok4):
-            return False
-        own_width = self.get_width()
-        if self.get_direction() == Gtk.TextDirection.RTL:
-            start = own_width - own_text.get_x() - own_text.get_width()
-            end = own_icons.get_x() + own_icons.get_width()
-        else:
-            start = own_text.get_x()
-            end = own_width - own_icons.get_x()
-        if self.__placeholder.get_margin_start() != int(start):
-            self.__placeholder.set_margin_start(int(start))
-        if self.__placeholder.get_margin_end() != int(end):
-            self.__placeholder.set_margin_end(int(end))
         return False
 
     def __on_entry_changed(self, entry):
@@ -423,7 +473,6 @@ class UriEntry(Gtk.Overlay):
         self.__cancellable.cancel()
         self.__cancellable = Gio.Cancellable.new()
         if value:
-            self.__placeholder.set_opacity(0)
             if not self.__popover.is_visible():
                 self.__popover.popup("bookmarks")
         else:
@@ -453,15 +502,14 @@ class UriEntry(Gtk.Overlay):
             self.__popover.set_search_text(parsed.netloc + parsed.path)
         else:
             self.__popover.set_search_text(self.__current_value)
-        self.__entry.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY,
-                                             "system-search-symbolic")
-        self.__entry.set_icon_tooltip_text(Gtk.EntryIconPosition.PRIMARY, "")
+        self.__set_primary_icon("system-search-symbolic", "")
 
     def __on_entry_focus_in(self, controller):
         """
-            Block entry on uri
+            Uncover the entry and select the current address
             @param controller as Gtk.EventControllerFocus
         """
+        self.__hide_location_row()
         if self.__popover.is_visible():
             return
         webview = self.__window.container.webview
@@ -475,7 +523,6 @@ class UriEntry(Gtk.Overlay):
             self.set_text_entry(value)
         elif parsed.scheme in ["http", "https", "file"]:
             self.set_text_entry(uri)
-            self.__placeholder.set_opacity(0)
         else:
             self.set_default_placeholder()
         # Asynchronously read clipboard to update "Paste and load" menu item
@@ -518,28 +565,43 @@ class UriEntry(Gtk.Overlay):
         if self.__clipboard_text:
             self.__window.container.webview.load_uri(self.__clipboard_text)
 
+    def __on_lock_clicked(self, button):
+        """
+            Site lock. Same popover as the entry's primary icon.
+            @param button as Gtk.Button
+        """
+        self.__open_security_popover(button)
+
+    def __on_location_clicked(self, button):
+        """
+            A click on the URI starts editing. Idle, so the click handler
+            is done before the row that owns this button is hidden.
+            @param button as Gtk.Button
+        """
+        GLib.idle_add(self.__begin_edit)
+
+    def __begin_edit(self):
+        """
+            Uncover the entry and open suggestions, as a click on the URI
+        """
+        self.focus()
+        if not self.__popover.get_visible():
+            self.__popover.popup("bookmarks")
+        return False
+
     def __on_entry_icon_release(self, entry, position):
         """
-            Show popover related to icon
+            Primary icon: site security. Secondary icon: clear the text.
             @param entry as Gtk.Entry
             @param position as Gtk.EntryIconPosition
         """
-        if self.__entry.get_icon_name(Gtk.EntryIconPosition.PRIMARY) ==\
-                "dialog-password-symbolic":
-            self.__update_secure_content_indicator()
-            from eolie.popover_credentials import CredentialsPopover
-            credentials_popover = CredentialsPopover(self.__window)
-            credentials_popover.set_parent(self.__entry)
-            credentials_popover.set_pointing_to(
-                self.__entry.get_icon_area(Gtk.EntryIconPosition.PRIMARY))
-            credentials_popover.popup()
-        else:
-            from eolie.popover_tls import TLSPopover
-            tls_popover = TLSPopover(self.__window)
-            tls_popover.set_parent(self.__entry)
-            tls_popover.set_pointing_to(
-                self.__entry.get_icon_area(Gtk.EntryIconPosition.PRIMARY))
-            tls_popover.popup()
+        if position == Gtk.EntryIconPosition.SECONDARY:
+            self.__entry.delete_text(0, -1)
+            webview = self.__window.container.webview
+            if webview is not None:
+                webview.clear_text_entry()
+            return
+        self.__open_security_popover(self.__entry)
 
     def __on_entry_press(self, x, y, event):
         """
@@ -594,6 +656,8 @@ class UriEntry(Gtk.Overlay):
                 self.set_text_entry("")
                 webview.clear_text_entry()
                 GLib.idle_add(self.__window.close_popovers)
+                if not self.__popover.is_visible():
+                    GLib.idle_add(lambda: webview.grab_focus() and False)
                 return True
             # Close popover, save current entry and load text content
             elif keyval in [Gdk.KEY_Return, Gdk.KEY_KP_Enter]:

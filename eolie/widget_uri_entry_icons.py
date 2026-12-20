@@ -35,7 +35,7 @@ class UriEntryIcons(Gtk.Box):
         self.__window = window
 
         separator = Gtk.Separator.new(Gtk.Orientation.VERTICAL)
-        separator.show()
+        separator.set_visible(False)
         separator.set_size_request(-1, 32)
         separator.set_margin_top(MARGIN_SMALL)
         separator.set_margin_bottom(MARGIN_SMALL)
@@ -147,6 +147,10 @@ class UriEntryIcons(Gtk.Box):
         webview = self.__window.container.webview
         if webview is not None and webview.uri != "about:blank":
             self.__bookmark_button.set_icon_name("edit-clear-symbolic")
+            self.__entry.set_icon_from_icon_name(
+                Gtk.EntryIconPosition.SECONDARY, "edit-clear-symbolic")
+            self.__entry.set_icon_tooltip_text(
+                Gtk.EntryIconPosition.SECONDARY, _("Clear"))
 
 #######################
 # PRIVATE             #
