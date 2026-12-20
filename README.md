@@ -37,7 +37,10 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 - **Per-site control.** Choose per site whether to allow scripts, images, media and popups, or set a custom user agent.
 - **Reader mode and night mode.** Comfortable reading, day or night.
 - **Private browsing.** Private pages keep no history, cookies or cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
-- **Bookmarks with tags.** Open them from the app menu or with Ctrl+B; they still use tags, and can be imported from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file.
+- **Bookmarks.** Open the library from the app menu or with Ctrl+B. Folders, tags, and import from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file. The toolbar folder also sits on a bar under the header.
+- **Address bar.** Shows the site until you click it to type.
+- **Tabs.** Mute one tab from its speaker icon, or drag a site off the sidebar into a new window. Settings can also reopen pages that were open if Eolie is killed. That stays off until you turn it on.
+- **Optional statistics.** Off until you turn them on. A release build also notices when a newer version is published and links to it from About. Nothing is downloaded for you.
 - **Password manager.** Saved in your system keyring.
 - **Downloads, history calendar, spell checking, find in page** and more.
 
@@ -61,7 +64,7 @@ Download the package for your system from the
 ### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
 
 ```bash
-sudo apt install ./eolie_0.11.2_all.deb
+sudo apt install ./eolie_0.12.0_all.deb
 ```
 
 `apt` installs the dependencies too. To remove it: `sudo apt remove eolie`.
@@ -69,7 +72,7 @@ sudo apt install ./eolie_0.11.2_all.deb
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.11.2.flatpak
+flatpak install --user eolie-0.12.0.flatpak
 flatpak run org.gnome.Eolie
 ```
 

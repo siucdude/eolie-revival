@@ -1,36 +1,45 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.11.2 (2026-12-18)**. When this file
+against the code and the releases as of **Eolie 0.12.0 (2026-12-20)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
 
-## Release 0.11.2 (2026-12-18)
+## Release 0.12.0 (2026-12-20)
 
-Publish this on https://eolie.io in place of 0.11.1. The
+Publish this on https://eolie.io in place of 0.11.2. The
 GitHub release is
-https://github.com/siucdude/eolie-revival/releases/tag/v0.11.2
-and its notes lead with the bookmark library. Copy the SHA-256 checksums from those
-notes. Do not invent them.
+https://github.com/siucdude/eolie-revival/releases/tag/v0.12.0
+Copy the SHA-256 checksums from those notes. Do not invent them.
 
-Replace every **0.11.1** on the site with **0.11.2**, including the home badge, the
-download buttons, the install commands, and the user-agent example (`Eolie/0.11.2`).
+Replace every **0.11.2** on the site with **0.12.0**, including the home badge, the
+download buttons, the install commands, and the user-agent example (`Eolie/0.12.0`).
 
 Download files, attached to that release:
 
-- `eolie_0.11.2_all.deb`
-- `eolie-0.11.2.flatpak`
+- `eolie_0.12.0_all.deb`
+- `eolie-0.12.0.flatpak`
 
 What changed:
 
-- Bookmarks is in the app menu. Ctrl+B opens a library: search, edit, put a
-  bookmark in a folder, and drag it from one folder to another.
-- Import from Chrome or an HTML file keeps the folders. Export writes Netscape
-  HTML. Tags stay labels on a bookmark. There is no bookmarks toolbar yet.
-- Opening a finished download, or the folder it is in, opens it on the desktop.
+- Bookmarks in the toolbar folder sit on a bar under the header. The app menu
+  can hide that bar. The library (app menu or Ctrl+B) is unchanged: search, edit,
+  folders, drag, Chrome and HTML import, Netscape HTML export. Tags stay labels.
+- The address bar shows the site until you click it to type.
+- A speaker on a tab mutes that tab. Dragging a site off the sidebar opens its
+  pages in a new window.
+- Settings → Startup can restore open pages after Eolie is killed. It stays off
+  until the person turns it on.
+- Usage statistics and crash reports are off until the person turns them on.
+  See the privacy wording below. Do not call them on by default.
+- About links to a newer release when one is published. Eolie does not download
+  or install it. A hand-installed .deb is updated by installing the newer .deb.
+  A Flatpak from Flathub updates in Software. The file from GitHub is not on
+  Flathub yet: say so if the site offers that file.
 
-Spaces, added in 0.11.0, stay as they are, including the colour check from 0.11.1.
-Keep that feature on the site. Use the wording below.
+The bookmark library from 0.11.2, opening a finished download, and Spaces from
+0.11.0 (including the colour check from 0.11.1) stay as they are. Keep them on
+the site. Use the wording below.
 
 ### What the site may say about Spaces
 
@@ -85,11 +94,17 @@ bookmarks. It doesn't.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.11.2)
+### Features (all present in 0.12.0)
 
-- A bookmark library. Bookmarks is in the app menu, and Ctrl+B opens it. Search,
-  edit, folders, drag between folders, and HTML export. Chrome and HTML import
-  keep the folders. Tags stay labels. There is no bookmarks toolbar yet.
+- A bookmark library and a bookmarks toolbar. Bookmarks is in the app menu, and
+  Ctrl+B opens the library. Search, edit, folders, drag between folders, and HTML
+  export. Chrome and HTML import keep the folders. Tags stay labels. Links in
+  the toolbar folder also appear on a bar under the header. The app menu can
+  hide that bar.
+- Mute one tab from its speaker icon. Drag a site off the sidebar to open it in
+  a new window.
+- Restore open pages after a kill, from Settings → Startup. Off until turned on.
+- An update notice in About when a newer release exists. Nothing is downloaded.
 - Spaces. Work and personal stay apart, each with its own logins. See "What the
   site may say about Spaces" below for the wording and for how a person creates one.
 - Clean, native design: GTK 4 and libadwaita, so it fits GNOME, COSMIC and other
@@ -122,12 +137,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.11.2**.
+`eolie-<version>.flatpak`. The current version is **0.12.0**.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.11.2_all.deb
+sudo apt install ./eolie_0.12.0_all.deb
 ```
 
 apt installs the dependencies. To update, install the newer .deb the same way. To
@@ -137,7 +152,7 @@ remove Eolie: `sudo apt remove eolie`.
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.11.2.flatpak
+flatpak install --user eolie-0.12.0.flatpak
 flatpak run org.gnome.Eolie
 ```
 
@@ -172,10 +187,16 @@ app library until the user logs out completely or restarts once.
 - Claim **"no tracking" or "no telemetry"** without the owner's OK:
   - Eolie's user agent includes `Eolie/<version>` on purpose, so websites can count
     Eolie users.
-  - Opt-in, anonymous usage statistics and crash reports are planned (off by
-    default).
+  - Usage statistics and crash reports exist. They are off until the person turns
+    them on, and the first start asks once. Once a day, a turned-on copy sends
+    its version, the Linux distribution and desktop, the GTK and WebKitGTK
+    versions, and which main features are switched on. A crash report sends what
+    went wrong and where in Eolie's code. Never sent: pages, titles, searches,
+    or an install id. The IP address is not stored.
+  - A release build asks GitHub once a day whether a newer version exists. That
+    request sends no browsing data, and Eolie does not download the update.
   - What can be said: Eolie sends no browsing history, page addresses or searches
-    to ExColo.
+    to ExColo. Statistics stay off until the person turns them on.
 - Invent features, benchmarks, user numbers or reviews.
 - Use Firefox, Chrome, Brave or Safari logos.
 
@@ -234,9 +255,10 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.11.2** (2026-12-18) is the current release: a bookmark library, and opening
-  a finished download or its folder. The section "Release 0.11.2" at the top of
-  this file is what the site should publish for it.
+  **0.12.0** (2026-12-20) is the current release: a bookmarks toolbar, a quieter
+  address bar, tab mute and tear-off, optional restore-after-a-kill, opt-in
+  statistics, and an update notice in About. The section "Release 0.12.0" at the
+  top of this file is what the site should publish for it.
 - `docs/ROADMAP.md` lists what's done and what's planned. Only "done" items count as
   features.
 - `README.md` has the same install steps for testers. Keep the two in step.

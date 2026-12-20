@@ -4,7 +4,12 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.11.1** (2026-12-14), a bugfix. Choosing a space colour shows a check
+Released: **0.12.0** (2026-12-20). A bookmarks toolbar, a quieter address bar,
+per-tab mute and dragging a tab into a new window, restore-after-a-kill (off
+by default), opt-in usage statistics, and an update notice in About. Exercise
+verified the same day. Not clicked through by hand. Before that, **0.11.2**
+(2026-12-18): a bookmark library, and opening a finished download or its folder.
+**0.11.1** (2026-12-14), a bugfix. Choosing a space colour shows a check
 on that swatch. Tried by hand the same day. Before that, **0.11.0** (2026-12-14),
 a feature release: Spaces keep work and personal apart, each with its own logins.
 Before that, **0.10.0** (2026-12-11), the first
@@ -23,7 +28,7 @@ crashed at start on non-GNOME desktops (night-light schema), cleared history sti
 suggested in the address bar, Settings sub-pages laid out side by side with two back
 buttons. Firefox Sync removed. See "Open from the 2026-12-11 session" below.
 
-Status as of 2026-12-14: the GTK4/libadwaita/WebKit 6 port launches and browses.
+Status as of 2026-12-20: the GTK4/libadwaita/WebKit 6 port launches and browses.
 Spaces (named projects, each with its own logins) are in `tools/exercise.py`
 along with the rest of the suite. Nothing in this list has been clicked through
 by hand yet unless a row says ✅.
@@ -43,6 +48,12 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Back / forward + history menu | 🤖 | `back_forward` |
 | History | 🤖 | `history`. URL-bar suggestions ❓ |
 | Bookmarks: add / edit / remove | 🤖 | `bookmarks` (DB + edit widget). Import ❓ |
+| Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar |
+| Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
+| Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
+| Restore after a kill | 🤖 | `session_crash`. Settings → Startup, off by default |
+| Opt-in telemetry | 🤖 | `telemetry`. Off until turned on. No pages, titles, searches, or install id |
+| Update check | 🤖 | `update_check`. About links a newer GitHub release. Nothing is downloaded |
 | Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload`. Opening a finished file and the folder button: `downloads_popover` (FileLauncher; the OpenURI portal refuses `file:`) |
 | Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
 | Clear browsing data dialog | 🤖 | `clear_data`: chooser is the window's space, or All spaces. Clearing one space leaves the other's cookies |
@@ -195,10 +206,10 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       links and folders, with an overflow chevron and a setting to hide it
       (`eolie/toolbar_bookmarks.py`, scenario `bookmark_toolbar`)
 
-## Next: telemetry, then sync
+## Next: bookmark sync
 
-- [x] Default user agent carries `Eolie/<version>` (owner's choice, 0.10.0), to count
-      Eolie in site statistics until telemetry exists: Safari's format,
+- [x] Default user agent carries `Eolie/<version>` (owner's choice, 0.10.0), so
+      sites can count Eolie. Telemetry is a separate opt-in: Safari's format,
       `define.py` `default_user_agent()`
 
 - [x] **Telemetry server** (owner's own server): PHP + MySQL pings at

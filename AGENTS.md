@@ -89,7 +89,7 @@ installed yet.
 
 ### Releases and packages
 
-Current release: **0.11.2** (2026-12-18). A bookmark library (app menu, Ctrl+B, folders, HTML import and export), and opening a finished download or its folder. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
+Current release: **0.12.0** (2026-12-20). A bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
@@ -127,8 +127,8 @@ Branding (owner's decisions, 0.10.x): tagline **"The web, on a lighter breeze."*
 stays the source and issue tracker. Cédric Bellegarde stays credited as original
 author. Default user agent `Mozilla/5.0 (X11; Ubuntu; Linux x86_64)
 AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Eolie/<version>
-Safari/605.1.15` (`define.py` `default_user_agent()`), to count Eolie in site
-statistics until opt-in telemetry exists.
+Safari/605.1.15` (`define.py` `default_user_agent()`), so sites can count
+Eolie. Opt-in telemetry is separate and stays off until the person turns it on.
 
 ### Smoke test (do this after every change)
 
@@ -219,6 +219,8 @@ it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 | WebKit session | `context.py` | URI schemes (`internal:`, `populars:`, `accept:`), cookies, downloads, favicons |
 | Spaces | `spaces.py` | Named projects, one shown per window. Each space has its own `WebKit.NetworkSession` (cookies, storage, cache). Default (`"default"`) stays on `NetworkSession.get_default()` and `cookies_default.db`. Other spaces store data in `EOLIE_DATA_PATH/spaces/<id>` and cache in `EOLIE_CACHE_PATH/spaces/<id>`. History and bookmarks stay shared. Reach a session with `App().spaces.network_session(window.space)` or `webview.get_network_session()`, not `NetworkSession.get_default()`, except for the Default space. Scenarios: `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`, and the space half of `s_clear_data`. |
 | Content blocking | `content_blocker*.py` | Ads/phishing/images/media/popups/scripts via WebKit `UserContentFilterStore` |
+| Telemetry | `telemetry.py` | Opt-in daily ping and crash reports. The exercise app never sends. Off until the person turns it on |
+| Update check | `update_check.py` | Once a day, a release build asks GitHub for the latest release. About links a newer tag. Exercise and `+commit` versions do not ask. Nothing is downloaded |
 | Storage | `database_*.py`, `sqlcursor.py`, `helper_passwords.py` | SQLite (bookmarks/history/settings), libsecret for passwords |
 | UI | `toolbar*.py`, `popover_*.py`, `dialog_*.py`, `menu_*.py`, `widget_*.py`, `pages_manager_*.py`, `sites_manager*.py` | Many load GtkBuilder `.ui` files from `data/` |
 | Night mode CSS | `css_*.py`, `webview_night_mode.py` | A small CSS parser that rewrites page colours |
