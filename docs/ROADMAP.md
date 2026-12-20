@@ -230,6 +230,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 - [x] Remove Firefox Sync code and its dependencies (2026-12-11). Found on the way: clearing
       history left the pages in address-bar suggestions; only the sync code cleaned them up
 - [ ] Session restore and crash recovery
+- [x] 🤖 Per-tab mute, and dragging a site out to a new window (`tab_mute_tearoff`). A speaker on the site row and on the overview card mutes that tab. The site's Allow audio switch is unchanged. A drag that ends off the sidebar opens that row's pages in a new window
 - [ ] Media and WebRTC testing (video calls)
 - [ ] Basic automated tests (at least: app starts, opens a page, opens/closes a tab)
 - [ ] Rebrand (name, app id, icon), if wanted

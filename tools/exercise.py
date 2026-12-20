@@ -1289,6 +1289,147 @@ def s_sidebar_reorder():
     window().container.close_webview(current())
 
 
+def s_tab_mute_tearoff():
+    # A speaker on the site row mutes that tab and leaves Allow audio alone.
+    # Dragging the row off the sidebar (no drop target) opens its pages in
+    # a new window. Escape does not. A drop still only reorders: see
+    # s_sidebar_reorder, which ends the drag with delete_data False.
+    from eolie.webview import apply_site_audio
+    home = window()
+    other = BASE.replace("127.0.0.1", "localhost")
+    try:
+        check(load(BASE + "/index.html"), "index did not load")
+        stay = current()
+        page2 = home.container.add_webview_for_uri(
+            other + "/page2.html", LoadingType.FOREGROUND)
+        page3 = home.container.add_webview_for_uri(
+            other + "/page3.html", LoadingType.FOREGROUND)
+        row = wait_for(lambda: [r for r in sidebar_rows()
+                                if r.netloc.startswith("localhost")
+                                and len(r.webviews) == 2], 10)
+        check(row, "localhost row with 2 pages missing")
+        row = row[0]
+        check(wait_for(lambda: not page2.is_loading() and
+                       not page3.is_loading() and not stay.is_loading(), 10),
+              "pages still loading")
+        check(not row.audio_button.get_visible(),
+              "speaker shown before the page made sound")
+        audio_before = App().websettings.get("audio", page2.uri)
+        page2.emit("is-playing-audio", True)
+        check(row.audio_button.get_visible(), "speaker stayed hidden")
+        check(row.audio_button.get_icon_name() == "audio-speakers-symbolic",
+              "speaker icon is %s" % row.audio_button.get_icon_name())
+        check(row.audio_button.get_tooltip_text() == "Mute tab",
+              "tooltip is %r" % row.audio_button.get_tooltip_text())
+        icons = [w for w in walk_widgets(row)
+                 if isinstance(w, Gtk.Image) and
+                 w.has_css_class("sidebar-item-image")]
+        check(icons and icons[0].get_icon_name() != "audio-speakers-symbolic",
+              "speaker replaced the favicon")
+        cards = [child for child in home.container.pages_manager.children
+                 if child.webview is page2]
+        check(cards and cards[0].audio_button.get_visible(),
+              "overview card has no speaker")
+        check(not page3.wants_audio_button(),
+              "the quiet page shows a speaker")
+
+        row.audio_button.emit("clicked")
+        check(page2.get_is_muted() and page2.tab_muted,
+              "speaker did not mute the audible tab")
+        check(not page3.tab_muted and not page3.get_is_muted(),
+              "speaker muted a quiet page in the same row")
+        check(not stay.get_is_muted(), "speaker muted the other site")
+        check(App().websettings.get("audio", page2.uri) == audio_before,
+              "tab mute wrote the site Allow audio switch")
+        check(row.audio_button.get_icon_name() ==
+              "audio-volume-muted-symbolic",
+              "muted icon is %s" % row.audio_button.get_icon_name())
+        check(cards[0].audio_button.get_icon_name() ==
+              "audio-volume-muted-symbolic",
+              "overview card did not follow the mute")
+        row.audio_button.emit("clicked")
+        check(not page2.get_is_muted() and not page2.tab_muted,
+              "second click did not unmute the tab")
+        # Nothing is really playing, so unmute reports silence and the
+        # speaker hides. A page that is still audible shows it again.
+        page2.emit("is-playing-audio", True)
+
+        cards[0].audio_button.emit("clicked")
+        check(page2.tab_muted and page2.get_is_muted(),
+              "overview speaker did not mute the page")
+        cards[0].audio_button.emit("clicked")
+        check(not page2.tab_muted and not page2.get_is_muted(),
+              "overview speaker did not unmute the page")
+
+        # Allow audio off still mutes every open page of that site,
+        # including one that is not on screen, and a tab unmute cannot
+        # override it.
+        App().websettings.set("audio", page2.uri, 0)
+        apply_site_audio(page2.uri)
+        check(page2.get_is_muted() and page3.get_is_muted(),
+              "site Allow audio left a page unmuted "
+              "(page2 %s, page3 %s)" %
+              (page2.get_is_muted(), page3.get_is_muted()))
+        check(not stay.get_is_muted(),
+              "site Allow audio muted a different site")
+        page2.set_tab_muted(False)
+        check(page2.get_is_muted(),
+              "unmuting the tab overrode Allow audio off")
+        App().websettings.set("audio", page2.uri, 1)
+        apply_site_audio(page2.uri)
+        check(not page2.get_is_muted() and not page3.get_is_muted(),
+              "turning Allow audio back on left a page muted")
+
+        def controller(kind):
+            model = row.observe_controllers()
+            return [model.get_item(i) for i in range(model.get_n_items())
+                    if isinstance(model.get_item(i), kind)][0]
+
+        source = controller(Gtk.DragSource)
+        source.emit("prepare", 1.0, 1.0)
+        source.emit("drag-cancel", None, Gdk.DragCancelReason.USER_CANCELLED)
+        source.emit("drag-end", None, False)
+        check(len(App().windows) == 1, "Escape opened a window")
+        check(page2 in list(home.container.webviews) and
+              page3 in list(home.container.webviews),
+              "Escape moved the pages")
+
+        source.emit("prepare", 1.0, 1.0)
+        source.emit("drag-cancel", None, Gdk.DragCancelReason.NO_TARGET)
+        source.emit("drag-end", None, False)
+        check(stay in list(home.container.webviews),
+              "tear-off took the page that was not dragged")
+        check(page2 not in list(home.container.webviews) and
+              page3 not in list(home.container.webviews),
+              "tear-off left the row's pages behind")
+        opened = [win for win in App().windows if win is not home]
+        check(len(opened) == 1, "tear-off did not open one window "
+              "(%d windows)" % len(App().windows))
+        moved = list(opened[0].container.webviews)
+        check(page2 in moved and page3 in moved,
+              "new window is missing a page from the row")
+        check(opened[0].container.webview is page2,
+              "empty window did not show the first moved page")
+    finally:
+        _dismiss_popovers()
+        for extra in list(App().windows):
+            if extra is home:
+                continue
+            if extra.get_mapped():
+                extra.destroy()
+        wait_for(lambda: all(extra is home or extra not in App().windows
+                             for extra in list(App().windows)), 3)
+        for page in list(home.container.webviews):
+            uri = page.get_uri() or ""
+            if uri.endswith("page2.html") or uri.endswith("page3.html"):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(home.container.webviews):
+                    home.container.close_webview(page)
+        App().websettings.set("audio", BASE + "/index.html", 1)
+        App().websettings.set("audio", other + "/page2.html", 1)
+        home.present()
+
+
 def s_sidebar_menu():
     # Right-click a sidebar site icon with a real pointer: the menu opens
     # and "Close site" closes every page of that site
@@ -3620,7 +3761,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_choosers, s_search_engines, s_about, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
