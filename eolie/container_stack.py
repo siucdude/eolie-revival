@@ -164,6 +164,12 @@ class StackContainer:
             Ask user before closing view if forms filled
             @param webview as WebView
         """
+        # A stuck page never answers: stop its process (it would keep
+        # spinning after the tab is gone) and close it now
+        if self.webview_stuck(webview):
+            webview.terminate_web_process()
+            self.close_webview(webview)
+            return
         webview.run_javascript("document.activeElement.tagName;", None,
                                self.__on_get_active_element, webview)
         self.__close_timeout_id = GLib.timeout_add(3000,

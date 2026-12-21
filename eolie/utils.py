@@ -257,6 +257,12 @@ def get_snapshot(webview, result, callback, *args):
     ART_RATIO = 1.5  # ArtSize.START_WIDTH / ArtSize.START_HEIGHT
     try:
         snapshot = webview.get_snapshot_finish(result)
+    except GLib.Error as e:
+        # The page went away first (stopped, closed, reloaded): no picture
+        Logger.warning("get_snapshot(): %s", e)
+        callback(None, *args)
+        return
+    try:
         # WebKit6 returns Gdk.Texture; convert to cairo.Surface via pixbuf
         width = snapshot.get_width()
         height = snapshot.get_height()

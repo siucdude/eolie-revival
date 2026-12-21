@@ -19,14 +19,16 @@ class ContainerNotification(Gtk.Revealer):
         Show a notification to user with a button connected to an action
     """
 
-    def __init__(self, label, button_labels, actions):
+    def __init__(self, label, button_labels, actions, on_close=None):
         """
             Init notification
             @param label as str
             @param button_label as [str]
             @param action as [callback]
+            @param on_close as callback(notification), for the close button
         """
         Gtk.Revealer.__init__(self)
+        self.__on_close = on_close
         widget = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
         widget.add_css_class("app-notification")
         widget.append(Gtk.Label.new(label))
@@ -42,6 +44,14 @@ class ContainerNotification(Gtk.Revealer):
         self.set_property("halign", Gtk.Align.CENTER)
         self.set_property("valign", Gtk.Align.START)
 
+    def dismiss(self):
+        """
+            Hide the notification and remove it
+        """
+        if self.get_reveal_child():
+            self.set_reveal_child(False)
+            GLib.timeout_add(1000, remove_widget, self)
+
 #######################
 # PRIVATE             #
 #######################
@@ -51,7 +61,8 @@ class ContainerNotification(Gtk.Revealer):
             @param button as Gtk.Button
             @param action as callback
         """
-        self.set_reveal_child(False)
-        GLib.timeout_add(1000, remove_widget, self)
+        self.dismiss()
         if action is not None:
             action()
+        elif self.__on_close is not None:
+            self.__on_close(self)

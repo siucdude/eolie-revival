@@ -59,6 +59,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
 | Restore after a kill | 🤖 | `session_crash`. Settings → Startup, off by default |
+| Page not responding | 🤖 | `page_not_responding`. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |
 | Opt-in telemetry | 🤖 | `telemetry`. Off until turned on. No pages, titles, searches, or install id |
 | Update check | 🤖 | `update_check`. About links a newer GitHub release. Nothing is downloaded |
 | Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload`. Opening a finished file and the folder button: `downloads_popover` (FileLauncher; the OpenURI portal refuses `file:`) |

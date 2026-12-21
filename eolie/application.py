@@ -764,22 +764,50 @@ class Application(Gtk.Application, NightApplication):
             @param window as Window
             @param webviews as [WebView]
         """
+        # A stuck page never answers: stop its process (it would outlive
+        # the window) and skip it
+        while webviews and window.container.webview_stuck(webviews[0]):
+            webviews.pop(0).terminate_web_process()
         if webviews:
             webview = webviews.pop(0)
+            # One answer per question: the reply or, if it hangs, the timeout
+            asked = []
             webview.run_javascript("document.activeElement.tagName;", None,
                                    self.__on_get_active_element,
-                                   webviews, window)
+                                   webviews, window, asked)
+            GLib.timeout_add(1000, self.__on_active_element_timeout,
+                             webview, webviews, window, asked)
         else:
             self.__close_window(window)
 
-    def __on_get_active_element(self, source, result, webviews, window):
+    def __on_active_element_timeout(self, webview, webviews, window, asked):
+        """
+            The page did not answer in time: stop it, go on closing
+            @param webview as WebView (the page asked)
+            @param webviews as [WebView]
+            @param window as Window
+            @param asked as [bool]
+        """
+        if not asked:
+            asked.append(True)
+            webview.terminate_web_process()
+            self.__try_closing(window, webviews)
+        return False
+
+    def __on_get_active_element(self, source, result, webviews, window,
+                                asked):
         """
             Ask user to close view, if ok, close view
             @param source as GObject.Object
             @param result as Gio.AsyncResult
             @param webviews as [WebView]
             @param window as Window
+            @param asked as [bool]
         """
+        if asked:
+            return
+        asked.append(True)
+
         def close():
             if webviews:
                 self.__try_closing(window, webviews)

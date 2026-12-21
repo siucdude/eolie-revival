@@ -24,13 +24,14 @@ from eolie.container_stack import StackContainer
 from eolie.container_overlay import OverlayContainer
 from eolie.container_webview import WebViewContainer
 from eolie.container_reading import ReadingContainer
+from eolie.container_responsive import ResponsiveContainer
 from eolie.utils import open_uri
 
 
 class Container(Gtk.Paned,
                 OverlayContainer, StackContainer,
                 SidebarContainer, ExposeContainer,
-                WebViewContainer, ReadingContainer):
+                WebViewContainer, ReadingContainer, ResponsiveContainer):
     """
         Main Eolie view
     """
@@ -51,6 +52,7 @@ class Container(Gtk.Paned,
         ExposeContainer.__init__(self)
         WebViewContainer.__init__(self)
         ReadingContainer.__init__(self)
+        ResponsiveContainer.__init__(self)
         self.__popover = WebViewPopover(window)
         # Show donation notification after one hour
         if App().settings.get_value("donation").get_int32() != self.__DONATION:

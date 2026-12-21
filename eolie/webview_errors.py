@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import GLib, Gio
+from gi.repository import GLib, Gio, WebKit
 
 from gettext import gettext as _
 
@@ -178,6 +178,21 @@ class WebViewErrors:
         f = Gio.File.new_for_path(get_resource_path("/org/gnome/Eolie/error.html"))
         (status, content, tag) = f.load_contents(None)
         html = content.decode("utf-8")
+        if reason == WebKit.WebProcessTerminationReason.TERMINATED_BY_API:
+            # Stopped from the "isn't responding" bar: not a WebKit bug
+            uri = webview.uri or ""
+            html = html % (_("Page stopped"),
+                           css,
+                           uri.replace("'", "%27"),
+                           "internal://process-stop-symbolic",
+                           _("Page stopped"),
+                           "",
+                           _("This page stopped responding, so Eolie"
+                             " stopped it. Reload it to try again."),
+                           "suggested-action",
+                           _("Reload"))
+            self.load_alternate_html(html, uri)
+            return True
         html = html % (_("WebKit web engine crashed"),
                        css,
                        "https://bugs.webkit.org/"

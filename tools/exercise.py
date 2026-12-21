@@ -2271,6 +2271,92 @@ def s_close_typing_page():
           "confirmed close did not close the page")
 
 
+def _hang_page(name):
+    """A page whose script loops forever 300 ms after it loads"""
+    with open(os.path.join(SITE, name + ".html"), "w") as f:
+        f.write("<title>%s</title><p>stuck</p><script>"
+                "setTimeout(() => { for (;;) {} }, 300)</script>" % name)
+    return BASE + "/%s.html" % name
+
+
+def _stuck_page(name, win=None):
+    """Open a looping page in win and wait until the loop runs"""
+    win = win or window()
+    win.container.add_webview_for_uri(_hang_page(name),
+                                      LoadingType.FOREGROUND)
+    check(wait_for(lambda: win.container.webview.get_title() == name and
+                   not win.container.webview.is_loading(), 10),
+          "%s page not loaded" % name)
+    wait_for(lambda: False, 0.8)
+    return win.container.webview
+
+
+def s_page_not_responding():
+    # Zofia's MacBook Air (0.12.1, 2026-12-21): WebKit's page process
+    # spun at 100%, nothing loaded, and the window would not close. A stuck
+    # page shows "isn't responding" with Stop page; stopping it offers a
+    # reload; a stuck tab or window still closes.
+    from eolie.container_notification import ContainerNotification
+
+    def bar():
+        found = []
+        for w in walk_widgets(window()):
+            if isinstance(w, ContainerNotification) and \
+                    w.get_reveal_child():
+                texts = [c.get_text() for c in walk_widgets(w)
+                         if isinstance(c, Gtk.Label)]
+                if any("isn't responding" in t for t in texts):
+                    found.append(w)
+        return found
+
+    page = _stuck_page("hang")
+    # WebKit flags a page only after real input (a click, a key): Eolie
+    # asks the visible page itself, so a page that hangs untouched counts
+    check(wait_for(lambda: window().container.webview_stuck(page), 12),
+          "a page stuck in a loop was never seen as stuck")
+    shown = wait_for(bar, 3)
+    check(shown, "no \"isn't responding\" bar for a stuck page")
+    stop = [w for w in walk_widgets(shown[0]) if isinstance(w, Gtk.Button)
+            and w.get_label() == "Stop page"]
+    check(stop, "the bar has no Stop page button")
+    wait_for(lambda: False, 0.5)
+    shot(window().container.overlay, "page-not-responding")
+    stop[0].emit("clicked")
+    check(wait_for(lambda: page.get_is_web_process_responsive() and
+                   page.get_title() == "Page stopped", 5),
+          "Stop page did not stop it (title %r)" % page.get_title())
+    check(wait_for(lambda: not bar(), 3), "the bar stayed after Stop page")
+
+    # A stuck tab closes at once (it used to wait 3 s for a reply)
+    page = _stuck_page("hang-tab")
+    check(wait_for(lambda: window().container.webview_stuck(page), 12),
+          "second stuck page never seen as stuck")
+    window().container.try_close_webview(page)
+    check(wait_for(lambda: page not in webviews(), 1.5),
+          "a stuck tab did not close at once")
+    check(wait_for(lambda: not bar(), 3), "the bar outlived its tab")
+
+    # A window with a stuck page closes, even before WebKit flags it
+    home = window()
+    second = App().get_new_window()
+    _stuck_page("hang-window", second)
+    second.close()
+    closed = wait_for(lambda: second not in App().get_windows(), 5)
+    if not closed:
+        second.destroy()
+        wait_for(lambda: second not in App().get_windows(), 3)
+    home.present()
+    check(closed, "a window with a stuck page would not close")
+    # Its process must not keep spinning: website data asks every page
+    # process, and a stuck one left the Clear data dialog empty forever
+    fetched = []
+    manager = WebKit.NetworkSession.get_default().get_website_data_manager()
+    manager.fetch(WebKit.WebsiteDataTypes.ALL, None,
+                  lambda m, r: fetched.append(m.fetch_finish(r)))
+    check(wait_for(lambda: fetched, 5),
+          "a closed stuck page still runs (website data never answers)")
+
+
 def _js(script):
     out = []
     current().evaluate_javascript(
@@ -4576,7 +4662,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]

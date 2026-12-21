@@ -320,6 +320,11 @@ and the reasoning behind each.
   `get_web_context()`.
 - **WebKit 6:** content filters: compiling an empty rule list fails ("Empty
   extension"), and `NOT_FOUND` on first load is normal (the filter gets built).
+- **WebKit 6:** `is-web-process-responsive` turns false only after WebKit delivers
+  real input (click, key) to a stuck page. A script call doesn't start that check,
+  so a page that hangs untouched stays "responsive". Eolie's own check is
+  `container.webview_stuck(webview)` (`container_responsive.py`). Never wait for a
+  page's script answer without a timeout.
 - **WebKit 6:** `run_javascript` is gone. `webview.py` provides a compatibility
   `run_javascript()` wrapper over `evaluate_javascript`: use it, don't add new direct calls.
 - **WebKit 6:** the `create` signal handler must return `None` and open the tab
