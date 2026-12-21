@@ -10,8 +10,20 @@
     <name>ExColo</name>
   </developer>
   <description>
-    <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
+    <p>The web, on a lighter breeze. Eolie is a small web browser for GNOME and other Linux desktops, built with GTK 4 and WebKitGTK.</p>
+    <p>It continues the browser Cédric Bellegarde wrote, and is maintained by ExColo. The address sits in the header, open sites line up in a thin rail, and the bookmarks bar stays on the screen.</p>
+    <p>Spaces keep one window's cookies and site data apart from the others. History and bookmarks stay shared, and saved passwords stay in the system keyring.</p>
+    <p>Usage statistics are off until you turn them on. They never include addresses, titles, or searches.</p>
   </description>
+  <keywords>
+    <keyword>web</keyword>
+    <keyword>browser</keyword>
+    <keyword>internet</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#d6e6f8</color>
+    <color type="primary" scheme_preference="dark">#1c3d66</color>
+  </branding>
   <releases>
     <release version="0.12.2" date="2026-12-21">
       <description>
@@ -96,11 +108,12 @@
   </releases>
   <screenshots>
     <screenshot type="default">
-      <image>https://gitlab.gnome.org/gnumdk/screenshots/raw/master/eolie.jpg</image>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8f587607f2cd456ca5abea69a1817c66153a6601/docs/screenshots/reading.png</image>
+      <caption>Reading a page, with the bookmarks bar under the header</caption>
     </screenshot>
   </screenshots>
   <translation type="gettext">eolie</translation>
-  <content_rating type="oars-1.0" />
+  <content_rating type="oars-1.1" />
   <url type="homepage">https://eolie.io</url>
   <url type="bugtracker">https://github.com/siucdude/eolie-revival/issues</url>
   <url type="vcs-browser">https://github.com/siucdude/eolie-revival</url>
