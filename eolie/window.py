@@ -38,7 +38,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         Adw.ApplicationWindow.__init__(self,
                                          application=App(),
                                          title="Eolie",
-                                         icon_name="org.gnome.Eolie")
+                                         icon_name=App().base_id)
         WindowState.__init__(self)
         self.__monitor_model = ""
         self.__popovers = []

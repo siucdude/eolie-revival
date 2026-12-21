@@ -196,6 +196,11 @@ bookmark `add()` with tags could deadlock.
 - [x] Packages (0.10.0, 2026-12-11): `packaging/build-deb.sh` (`dist/eolie_<v>_all.deb`)
       and `packaging/build-flatpak.sh` (GNOME 51 manifest in `packaging/flatpak/`)
 - [ ] Flatpak: Hunspell dictionaries for spell checking (none in the runtime)
+- [x] 🤖 Flatpak renamed `io.eolie.Eolie` (2026-12-21): meson `-Dapp-id`, the `.deb`
+      stays `org.gnome.Eolie`. Old bundle → new bundle profile copy tested by hand
+      on the real Flatpaks (README "Upgrading")
+- [ ] Flathub (owner, by hand, not before ~2027-01-21): see Flathub's AI policy in
+      `AGENTS.md`. Agents may prepare app code, metainfo and docs only
 - [ ] Website eolie.io (owner): install instructions; the About dialog, metainfo and
       GitHub link to it
 - [ ] Translations: `po/` was never imported (git-ignored); bring back from upstream

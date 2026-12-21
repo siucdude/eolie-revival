@@ -1,3 +1,4 @@
 option('flatpak', type : 'feature', value : 'disabled', description : 'Build for Flatpak')
 option('devel', type : 'feature', value : 'disabled', description : 'Allow multiple instances')
 option('search-provider', type : 'feature', value : 'disabled', description : 'Install the GNOME Shell search provider (not yet ported to GTK4)')
+option('app-id', type : 'string', value : 'org.gnome.Eolie', description : 'Application id: names the desktop file, metainfo, icons and D-Bus name (the Flatpak uses io.eolie.Eolie)')

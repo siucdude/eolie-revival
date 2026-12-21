@@ -131,7 +131,7 @@ class ApplicationMenu(Gio.Menu):
         # load in GTK4: libadwaita's dialog, with the revival's credits
         about = Adw.AboutDialog.new()
         about.set_application_name("Eolie")
-        about.set_application_icon("org.gnome.Eolie")
+        about.set_application_icon(App().base_id)
         about.set_version(App().version)
         # The line under the name shows the tagline (owner's choice);
         # ExColo is in the comments, credits and copyright

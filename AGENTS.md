@@ -81,7 +81,10 @@ ninja -C _build uninstall                      # remove (profile is kept)
 Installs `~/.local/bin/eolie`, the Python package in
 `~/.local/lib/python3/dist-packages/eolie`, UI/CSS/JS in `~/.local/share/eolie-app`
 (**not** `share/eolie`: that is the profile dir), the schema, desktop entry,
-metainfo and icons. App id `org.gnome.Eolie`. The installed copy does not change
+metainfo and icons. App id `org.gnome.Eolie` (meson option `-Dapp-id`; the Flatpak
+builds with `io.eolie.Eolie`, which renames the desktop file, metainfo, icons and
+D-Bus name and adds `provides`/`replaces` `org.gnome.Eolie`; source file names and
+the GSettings schema id stay `org.gnome.Eolie`). The installed copy does not change
 when you edit the source: reinstall to update it. Needs `meson` and `ninja-build`
 (no -dev packages: configure only checks the GI typelibs). Translations and the
 GNOME Shell search provider (`-Dsearch-provider=enabled`, still GTK3) are not
@@ -104,7 +107,9 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    The install command for people is `sudo apt install ./eolie_X.Y.Z_all.deb`.
    `dpkg -i` does not download `python3-sentry-sdk`, so it leaves the package
    unpacked; `sudo apt install -f` finishes that.
-5. `packaging/build-flatpak.sh` → `dist/eolie-X.Y.Z.flatpak` (GNOME 51 runtime). Once:
+5. `packaging/build-flatpak.sh` → `dist/eolie-X.Y.Z.flatpak`, app id `io.eolie.Eolie`
+   (GNOME 51 runtime). The builder runs sandboxed and can't read `/tmp`: build from
+   a checkout under `~/code`. Once:
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
    runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data
    dir and reports the SDK "not installed") and `--no-documents-portal`.
@@ -112,11 +117,22 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
 
-Testing a Flatpak while the owner's Eolie is running: `flatpak run org.gnome.Eolie`
-hands over to the running instance and exits 0. Run the bundled launcher with another
-app id instead (`flatpak run --command=sh org.gnome.Eolie -c 'sed "s/app_id = None
-if .*/app_id = \"org.gnome.Eolie.FlatpakTest\"/" /app/bin/eolie > /tmp/t.py &&
-python3 /tmp/t.py'`), then `flatpak uninstall --user --delete-data org.gnome.Eolie`.
+Testing the Flatpak: it is `io.eolie.Eolie` since 2026-12-21, so it no longer hands
+over to the owner's running `.deb` Eolie (`org.gnome.Eolie`). Install the bundle,
+`timeout 25 flatpak run io.eolie.Eolie`, then
+`flatpak uninstall --user --delete-data io.eolie.Eolie`. Inside the sandbox
+`~/.var/app` shows only the app's own folder, and libsecret stores passwords in
+`data/keyrings` with a key the Secret portal keeps per app id: a renamed Flatpak
+can't move its own profile or read the old passwords (README "Upgrading" steps).
+
+**Flathub (owner only):** Flathub's generative AI policy
+(docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy) bans
+AI-written or AI-assisted Flathub manifests, even disclosed, and AI-written
+submission PRs, commit messages, descriptions, comments and review replies. Agents
+must not write or edit the Flathub manifest or that text, nor hand over manifest
+snippets, permission lists or hashes. `packaging/flatpak/` builds the GitHub
+release only and must not be copied into the Flathub submission. App code,
+metainfo and docs are fine, and the owner discloses them.
 
 **Don't start the app under `dbus-run-session` on the owner's desktop**: on
 2026-12-11 the owner's `/run/user/1000/doc` document-portal mount was gone right

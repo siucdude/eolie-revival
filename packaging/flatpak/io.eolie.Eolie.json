@@ -1,5 +1,5 @@
 {
-    "id": "org.gnome.Eolie",
+    "id": "io.eolie.Eolie",
     "runtime": "org.gnome.Platform",
     "runtime-version": "51",
     "sdk": "org.gnome.Sdk",
@@ -70,7 +70,8 @@
             "name": "eolie",
             "buildsystem": "meson",
             "config-opts": [
-                "-Dflatpak=enabled"
+                "-Dflatpak=enabled",
+                "-Dapp-id=io.eolie.Eolie"
             ],
             "sources": [
                 {

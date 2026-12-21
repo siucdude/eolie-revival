@@ -28,5 +28,5 @@ if __name__ == "__main__":
     gettext.textdomain('eolie')
     # UI files, CSS and JS are read from pkgdatadir (no GResource)
     app_id = None if "@APPID@" == "None" else "@APPID@"
-    app = Application("@REVISION@", pkgdatadir, app_id)
+    app = Application("@REVISION@", pkgdatadir, app_id, "@BASE_ID@")
     sys.exit(app.run(sys.argv))

@@ -15,8 +15,8 @@ flatpak run --no-documents-portal \
     --command=flatpak-builder org.flatpak.Builder \
     --user --force-clean --disable-rofiles-fuse \
     --state-dir="$work/state" --repo="$work/repo" \
-    "$work/build" packaging/flatpak/org.gnome.Eolie.json
+    "$work/build" packaging/flatpak/io.eolie.Eolie.json
 flatpak build-bundle \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-    "$work/repo" "dist/eolie-$version.flatpak" org.gnome.Eolie
+    "$work/repo" "dist/eolie-$version.flatpak" io.eolie.Eolie
 echo "Built dist/eolie-$version.flatpak"

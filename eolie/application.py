@@ -65,12 +65,14 @@ class Application(Gtk.Application, NightApplication):
 
     __FAVICONS_PATH = "/tmp/eolie_%s" % getuser()
 
-    def __init__(self, version, data_dir, app_id):
+    def __init__(self, version, data_dir, app_id, base_id="org.gnome.Eolie"):
         """
             Create application
             @param version as str
             @param data_dir as str
-            @param app_id as str
+            @param app_id as str (None: allow several instances)
+            @param base_id as str, the installed id: names the icon and
+                   desktop file (io.eolie.Eolie in the Flatpak)
         """
         self.__version = version
         self.__state_cache = []
@@ -79,6 +81,7 @@ class Application(Gtk.Application, NightApplication):
         self.__data_dir = data_dir
         set_data_dir(data_dir)
         self.__app_id = app_id
+        self.__base_id = base_id
         self.__content_blockers = []
         signal(SIGINT, lambda a, b: self.quit())
         signal(SIGTERM, lambda a, b: self.quit())
@@ -105,14 +108,14 @@ class Application(Gtk.Application, NightApplication):
         if GLib.file_test("/app", GLib.FileTest.EXISTS):
             # Set /tmp for GLib, /tmp not accessible in flatpak
             tmp = GLib.environ_getenv(GLib.get_environ(), "XDG_RUNTIME_DIR")
-            GLib.setenv("TMPDIR", "%s/app/org.gnome.Eolie" % tmp, True)
+            GLib.setenv("TMPDIR", "%s/app/%s" % (tmp, base_id), True)
         self.show_tls = False
         self.cursors = {}
         GLib.set_application_name('Eolie')
         # WebKit names its data/cache dirs (local storage, IndexedDB,
         # favicons) after prgname: follow the app id so the dev build
         # (org.gnome.Eolie.Local) never shares them with the installed one
-        GLib.set_prgname(app_id or 'org.gnome.Eolie')
+        GLib.set_prgname(app_id or base_id)
         self.add_main_option("private", b'p', GLib.OptionFlags.NONE,
                              GLib.OptionArg.NONE, "Add a private page",
                              None)
@@ -152,6 +155,14 @@ class Application(Gtk.Application, NightApplication):
         if span == TimeSpan.NEVER:
             return int(time())
         return int(time() - TimeSpanValues[span] / 1000000)
+
+    @property
+    def base_id(self):
+        """
+            Installed app id: the icon and desktop file name
+            @return str
+        """
+        return self.__base_id
 
     @property
     def version(self):
@@ -422,7 +433,7 @@ class Application(Gtk.Application, NightApplication):
                 gi.require_version('Unity', '7.0')
                 from gi.repository import Unity
                 self.__unity = Unity.LauncherEntry.get_for_desktop_id(
-                    "org.gnome.Eolie.desktop")
+                    "%s.desktop" % self.__base_id)
             except:
                 pass
 

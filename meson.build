@@ -31,12 +31,17 @@ else
   revision = meson.project_version() + '+' + revision
 endif
 
+# base_id names the installed desktop file, metainfo and icons, and is the
+# D-Bus name. The .deb keeps org.gnome.Eolie; the Flatpak is io.eolie.Eolie
+# (org.gnome. is reserved on Flathub for GNOME's own apps).
+base_id = get_option('app-id')
 if get_option('devel').enabled()
   appid = 'None'
 else
-  appid = 'org.gnome.Eolie'
+  appid = base_id
 endif
 
+# Source file names and the GSettings schema id stay org.gnome.Eolie
 project_id = 'org.gnome.Eolie'
 python_dir = join_paths(get_option('prefix'), py_installation.get_install_dir())
 LIBEXEC_DIR = join_paths(get_option('prefix'), get_option('libexecdir'))
@@ -53,6 +58,7 @@ conf.set('BINDIR', bindir)
 conf.set('VERSION', meson.project_version())
 conf.set('REVISION', revision)
 conf.set('APPID', appid)
+conf.set('BASE_ID', base_id)
 
 subdir('data')
 # The GNOME Shell search provider is still GTK3 code: not installed until

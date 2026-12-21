@@ -194,11 +194,12 @@ which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
 
 ```bash
 flatpak install --user eolie-0.12.2.flatpak
-flatpak run org.gnome.Eolie
+flatpak run io.eolie.Eolie
 ```
 
 The Flatpak has no spell-checking dictionaries yet. To remove it:
-`flatpak uninstall org.gnome.Eolie`.
+`flatpak uninstall io.eolie.Eolie`. Flatpaks up to 0.12.2 were called
+`org.gnome.Eolie`: the README's "Upgrading" steps move their profile across.
 
 **From source:** the README has the steps (git clone, `meson setup`,
 `meson install`). Link to it rather than copying it.
@@ -222,8 +223,8 @@ app library until the user logs out completely or restarts once.
 - Show the testing status.
 
 **Must not:**
-- Imply that **GNOME** endorses Eolie or that it's a GNOME project. The app ID
-  `org.gnome.Eolie` is a leftover from upstream. Don't use the GNOME foot logo.
+- Imply that **GNOME** endorses Eolie or that it's a GNOME project. The .deb's app ID
+  `org.gnome.Eolie` is a leftover from upstream; the Flatpak is `io.eolie.Eolie`. Don't use the GNOME foot logo.
   "Works great on GNOME" is fine.
 - Claim **"no tracking" or "no telemetry"** without the owner's OK:
   - Eolie's user agent includes `Eolie/<version>` on purpose, so websites can count

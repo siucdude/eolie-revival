@@ -59,7 +59,7 @@ endif
 # the desktop and appdata files are installed untranslated.
 desktop_file = configure_file(
   input: project_id + '.desktop.in',
-  output: project_id + '.desktop',
+  output: base_id + '.desktop',
   configuration: conf,
   install_dir: join_paths(get_option('datadir'), 'applications'),
 )
@@ -69,11 +69,25 @@ if desktop_file_validate.found()
   test('Validate desktop file', desktop_file_validate, args: [desktop_file])
 endif
 
-fs = import('fs')
-appdata_file = fs.copyfile(
-  project_id + '.appdata.xml.in',
-  project_id + '.metainfo.xml',
-  install: true,
+# A build under another id (the Flatpak's io.eolie.Eolie) says that it
+# replaces org.gnome.Eolie, so software centres treat them as one app.
+appdata_conf = configuration_data()
+appdata_conf.set('BASE_ID', base_id)
+if base_id != project_id
+  appdata_conf.set('RENAMED_FROM', '''  <provides>
+    <id>@0@</id>
+  </provides>
+  <replaces>
+    <id>@0@</id>
+  </replaces>
+'''.format(project_id))
+else
+  appdata_conf.set('RENAMED_FROM', '')
+endif
+appdata_file = configure_file(
+  input: project_id + '.appdata.xml.in',
+  output: base_id + '.metainfo.xml',
+  configuration: appdata_conf,
   install_dir: join_paths(get_option('datadir'), 'metainfo'),
 )
 

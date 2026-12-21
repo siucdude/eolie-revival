@@ -76,12 +76,37 @@ from Ubuntu's universe archive. To remove Eolie: `sudo apt remove eolie`.
 
 ```bash
 flatpak install --user eolie-0.12.2.flatpak
-flatpak run org.gnome.Eolie
+flatpak run io.eolie.Eolie
 ```
 
 The GNOME runtime comes from Flathub, which must be set up
 ([flathub.org/setup](https://flathub.org/setup)). Spell checking has no
 dictionaries in the Flatpak yet.
+
+**Upgrading from the 0.12.2 Flatpak or older.** The Flatpak was renamed from
+`org.gnome.Eolie` to `io.eolie.Eolie`, so the new one installs as a second app
+with an empty profile. To keep your bookmarks, history, open pages, logins to
+sites and settings, quit Eolie and run this **before you open the new version
+for the first time**:
+
+```bash
+flatpak kill org.gnome.Eolie
+mkdir -p ~/.var/app/io.eolie.Eolie
+cp -a ~/.var/app/org.gnome.Eolie/. ~/.var/app/io.eolie.Eolie/
+cd ~/.var/app/io.eolie.Eolie
+rm -rf data/keyrings
+mv data/org.gnome.Eolie data/io.eolie.Eolie
+[ ! -d cache/org.gnome.Eolie ] || mv cache/org.gnome.Eolie cache/io.eolie.Eolie
+cd
+```
+
+`flatpak kill` says the app is not running if it is already closed; that is fine.
+If you already opened the new version, quit it and delete its empty profile
+first with `rm -rf ~/.var/app/io.eolie.Eolie`. Passwords saved in the old
+Flatpak don't come across: the desktop locks them to the old name. Save them
+again as you sign in. When everything is there, remove the old app with
+`flatpak uninstall --user --delete-data org.gnome.Eolie`. The `.deb` keeps the
+name `org.gnome.Eolie` and is not affected.
 
 ### From source
 

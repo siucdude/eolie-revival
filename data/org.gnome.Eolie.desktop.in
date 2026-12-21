@@ -3,7 +3,7 @@ Name=Eolie
 GenericName=Web browser
 Comment=Browse the web
 # Translators: Do NOT translate or transliterate this text (this is an icon file name)!
-Icon=org.gnome.Eolie
+Icon=@BASE_ID@
 Exec=@BINDIR@/eolie %U
 Terminal=false
 Type=Application
@@ -11,7 +11,7 @@ Categories=Network;GNOME;GTK;WebBrowser;
 Keywords=web;browser;internet;
 MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;multipart/related;application/x-mimearchive
 StartupNotify=true
-StartupWMClass=org.gnome.Eolie
+StartupWMClass=@BASE_ID@
 Actions=new-window;private-page
 
 [Desktop Action new-window]
