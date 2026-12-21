@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, GLib, Pango
 
 from gettext import gettext as _
 from locale import strcoll
@@ -160,8 +160,8 @@ class BookmarkEditWidget(Gtk.Box):
         # down so the two do not share a cell.
         startup = builder.get_object("startup_button")
         grid.remove(startup)
-        self.__add_folder_dropdown(grid)
-        grid.attach(startup, 0, 3, 3, 1)
+        self.__add_folder_chooser(grid)
+        grid.attach(startup, 0, 4, 3, 1)
         self.append(builder.get_object("widget"))
         # Connect signals manually (GTK4: builder.connect_signals removed)
         back_button = builder.get_object("back_button")
@@ -308,38 +308,75 @@ class BookmarkEditWidget(Gtk.Box):
 #######################
 # PRIVATE             #
 #######################
-    def __add_folder_dropdown(self, grid):
+    def __add_folder_chooser(self, grid):
         """
-            Folder row under the address. Choosing one moves the bookmark.
-            The initial selection must not move it.
+            Folder row under the address. The button unfolds the folder
+            list inline: a Gtk.DropDown opens a second popup, and inside
+            the star's popover COSMIC then stops closing that popover on
+            a click outside. Picking a row moves the bookmark.
             @param grid as Gtk.Grid
         """
-        labels, self._folder_guids = self.__folder_choices()
-        self.__ignore_folder = True
-        self.folder_dropdown = Gtk.DropDown.new_from_strings(labels)
-        self.folder_dropdown.set_hexpand(True)
-        self.folder_dropdown.connect("notify::selected",
-                                     self.__on_folder_selected)
+        labels, self._folder_guids, titles = self.__folder_choices()
+        self.__folder_titles = dict(zip(self._folder_guids, titles))
         parent = App().bookmarks.get_parent_guid(self.__bookmark_id)
         if parent not in self._folder_guids:
             parent = "unfiled"
-        self.folder_dropdown.set_selected(self._folder_guids.index(parent))
-        self.__ignore_folder = False
+        self.__folder_guid = parent
+        self.__folder_label = Gtk.Label.new(self.__folder_titles[parent])
+        self.__folder_label.set_xalign(0)
+        self.__folder_label.set_hexpand(True)
+        self.__folder_label.set_ellipsize(Pango.EllipsizeMode.END)
+        content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        content.append(self.__folder_label)
+        content.append(Gtk.Image.new_from_icon_name("pan-down-symbolic"))
+        self.folder_button = Gtk.ToggleButton()
+        self.folder_button.set_child(content)
+        self.folder_button.set_hexpand(True)
+        self.folder_button.connect("toggled", self.__on_folder_toggled)
+        self.folder_list = Gtk.ListBox()
+        self.folder_list.add_css_class("navigation-sidebar")
+        for label, guid in zip(labels, self._folder_guids):
+            row = Gtk.ListBoxRow()
+            row.guid = guid
+            text = Gtk.Label.new(label)
+            text.set_xalign(0)
+            text.set_ellipsize(Pango.EllipsizeMode.END)
+            row.set_child(text)
+            self.folder_list.append(row)
+            if guid == parent:
+                self.folder_list.select_row(row)
+        self.folder_list.connect("row-activated", self.__on_folder_activated)
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_propagate_natural_height(True)
+        scrolled.set_max_content_height(180)
+        scrolled.set_child(self.folder_list)
+        self.__folder_revealer = Gtk.Revealer()
+        self.__folder_revealer.set_child(scrolled)
         label = Gtk.Label.new(_("Folder:"))
         label.set_halign(Gtk.Align.START)
-        label.show()
-        self.folder_dropdown.show()
         grid.attach(label, 0, 2, 1, 1)
-        grid.attach(self.folder_dropdown, 1, 2, 2, 1)
+        grid.attach(self.folder_button, 1, 2, 2, 1)
+        grid.attach(self.__folder_revealer, 0, 3, 3, 1)
+
+    @property
+    def folder_guid(self):
+        """
+            Folder the bookmark is in
+            @return str
+        """
+        return self.__folder_guid
 
     def __folder_choices(self):
         """
-            Depth-first folder labels and the guids they stand for.
-            Depth 0 is a leading space. Each deeper level adds an em dash.
-            @return ([str], [str])
+            Depth-first folder labels, the guids they stand for, and the
+            plain titles. Depth 0 is a leading space. Each deeper level
+            adds an em dash.
+            @return ([str], [str], [str])
         """
         labels = []
         guids = []
+        titles = []
 
         def walk(guid, title, depth, seen):
             if not guid or guid in seen:
@@ -347,6 +384,7 @@ class BookmarkEditWidget(Gtk.Box):
             seen.add(guid)
             labels.append(("\u2014" * depth) + " " + title)
             guids.append(guid)
+            titles.append(title)
             folders, unused_links = App().bookmarks.list_children(guid)
             for bookmark_id, uri, child_title in folders:
                 child = App().bookmarks.get_guid(bookmark_id)
@@ -355,7 +393,7 @@ class BookmarkEditWidget(Gtk.Box):
         seen = set()
         for guid, unused_title in FOLDER_ROOTS:
             walk(guid, self.__root_title(guid), 0, seen)
-        return labels, guids
+        return labels, guids, titles
 
     def __root_title(self, guid):
         """
@@ -371,19 +409,24 @@ class BookmarkEditWidget(Gtk.Box):
             return _("Other Bookmarks")
         return guid
 
-    def __on_folder_selected(self, dropdown, pspec):
+    def __on_folder_toggled(self, button):
         """
-            Move the bookmark into the chosen folder
-            @param dropdown as Gtk.DropDown
-            @param pspec as GParamSpec
+            Unfold or fold the folder list
+            @param button as Gtk.ToggleButton
         """
-        if self.__ignore_folder:
-            return
-        index = dropdown.get_selected()
-        if index >= len(self._folder_guids):
-            return
-        App().bookmarks.move_bookmark(self.__bookmark_id,
-                                      self._folder_guids[index])
+        self.__folder_revealer.set_reveal_child(button.get_active())
+
+    def __on_folder_activated(self, listbox, row):
+        """
+            Move the bookmark into the chosen folder and fold the list
+            @param listbox as Gtk.ListBox
+            @param row as Gtk.ListBoxRow
+        """
+        if row.guid != self.__folder_guid and App().bookmarks.move_bookmark(
+                self.__bookmark_id, row.guid):
+            self.__folder_guid = row.guid
+            self.__folder_label.set_text(self.__folder_titles[row.guid])
+        self.folder_button.set_active(False)
 
     def __sort_tags(self, child1, child2):
         """

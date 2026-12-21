@@ -2576,6 +2576,12 @@ def s_bookmark_star():
     uri = BASE + "/page2.html"
     load(uri)
     star = window().toolbar.title.entry.icons._UriEntryIcons__bookmark_button
+    # While the address bar is focused (right after startup) the star is
+    # a clear button: wait for the idle row
+    window().container.webview.grab_focus()
+    check(wait_for(lambda: not window().toolbar.title.entry.editing and
+                   star.get_icon_name() != "edit-clear-symbolic", 5),
+          "the address bar did not go idle")
 
     def shown():
         popovers = [c for c in iter_children(star)
@@ -2628,6 +2634,82 @@ def s_bookmark_star():
             popover.popdown()
         if bookmark_id is not None and App().bookmarks.get_uri(bookmark_id):
             App().bookmarks.remove(bookmark_id)
+        wait_for(lambda: False, 0.3)
+
+def s_bookmark_star_toolbar():
+    # Owner: choosing Bookmarks Toolbar in the star's popover froze Eolie
+    # (0.12.0). Pick it the way a click does, through the folder list, then
+    # check the move, the bar, and that layout settles.
+    uri = BASE + "/page3.html"
+    load(uri)
+    star = window().toolbar.title.entry.icons._UriEntryIcons__bookmark_button
+    # While the address bar is focused (right after startup) the star is
+    # a clear button: wait for the idle row
+    window().container.webview.grab_focus()
+    check(wait_for(lambda: not window().toolbar.title.entry.editing and
+                   star.get_icon_name() != "edit-clear-symbolic", 5),
+          "the address bar did not go idle")
+    bar = window().bookmarks_bar
+
+    def shown():
+        popovers = [c for c in iter_children(star)
+                    if isinstance(c, Gtk.Popover) and c.get_mapped()]
+        return popovers[0] if popovers else None
+    clock = window().get_frame_clock()
+    layouts = []
+    handler = clock.connect("layout", lambda c: layouts.append(1))
+    star.emit("clicked")
+    bookmark_id = None
+    try:
+        popover = wait_for(shown, 3)
+        check(popover, "the star did not open its popover")
+        bookmark_id = App().bookmarks.get_id(uri)
+        editor = popover.get_child()
+        # A popup inside the star's popover kept the popover open on
+        # COSMIC after a pick: the folder list must stay inline
+        editor.folder_button.emit("clicked")
+        check(wait_for(lambda: editor.folder_list.get_mapped(), 3),
+              "the folder list did not open")
+        nested = [w for w in walk_widgets(editor)
+                  if isinstance(w, Gtk.Popover) and w.get_mapped()]
+        check(not nested, "the folder list opened a popup inside the popover")
+        shot(editor, "star-folder-list")
+        rows = [r for r in _rows(editor.folder_list)
+                if getattr(r, "guid", None) == "toolbar"]
+        check(rows, "Bookmarks Toolbar is not in the folder list")
+        editor.folder_list.emit("row-activated", rows[0])
+        check(App().bookmarks.get_parent_guid(bookmark_id) == "toolbar",
+              "the bookmark did not move to the toolbar folder")
+        check(editor.folder_guid == "toolbar",
+              "the folder button does not show Bookmarks Toolbar")
+        check(wait_for(lambda: not editor.folder_list.get_mapped(), 3),
+              "the folder list stayed open after a pick")
+        check(popover.get_mapped(),
+              "picking a folder closed the star's popover")
+        title = editor._BookmarkEditWidget__title_entry
+        title.grab_focus()
+        focus = window().get_focus()
+        check(focus is not None and focus.is_ancestor(title),
+              "after picking a folder the title cannot take the keyboard")
+        popover.popdown()
+        check(wait_for(lambda: bar.get_visible() and
+                       len(bar.buttons) == 1, 3),
+              "the bookmarks bar did not show the bookmark")
+        wait_for(lambda: False, 0.5)
+        del layouts[:]
+        wait_for(lambda: False, 2)
+        check(len(layouts) < 20,
+              "layout keeps running after the move (%d in 2 s)" %
+              len(layouts))
+    finally:
+        clock.disconnect(handler)
+        popover = shown()
+        if popover is not None:
+            popover.popdown()
+        if bookmark_id is not None and App().bookmarks.get_uri(bookmark_id):
+            App().bookmarks.remove(bookmark_id)
+        from eolie.toolbar_bookmarks import BookmarksBar
+        BookmarksBar.refresh_all()
         wait_for(lambda: False, 0.3)
 
 def s_bookmark_export():
@@ -2847,6 +2929,109 @@ def s_bookmark_library_edit():
                 App().bookmarks.remove(row_id)
 
 
+def _menu_actions(model):
+    """Action names and int64 targets of a Gio.MenuModel's items"""
+    found = []
+    for i in range(model.get_n_items()):
+        action = model.get_item_attribute_value(i, "action", None)
+        target = model.get_item_attribute_value(i, "target", None)
+        found.append((action.get_string() if action else None,
+                      target.unpack() if target is not None else None))
+    return found
+
+
+def s_bookmark_library_menu():
+    # Owner: Delete and Edit in the library never worked by hand. A plain
+    # click activated the row (GTK4 ListBox default), which opened the
+    # link and closed the library, so no row could be selected. A click
+    # now selects, a double-click opens, a right-click gives a menu.
+    from eolie.dialog_bookmarks import BookmarksDialog
+    uri = "https://menu.example/a"
+    bookmark_id = App().bookmarks.add("Menu row", uri, None, [])
+    dialog = BookmarksDialog(window())
+    dialog.show()
+    try:
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5), "no dialog")
+        check(not dialog.bookmark_list.get_activate_on_single_click(),
+              "a single click opens the link, so no row can be selected")
+        row = [r for r in _rows(dialog.bookmark_list)
+               if r.bookmark_id == bookmark_id][0]
+        menu = dialog.show_row_menu(row, 10, 10)
+        check(wait_for(lambda: menu.get_mapped(), 3), "no row menu")
+        check(dialog.bookmark_list.get_selected_row() is row,
+              "right-click did not select the row")
+        check(dialog.delete_button.get_sensitive() and
+              dialog.edit_button.get_sensitive(),
+              "Edit and Delete stay off for a right-clicked row")
+        actions = _menu_actions(menu.get_menu_model())
+        check(actions == [("library.open-tab", bookmark_id),
+                          ("library.edit", bookmark_id),
+                          ("library.delete", bookmark_id)],
+              "row menu: %s" % actions)
+        menu.popdown()
+        dialog.dialog.activate_action("library.delete",
+                                      GLib.Variant.new_int64(bookmark_id))
+        alert = wait_for(lambda: _alert(dialog.dialog), 3)
+        check(alert, "Delete from the menu did not ask")
+        alert.emit("response", "delete")
+        check(wait_for(lambda: App().bookmarks.get_exact_id(uri) is None, 3),
+              "Delete from the menu did not remove the bookmark")
+        check(uri not in dialog.listed_uris(), "deleted row still listed")
+    finally:
+        close_dialog(dialog.dialog)
+        if App().bookmarks.get_uri(bookmark_id):
+            App().bookmarks.remove(bookmark_id)
+
+
+def s_bookmark_toolbar_menu():
+    # Owner: a bookmark on the toolbar could not be deleted. Right-click
+    # gives Open in New Tab, Edit and Delete. Delete asks first.
+    from eolie.toolbar_bookmarks import BookmarksBar
+    bar = window().bookmarks_bar
+    uri = BASE + "/page2.html?bar-menu=1"
+    db = App().bookmarks
+    bookmark_id = db.add("Bar menu", uri, None, [])
+    db.move_bookmark(bookmark_id, "toolbar")
+    try:
+        bar.refresh()
+        check(wait_for(lambda: bar.get_mapped(), 3), "bar not shown")
+        button = [b for b in bar.buttons
+                  if b.bookmark_title == "Bar menu"][0]
+        menu = bar.show_link_menu(button)
+        check(wait_for(lambda: menu.get_mapped(), 3), "no menu on the bar")
+        actions = _menu_actions(menu.get_menu_model())
+        check(actions == [("win.bookmark-open-tab", bookmark_id),
+                          ("win.bookmark-edit", bookmark_id),
+                          ("win.bookmark-delete", bookmark_id)],
+              "bar menu: %s" % actions)
+        menu.popdown()
+        count = len(webviews())
+        window().activate_action("win.bookmark-open-tab",
+                                 GLib.Variant.new_int64(bookmark_id))
+        check(wait_for(lambda: len(webviews()) == count + 1, 5),
+              "Open in New Tab did not add a tab")
+        window().activate_action("win.bookmark-delete",
+                                 GLib.Variant.new_int64(bookmark_id))
+        alert = wait_for(lambda: _alert(window()), 3)
+        check(alert, "Delete on the bar did not ask")
+        alert.emit("response", "delete")
+        check(wait_for(lambda: db.get_exact_id(uri) is None, 3),
+              "Delete on the bar did not remove the bookmark")
+        check(wait_for(lambda: _alert(window()) is None, 3),
+              "the delete question stayed open")
+        check(wait_for(lambda: not any(b.bookmark_title == "Bar menu"
+                                       for b in bar.buttons), 3),
+              "deleted bookmark still on the bar")
+    finally:
+        if db.get_uri(bookmark_id):
+            db.remove(bookmark_id)
+        for webview in webviews():
+            if webview.uri and "bar-menu=1" in webview.uri and \
+                    len(webviews()) > 1:
+                window().container.close_webview(webview)
+        BookmarksBar.refresh_all()
+        wait_for(lambda: False, 0.3)
+
 def s_bookmark_tags():
     # Tag suggestions while typing a new tag (GTK3 EntryCompletion):
     # existing tags containing the text, picking one adds that tag
@@ -3043,13 +3228,13 @@ def s_bookmark_folders():
         created = editor[0]._BookmarkEditWidget__bookmark_id
         check(App().bookmarks.get_parent_guid(created) == "unfiled",
               "new bookmark folder")
-        check(editor[0]._folder_guids[
-            editor[0].folder_dropdown.get_selected()] == "unfiled",
-              "dropdown does not show Other Bookmarks")
-        editor[0].folder_dropdown.set_selected(
-            editor[0]._folder_guids.index("toolbar"))
+        check(editor[0].folder_guid == "unfiled",
+              "folder button does not show Other Bookmarks")
+        row = [r for r in _rows(editor[0].folder_list)
+               if getattr(r, "guid", None) == "toolbar"][0]
+        editor[0].folder_list.emit("row-activated", row)
         check(App().bookmarks.get_parent_guid(created) == "toolbar",
-              "dropdown did not move the bookmark")
+              "the folder list did not move the bookmark")
         dialog.sidebar.select_row(
             [row for row in _rows(dialog.sidebar)
              if row.key == ("folder", news_guid)][0])
@@ -4368,7 +4553,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 

@@ -154,9 +154,10 @@ class LinkRow(Gtk.ListBoxRow):
         self.add_controller(drop_target)
         if kind == "folder":
             return
-        # Button 0 hears every button. Plain button 1 is left for
-        # row-activated so open_link runs once. Ctrl+click and buttons
-        # 2 and 3 are claimed here so the list does not also activate.
+        # Button 0 hears every button. Plain button 1 is left for the
+        # list (select, double-click opens). Ctrl+click and button 2 open
+        # a new tab, button 3 the row menu: claimed so the list does not
+        # also activate.
         gesture = Gtk.GestureClick.new()
         gesture.set_button(0)
         gesture.connect("pressed", self.__on_click_pressed)
@@ -165,7 +166,7 @@ class LinkRow(Gtk.ListBoxRow):
 
     def __opens_new_tab(self, gesture):
         """
-            True for button 2, button 3, or button 1 with Control
+            True for button 2, or button 1 with Control
             @param gesture as Gtk.GestureClick
             @return bool
         """
@@ -173,7 +174,7 @@ class LinkRow(Gtk.ListBoxRow):
         state = gesture.get_current_event_state()
         if state is None:
             state = 0
-        if button in (2, 3):
+        if button == 2:
             return True
         return (button == 1 and
                 bool(state & Gdk.ModifierType.CONTROL_MASK))
@@ -187,17 +188,23 @@ class LinkRow(Gtk.ListBoxRow):
             @param y as float
         """
         self.__new_tab = self.__opens_new_tab(gesture)
-        if self.__new_tab:
+        if self.__new_tab or gesture.get_current_button() == 3:
             gesture.set_state(Gtk.EventSequenceState.CLAIMED)
 
     def __on_click_released(self, gesture, n_press, x, y):
         """
-            Open a foreground tab. Plain button 1 is not handled here.
+            Open a foreground tab, or the row menu on button 3.
+            Plain button 1 is not handled here.
             @param gesture as Gtk.GestureClick
             @param n_press as int
             @param x as float
             @param y as float
         """
+        if gesture.get_current_button() == 3:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+            if self.__dialog is not None:
+                self.__dialog.show_row_menu(self, x, y)
+            return
         new_tab = self.__new_tab or self.__opens_new_tab(gesture)
         self.__new_tab = False
         if not new_tab:
@@ -258,6 +265,9 @@ class BookmarksDialog:
         side_scroll.set_child(self.sidebar)
         side_scroll.set_min_content_width(200)
         self.bookmark_list = Gtk.ListBox.new()
+        # A click selects, so Edit and Delete have a row. A double-click
+        # or Enter opens it (GTK4 activates on one click by default).
+        self.bookmark_list.set_activate_on_single_click(False)
         self.bookmark_list.connect("row-activated", self._on_row_activated)
         self.bookmark_list.connect("row-selected", self._on_bookmark_selected)
         self.search_entry = Gtk.SearchEntry.new()
@@ -318,6 +328,14 @@ class BookmarksDialog:
         toolbar.add_top_bar(header)
         toolbar.set_content(split)
         self.dialog.set_child(toolbar)
+        actions = Gio.SimpleActionGroup.new()
+        for name, callback in (("open-tab", self._on_menu_open_tab),
+                               ("edit", self._on_menu_edit),
+                               ("delete", self._on_menu_delete)):
+            action = Gio.SimpleAction.new(name, GLib.VariantType.new("x"))
+            action.connect("activate", callback)
+            actions.add_action(action)
+        self.dialog.insert_action_group("library", actions)
         self._fill_sidebar()
 
     def show(self):
@@ -345,9 +363,9 @@ class BookmarksDialog:
     def open_link(self, row, button):
         """
             button 1 loads row.uri in the current tab and closes the dialog.
-            button 2 or 3 opens a new foreground tab and leaves the dialog up.
-            Plain clicks call this once, from row-activated. Ctrl+click is
-            passed as button 2 by the row gesture.
+            button 2 opens a new foreground tab and leaves the dialog up.
+            A double-click or Enter calls this once, from row-activated.
+            Ctrl+click is passed as button 2 by the row gesture.
             @param row as LinkRow
             @param button as int
         """
@@ -903,6 +921,68 @@ class BookmarksDialog:
         if row is not None:
             self.bookmark_list.select_row(row)
 
+    def show_row_menu(self, row, x, y):
+        """
+            Select a link row and show Open in New Tab, Edit and Delete
+            @param row as LinkRow
+            @param x as float
+            @param y as float
+            @return Gtk.PopoverMenu
+        """
+        self.bookmark_list.select_row(row)
+        target = GLib.Variant.new_int64(row.bookmark_id)
+        menu = Gio.Menu()
+        for label, action in ((_("Open in _New Tab"), "library.open-tab"),
+                              (_("_Edit"), "library.edit"),
+                              (_("_Delete"), "library.delete")):
+            item = Gio.MenuItem.new(label, None)
+            item.set_action_and_target_value(action, target)
+            menu.append_item(item)
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(row)
+        popover.set_has_arrow(False)
+        rect = Gdk.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        popover.set_pointing_to(rect)
+        popover.connect("closed", lambda p: GLib.idle_add(
+            lambda: p.unparent() and False))
+        popover.popup()
+        return popover
+
+    def _on_menu_open_tab(self, action, param):
+        """
+            Open the bookmark in a new foreground tab
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant (int64 bookmark id)
+        """
+        uri = App().bookmarks.get_uri(param.get_int64())
+        if uri:
+            self._window.container.add_webview_for_uri(
+                uri, LoadingType.FOREGROUND)
+
+    def _on_menu_edit(self, action, param):
+        """
+            Show the editor for the bookmark
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant (int64 bookmark id)
+        """
+        self._open_editor(param.get_int64())
+
+    def _on_menu_delete(self, action, param):
+        """
+            Ask, then delete the bookmark
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant (int64 bookmark id)
+        """
+        self._confirm_delete_link(param.get_int64())
+
+    def edit(self, bookmark_id):
+        """
+            Show the editor for bookmark_id
+            @param bookmark_id as int
+        """
+        self._open_editor(bookmark_id)
+
     def _on_delete_clicked(self, button):
         """
             Ask, then delete the selected link or folder.
@@ -916,7 +996,15 @@ class BookmarksDialog:
             return
         if kind != "link":
             return
-        title = App().bookmarks.get_title(bookmark_id) or row.uri
+        self._confirm_delete_link(bookmark_id)
+
+    def _confirm_delete_link(self, bookmark_id):
+        """
+            Ask before deleting a bookmark
+            @param bookmark_id as int
+        """
+        title = App().bookmarks.get_title(bookmark_id) or \
+            App().bookmarks.get_uri(bookmark_id) or ""
         self._present_alert(_("Delete bookmark?"), title,
                             self._on_delete_response, bookmark_id)
 
