@@ -1,19 +1,38 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.12.1 (2026-12-21)**. When this file
+against the code and the releases as of **Eolie 0.12.2 (2026-12-21)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
 
-## Release 0.12.1 (2026-12-21)
+## Release 0.12.2 (2026-12-21)
 
-A bugfix release. Publish it on https://eolie.io in place of 0.12.0. The GitHub
+A bugfix release. Publish it on https://eolie.io in place of 0.12.1. The GitHub
 release is
-https://github.com/siucdude/eolie-revival/releases/tag/v0.12.1
+https://github.com/siucdude/eolie-revival/releases/tag/v0.12.2
 Copy the SHA-256 checksums from those notes. Do not invent them.
 
-Replace every **0.12.0** on the site with **0.12.1**, including the home badge, the
-download buttons, the install commands, and the user-agent example (`Eolie/0.12.1`).
+Replace every **0.12.1** on the site with **0.12.2**, including the home badge, the
+download buttons, the install commands, and the user-agent example (`Eolie/0.12.2`).
+
+Download files, attached to that release:
+
+- `eolie_0.12.2_all.deb`
+- `eolie-0.12.2.flatpak`
+
+What changed:
+
+- A bookmarks bar with many bookmarks no longer forces the window wider than
+  the screen. Bookmarks that do not fit move onto the chevron at the end of
+  the bar.
+- A window that was saved while it was that wide opens back on the screen.
+
+Everything from 0.12.1 below stays as it is.
+
+## Release 0.12.1 (2026-12-21)
+
+A bugfix release. The GitHub release is
+https://github.com/siucdude/eolie-revival/releases/tag/v0.12.1
 
 Download files, attached to that release:
 
@@ -111,7 +130,7 @@ bookmarks. It doesn't.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.12.1)
+### Features (all present in 0.12.2)
 
 - A bookmark library and a bookmarks toolbar. Bookmarks is in the app menu, and
   Ctrl+B opens the library. Search, edit, folders, drag between folders, and HTML
@@ -156,12 +175,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.12.1**.
+`eolie-<version>.flatpak`. The current version is **0.12.2**.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.12.1_all.deb
+sudo apt install ./eolie_0.12.2_all.deb
 ```
 
 Tell people to use `apt`, not `dpkg -i`. `dpkg` does not download dependencies,
@@ -174,7 +193,7 @@ which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.12.1.flatpak
+flatpak install --user eolie-0.12.2.flatpak
 flatpak run org.gnome.Eolie
 ```
 
@@ -277,7 +296,8 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.12.1** (2026-12-21) is the current release, a bugfix for bookmarks and the
+  **0.12.2** (2026-12-21) is the current release. A full bookmarks bar stays
+  on the screen. **0.12.1** (2026-12-21) was a bugfix for bookmarks and the
   idle address bar. **0.12.0** (2026-12-20) added a bookmarks toolbar, a quieter
   address bar, tab mute and tear-off, optional restore-after-a-kill, opt-in
   statistics, and an update notice in About. The "Release" sections at the top

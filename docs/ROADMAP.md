@@ -4,7 +4,9 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.12.1** (2026-12-21), a bugfix. The bookmark star's editor
+Released: **0.12.2** (2026-12-21), a bugfix. A full bookmarks bar no longer
+forces the window wider than the screen; the rest sit on the chevron. Before
+that, **0.12.1** (2026-12-21), a bugfix. The bookmark star's editor
 takes typing and its Delete works (error report EOLIE-1), choosing a folder no
 longer leaves the popover stuck open, the library selects on a click, and
 right-click menus open, edit or delete a bookmark in the library and on the bar.
@@ -53,7 +55,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Back / forward + history menu | 🤖 | `back_forward` |
 | History | 🤖 | `history`. URL-bar suggestions ❓ |
 | Bookmarks: add / edit / remove | ✅ | `bookmarks` (DB + edit widget), `bookmark_star`, `bookmark_star_toolbar`, `bookmark_library_edit`. Star, folder choice, library and bar edit/delete tried by hand 2026-12-21. Import ❓ |
-| Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar |
+| Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar. A full bar used to set the window's minimum width; 0.12.2 keeps that width small and moves the rest onto the chevron |
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
 | Restore after a kill | 🤖 | `session_crash`. Settings → Startup, off by default |
