@@ -13,6 +13,16 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.12.3" date="2026-12-21">
+      <description>
+        <p>The Flatpak has a new name.</p>
+        <ul>
+          <li>The Flatpak is now io.eolie.Eolie instead of org.gnome.Eolie, ready for Flathub. It can run next to the .deb without the two mixing up their windows.</li>
+          <li>A Flatpak from 0.12.2 or older installs as a second app. The README explains how to move bookmarks, history, open pages and settings across. Saved passwords do not move.</li>
+          <li>The .deb keeps its name and is not affected.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.2" date="2026-12-21">
       <description>
         <p>The bookmarks bar stays on the screen.</p>

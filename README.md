@@ -64,7 +64,7 @@ Download the package for your system from the
 ### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
 
 ```bash
-sudo apt install ./eolie_0.12.2_all.deb
+sudo apt install ./eolie_0.12.3_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
@@ -75,7 +75,7 @@ from Ubuntu's universe archive. To remove Eolie: `sudo apt remove eolie`.
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.12.2.flatpak
+flatpak install --user eolie-0.12.3.flatpak
 flatpak run io.eolie.Eolie
 ```
 
