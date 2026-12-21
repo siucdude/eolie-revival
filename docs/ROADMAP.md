@@ -4,7 +4,12 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.12.0** (2026-12-20). A bookmarks toolbar, a quieter address bar,
+Released: **0.12.1** (2026-12-21), a bugfix. The bookmark star's editor
+takes typing and its Delete works (error report EOLIE-1), choosing a folder no
+longer leaves the popover stuck open, the library selects on a click, and
+right-click menus open, edit or delete a bookmark in the library and on the bar.
+The idle address bar no longer shows a ghosted "Search". Tried by hand the same
+day. Before that, **0.12.0** (2026-12-20). A bookmarks toolbar, a quieter address bar,
 per-tab mute and dragging a tab into a new window, restore-after-a-kill (off
 by default), opt-in usage statistics, and an update notice in About. Exercise
 verified the same day. Not clicked through by hand. Before that, **0.11.2**
@@ -47,7 +52,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | `target=_blank` / `window.open` links | 🤖 | `new_tab_link`: new tab shares the opener's WebContext (`related-view`) |
 | Back / forward + history menu | 🤖 | `back_forward` |
 | History | 🤖 | `history`. URL-bar suggestions ❓ |
-| Bookmarks: add / edit / remove | 🤖 | `bookmarks` (DB + edit widget). Import ❓ |
+| Bookmarks: add / edit / remove | ✅ | `bookmarks` (DB + edit widget), `bookmark_star`, `bookmark_star_toolbar`, `bookmark_library_edit`. Star, folder choice, library and bar edit/delete tried by hand 2026-12-21. Import ❓ |
 | Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar |
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
@@ -205,7 +210,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 - [x] **Bookmarks toolbar** 🤖: a bar under the header of the `toolbar` folder's
       links and folders, with an overflow chevron and a setting to hide it
       (`eolie/toolbar_bookmarks.py`, scenario `bookmark_toolbar`)
-- [x] 🤖 Right-click on a library row or a toolbar link: Open in New Tab, Edit,
+- [x] ✅ Right-click on a library row or a toolbar link: Open in New Tab, Edit,
       Delete. In the library a click selects and a double-click opens
       (`bookmark_library_menu`, `bookmark_toolbar_menu`)
 

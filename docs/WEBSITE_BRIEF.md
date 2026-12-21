@@ -1,24 +1,41 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.12.0 (2026-12-20)**. When this file
+against the code and the releases as of **Eolie 0.12.1 (2026-12-21)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
 
-## Release 0.12.0 (2026-12-20)
+## Release 0.12.1 (2026-12-21)
 
-Publish this on https://eolie.io in place of 0.11.2. The
-GitHub release is
-https://github.com/siucdude/eolie-revival/releases/tag/v0.12.0
+A bugfix release. Publish it on https://eolie.io in place of 0.12.0. The GitHub
+release is
+https://github.com/siucdude/eolie-revival/releases/tag/v0.12.1
 Copy the SHA-256 checksums from those notes. Do not invent them.
 
-Replace every **0.11.2** on the site with **0.12.0**, including the home badge, the
-download buttons, the install commands, and the user-agent example (`Eolie/0.12.0`).
+Replace every **0.12.0** on the site with **0.12.1**, including the home badge, the
+download buttons, the install commands, and the user-agent example (`Eolie/0.12.1`).
 
 Download files, attached to that release:
 
-- `eolie_0.12.0_all.deb`
-- `eolie-0.12.0.flatpak`
+- `eolie_0.12.1_all.deb`
+- `eolie-0.12.1.flatpak`
+
+What changed:
+
+- The bookmark star's editor takes typing again, so a title or address can be
+  changed, and its Delete button works.
+- After choosing a folder in the star's editor, a click outside closes it again.
+- In the bookmark library (app menu or Ctrl+B) a click selects a bookmark and a
+  double-click opens it, so Edit and Delete work.
+- Right-click a bookmark in the library or on the bookmarks bar to open it in a
+  new tab, edit it, or delete it.
+- The idle address bar no longer shows a faint "Search" behind the site name.
+- Text fields in Settings, Clear Data, Passwords, Notifications, the search
+  engine dialog and page prompts take typing again.
+
+Everything from 0.12.0 below stays as it is.
+
+## Release 0.12.0 (2026-12-20)
 
 What changed:
 
@@ -94,13 +111,15 @@ bookmarks. It doesn't.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.12.0)
+### Features (all present in 0.12.1)
 
 - A bookmark library and a bookmarks toolbar. Bookmarks is in the app menu, and
   Ctrl+B opens the library. Search, edit, folders, drag between folders, and HTML
   export. Chrome and HTML import keep the folders. Tags stay labels. Links in
   the toolbar folder also appear on a bar under the header. The app menu can
   hide that bar.
+  Right-click a bookmark, in the library or on the bar, to open it in a new
+  tab, edit it, or delete it.
 - Mute one tab from its speaker icon. Drag a site off the sidebar to open it in
   a new window.
 - Restore open pages after a kill, from Settings → Startup. Off until turned on.
@@ -137,12 +156,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.12.0**.
+`eolie-<version>.flatpak`. The current version is **0.12.1**.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.12.0_all.deb
+sudo apt install ./eolie_0.12.1_all.deb
 ```
 
 Tell people to use `apt`, not `dpkg -i`. `dpkg` does not download dependencies,
@@ -155,7 +174,7 @@ which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.12.0.flatpak
+flatpak install --user eolie-0.12.1.flatpak
 flatpak run org.gnome.Eolie
 ```
 
@@ -258,10 +277,11 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.12.0** (2026-12-20) is the current release: a bookmarks toolbar, a quieter
+  **0.12.1** (2026-12-21) is the current release, a bugfix for bookmarks and the
+  idle address bar. **0.12.0** (2026-12-20) added a bookmarks toolbar, a quieter
   address bar, tab mute and tear-off, optional restore-after-a-kill, opt-in
-  statistics, and an update notice in About. The section "Release 0.12.0" at the
-  top of this file is what the site should publish for it.
+  statistics, and an update notice in About. The "Release" sections at the top
+  of this file are what the site should publish.
 - `docs/ROADMAP.md` lists what's done and what's planned. Only "done" items count as
   features.
 - `README.md` has the same install steps for testers. Keep the two in step.

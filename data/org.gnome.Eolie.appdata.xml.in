@@ -13,6 +13,19 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.12.1" date="2026-12-21">
+      <description>
+        <p>Bookmark fixes.</p>
+        <ul>
+          <li>The bookmark star's editor takes typing again, so a title or address can be changed. Its Delete button works.</li>
+          <li>After choosing a folder in the star's editor, a click outside closes it again.</li>
+          <li>In the bookmark library a click selects a bookmark, and a double-click opens it, so Edit and Delete work.</li>
+          <li>Right-click a bookmark in the library or on the bookmarks bar to open it in a new tab, edit it, or delete it.</li>
+          <li>The address bar no longer shows a faint "Search" behind the site name.</li>
+          <li>Text fields in Settings, Clear Data, Passwords, Notifications, the search engine dialog and page prompts take typing again.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.0" date="2026-12-20">
       <description>
         <p>A bookmarks toolbar, a quieter address bar, tab mute, and opt-in statistics.</p>
