@@ -150,7 +150,7 @@ python3 tools/exercise.py tabs download # only scenarios whose name contains the
 EXERCISE_VERBOSE=1 python3 tools/exercise.py busy   # show idle callback counts
 EXERCISE_SHOTS=/tmp/shots python3 tools/exercise.py uribar  # shot(widget, name) PNGs
 python3 tools/exercise.py --headless   # PREFERRED: private headless mutter, real key presses
-python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-9 must report 0
+python3 tools/gtk4_audit.py            # GTK3 leftovers; sections 1-4 and 6-10 must report 0
 ```
 
 `--headless` runs everything inside `dbus-run-session mutter --headless`; nothing
@@ -189,6 +189,9 @@ with upstream's, from `~/code/eolie-archive/eolie-master.zip`):
 - Key controllers on entries need `Gtk.PropagationPhase.CAPTURE` (GTK3
   `key-press-event` ran before the entry's own handling).
 - `Gtk.Switch.set_state()` only lights the track; use `set_active()`.
+- `can-focus=False` on a container blocks the keyboard for **all its children**
+  in GTK4 (GTK3: only the container). Glade put it on every container, which
+  left text fields that ignore typing. Audit section 10 catches it.
 - `Gtk.Window.get_default_size()` is the *unmaximized* size, not the current one.
 - WebKit 6 script dialogs handled asynchronously need `dialog.close()`.
 

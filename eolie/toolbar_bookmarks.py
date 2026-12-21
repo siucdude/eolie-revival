@@ -10,11 +10,11 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gio, GLib, Pango
+from gi.repository import Gtk, Gdk, Gio, GLib, Pango, Adw
 
 from gettext import gettext as _
 
-from eolie.define import App
+from eolie.define import App, LoadingType
 
 
 class BookmarksBar(Gtk.Box):
@@ -53,6 +53,13 @@ class BookmarksBar(Gtk.Box):
                                       GLib.VariantType.new("s"))
         action.connect("activate", self.__on_open_bookmark)
         window.add_action(action)
+        # Right-click menu of a link on the bar (int64 bookmark id)
+        for name, callback in (("bookmark-open-tab", self.__on_menu_open_tab),
+                               ("bookmark-edit", self.__on_menu_edit),
+                               ("bookmark-delete", self.__on_menu_delete)):
+            action = Gio.SimpleAction.new(name, GLib.VariantType.new("x"))
+            action.connect("activate", callback)
+            window.add_action(action)
         App().settings.connect("changed::show-bookmarks-bar",
                                self.__on_setting_changed)
         self.refresh()
@@ -80,6 +87,28 @@ class BookmarksBar(Gtk.Box):
         """
         self.__fullscreen = bool(fullscreen)
         self.__update_visibility()
+
+    def show_link_menu(self, button):
+        """
+            Open in New Tab, Edit and Delete for a link on the bar
+            @param button as Gtk.Button (from buttons)
+            @return Gtk.PopoverMenu
+        """
+        target = GLib.Variant.new_int64(button.bookmark_id)
+        menu = Gio.Menu()
+        for label, action in ((_("Open in _New Tab"), "win.bookmark-open-tab"),
+                              (_("_Edit…"), "win.bookmark-edit"),
+                              (_("_Delete"), "win.bookmark-delete")):
+            item = Gio.MenuItem.new(label, None)
+            item.set_action_and_target_value(action, target)
+            menu.append_item(item)
+        popover = Gtk.PopoverMenu.new_from_model(menu)
+        popover.set_parent(button)
+        popover.set_has_arrow(False)
+        popover.connect("closed", lambda p: GLib.idle_add(
+            lambda: p.unparent() and False))
+        popover.popup()
+        return popover
 
     def refit(self, width):
         """
@@ -110,7 +139,7 @@ class BookmarksBar(Gtk.Box):
                 button = self.__folder_button(title, guid)
             else:
                 button = self.__link_button(
-                    title, bookmarks.get_uri(bookmark_id) or "")
+                    title, bookmarks.get_uri(bookmark_id) or "", bookmark_id)
             button.bookmark_title = title
             self.__items.append(button)
             self.__guids.append(guid)
@@ -237,11 +266,13 @@ class BookmarksBar(Gtk.Box):
             menu.append_item(item)
         return menu
 
-    def __link_button(self, title, uri):
+    def __link_button(self, title, uri, bookmark_id):
         """
-            Button that opens uri in the current tab
+            Button that opens uri in the current tab. Right-click shows
+            Open in New Tab, Edit and Delete.
             @param title as str
             @param uri as str
+            @param bookmark_id as int
             @return Gtk.Button
         """
         button = Gtk.Button()
@@ -263,6 +294,11 @@ class BookmarksBar(Gtk.Box):
         box.append(label)
         button.set_child(box)
         button.connect("clicked", self.__on_link_clicked, uri)
+        button.bookmark_id = bookmark_id
+        gesture = Gtk.GestureClick.new()
+        gesture.set_button(Gdk.BUTTON_SECONDARY)
+        gesture.connect("pressed", self.__on_link_secondary, button)
+        button.add_controller(gesture)
         return button
 
     def __folder_button(self, title, guid):
@@ -296,6 +332,78 @@ class BookmarksBar(Gtk.Box):
             @param uri as str
         """
         self.__open_uri(uri)
+
+    def __on_link_secondary(self, gesture, n_press, x, y, button):
+        """
+            Right-click on a link: its menu
+            @param gesture as Gtk.GestureClick
+            @param n_press as int
+            @param x as float
+            @param y as float
+            @param button as Gtk.Button
+        """
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        self.show_link_menu(button)
+
+    def __on_menu_open_tab(self, action, param):
+        """
+            Open the bookmark in a new foreground tab
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant (int64 bookmark id)
+        """
+        uri = App().bookmarks.get_uri(param.get_int64())
+        if uri and self.__window.container is not None:
+            self.__window.container.add_webview_for_uri(
+                uri, LoadingType.FOREGROUND)
+
+    def __on_menu_edit(self, action, param):
+        """
+            Open the library on this bookmark's editor
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant (int64 bookmark id)
+        """
+        self.__window.show_bookmarks()
+        self.__window.bookmarks_dialog.edit(param.get_int64())
+
+    def __on_menu_delete(self, action, param):
+        """
+            Ask, then delete the bookmark
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant (int64 bookmark id)
+        """
+        bookmark_id = param.get_int64()
+        bookmarks = App().bookmarks
+        title = bookmarks.get_title(bookmark_id) or \
+            bookmarks.get_uri(bookmark_id) or ""
+        alert = Adw.AlertDialog.new(_("Delete bookmark?"), title)
+        alert.add_response("cancel", _("_Cancel"))
+        alert.add_response("delete", _("_Delete"))
+        alert.set_response_appearance("delete",
+                                      Adw.ResponseAppearance.DESTRUCTIVE)
+        alert.set_close_response("cancel")
+        alert.connect("response", self.__on_delete_response, bookmark_id)
+        alert.present(self.__window)
+
+    def __on_delete_response(self, alert, response, bookmark_id):
+        """
+            Delete when confirmed, then refresh the bars, the library and
+            the star
+            @param alert as Adw.AlertDialog
+            @param response as str
+            @param bookmark_id as int
+        """
+        if response != "delete":
+            return
+        App().bookmarks.remove(bookmark_id)
+        BookmarksBar.refresh_all()
+        alert.close()
+        library = getattr(self.__window, "bookmarks_dialog", None)
+        if library is not None:
+            library.reload()
+        webview = self.__window.container.webview
+        if webview is not None and webview.uri:
+            self.__window.toolbar.title.entry.icons.set_bookmarked(
+                App().bookmarks.get_id(webview.uri) is not None)
 
     def __on_open_bookmark(self, action, param):
         """

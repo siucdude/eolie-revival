@@ -205,6 +205,9 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 - [x] **Bookmarks toolbar** 🤖: a bar under the header of the `toolbar` folder's
       links and folders, with an overflow chevron and a setting to hide it
       (`eolie/toolbar_bookmarks.py`, scenario `bookmark_toolbar`)
+- [x] 🤖 Right-click on a library row or a toolbar link: Open in New Tab, Edit,
+      Delete. In the library a click selects and a double-click opens
+      (`bookmark_library_menu`, `bookmark_toolbar_menu`)
 
 ## Next: bookmark sync
 
