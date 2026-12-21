@@ -3630,6 +3630,30 @@ def s_bookmark_toolbar():
               "wide bar hid a bookmark")
         check(not bar.overflow.get_visible(),
               "wide bar still shows the chevron")
+        # refit() shows every button. The box must still report a small
+        # size, or GTK will not let the window shrink back onto the screen.
+        minimum, natural, _min_baseline, _nat_baseline = bar.measure(
+            Gtk.Orientation.HORIZONTAL, -1)
+        spread = 0
+        for button in bar.buttons:
+            spread += button.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        spread += bar.get_spacing() * max(0, len(bar.buttons) - 1)
+        check(spread > 600, "fixture bookmarks are only %s wide" % spread)
+        check(minimum < 160 and natural < 160,
+              "bar asks for %sx%s and pushes the window off screen" %
+              (minimum, natural))
+        win_min = window().measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+        check(win_min < spread and win_min < 1000,
+              "window cannot shrink below %s (bookmarks span %s)" %
+              (win_min, spread))
+        bar.queue_resize()
+        settled = wait_for(
+            lambda: bar.overflow.get_visible() and
+            not all(button.get_visible() for button in bar.buttons), 2)
+        check(settled, "allocation did not move the extra bookmarks")
+        check(bar.get_width() < spread,
+              "bar is %s wide, bookmarks need %s" % (bar.get_width(), spread))
+        shot(bar, "bookmarks-bar-overflow")
         bar.overflow.set_visible(True)
         first = bar.buttons[0].measure(Gtk.Orientation.HORIZONTAL, -1)[1]
         over = bar.overflow.measure(Gtk.Orientation.HORIZONTAL, -1)[1]

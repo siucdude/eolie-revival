@@ -46,10 +46,10 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__container = None
         self.__modifiers = 0
         self.__timeout_configure = None
-        self.__size = size
+        self.__size = self.__size_that_fits(size)
         self.__space = DEFAULT_SPACE
         self.__motion_ctrl = None
-        self.set_default_size(size[0], size[1])
+        self.set_default_size(self.__size[0], self.__size[1])
         self.__setup_content()
         self.connect("realize", self.__on_realize, is_maximized)
         self.connect("notify::fullscreened", self.__on_fullscreen_changed)
@@ -320,6 +320,29 @@ class Window(Adw.ApplicationWindow, WindowState):
 ############
 # Private  #
 ############
+    def __size_that_fits(self, size):
+        """
+            Keep a restored window on the screen. A bookmarks bar used to
+            force a width of several thousand pixels, and that width was
+            then saved.
+            @param size as (int, int)
+            @return (int, int)
+        """
+        width, height = size
+        display = Gdk.Display.get_default()
+        if display is None:
+            return (width, height)
+        max_w = 0
+        max_h = 0
+        monitors = display.get_monitors()
+        for index in range(monitors.get_n_items()):
+            geo = monitors.get_item(index).get_geometry()
+            max_w = max(max_w, geo.width)
+            max_h = max(max_h, geo.height)
+        if max_w < 1 or max_h < 1:
+            return (width, height)
+        return (min(width, max_w), min(height, max_h))
+
     def __update_zoom_level(self):
         """
             Update zoom level for default screen

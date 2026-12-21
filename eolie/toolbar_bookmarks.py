@@ -10,7 +10,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gdk, Gio, GLib, Pango, Adw
+import gi
+gi.require_version("Graphene", "1.0")
+from gi.repository import Gtk, Gdk, Gio, GLib, Pango, Adw, Gsk, Graphene
 
 from gettext import gettext as _
 
@@ -32,10 +34,14 @@ class BookmarksBar(Gtk.Box):
         """
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.HORIZONTAL,
                          spacing=2)
+        # Kept after the box layout is removed. get_spacing() would
+        # otherwise look that layout up and log a critical.
+        self.__spacing = 2
         self.__window = window
         self.__items = []
         self.__guids = []
         self.__widths = []
+        self.__row_height = 0
         self.__overflow_width = 0
         self.__overflow_guids = None
         self.__fullscreen = False
@@ -43,6 +49,11 @@ class BookmarksBar(Gtk.Box):
         self.add_css_class("bookmarks-bar")
         self.set_hexpand(True)
         self.set_visible(False)
+        # Gtk.Box sizes through its layout manager and never calls
+        # do_measure or do_size_allocate. With that left in place, every
+        # bookmark is part of the window's minimum width.
+        self.set_layout_manager(None)
+        self.set_overflow(Gtk.Overflow.HIDDEN)
         self.__overflow = Gtk.MenuButton()
         self.__overflow.add_css_class("flat")
         self.__overflow.set_icon_name("pan-end-symbolic")
@@ -63,6 +74,13 @@ class BookmarksBar(Gtk.Box):
         App().settings.connect("changed::show-bookmarks-bar",
                                self.__on_setting_changed)
         self.refresh()
+
+    def get_spacing(self):
+        """
+            Space between bookmarks, in pixels
+            @return int
+        """
+        return self.__spacing
 
     @property
     def buttons(self):
@@ -126,6 +144,7 @@ class BookmarksBar(Gtk.Box):
         self.__items = []
         self.__guids = []
         self.__widths = []
+        self.__row_height = 0
         self.__overflow_guids = None
         if self.__overflow.get_parent() is self:
             self.remove(self.__overflow)
@@ -151,10 +170,16 @@ class BookmarksBar(Gtk.Box):
             _minimum, natural, _min_baseline, _nat_baseline = button.measure(
                 Gtk.Orientation.HORIZONTAL, -1)
             self.__widths.append(natural)
+            _min_h, natural_h, _min_base_h, _nat_base_h = button.measure(
+                Gtk.Orientation.VERTICAL, -1)
+            self.__row_height = max(self.__row_height, natural_h)
         self.__set_child_visible(self.__overflow, True)
         _minimum, natural, _min_baseline, _nat_baseline = \
             self.__overflow.measure(Gtk.Orientation.HORIZONTAL, -1)
         self.__overflow_width = natural
+        _min_h, natural_h, _min_base_h, _nat_base_h = \
+            self.__overflow.measure(Gtk.Orientation.VERTICAL, -1)
+        self.__row_height = max(self.__row_height, natural_h)
         self.__set_child_visible(self.__overflow, False)
         self.__update_visibility()
         width = self.get_width()
@@ -205,7 +230,7 @@ class BookmarksBar(Gtk.Box):
         if width <= 1:
             return
         count = len(self.__widths)
-        spacing = self.get_spacing()
+        spacing = self.__spacing
 
         def total(shown, with_overflow):
             if shown <= 0:
@@ -427,9 +452,26 @@ class BookmarksBar(Gtk.Box):
                 settings.get_boolean("show-bookmarks-bar")))
         self.__update_visibility()
 
+    def do_measure(self, orientation, for_size):
+        """
+            A small horizontal size. ToolbarView takes the widest top
+            bar as the window's minimum, so a sum of every bookmark
+            opens the window wider than the screen.
+            @param orientation as Gtk.Orientation
+            @param for_size as int
+            @return (int, int, int, int)
+        """
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            # CSS padding is added by GTK around this content size.
+            width = max(self.__overflow_width, 1)
+            return (width, width, -1, -1)
+        height = self.__row_height or 1
+        return (height, height, -1, -1)
+
     def do_size_allocate(self, width, height, baseline):
         """
-            Fit the children to the width ToolbarView gave this bar
+            Fit the children to the width ToolbarView gave this bar,
+            then place them. There is no layout manager to do it.
             @param width as int
             @param height as int
             @param baseline as int
@@ -438,6 +480,57 @@ class BookmarksBar(Gtk.Box):
             self.__allocating = True
             try:
                 self.__fit(width)
+                self.__place(width, height)
             finally:
                 self.__allocating = False
-        Gtk.Box.do_size_allocate(self, width, height, baseline)
+        else:
+            self.__place(width, height)
+
+    def __place(self, width, height):
+        """
+            Put the visible children in a row. width and height are the
+            content box, inside the CSS padding.
+            @param width as int
+            @param height as int
+        """
+        if width <= 0 or height <= 0:
+            return
+        spacing = self.__spacing
+        row = self.__row_height or height
+        child_h = min(row, height)
+        y = max(0, (height - child_h) // 2)
+        x = 0
+        placed = False
+        for index, button in enumerate(self.__items):
+            if not button.get_visible():
+                continue
+            if index < len(self.__widths):
+                child_w = self.__widths[index]
+            else:
+                child_w = button.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+            if placed:
+                x += spacing
+            self.__allocate_at(button, x, y, child_w, child_h)
+            x += child_w
+            placed = True
+        if self.__overflow.get_visible():
+            if placed:
+                x += spacing
+            self.__allocate_at(self.__overflow, x, y,
+                               self.__overflow_width, child_h)
+
+    @staticmethod
+    def __allocate_at(widget, x, y, width, height):
+        """
+            Give widget a size and a position in the bar
+            @param widget as Gtk.Widget
+            @param x as int
+            @param y as int
+            @param width as int
+            @param height as int
+        """
+        if width <= 0 or height <= 0:
+            return
+        widget.allocate(
+            width, height, -1,
+            Gsk.Transform().translate(Graphene.Point().init(x, y)))
