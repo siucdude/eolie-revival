@@ -1,0 +1,1971 @@
+# Vincent Bermel <willovince@openmailbox.org>, 2017. #zanata
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2021-01-01 23:31+0100\n"
+"PO-Revision-Date: 2020-11-18 07:28+0000\n"
+"Last-Translator: mv87 <mv87@dismail.de>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/gnumdk/eolie/de/"
+">\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 4.4-dev\n"
+
+#: ../data/org.gnome.Eolie.gschema.xml:26
+msgid "Show debug messages"
+msgstr "Fehlerdiagnosemeldungen anzeigen"
+
+#: ../data/org.gnome.Eolie.gschema.xml:31
+msgid "Show Firefox Sync debug messages"
+msgstr "Fehlerdiagnosemeldungen für Firefox Sync anzeigen"
+
+#: ../data/org.gnome.Eolie.gschema.xml:36
+msgid "INTERNAL"
+msgstr "INTERN"
+
+#: ../data/org.gnome.Eolie.gschema.xml:41
+msgid "Show sidebar(sites manager)"
+msgstr "Seitenleiste anzeigen"
+
+#: ../data/org.gnome.Eolie.gschema.xml:46
+msgid "Minimum sidebar position"
+msgstr "Minimale Position der Seitenleiste"
+
+#: ../data/org.gnome.Eolie.gschema.xml:51
+msgid "Enable night mode"
+msgstr "Nachtmodus aktivieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:56
+msgid "Switch to night mode with GNOME"
+msgstr "Mit GNOME in den Nachtmodus wechseln"
+
+#: ../data/org.gnome.Eolie.gschema.xml:61
+msgid "Block ads on pages"
+msgstr "Werbung blockieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:66
+msgid "Block unwanted popups"
+msgstr "Unerwünschte Pop-ups blockieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:71 ../eolie/menu_application.py:44
+msgid "Block images"
+msgstr "Bilder blockieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:76 ../eolie/menu_application.py:45
+msgid "Block multimedia"
+msgstr "Multimedia blockieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:81 ../data/ScriptsMenu.ui:16
+msgid "Block JavaScript"
+msgstr "JavaScript blockieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:86
+msgid "Block Phishing"
+msgstr "Phishingversuche blockieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:91
+msgid "Enable smooth scrolling"
+msgstr "Sanftes Scrollen aktivieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:96
+msgid "Download folder URI"
+msgstr "Adresse des Download-Ordners"
+
+#: ../data/org.gnome.Eolie.gschema.xml:101
+msgid "Open finished downloads"
+msgstr "Abgeschlossene Downloads öffnen"
+
+#: ../data/org.gnome.Eolie.gschema.xml:106
+msgid "Web search engine"
+msgstr "Suchmaschine"
+
+#: ../data/org.gnome.Eolie.gschema.xml:111
+msgid "Remember sessions"
+msgstr "Sitzungen beim Schließen merken"
+
+#: ../data/org.gnome.Eolie.gschema.xml:116 ../data/SettingsDialog.ui:582
+msgid "Remember passwords"
+msgstr "Passwörter speichern"
+
+#: ../data/org.gnome.Eolie.gschema.xml:121 ../data/SettingsDialog.ui:432
+msgid "Enable developer tools"
+msgstr "Entwicklerwerkzeuge aktivieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:126 ../data/SettingsDialog.ui:415
+msgid "Enable plugins"
+msgstr "Plugins aktivieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:131 ../data/SettingsDialog.ui:101
+msgid "Use system fonts"
+msgstr "Systemschriften verwenden"
+
+#: ../data/org.gnome.Eolie.gschema.xml:136 ../data/SettingsDialog.ui:118
+msgid "Sans-serif font"
+msgstr "Sans-Serif-Schriftart"
+
+#: ../data/org.gnome.Eolie.gschema.xml:141 ../data/SettingsDialog.ui:139
+msgid "Serif font"
+msgstr "Serifenschrift"
+
+#: ../data/org.gnome.Eolie.gschema.xml:146
+msgid "Monospace font"
+msgstr "Dicktengleiche Schrift"
+
+#: ../data/org.gnome.Eolie.gschema.xml:151
+msgid "Firefox server FQDN"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:156 ../data/SettingsDialog.ui:179
+msgid "Minimum font size"
+msgstr "Minimale Schriftgröße"
+
+#: ../data/org.gnome.Eolie.gschema.xml:161
+msgid "Popular items shown"
+msgstr "Angezeigte populäre Einträge"
+
+#: ../data/org.gnome.Eolie.gschema.xml:166 ../data/SettingsDialog.ui:396
+#: ../data/ToolbarMenu.ui:133
+msgid "Default zoom level"
+msgstr "Standard-Vergrößerung"
+
+#: ../data/org.gnome.Eolie.gschema.xml:171
+msgid "Domains allowed to notify user"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:176
+msgid "Cookie storage type"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:181
+msgid "History storage type"
+msgstr "Speichertyp für Verlauf"
+
+#: ../data/org.gnome.Eolie.gschema.xml:186
+msgid "Default start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:191
+msgid "Custom start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:196
+msgid "Custom JS script"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:201 ../data/SettingsDialog.ui:506
+msgid "Tell websites I do not want to be tracked"
+msgstr "Webseiten mitteilen, Ihre Aktivitäten nicht zu verfolgen"
+
+#: ../data/org.gnome.Eolie.gschema.xml:206
+msgid "Enable Firefox Sync"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:211 ../data/SettingsDialog.ui:523
+msgid "Autoplay videos"
+msgstr "Videos automatisch abspielen"
+
+#: ../data/org.gnome.Eolie.gschema.xml:216
+msgid "Enable search suggestions"
+msgstr "Suchvorschläge aktivieren"
+
+#: ../data/org.gnome.Eolie.gschema.xml:221 ../data/LanguagesMenu.ui:63
+#: ../data/LanguagesMenu.ui:80
+msgid "Enable spell checking"
+msgstr "Rechtschreibprüfung aktivieren"
+
+#: ../data/AboutDialog.ui.in:14
+msgid "A web browser for GNOME."
+msgstr "Ein Webbrowser für GNOME."
+
+#: ../data/AboutDialog.ui.in:16
+msgid "Visit Eolie website"
+msgstr "Die Webseite von Eolie besuchen"
+
+#. Replace me with your names
+#: ../data/AboutDialog.ui.in:20
+msgctxt "Translation credits here, put your name here!"
+msgid "Cédric Bellegarde <cedric.bellegarde@adishatz.org>"
+msgstr ""
+"Philipp Wolfer <ph.wolfer@gmail.com>\n"
+"Mario Blättermann <mario.blaettermann@gmail.com>\n"
+"Carlo Kretzschmann <carlokretzschmann@gmail.com>"
+
+#: ../data/AboutDialog.ui.in:52
+msgid "Donations:"
+msgstr "Spenden:"
+
+#: ../data/AboutDialog.ui.in:57
+msgid "Liberapay"
+msgstr "Liberapay"
+
+#: ../data/AboutDialog.ui.in:67 ../eolie/container.py:100
+msgid "Patreon"
+msgstr "Patreon"
+
+#: ../data/AboutDialog.ui.in:77 ../eolie/container.py:100
+msgid "PayPal"
+msgstr "PayPal"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:7
+#: ../data/org.gnome.Eolie.desktop.in:3
+msgid "Eolie"
+msgstr "Eolie"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:8
+#: ../data/org.gnome.Eolie.desktop.in:4 ../data/org.gnome.Eolie.desktop.in:5
+msgid "Web browser"
+msgstr "Webbrowser"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:10
+msgid "Eolie is a new GNOME web browser."
+msgstr "Eolie ist ein neuer Webbrowser für GNOME."
+
+#: ../data/org.gnome.Eolie.desktop.in:17 ../eolie/menu_move_to.py:63
+msgid "New window"
+msgstr "Neues Fenster"
+
+#: ../data/org.gnome.Eolie.desktop.in:21 ../eolie/menu_application.py:37
+msgid "New private page"
+msgstr "Neuer privater Reiter"
+
+#: ../data/BookmarkEdit.ui:107 ../data/BookmarkEdit.ui:109
+msgid "Add new tag"
+msgstr "Neuen Tag hinzufügen"
+
+#: ../data/BookmarkEdit.ui:134
+msgid "Title:"
+msgstr "Titel:"
+
+#: ../data/BookmarkEdit.ui:159
+msgid "Remove bookmark"
+msgstr "Lesezeichen entfernen"
+
+#: ../data/BookmarkEdit.ui:177 ../data/DialogSearchEngine.ui:148
+msgid "Address:"
+msgstr "Adresse:"
+
+#: ../data/BookmarkEdit.ui:202
+msgid "Load at startup"
+msgstr "Beim Start von Eolie öffnen"
+
+#: ../data/DialogClearData.ui:80
+msgid ""
+"You cannot undo this action. The data you are choosing to clear will be "
+"removed forever."
+msgstr ""
+"Diese Aktion kann nicht rückgängig gemacht werden. Die ausgewählten Daten "
+"werden dauerhaft gelöscht."
+
+#: ../data/DialogClearData.ui:103
+msgid "Clear Personal Data"
+msgstr "Persönliche Daten löschen"
+
+#: ../data/DialogClearData.ui:131 ../data/DialogCredentials.ui:97
+#: ../data/DialogNotifications.ui:97 ../data/PopoverUri.ui:205
+#: ../data/SettingsDialog.ui:344
+msgid "Search"
+msgstr "Suche"
+
+#: ../data/DialogClearData.ui:132 ../data/DialogCredentials.ui:98
+#: ../data/DialogNotifications.ui:98
+msgid "Filter domains"
+msgstr "Domänen flitern"
+
+#: ../data/DialogClearData.ui:152 ../data/DialogCredentials.ui:17
+#: ../data/DialogNotifications.ui:17
+msgid "Remove"
+msgstr ""
+
+#: ../data/DialogCredentials.ui:69
+msgid "Credentials"
+msgstr ""
+
+#: ../data/DialogImportBookmarks.ui:37
+msgid "Import bookmarks from:"
+msgstr "Lesezeichen importieren von:"
+
+#: ../data/DialogImportBookmarks.ui:83 ../data/PopoverUri.ui:149
+#: ../eolie/popover_uri.py:95
+msgid "Import bookmarks"
+msgstr "Lesezeichen importieren"
+
+#: ../data/DialogImportBookmarks.ui:87 ../eolie/dialog_import_bookmarks.py:89
+msgid "Import"
+msgstr "Importieren"
+
+#: ../data/DialogModifyUA.ui:12
+msgid "Modify"
+msgstr "Ändern"
+
+#: ../data/DialogNotifications.ui:69 ../data/SettingsDialog.ui:449
+msgid "Notifications"
+msgstr ""
+
+#: ../data/DialogSearchEngine.ui:135
+msgid "Name:"
+msgstr "Name:"
+
+#: ../data/DialogSearchEngine.ui:187
+msgid "Default:"
+msgstr "Standard:"
+
+#: ../data/DialogSearchEngine.ui:213
+msgid "Bang:"
+msgstr "Bang:"
+
+#: ../data/DialogSearchEngine.ui:226
+msgid "If bang is g, use g: in search bar to search using this engine"
+msgstr ""
+"Wenn als Bang \"g\" gesetzt ist, können sie durch Voranstellen von g: in der "
+"Suchleiste mit dieser Suchmaschine suchen"
+
+#: ../data/DialogSearchEngine.ui:243
+msgid "Search:"
+msgstr "Suchen:"
+
+#: ../data/DialogSearchEngine.ui:302
+msgid ""
+"To determine the search address, perform a search using the search engine "
+"that you want to add and check the resulting address. Remove the search term "
+"from the resulting address and replace it with %s."
+msgstr ""
+"Um die Suchadresse zu ermitteln, führen Sie eine Suche mit Hilfe der "
+"Suchmaschine durch, die Sie hinzufügen möchten, und überprüfen Sie die "
+"resultierende Adresse. Entfernen Sie den Suchbegriff aus der gefundenen "
+"Adresse und ersetzen Sie ihn durch %s."
+
+#: ../data/DialogSearchEngine.ui:329 ../data/SettingsDialog.ui:349
+msgid "Search engines"
+msgstr "Suchmaschinen"
+
+#: ../data/LanguagesMenu.ui:20 ../data/ToolbarMenu.ui:240
+msgid "Spell checking"
+msgstr "Rechtschreibprüfung"
+
+#: ../data/PopoverCredentials.ui:19
+msgid "Do you want to save this password?"
+msgstr "Möchten Sie dieses Passwort speichern?"
+
+#: ../data/PopoverCredentials.ui:29 ../eolie/toolbar_end.py:124
+msgid "Save"
+msgstr "Speichern"
+
+#: ../data/PopoverCredentials.ui:70 ../data/PopoverGeolocation.ui:63
+#: ../data/PopoverJavaScript.ui:72 ../data/QuitDialog.ui:22
+#: ../eolie/dialog_import_bookmarks.py:90 ../eolie/popover_javascript.py:60
+#: ../eolie/popover_uri.py:64 ../eolie/toolbar_end.py:125
+#: ../eolie/webview_signals.py:134
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: ../data/PopoverDownloads.ui:53
+msgid "Open download folder"
+msgstr "Download-Ordner öffnen"
+
+#: ../data/PopoverDownloads.ui:73
+msgid "Clear finished downloads"
+msgstr "Liste der beendeten Downloads leeren"
+
+#: ../data/PopoverDownloads.ui:103
+msgid "No active download"
+msgstr "Kein aktiver Download"
+
+#: ../data/PopoverGeolocation.ui:34 ../data/PopoverJavaScript.ui:44
+msgid "OK"
+msgstr "OK"
+
+#: ../data/PopoverGeolocation.ui:79 ../data/SettingsDialog.ui:649
+msgid "Forever"
+msgstr "immer"
+
+#: ../data/PopoverImages.ui:72
+msgid "Save images"
+msgstr "Bilder speichern"
+
+#: ../data/PopoverImages.ui:105
+msgid "Show links"
+msgstr "Links anzeigen"
+
+#: ../data/PopoverUri.ui:177
+msgid "Bookmarks"
+msgstr "Lesezeichen"
+
+#: ../data/PopoverUri.ui:314
+msgid "Clear history"
+msgstr "Verlauf leeren"
+
+#: ../data/PopoverUri.ui:338
+msgid "History"
+msgstr "Verlauf"
+
+#: ../data/QuitDialog.ui:36
+msgid "Close"
+msgstr "Schließen"
+
+#: ../data/RowDownload.ui:49
+msgid "Cancel download"
+msgstr "Download abbrechen"
+
+#: ../data/ScriptsMenu.ui:60 ../data/ScriptsMenu.ui:77
+msgid "Enable JavaScript blocker"
+msgstr "JavaScript-Blocker aktivieren"
+
+#: ../data/ScriptsMenu.ui:109
+msgid "Block policy"
+msgstr "Regeln zur Blockierung"
+
+#: ../data/ScriptsMenu.ui:138
+msgid "Trust websites"
+msgstr "Webseiten vertrauen"
+
+#: ../data/SettingsDialog.ui:68
+msgid "General"
+msgstr "Allgemein"
+
+#: ../data/SettingsDialog.ui:73
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+#: ../data/SettingsDialog.ui:78
+msgid "Auto switch to night mode"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:80
+msgid "Follow system settings"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:96
+msgid "Fonts"
+msgstr "Schriftarten"
+
+#: ../data/SettingsDialog.ui:159
+msgid "Monospaced font"
+msgstr "Monospace-Schriftart"
+
+#: ../data/SettingsDialog.ui:200
+msgid "Startup"
+msgstr "Programmstart"
+
+#: ../data/SettingsDialog.ui:205
+msgid "Restore session"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:207
+msgid "Show previously opened pages on startup"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:223
+msgid "Start page"
+msgstr "Startseite"
+
+#: ../data/SettingsDialog.ui:241
+msgid "Search engine"
+msgstr "Suchmaschine"
+
+#: ../data/SettingsDialog.ui:242 ../eolie/context.py:96
+msgid "Popular pages"
+msgstr "Beliebte Seiten"
+
+#: ../data/SettingsDialog.ui:243
+msgid "Popular bookmarks"
+msgstr "Beliebte Lesezeichen"
+
+#: ../data/SettingsDialog.ui:244
+msgid "Blank page"
+msgstr "Leere Seite"
+
+#: ../data/SettingsDialog.ui:245
+msgid "Custom"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:274
+msgid "Shown bookmarks"
+msgstr "Angezeigte Lesezeichen"
+
+#: ../data/SettingsDialog.ui:275
+msgid "How many bookmarks on startup page"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:298 ../data/ToolbarEnd.ui:105
+msgid "Downloads"
+msgstr "Downloads"
+
+#: ../data/SettingsDialog.ui:303
+msgid "Folder"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:312 ../data/SettingsDialog.ui:478
+msgid "Select download folder"
+msgstr "Download-Ordner auswählen"
+
+#: ../data/SettingsDialog.ui:322
+msgid "Automatically open downloaded files"
+msgstr "Heruntergeladene Dateien automatisch öffnen"
+
+#: ../data/SettingsDialog.ui:368
+msgid "Suggestions"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:370
+msgid "Show suggestions from search engines"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:391 ../eolie/dialog_import_bookmarks.py:46
+msgid "Others"
+msgstr "Andere"
+
+#: ../data/SettingsDialog.ui:397
+msgid "Zoom level for current screen"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:451
+msgid "Sites allowed to notify you"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:469
+msgid "JavaScript"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:471
+msgid "Custom script"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:496
+msgid "Privacy"
+msgstr "Datenschutz"
+
+#: ../data/SettingsDialog.ui:501
+msgid "Tracking"
+msgstr "Verfolgung"
+
+#: ../data/SettingsDialog.ui:540
+msgid "Accept cookies"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:557
+msgid "Always accept"
+msgstr "Immer annehmen"
+
+#: ../data/SettingsDialog.ui:558
+msgid "Never accept"
+msgstr "Nie annehmen"
+
+#: ../data/SettingsDialog.ui:559
+msgid "Only from visited sites"
+msgstr "Nur von besuchten Seiten"
+
+#: ../data/SettingsDialog.ui:577
+msgid "Data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:583
+msgid "Autocomplete credentials"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:627
+msgid "Navigation data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:628
+msgid "How much time we keep it?"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:645
+msgid "One day"
+msgstr "einen Tag"
+
+#: ../data/SettingsDialog.ui:646
+msgid "One week"
+msgstr "eine Woche"
+
+#: ../data/SettingsDialog.ui:647
+msgid "Four weeks"
+msgstr "vier Wochen"
+
+#: ../data/SettingsDialog.ui:648
+msgid "A year"
+msgstr "ein Jahr"
+
+#: ../data/SettingsDialog.ui:650
+msgid "Do not keep"
+msgstr "nicht speichern"
+
+#: ../data/SettingsDialog.ui:686
+msgid "Firefox sync"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:695
+msgid "Enable synchronization"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:697
+msgid "This will sync your history and passwords"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:715
+msgid "Status"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:722
+msgid "Sync now"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:741
+msgid "Configure"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:746
+msgid "Username"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:761
+msgid "Password"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:778
+msgid "Code"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:779
+msgid "Two factor auth"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:796
+msgid "Start syncing"
+msgstr "Synchronisation starten"
+
+#: ../data/Shortcuts.ui:13
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Allgemein"
+
+#: ../data/Shortcuts.ui:17
+msgctxt "shortcut window"
+msgid "New window"
+msgstr "Neues Fenster"
+
+#: ../data/Shortcuts.ui:24
+msgctxt "shortcut window"
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: ../data/Shortcuts.ui:31
+msgctxt "shortcut window"
+msgid "Fullscreen"
+msgstr "Vollbildmodus"
+
+#: ../data/Shortcuts.ui:38
+msgctxt "shortcut window"
+msgid "Quit"
+msgstr "Beenden"
+
+#: ../data/Shortcuts.ui:45
+msgctxt "shortcut window"
+msgid "Enter location"
+msgstr "Adresse eingeben"
+
+#: ../data/Shortcuts.ui:52
+msgctxt "shortcut window"
+msgid "Show bookmarks"
+msgstr "Lesezeichen anzeigen"
+
+#: ../data/Shortcuts.ui:59
+msgctxt "shortcut window"
+msgid "Show history"
+msgstr "Verlauf anzeigen"
+
+#: ../data/Shortcuts.ui:66
+msgctxt "shortcut window"
+msgid "Search"
+msgstr "Suche"
+
+#: ../data/Shortcuts.ui:73
+msgctxt "shortcut window"
+msgid "Show sidebar"
+msgstr "Seitenleiste anzeigen"
+
+#: ../data/Shortcuts.ui:82
+msgctxt "shortcut window"
+msgid "Pages"
+msgstr "Reiter"
+
+#: ../data/Shortcuts.ui:86
+msgctxt "shortcut window"
+msgid "New page"
+msgstr "Neuer Reiter"
+
+#: ../data/Shortcuts.ui:93
+msgctxt "shortcut window"
+msgid "Last closed page"
+msgstr "Zuletzt geschlossener Reiter"
+
+#: ../data/Shortcuts.ui:100
+msgctxt "shortcut window"
+msgid "New private page"
+msgstr "Neuer privater Reiter"
+
+#: ../data/Shortcuts.ui:107
+msgctxt "shortcut window"
+msgid "Close page"
+msgstr "Reiter schließen"
+
+#: ../data/Shortcuts.ui:114 ../data/Shortcuts.ui:217
+msgctxt "shortcut window"
+msgid "Previous page"
+msgstr "Vorheriger Reiter"
+
+#: ../data/Shortcuts.ui:121 ../data/Shortcuts.ui:224
+msgctxt "shortcut window"
+msgid "Next page"
+msgstr "Nächster Reiter"
+
+#: ../data/Shortcuts.ui:128
+msgctxt "shortcut window"
+msgid "View all pages"
+msgstr "Alle Reiter ansehen"
+
+#: ../data/Shortcuts.ui:135
+msgctxt "shortcut window"
+msgid "Show source code"
+msgstr "Seitenquelltext anzeigen"
+
+#: ../data/Shortcuts.ui:144
+msgctxt "shortcut window"
+msgid "Web page"
+msgstr "Webseite"
+
+#: ../data/Shortcuts.ui:148
+msgctxt "shortcut window"
+msgid "Save page"
+msgstr "Seite speichern"
+
+#: ../data/Shortcuts.ui:155
+msgctxt "shortcut window"
+msgid "Print page"
+msgstr "Seite drucken"
+
+#: ../data/Shortcuts.ui:162
+msgctxt "shortcut window"
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: ../data/Shortcuts.ui:169
+msgctxt "shortcut window"
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: ../data/Shortcuts.ui:176
+msgctxt "shortcut window"
+msgid "Default zoom level"
+msgstr "Vergrößerungsstufe wiederherstellen"
+
+#: ../data/Shortcuts.ui:183
+msgctxt "shortcut window"
+msgid "Search for"
+msgstr "Suchen nach"
+
+#: ../data/Shortcuts.ui:190
+msgctxt "shortcut window"
+msgid "Disable adblock for current site"
+msgstr "Werbeblocker für aktuelle Webseite deaktivieren"
+
+#: ../data/Shortcuts.ui:197
+msgctxt "shortcut window"
+msgid "Enable JavaScript for current site temporarily"
+msgstr "JavaScript für aktuelle Seite temporär aktivieren"
+
+#: ../data/Shortcuts.ui:204
+msgctxt "shortcut window"
+msgid "Enable \"Media Source Extension\" temporarily"
+msgstr "Medienquellen-Erweiterung temporär aktivieren"
+
+#: ../data/Shortcuts.ui:213
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Navigation"
+
+#: ../data/Shortcuts.ui:231
+msgctxt "shortcut window"
+msgid "Reload page"
+msgstr "Seite neu laden"
+
+#: ../data/Shortcuts.ui:238
+msgctxt "shortcut window"
+msgid "Startup page"
+msgstr "Startseite"
+
+#: ../data/ToolbarActions.ui:50
+msgid "Backward"
+msgstr "Zurück"
+
+#: ../data/ToolbarActions.ui:68
+msgid "Forward"
+msgstr "Vorwärts"
+
+#: ../data/ToolbarActions.ui:98
+msgid "New page"
+msgstr "Neuer Reiter"
+
+#: ../data/ToolbarActions.ui:113
+msgid "View all pages"
+msgstr "Alle Reiter zeigen"
+
+#: ../data/ToolbarActions.ui:164
+msgid "Close page"
+msgstr "Reiter schließen"
+
+#: ../data/ToolbarEnd.ui:13 ../data/ToolbarEnd.ui:32
+#: ../eolie/menu_toolbar.py:43
+msgid "Leave fullscreen"
+msgstr "Vollbildmodus beenden"
+
+#: ../data/ToolbarEnd.ui:47
+msgid "Disallow access to this site"
+msgstr "Zugriff auf diese Seite nicht erlauben"
+
+#: ../data/ToolbarEnd.ui:90
+msgid "Startup page"
+msgstr "Startseite"
+
+#: ../data/ToolbarMenu.ui:55 ../eolie/toolbar_end.py:121
+msgid "Save page"
+msgstr "Seite speichern"
+
+#: ../data/ToolbarMenu.ui:72
+msgid "Print page"
+msgstr "Seite drucken"
+
+#: ../data/ToolbarMenu.ui:117
+msgid "Zoom out"
+msgstr "Verkleinern"
+
+#: ../data/ToolbarMenu.ui:148
+msgid "Zoom in"
+msgstr "Vergrößern"
+
+#: ../data/ToolbarMenu.ui:178
+msgid "Filtering"
+msgstr "Filterung"
+
+#: ../data/ToolbarMenu.ui:253
+msgid "Show ads"
+msgstr "Werbung anzeigen"
+
+#: ../data/ToolbarMenu.ui:265
+msgid "Show popups"
+msgstr "Popupfenster anzeigen"
+
+#: ../data/ToolbarMenu.ui:277
+msgid "Show images"
+msgstr "Bilder anzeigen"
+
+#: ../data/ToolbarMenu.ui:289
+msgid "Show multimedia"
+msgstr "Multimedia-Elemente anzeigen"
+
+#: ../data/ToolbarMenu.ui:353 ../eolie/menu_scripts.py:131
+msgid "Scripts"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:366
+msgid "Allow audio"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:378 ../eolie/menu_application.py:84
+msgid "Night mode"
+msgstr "Nachtmodus"
+
+#: ../eolie/application.py:635
+msgid "Do you really want to quit Eolie?"
+msgstr "Möchten Sie Eolie wirklich beenden?"
+
+#: ../eolie/application.py:689
+msgid "Downloads running, are you sure you want quit?"
+msgstr "Downloads laufen noch, möchten 'Sie wirklich beenden?"
+
+#: ../eolie/container.py:99
+msgid "Please consider a donation to the project"
+msgstr "Bitte erwägen Sie eine Spende an das Projekt"
+
+#: ../eolie/container_reading.py:113
+msgid "Nothing to display"
+msgstr ""
+
+#: ../eolie/container_stack.py:242
+msgid "Do you really want to close this page?"
+msgstr "Soll dieser Reiter wirklich geschlossen werden?"
+
+#: ../eolie/dialog_import_bookmarks.py:87
+msgid "Import HTML bookmarks"
+msgstr "HTML-Lesezeichen importieren"
+
+#: ../eolie/dialog_search_engine.py:154 ../eolie/dialog_search_engine.py:158
+msgid "New engine"
+msgstr "Neue Engine"
+
+#: ../eolie/dialog_settings.py:155 ../eolie/dialog_settings.py:303
+msgid "Connecting…"
+msgstr "Verbindung wird aufgebaut …"
+
+#: ../eolie/dialog_settings.py:159 ../eolie/dialog_settings.py:362
+msgid "Not running"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:314
+msgid "Stopped…"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:456 ../eolie/dialog_settings.py:485
+msgid "Connected"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:459
+msgid "Check your email and connect again"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:461
+msgid "Failed"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:494
+#, python-format
+msgid "Syncing %s"
+msgstr ""
+
+#: ../eolie/menu_application.py:42
+msgid "Block ads"
+msgstr "Werbung blockieren"
+
+#: ../eolie/menu_application.py:43
+msgid "Block popups"
+msgstr "Popups blockieren"
+
+#: ../eolie/menu_application.py:46
+msgid "Block scripts"
+msgstr "Skripte blockieren"
+
+#: ../eolie/menu_application.py:58
+msgid "Blockers"
+msgstr "Blocker"
+
+#: ../eolie/menu_application.py:65
+msgid "_Preferences"
+msgstr "_Einstellungen"
+
+#: ../eolie/menu_application.py:74
+msgid "_Sidebar"
+msgstr "_Seitenleiste"
+
+#: ../eolie/menu_application.py:89
+msgid "_Keyboard Shortcuts"
+msgstr "_Tastenkürzel"
+
+#: ../eolie/menu_application.py:95
+msgid "_About"
+msgstr "_Info"
+
+#: ../eolie/menu_form.py:36
+msgid "Saved credentials"
+msgstr "Gespeicherte Zugangsdaten"
+
+#: ../eolie/menu_move_to.py:47 ../eolie/menu_sites.py:63
+msgid "Move to"
+msgstr "Verschieben nach"
+
+#: ../eolie/menu_pages.py:41
+msgid "Closed pages"
+msgstr "Geschlossene Reiter"
+
+#: ../eolie/menu_pages.py:42
+msgid "Open all pages"
+msgstr "Alle Reiter öffnen"
+
+#: ../eolie/menu_scripts.py:113
+msgid "Allow all scripts"
+msgstr ""
+
+#: ../eolie/menu_sites.py:73
+msgid "Modify user agent"
+msgstr "User Agent anpassen"
+
+#: ../eolie/menu_sites.py:89
+msgid "Pinned site"
+msgstr "Angeheftete Seite"
+
+#: ../eolie/menu_sites.py:98
+msgid "Close site"
+msgstr "Seite schließen"
+
+#: ../eolie/menu_toolbar.py:45
+msgid "Enter fullscreen"
+msgstr "Vollbildmodus"
+
+#: ../eolie/popover_downloads.py:111
+msgid "Download speed:"
+msgstr "Downloadgeschwindigkeit:"
+
+#: ../eolie/popover_downloads.py:113
+msgid "bytes/s"
+msgstr "Bytes/s"
+
+#: ../eolie/popover_downloads.py:116
+msgid "KiB/s"
+msgstr "KiB/s"
+
+#: ../eolie/popover_downloads.py:119
+msgid "MiB/s"
+msgstr "MiB/s"
+
+#: ../eolie/popover_downloads.py:141 ../eolie/popover_downloads.py:147
+#, python-format
+msgid "%s second"
+msgstr "%s Sekunde"
+
+#: ../eolie/popover_downloads.py:143 ../eolie/popover_downloads.py:149
+#, python-format
+msgid "%s seconds"
+msgstr "%s Sekunden"
+
+#: ../eolie/popover_downloads.py:155 ../eolie/popover_downloads.py:163
+#, python-format
+msgid "%s minute"
+msgstr "%s Minute"
+
+#: ../eolie/popover_downloads.py:158 ../eolie/popover_downloads.py:165
+#, python-format
+msgid "%s minutes"
+msgstr "%s Minuten"
+
+#: ../eolie/popover_downloads.py:171
+#, python-format
+msgid "%s hours"
+msgstr "%s Stunden"
+
+#: ../eolie/popover_downloads.py:173
+#, python-format
+msgid "%s hour"
+msgstr "%s Stunde"
+
+#: ../eolie/popover_downloads.py:174
+msgid "Remaining time:"
+msgstr "Verbleibende Zeit:"
+
+#: ../eolie/popover_geolocation.py:45
+msgid "Grant this page access to your location?"
+msgstr "Wollen Sie dieser Seite Zugriff auf Ihren Aufenthaltsort gewähren?"
+
+#: ../eolie/popover_javascript.py:59
+msgid "Continue"
+msgstr "Fortfahren"
+
+#: ../eolie/popover_tls.py:55
+msgid "The connexion is secure"
+msgstr ""
+
+#: ../eolie/popover_tls.py:60
+#, python-format
+msgid ""
+"<b>Website identity:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Identität der Webseite:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:65
+#, python-format
+msgid ""
+"<b>Expires on:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Läuft ab am:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:70
+#, python-format
+msgid ""
+"<b>Verified by:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Verifiziet von:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:74
+msgid "The connexion is unsecure"
+msgstr ""
+
+#: ../eolie/popover_uri_content.py:124
+#, python-format
+msgid "%s bookmarks"
+msgstr "%s Lesezeichen"
+
+#: ../eolie/popover_uri.py:265
+msgid "Popular"
+msgstr "Beliebt"
+
+#: ../eolie/popover_uri.py:268
+msgid "Recent"
+msgstr "Kürzlich"
+
+#: ../eolie/popover_uri.py:270
+msgid "Unclassified"
+msgstr "Nicht klassifiziert"
+
+#: ../eolie/popover_uri.py:294
+msgid "From the past hour"
+msgstr "Von der letzten Stunde"
+
+#: ../eolie/popover_uri.py:295
+msgid "From the past day"
+msgstr "Vom letzten Tag"
+
+#: ../eolie/popover_uri.py:296
+msgid "From the past week"
+msgstr "Von der letzten Woche"
+
+#: ../eolie/popover_uri.py:298
+msgid "From the past four weeks"
+msgstr "Von den letzten 4 Wochen"
+
+#: ../eolie/popover_uri.py:299
+msgid "From selected day"
+msgstr "Vom ausgewählten Tag"
+
+#: ../eolie/popover_uri.py:300
+msgid "From the beginning"
+msgstr "Vom Anfang"
+
+#: ../eolie/popover_uri_row.py:102
+msgid "Delete page from history"
+msgstr "Seite aus Verlauf entfernen"
+
+#: ../eolie/popover_uri_row.py:114
+msgid "Edit bookmark"
+msgstr "Lesezeichen bearbeiten"
+
+#: ../eolie/popover_uri_row.py:131
+msgid "Open all pages with this tag"
+msgstr "Alle Seiten mit diesem Tag öffnen"
+
+#: ../eolie/search.py:39 ../eolie/search.py:40
+msgid "https://www.google.com"
+msgstr "https://www.google.de/"
+
+#: ../eolie/search.py:61
+msgid "https://www.yahoo.com"
+msgstr "https://de.yahoo.com/"
+
+#: ../eolie/search.py:63
+msgid "https://us.search.yahoo.com"
+msgstr "https://de.search.yahoo.com/"
+
+#: ../eolie/search.py:246
+#, python-format
+msgid ""
+"Do you want to install\n"
+"the %s search engine?"
+msgstr ""
+"Wollen Sie die Suchmaschine\n"
+" %s installieren?"
+
+#: ../eolie/search.py:250
+msgid "Unsupported search engine"
+msgstr "Nicht unterstützte Suchmaschine"
+
+#: ../eolie/toolbar_end.py:89
+msgid "Downloading:"
+msgstr "Download von:"
+
+#: ../eolie/toolbar_title.py:93
+msgid ""
+"Heads-up: This page is insecure.\n"
+"If you type your password,\n"
+"it will be visible to cybercriminals!"
+msgstr ""
+"Achtung: Diese Seite ist unsicher.\n"
+"Wenn Sie Ihr Passwort eingeben,\n"
+"könnte es für Angreifer sichtbar sein!"
+
+#: ../eolie/webview_errors.py:90
+msgid "Failed to load this web page"
+msgstr "Laden der Webseite gescheitert"
+
+#: ../eolie/webview_errors.py:91
+msgid ""
+"It may be temporarily inaccessible or moved to a new address.<br/>You may "
+"wish to verify that your internet connection is working correctly."
+msgstr ""
+"Möglicherweise ist sie momentan nicht erreichbar oder umgezogen.<br/>Stellen "
+"Sie sicher, dass Ihre Internetverbindung korrekt funktioniert."
+
+#: ../eolie/webview_errors.py:97
+msgid "Network not available"
+msgstr "Netzwerk nicht verfügbar"
+
+#: ../eolie/webview_errors.py:98
+msgid "Check your network connection"
+msgstr "Bitte Netzwerkverbindung überprüfen"
+
+#: ../eolie/webview_errors.py:108
+msgid "Retry"
+msgstr "Erneut versuchen"
+
+#: ../eolie/webview_errors.py:134
+msgid "The certificate does not match this website"
+msgstr "Das Zertifikat passt nicht zu dieser Webseite"
+
+#: ../eolie/webview_errors.py:136
+msgid "The certificate has expired"
+msgstr "Das Zertifikat ist abgelaufen"
+
+#: ../eolie/webview_errors.py:138
+msgid "The signing certificate authority is not known"
+msgstr "Die Zertifizierungsstelle ist nicht bekannt"
+
+#: ../eolie/webview_errors.py:140
+msgid "The certificate contains errors"
+msgstr "Das Zertifikat ist fehlerhaft"
+
+#: ../eolie/webview_errors.py:142
+msgid "The certificate has been revoked"
+msgstr "Das Zertifikat wurde zurückgezogen"
+
+#: ../eolie/webview_errors.py:144
+msgid "The certificate is signed using a weak signature algorithm"
+msgstr "Das Zertifikat ist mit einem schwachen Algorithmus signiert"
+
+#: ../eolie/webview_errors.py:148
+msgid "The certificate activation time is still in the future"
+msgstr "Der Aktivierungszeitpunkt des Zertifikats liegt in der Zukunft"
+
+#: ../eolie/webview_errors.py:150
+msgid "The identity of this website has not been verified"
+msgstr "Die Identität der Webseite konnte nicht überprüft werden"
+
+#: ../eolie/webview_errors.py:151 ../eolie/webview_errors.py:155
+msgid "Connection is not secure"
+msgstr "Verbindung ist nicht sicher"
+
+#: ../eolie/webview_errors.py:157
+#, python-format
+msgid ""
+"This does not look like the real %s.<br/>Attackers might be trying to steal "
+"or alter information going to or from this site (for example, private "
+"messages, credit card information, or passwords)."
+msgstr ""
+"Die Echtheit von %s konnte nicht bestätigt werden.<br/> Angreifer könnten "
+"versuchen, Datenströme von und zu dieser Seite zu verändern oder abzuhören "
+"und zum Beispiel an persönliche Mitteilungen, Kreditkartendaten oder "
+"Passwörter gelangen."
+
+#: ../eolie/webview_errors.py:163
+msgid "Accept Risk and Proceed"
+msgstr "Risiko akzeptieren und fortfahren"
+
+#: ../eolie/webview_errors.py:179 ../eolie/webview_errors.py:184
+msgid "WebKit web engine crashed"
+msgstr "Die WebKit-Engine ist abgestürzt"
+
+#: ../eolie/webview_errors.py:186
+msgid ""
+"The webpage was terminated unexpectedly. To continue, reload or go to "
+"another page.<br/><br/>If problem persists, you can report a bug :)<br/>Use "
+"<b>'WebKit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject prefix."
+msgstr ""
+"Die Webseite wurde unerwartet beendet. Um fortzusetzen, laden Sie sie neu "
+"oder besuchen Sie eine andere Webseite.<br/><br/>Falls das Problem weiterhin "
+"besteht, können Sie einen Fehler melden:)<br/>Verwenden Sie <b>'WebKit Gtk'</"
+"b> als Komponente.<br/>Geben Sie <b>[GTK]</b> als Subjekt-Präfix an."
+
+#: ../eolie/webview_errors.py:192
+msgid "Report a bug now"
+msgstr "Einen Programmfehler melden"
+
+#: ../eolie/webview_navigation.py:206
+#, python-format
+msgid "Allow notifications for %s"
+msgstr ""
+
+#: ../eolie/webview_navigation.py:207
+msgid "Allow"
+msgstr ""
+
+#: ../eolie/webview_signals_js.py:86
+msgid "Eolie is going to close this page because it is broken"
+msgstr "Diese Seite wird geschlossen, weil sie defekt ist"
+
+#: ../eolie/webview_signals_menu.py:60
+msgid "Reload preview"
+msgstr "Vorschau neu laden"
+
+#: ../eolie/webview_signals_menu.py:81
+msgid "Open link in a new page"
+msgstr "Link in neuem Reiter öffnen"
+
+#: ../eolie/webview_signals_menu.py:91
+msgid "Open link in a new private page"
+msgstr "Link in neuem, privaten Reiter öffnen"
+
+#: ../eolie/webview_signals_menu.py:101
+msgid "Open link in a new window"
+msgstr "Link in neuem Fenster öffnen"
+
+#: ../eolie/webview_signals_menu.py:120
+msgid "Search on the Web"
+msgstr "Im Internet suchen"
+
+#: ../eolie/webview_signals_menu.py:133
+msgid "Save page as image"
+msgstr "Website als Bild speichern"
+
+#: ../eolie/webview_signals.py:130
+msgid "Select files to upload"
+msgstr "Dateien zum Upload auswählen"
+
+#: ../eolie/webview_signals.py:133
+msgid "Open"
+msgstr "Öffnen"
+
+#: ../eolie/widget_find.py:46
+msgid "Search previous occurrence"
+msgstr "Zur vorherigen Fundstelle"
+
+#: ../eolie/widget_find.py:55
+msgid "Search next occurrence"
+msgstr "Zur nächsten Fundstelle"
+
+#: ../eolie/widget_find.py:122
+msgid "1000 of 1000 matches"
+msgstr "1000 von 1000 Treffern"
+
+#: ../eolie/widget_uri_entry_icons.py:76
+msgid "Deny geolocation"
+msgstr "Geoposition verweigern"
+
+#: ../eolie/widget_uri_entry.py:167
+msgid "This page contains insecure content"
+msgstr "Diese Seite enthält unsicheren Inhalt"
+
+#: ../eolie/widget_uri_entry.py:189 ../eolie/widget_uri_entry.py:192
+msgid "Search or enter address"
+msgstr "Suchen oder Adresse eingeben"
+
+#: ../eolie/widget_uri_entry.py:273
+#, python-format
+msgid "Save password for: %s"
+msgstr "Speichere Passwort für: %s"
+
+#: ../eolie/widget_uri_entry.py:433
+msgid "Paste and load"
+msgstr "Einfügen und los"
+
+#~ msgid "C_lear"
+#~ msgstr "_Löschen"
+
+#, python-format
+#~ msgid ""
+#~ "Syncing is not available on your computer:\n"
+#~ "%s"
+#~ msgstr ""
+#~ "Synchronisation ist auf Ihrem Rechner nicht verfügbar:\n"
+#~ "%s"
+
+#~ msgid "Search domains"
+#~ msgstr "Domänen suchen"
+
+#~ msgid "Delete cookies"
+#~ msgstr "Cookies löschen"
+
+#~ msgid "Cookies"
+#~ msgstr "Cookies"
+
+#~ msgid "Remove all passwords"
+#~ msgstr "Alle Passwörter entfernen"
+
+#~ msgid "Remove all cookies"
+#~ msgstr "Alle Cookies entfernen"
+
+#~ msgid "Sans serif font"
+#~ msgstr "Serifenlose Schrift"
+
+#~ msgid "Open this page on startup"
+#~ msgstr "Diese Seite beim Programmstart öffnen"
+
+#~ msgid "Cookies storage type"
+#~ msgstr "Speicherart für Cookies"
+
+#~ msgid "DNS prediction"
+#~ msgstr "DNS-Voraussage"
+
+#~ msgid "org.gnome.Eolie"
+#~ msgstr "org.gnome.Eolie"
+
+#~ msgid ""
+#~ "You can select a period of time to clear data for all websites modified "
+#~ "in that period. If you choose from the beginning of time, then you can "
+#~ "also clear data only for particular websites."
+#~ msgstr ""
+#~ "Sie können einen Zeitraum wählen, für den die Daten aller Webseiten "
+#~ "gelöscht werden. Wenn Sie die Daten unabhängig vom Zeitraum löschen, "
+#~ "können Sie zudem einzelne Webseiten ausnehmen."
+
+#~ msgid "Clear selected personal data _from:"
+#~ msgstr "Ausgewählte persönliche Daten aus dem _folgenden Zeitraum löschen:"
+
+#~ msgid "the past hour"
+#~ msgstr "Letzte Stunde"
+
+#~ msgid "the past day"
+#~ msgstr "Letzter Tag"
+
+#~ msgid "the past week"
+#~ msgstr "Letzte Woche"
+
+#~ msgid "the past four weeks"
+#~ msgstr "Letzte vier Wochen"
+
+#~ msgid "the beginning"
+#~ msgstr "Von Anfang an"
+
+#~ msgid "No data found"
+#~ msgstr "Keine Daten gefunden"
+
+#~ msgid "Cookies manager"
+#~ msgstr "Manager für Cookies"
+
+#~ msgid "Preferences"
+#~ msgstr "Einstellungen"
+
+#~ msgid "Download folder:"
+#~ msgstr "Download-Ordner:"
+
+#~ msgid "Search engines:"
+#~ msgstr "Suchmaschinen:"
+
+#~ msgid "Start Page:"
+#~ msgstr "Startseite:"
+
+#~ msgid "Set address"
+#~ msgstr "Adresse festlegen"
+
+#~ msgid "Remember previous pages on startup"
+#~ msgstr "Reiter der letzten Sitzung beim Start wiederherstellen"
+
+#~ msgid "Configure engines"
+#~ msgstr "Suchmaschinen konfigurieren"
+
+#~ msgid "Add suggestions"
+#~ msgstr "Vorschläge hinzufügen"
+
+#~ msgid "Passwords"
+#~ msgstr "Passwörter"
+
+#~ msgid "Saved data"
+#~ msgstr "Gespeicherte Daten"
+
+#~ msgid "Behaviour:"
+#~ msgstr "Verhalten:"
+
+#~ msgid "Manage cookies"
+#~ msgstr "Cookies verwalten"
+
+#~ msgid "Clear personal data"
+#~ msgstr "Persönliche Daten löschen"
+
+#~ msgid "Manage passwords"
+#~ msgstr "Passwörter verwalten"
+
+#~ msgid "Keep history:"
+#~ msgstr "Verlauf speichern für:"
+
+#~ msgid "Predict website addresses"
+#~ msgstr "Webseiten-Adresse vorhersagen"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ "on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Sie können Ihre Lesezeichen und Ihren Verlauf\n"
+#~ "auf allen Geräten freigeben, auf denen\n"
+#~ "Eolie oder Firefox laufen"
+
+#~ msgid "Login:"
+#~ msgstr "Anmeldung:"
+
+#~ msgid "Password:"
+#~ msgstr "Passwort:"
+
+#~ msgid "Allow syncing"
+#~ msgstr "Synchronisation erlauben"
+
+#~ msgid "Create or manage account"
+#~ msgstr "Konto anlegen oder verwalten"
+
+#~ msgid "Code:"
+#~ msgstr "Code:"
+
+#~ msgid "You need to turn on two-factor authentication"
+#~ msgstr "Sie müssen Zwei-Faktor-Authentifizierung aktivieren"
+
+#~ msgid "Fetch from Firefox Sync"
+#~ msgstr "Von Firefox Sync holen"
+
+#~ msgid "Send to Firefox Sync"
+#~ msgstr "Auf Firefox Sync hochladen"
+
+#~ msgid "Syncing"
+#~ msgstr "Synchronisation läuft"
+
+#~ msgid "Start synchronization"
+#~ msgstr "Synchronisation starten"
+
+#~ msgid "Run scripts"
+#~ msgstr "Skripte ausführen"
+
+#~ msgid "Name"
+#~ msgstr "Name"
+
+#~ msgid "Size"
+#~ msgstr "Größe"
+
+#~ msgid "Last modification"
+#~ msgstr "Letzte Änderung"
+
+#~ msgid "Memory cache"
+#~ msgstr "Speichercache"
+
+#~ msgid "HTTP disk cache"
+#~ msgstr "Lokaler HTTP-Zwischenspeicher"
+
+#~ msgid "Offline web application cache"
+#~ msgstr "Offline-Zwischenspeicher für Webanwendungen"
+
+#~ msgid "Session storage data"
+#~ msgstr "Sitzungsdaten"
+
+#~ msgid "Local storage data"
+#~ msgstr "Lokale Dateien"
+
+#~ msgid "WebSQL databases"
+#~ msgstr "WebSQL-Datenbanken"
+
+#~ msgid "IndexedDB databases"
+#~ msgstr "IndexedDB-Datenbanken"
+
+#~ msgid "Plugins data"
+#~ msgstr "Plugin-Daten"
+
+#~ msgid "Connexion is secure"
+#~ msgstr "Die Verbindung ist sicher"
+
+#~ msgid "Connexion is unsecure"
+#~ msgstr "Die Verbindung ist nicht sicher"
+
+#~ msgid "Syncing operational"
+#~ msgstr "Synchronisierung des Betriebs"
+
+#~ msgid "Cancel syncing"
+#~ msgstr "Synchronisation abbrechen"
+
+#~ msgid "Syncing is not working"
+#~ msgstr "Synchronisation funktioniert nicht"
+
+#~ msgid "You've received an email to validate syncing"
+#~ msgstr "Sie haben eine E-Mail zum Überprüfen der Synchronisation erhalten"
+
+#~ msgid "Unpin this page"
+#~ msgstr "Diese Seite lösen"
+
+#~ msgid "Pin this page"
+#~ msgstr "Diese Seite anheften"
+
+#~ msgid "Trust websites: No adblocking of internal URIs"
+#~ msgstr ""
+#~ "Webseiten vertrauen: Keine Blockierung von Werbung bei internen Adressen"
+
+#~ msgid "Trust websites: No JavaScript blocking of internal URIs"
+#~ msgstr ""
+#~ "Webseiten vertrauen: Keine Blockierung von JavaScript bei internen "
+#~ "Adressen"
+
+#~ msgid "Predict websites address"
+#~ msgstr "Webseitenadressen voraussagen"
+
+#~ msgid "Login :"
+#~ msgstr "Anmeldung:"
+
+#~ msgid "Password :"
+#~ msgstr "Passwort:"
+
+#~ msgid "Allow synchronization"
+#~ msgstr "Synchronisation erlauben"
+
+#~ msgid "Code :"
+#~ msgstr "Code :"
+
+#~ msgid "You need to enable Two Factor Authentication"
+#~ msgstr "Sie müssen die Zwei-Faktor-Authentifizierung aktivieren"
+
+#~ msgid "This page is dangerous"
+#~ msgstr "Diese Seite ist gefährlich"
+
+#~ msgid "Eolie will not display this page"
+#~ msgstr "Eolie wird diese Seite nicht anzeigen"
+
+#, python-format
+#~ msgid "%s is a phishing page"
+#~ msgstr "%s ist eine Phishing-Seite"
+
+#~ msgid "Block all unwanted popups"
+#~ msgstr "Alle unerwünschten Popups blockieren"
+
+#~ msgid "Block all images"
+#~ msgstr "Alle Bilder blockieren"
+
+#~ msgid "Block all JavaScript"
+#~ msgstr "JavaScript blockieren"
+
+#~ msgid "Do not filter current website content"
+#~ msgstr "Inhalt der aktuellen Webseite nicht filtern"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust web sites"
+#~ msgstr "Webseiten vertrauen"
+
+#~ msgid "Enable adblocking"
+#~ msgstr "Werbeblocker aktivieren"
+
+#~ msgctxt "Adblock"
+#~ msgid "Enabled"
+#~ msgstr "Aktiviert"
+
+#~ msgid "By default"
+#~ msgstr "Als Standard"
+
+#~ msgid "Do not block ads on this site"
+#~ msgstr "Werbung auf dieser Seite nicht blockieren"
+
+#~ msgid "Not on this site"
+#~ msgstr "Nicht auf dieser Seite"
+
+#~ msgid "Do not block ads on this page"
+#~ msgstr "Werbung auf dieser Seite nicht blockieren"
+
+#~ msgid "Not on this page"
+#~ msgstr "Nicht auf dieser Seite"
+
+#~ msgctxt "popup"
+#~ msgid "Enabled"
+#~ msgstr "Aktiviert"
+
+#~ msgid "Enable image blocking"
+#~ msgstr "Blockierung von Bildern aktivieren"
+
+#~ msgid "Do not block images on this site"
+#~ msgstr "Bilder auf dieser Seite nicht blockieren"
+
+#~ msgid "Do not block images on this page"
+#~ msgstr "Bilder auf dieser Seite nicht blockieren"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust websites"
+#~ msgstr "Webseiten vertrauen"
+
+#~ msgid "JavaScript blocker"
+#~ msgstr "JavaScript-Blocker"
+
+#~ msgid "Enable JavaScript blocking"
+#~ msgstr "JavaScript-Blockierung aktivieren"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Enabled"
+#~ msgstr "Aktiviert"
+
+#~ msgid "Sync bookmarks"
+#~ msgstr "Lesezeichen synchronisieren"
+
+#~ msgid "Enable popup blocking"
+#~ msgstr "Blockierung von Popups aktivieren"
+
+#~ msgid "Do not block popups on this site"
+#~ msgstr "Keine Popups auf dieser Seite blockieren"
+
+#~ msgid "Do not block popups on this page"
+#~ msgstr "Keine Popups auf dieser Seite blockieren"
+
+#~ msgid "More actions"
+#~ msgstr "Mehr Aktionen"
+
+#~ msgid "No videos"
+#~ msgstr "Keine Videos"
+
+#~ msgid "Do you want to modify this password?"
+#~ msgstr "Soll dieses Passwort verändert werden?"
+
+#~ msgid "Blocked popups"
+#~ msgstr "Blockierte Popups"
+
+#~ msgid "Copy address"
+#~ msgstr "Adresse kopieren"
+
+#~ msgid "Save videos"
+#~ msgstr "Videos speichern"
+
+#~ msgid "Allow user to donate to the project"
+#~ msgstr "Benutzer Spenden an das Projekt ermöglichen"
+
+#~ msgid "Flattr"
+#~ msgstr "Flattr"
+
+#~ msgid "Better favicons code"
+#~ msgstr "Besserer Favicons-Code"
+
+#~ msgid "New profile"
+#~ msgstr "Neues Profil"
+
+#~ msgid "Profiles manager"
+#~ msgstr "Profilverwaltung"
+
+#~ msgid "_Quit"
+#~ msgstr "_Beenden"
+
+#~ msgid "Default"
+#~ msgstr "Voreinstellung"
+
+#~ msgid "Social networks"
+#~ msgstr "Soziale Netzwerke"
+
+#~ msgid "Work"
+#~ msgstr "Arbeit"
+
+#~ msgid "Shopping"
+#~ msgstr "Einkaufen"
+
+#~ msgid "Personal"
+#~ msgstr "Persönlich"
+
+#~ msgid "Finance"
+#~ msgstr "Finanzen"
+
+#~ msgid "Sport"
+#~ msgstr "Sport"
+
+#~ msgid "Profiles"
+#~ msgstr "Profile"
+
+#~ msgid "Edit profiles"
+#~ msgstr "Profile bearbeiten"
+
+#~ msgid "Copy"
+#~ msgstr "Kopieren"
+
+#~ msgid "Copy link address"
+#~ msgstr "Linkadresse kopieren"
+
+#~ msgid "Download this image"
+#~ msgstr "Dieses Bild herunterladen"
+
+#~ msgid "Download this video"
+#~ msgstr "Dieses Video herunterladen"
+
+#~ msgid "Download this file"
+#~ msgstr "Diese Datei herunterladen"
+
+#~ msgid "Fix Ctrl+clic feature"
+#~ msgstr "Strg+Klick-Funktion korrigieren"
+
+#~ msgid "For stronger ad blocking, install git command"
+#~ msgstr "Für effektivere Werbeblockierung, installieren Sie git"
+
+#~ msgid "Block unwanted popups on pages"
+#~ msgstr "Popups blockieren"
+
+#, fuzzy
+#~ msgid "Block images on page"
+#~ msgstr "Bilder blockieren"
+
+#, fuzzy
+#~ msgid "Block JavaScript on pages"
+#~ msgstr "Javascript auf Seiten blockieren"
+
+#, fuzzy
+#~ msgid "Do not block ads for this site"
+#~ msgstr "Werbeblocker deaktivieren"
+
+#, fuzzy
+#~ msgid "Do not block ads for this page"
+#~ msgstr "Werbeblocker deaktivieren"
+
+#, fuzzy
+#~ msgid "Not for this page"
+#~ msgstr "Dieses Video herunterladen:"
+
+#, fuzzy
+#~ msgid "Do not block images for this site"
+#~ msgstr "Bildblocker deaktivieren"
+
+#, fuzzy
+#~ msgid "Do not block images for this page"
+#~ msgstr "Bildblocker deaktivieren"
+
+#, fuzzy
+#~ msgid "JavaScript block"
+#~ msgstr "Javascript blockieren"
+
+#~ msgid "Ok"
+#~ msgstr "OK"
+
+#, fuzzy
+#~ msgid "Do not block popups for this site"
+#~ msgstr "Popup-Blocker deaktivieren"
+
+#, fuzzy
+#~ msgid "Do not block popups for this page"
+#~ msgstr "Popup-Blocker deaktivieren"
+
+#~ msgid "Select download directory"
+#~ msgstr "Wählen Sie das Download-Verzeichnis"
+
+#, fuzzy
+#~ msgid "Bookmarks shown"
+#~ msgstr "Gezeigte Lesezeichen"
+
+#~ msgid "Only from sites you visit"
+#~ msgstr "Nur von besuchten Seiten"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ " on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Sie können bei Verwendung von Eolie oder Firefox Verlauf und Lesezeichen "
+#~ "auf all Ihren Geräten synchronisieren"
+
+#~ msgid "Synchronization"
+#~ msgstr "Synchronisation"
+
+#, fuzzy
+#~ msgctxt "shortcut window"
+#~ msgid "Temporarily enable JavaScript for current site"
+#~ msgstr "Werbeblocker für aktuelle Webseite deaktivieren"
+
+#, fuzzy
+#~ msgctxt "shortcut window"
+#~ msgid "Temporarily enable \"Media Source Extension\""
+#~ msgstr "Werbeblocker für aktuelle Webseite deaktivieren"
+
+#~ msgid "Allow this page to get your location?"
+#~ msgstr "Dieser Seite erlauben, Ihren Standort zu bestimmen?"
+
+#~ msgid "Open all pages for this tag"
+#~ msgstr "Alle Tabs mit diesem Tag bearbeiten"
+
+#~ msgid "Synchronization is working"
+#~ msgstr "Synchronisation funktioniert"
+
+#~ msgid "Cancel synchronization"
+#~ msgstr "Synchronisation abbrechen"
+
+#~ msgid "Synchronization is not working"
+#~ msgstr "Synchronisation fehlgeschlagen"
+
+#~ msgid ""
+#~ "Synchronization is not available on your computer:\n"
+#~ " %s"
+#~ msgstr ""
+#~ "Synchronisation nicht verfügbar auf Ihrem Gerät:\n"
+#~ "%s"
+
+#~ msgid "You've received an email to validate synchronization"
+#~ msgstr "Sie haben eine Bestätiguns-E-Mail für die Synchronisation erhalten"
+
+#~ msgid ""
+#~ "Heads-up: this page is not secure.\n"
+#~ "If you type your password,\n"
+#~ " it will be visible to cybercriminals!"
+#~ msgstr ""
+#~ "Vorsicht: diese Seite ist nicht sicher.\n"
+#~ "Wenn Sie ihr Passwort eingeben,\n"
+#~ "wird es für Cyberkriminelle sichtbar sein!"
+
+#~ msgid "Disallow geolocation"
+#~ msgstr "Standordbestimmung untersagen"
+
+#~ msgid ""
+#~ "The webpage was terminated unexpectedly.To continue, reload or go to "
+#~ "another page.<br/><br/>If problem persist, you can report a bug :)<br/"
+#~ ">Use <b>'Webkit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject "
+#~ "prefix."
+#~ msgstr ""
+#~ "Diese Webseite ist unerwartet abgestürzt. <br/><br/>Falls das Problem "
+#~ "weiterhin besteht, können Sie einen Fehlerbericht schreiben :)<br/>Das "
+#~ "relevante Projekt ist <b>'Webkit Gtk'</b>.<br/>Stellen dem Namen ihres "
+#~ "Berichts <b>[GTK]</b> voran."
+
+#~ msgid "Restart needed"
+#~ msgstr "Neustart erforderlich"
+
+#~ msgid "_Help"
+#~ msgstr "_Hilfe"
+
+#~ msgid "Eolie: You need to install yelp."
+#~ msgstr "Sie müssen \"yelp\" installieren."
+
+#, fuzzy
+#~ msgid "Do not block current website JavaScript"
+#~ msgstr "Kein Javascript blockieren"
+
+#~ msgctxt "Adblock exception"
+#~ msgid "None"
+#~ msgstr "Nie"
+
+#~ msgid "Current site"
+#~ msgstr "Aktuelle Seite"
+
+#~ msgid "Current page"
+#~ msgstr "Aktueller Tab"
+
+#~ msgid "Exceptions"
+#~ msgstr "Ausnahmen"
+
+#~ msgctxt "Popup exception"
+#~ msgid "None"
+#~ msgstr "Nie"
+
+#~ msgid "_Report a bug"
+#~ msgstr "_Fehler melden"
+
+#, fuzzy
+#~ msgid "Block javascript"
+#~ msgstr "Javascript blockieren"
+
+#~ msgid "Unknown destination"
+#~ msgstr "Unbekannte Adresse"
+
+#~ msgctxt "Image exception"
+#~ msgid "None"
+#~ msgstr "Nie"
+
+#~ msgctxt "JavasSript exception"
+#~ msgid "None"
+#~ msgstr "Nichts"
+
+#~ msgid "Window size"
+#~ msgstr "Fenstergröße"
+
+#~ msgid "Window size (width and height)"
+#~ msgstr "Fenstergröße (Breite und Höhe)"
+
+#~ msgid "Window position"
+#~ msgstr "Fensterposition"
+
+#~ msgid "Window position (x and y)"
+#~ msgstr "Fensterposition (X, Y)"
+
+#~ msgid "Window maximized"
+#~ msgstr "Fenster maximiert"
+
+#~ msgid "Window maximized state"
+#~ msgstr "Fenster maximiert"

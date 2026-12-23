@@ -22,6 +22,26 @@ browser the owner can use every day on their Linux desktop.
 - Local path: `~/code/eolie-revival`. Keep it **out of** OneDrive/Insync and other
   cloud-sync folders, because cloud sync corrupts `.git`.
 
+## Before you start work
+
+Stats and crash reports are there so we learn what people use and ship that,
+instead of guessing. Before spending time on a feature, a fix, or a release,
+look at both:
+
+- **https://stats.eolie.io** — versions in use, distros, desktops, GTK, WebKit,
+  and which features are switched on. One opt-in ping per install per UTC day.
+  There is no install id, no locale, and no deb-versus-Flatpak field. A distro
+  name does not say which language someone wants, or whether they run the
+  `.deb` or the Flatpak.
+- **https://errors.eolie.io** — open Bugsink issues. A crash in a version people
+  are running comes before a new feature.
+
+Say what those numbers changed about the task. The sample is small. Do not
+treat it as a download count.
+
+Dashboard access lives in the stats host notes, not in this repo. Do not copy
+passwords into the tree, a commit, or a chat.
+
 ## Docs map
 
 | File | What it holds |
@@ -86,9 +106,11 @@ builds with `io.eolie.Eolie`, which renames the desktop file, metainfo, icons an
 D-Bus name and adds `provides`/`replaces` `org.gnome.Eolie`; source file names and
 the GSettings schema id stay `org.gnome.Eolie`). The installed copy does not change
 when you edit the source: reinstall to update it. Needs `meson` and `ninja-build`
-(no -dev packages: configure only checks the GI typelibs). Translations and the
-GNOME Shell search provider (`-Dsearch-provider=enabled`, still GTK3) are not
-installed yet.
+(no -dev packages: configure only checks the GI typelibs). Translations from
+`po/` are installed as gettext catalogs; `eolie/translations.py` compiles them,
+so the build does not need the gettext package. The desktop file and metainfo
+are still installed in English. The GNOME Shell search provider
+(`-Dsearch-provider=enabled`, still GTK3) is not installed yet.
 
 ### Releases and packages
 

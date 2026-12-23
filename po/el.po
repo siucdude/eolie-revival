@@ -1,0 +1,1678 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2021-01-01 23:31+0100\n"
+"PO-Revision-Date: 2019-06-18 19:05+0000\n"
+"Last-Translator: Panagiotis Tabakis <tabakisp@gmail.com>\n"
+"Language-Team: Greek <https://hosted.weblate.org/projects/gnumdk/eolie/el/>\n"
+"Language: el\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 3.7\n"
+
+#: ../data/org.gnome.Eolie.gschema.xml:26
+msgid "Show debug messages"
+msgstr "Προβολή μηνυμάτων εντοπισμού σφαλμάτων"
+
+#: ../data/org.gnome.Eolie.gschema.xml:31
+msgid "Show Firefox Sync debug messages"
+msgstr "Προβολή μηνυμάτων εντοπισμού σφαλμάτων του Firefox Sync"
+
+#: ../data/org.gnome.Eolie.gschema.xml:36
+msgid "INTERNAL"
+msgstr "ΕΣΩΤΕΡΙΚΟ"
+
+#: ../data/org.gnome.Eolie.gschema.xml:41
+msgid "Show sidebar(sites manager)"
+msgstr "Εμφάνιση πλευρικής μπάρας (διαχειριστής τοποθεσιών)"
+
+#: ../data/org.gnome.Eolie.gschema.xml:46
+msgid "Minimum sidebar position"
+msgstr "Ελάχιστη θέση πλευρικής μπάρας"
+
+#: ../data/org.gnome.Eolie.gschema.xml:51
+msgid "Enable night mode"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:56
+msgid "Switch to night mode with GNOME"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:61
+msgid "Block ads on pages"
+msgstr "Αποκλεισμός διαφημίσεων σε σελίδες"
+
+#: ../data/org.gnome.Eolie.gschema.xml:66
+msgid "Block unwanted popups"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:71 ../eolie/menu_application.py:44
+msgid "Block images"
+msgstr "Αποκλεισμός εικόνων"
+
+#: ../data/org.gnome.Eolie.gschema.xml:76 ../eolie/menu_application.py:45
+msgid "Block multimedia"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:81 ../data/ScriptsMenu.ui:16
+msgid "Block JavaScript"
+msgstr "Αποκλεισμός JavaScript"
+
+#: ../data/org.gnome.Eolie.gschema.xml:86
+msgid "Block Phishing"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:91
+msgid "Enable smooth scrolling"
+msgstr "Ενεργοποίηση ομαλής κύλισης"
+
+#: ../data/org.gnome.Eolie.gschema.xml:96
+msgid "Download folder URI"
+msgstr "URI του φακέλου λήψεων"
+
+#: ../data/org.gnome.Eolie.gschema.xml:101
+msgid "Open finished downloads"
+msgstr "Άνοιγμα ολοκληρωμένων λήψεων"
+
+#: ../data/org.gnome.Eolie.gschema.xml:106
+msgid "Web search engine"
+msgstr "Μηχανή αναζήτησης ιστού"
+
+#: ../data/org.gnome.Eolie.gschema.xml:111
+msgid "Remember sessions"
+msgstr "Απομνημόνευση συνεδριών"
+
+#: ../data/org.gnome.Eolie.gschema.xml:116 ../data/SettingsDialog.ui:582
+msgid "Remember passwords"
+msgstr "Απομνημόνευση κωδικών πρόσβασης"
+
+#: ../data/org.gnome.Eolie.gschema.xml:121 ../data/SettingsDialog.ui:432
+msgid "Enable developer tools"
+msgstr "Ενεργοποίηση εργαλείων προγραμματιστή"
+
+#: ../data/org.gnome.Eolie.gschema.xml:126 ../data/SettingsDialog.ui:415
+msgid "Enable plugins"
+msgstr "Ενεργοποίηση πρόσθετων"
+
+#: ../data/org.gnome.Eolie.gschema.xml:131 ../data/SettingsDialog.ui:101
+msgid "Use system fonts"
+msgstr "Χρήση γραμματοσειρών συστήματος"
+
+#: ../data/org.gnome.Eolie.gschema.xml:136 ../data/SettingsDialog.ui:118
+msgid "Sans-serif font"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:141 ../data/SettingsDialog.ui:139
+msgid "Serif font"
+msgstr "Γραμματοσειρά Serif"
+
+#: ../data/org.gnome.Eolie.gschema.xml:146
+msgid "Monospace font"
+msgstr "Γραμματοσειρά Monospace"
+
+#: ../data/org.gnome.Eolie.gschema.xml:151
+msgid "Firefox server FQDN"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:156 ../data/SettingsDialog.ui:179
+msgid "Minimum font size"
+msgstr "Ελάχιστο μέγεθος γραμματοσειράς"
+
+#: ../data/org.gnome.Eolie.gschema.xml:161
+msgid "Popular items shown"
+msgstr "Εμφανίζονται δημοφιλή στοιχεία"
+
+#: ../data/org.gnome.Eolie.gschema.xml:166 ../data/SettingsDialog.ui:396
+#: ../data/ToolbarMenu.ui:133
+msgid "Default zoom level"
+msgstr "Προεπιλεγμένο επίπεδο μεγέθυνσης"
+
+#: ../data/org.gnome.Eolie.gschema.xml:171
+msgid "Domains allowed to notify user"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:176
+msgid "Cookie storage type"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:181
+msgid "History storage type"
+msgstr "Τύπος αποθήκευσης ιστορικού"
+
+#: ../data/org.gnome.Eolie.gschema.xml:186
+msgid "Default start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:191
+msgid "Custom start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:196
+msgid "Custom JS script"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:201 ../data/SettingsDialog.ui:506
+msgid "Tell websites I do not want to be tracked"
+msgstr "Πείτε στους ιστοτόπους ότι δεν θέλω να παρακολουθούμαι"
+
+#: ../data/org.gnome.Eolie.gschema.xml:206
+msgid "Enable Firefox Sync"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:211 ../data/SettingsDialog.ui:523
+msgid "Autoplay videos"
+msgstr "Αυτόματη αναπαραγωγή βίντεο"
+
+#: ../data/org.gnome.Eolie.gschema.xml:216
+msgid "Enable search suggestions"
+msgstr "Ενεργοποίηση προτάσεων αναζήτησης"
+
+#: ../data/org.gnome.Eolie.gschema.xml:221 ../data/LanguagesMenu.ui:63
+#: ../data/LanguagesMenu.ui:80
+msgid "Enable spell checking"
+msgstr "Ενεργοποίηση ορθογραφικού ελέγχου"
+
+#: ../data/AboutDialog.ui.in:14
+msgid "A web browser for GNOME."
+msgstr "Ένας περιηγητής ιστού για το GNOME."
+
+#: ../data/AboutDialog.ui.in:16
+msgid "Visit Eolie website"
+msgstr "Επισκεφθείτε την ιστοσελίδα του Eolie"
+
+#. Replace me with your names
+#: ../data/AboutDialog.ui.in:20
+msgctxt "Translation credits here, put your name here!"
+msgid "Cédric Bellegarde <cedric.bellegarde@adishatz.org>"
+msgstr "Panagiotis Tabakis <tabakisp@gmail.com>"
+
+#: ../data/AboutDialog.ui.in:52
+msgid "Donations:"
+msgstr "Δωρεές:"
+
+#: ../data/AboutDialog.ui.in:57
+msgid "Liberapay"
+msgstr "Liberapay"
+
+#: ../data/AboutDialog.ui.in:67 ../eolie/container.py:100
+msgid "Patreon"
+msgstr "Patreon"
+
+#: ../data/AboutDialog.ui.in:77 ../eolie/container.py:100
+msgid "PayPal"
+msgstr "PayPal"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:7
+#: ../data/org.gnome.Eolie.desktop.in:3
+msgid "Eolie"
+msgstr "Eolie"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:8
+#: ../data/org.gnome.Eolie.desktop.in:4 ../data/org.gnome.Eolie.desktop.in:5
+msgid "Web browser"
+msgstr "Περιηγητής ιστού"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:10
+msgid "Eolie is a new GNOME web browser."
+msgstr "Το Eolie είναι ένας νέος περιηγητής ιστού για το GNOME."
+
+#: ../data/org.gnome.Eolie.desktop.in:17 ../eolie/menu_move_to.py:63
+msgid "New window"
+msgstr "Νέο παράθυρο"
+
+#: ../data/org.gnome.Eolie.desktop.in:21 ../eolie/menu_application.py:37
+msgid "New private page"
+msgstr "Νέα ιδιωτική σελίδα"
+
+#: ../data/BookmarkEdit.ui:107 ../data/BookmarkEdit.ui:109
+msgid "Add new tag"
+msgstr "Προσθήκη νέας ετικέτας"
+
+#: ../data/BookmarkEdit.ui:134
+msgid "Title:"
+msgstr "Τίτλος:"
+
+#: ../data/BookmarkEdit.ui:159
+msgid "Remove bookmark"
+msgstr "Κατάργηση σελιδοδείκτη"
+
+#: ../data/BookmarkEdit.ui:177 ../data/DialogSearchEngine.ui:148
+msgid "Address:"
+msgstr "Διεύθυνση:"
+
+#: ../data/BookmarkEdit.ui:202
+msgid "Load at startup"
+msgstr ""
+
+#: ../data/DialogClearData.ui:80
+msgid ""
+"You cannot undo this action. The data you are choosing to clear will be "
+"removed forever."
+msgstr ""
+"Δεν μπορείτε να αναιρέσετε αυτήν την ενέργεια. Τα δεδομένα που επιλέγετε να "
+"καταργήσετε, θα αφαιρεθούν για πάντα."
+
+#: ../data/DialogClearData.ui:103
+msgid "Clear Personal Data"
+msgstr "Διαγραφή Προσωπικών Δεδομένων"
+
+#: ../data/DialogClearData.ui:131 ../data/DialogCredentials.ui:97
+#: ../data/DialogNotifications.ui:97 ../data/PopoverUri.ui:205
+#: ../data/SettingsDialog.ui:344
+msgid "Search"
+msgstr "Αναζήτηση"
+
+#: ../data/DialogClearData.ui:132 ../data/DialogCredentials.ui:98
+#: ../data/DialogNotifications.ui:98
+msgid "Filter domains"
+msgstr "Φιλτράρισμα τομέων"
+
+#: ../data/DialogClearData.ui:152 ../data/DialogCredentials.ui:17
+#: ../data/DialogNotifications.ui:17
+msgid "Remove"
+msgstr ""
+
+#: ../data/DialogCredentials.ui:69
+msgid "Credentials"
+msgstr ""
+
+#: ../data/DialogImportBookmarks.ui:37
+msgid "Import bookmarks from:"
+msgstr "Εισαγωγή σελιδοδεικτών από:"
+
+#: ../data/DialogImportBookmarks.ui:83 ../data/PopoverUri.ui:149
+#: ../eolie/popover_uri.py:95
+msgid "Import bookmarks"
+msgstr "Εισαγωγή σελιδοδεικτών"
+
+#: ../data/DialogImportBookmarks.ui:87 ../eolie/dialog_import_bookmarks.py:89
+msgid "Import"
+msgstr "Εισαγωγή"
+
+#: ../data/DialogModifyUA.ui:12
+msgid "Modify"
+msgstr "Τροποποίηση"
+
+#: ../data/DialogNotifications.ui:69 ../data/SettingsDialog.ui:449
+msgid "Notifications"
+msgstr ""
+
+#: ../data/DialogSearchEngine.ui:135
+msgid "Name:"
+msgstr "Όνομα:"
+
+#: ../data/DialogSearchEngine.ui:187
+msgid "Default:"
+msgstr "Προεπιλογή:"
+
+#: ../data/DialogSearchEngine.ui:213
+msgid "Bang:"
+msgstr "Bang:"
+
+#: ../data/DialogSearchEngine.ui:226
+msgid "If bang is g, use g: in search bar to search using this engine"
+msgstr ""
+"Αν το bang είναι g, χρησιμοποιήστε το g: στην μπάρα αναζήτησης για αναζήτηση "
+"χρησιμοποιώντας αυτή τη μηχανή"
+
+#: ../data/DialogSearchEngine.ui:243
+msgid "Search:"
+msgstr "Αναζήτηση:"
+
+#: ../data/DialogSearchEngine.ui:302
+msgid ""
+"To determine the search address, perform a search using the search engine "
+"that you want to add and check the resulting address. Remove the search term "
+"from the resulting address and replace it with %s."
+msgstr ""
+"Για τον προσδιορισμό της διεύθυνσης αναζήτησης, εκτελέστε μια αναζήτηση "
+"χρησιμοποιώντας τη μηχανή αναζήτησης που επιθυμείτε να προσθέσετε και "
+"ελέγξτε την διεύθυνση που προκύπτει. Αφαιρέστε τον όρο αναζήτησης από την "
+"διεύθυνση που προκύπτει και αντικαταστήστε τον με %s."
+
+#: ../data/DialogSearchEngine.ui:329 ../data/SettingsDialog.ui:349
+msgid "Search engines"
+msgstr "Μηχανές αναζήτησης"
+
+#: ../data/LanguagesMenu.ui:20 ../data/ToolbarMenu.ui:240
+msgid "Spell checking"
+msgstr "Ορθογραφικός έλεγχος"
+
+#: ../data/PopoverCredentials.ui:19
+msgid "Do you want to save this password?"
+msgstr "Θέλετε να αποθηκεύσετε αυτόν τον κωδικό πρόσβασης;"
+
+#: ../data/PopoverCredentials.ui:29 ../eolie/toolbar_end.py:124
+msgid "Save"
+msgstr "Αποθήκευση"
+
+#: ../data/PopoverCredentials.ui:70 ../data/PopoverGeolocation.ui:63
+#: ../data/PopoverJavaScript.ui:72 ../data/QuitDialog.ui:22
+#: ../eolie/dialog_import_bookmarks.py:90 ../eolie/popover_javascript.py:60
+#: ../eolie/popover_uri.py:64 ../eolie/toolbar_end.py:125
+#: ../eolie/webview_signals.py:134
+msgid "Cancel"
+msgstr "Άκυρο"
+
+#: ../data/PopoverDownloads.ui:53
+msgid "Open download folder"
+msgstr "Άνοιγμα φακέλου λήψης"
+
+#: ../data/PopoverDownloads.ui:73
+msgid "Clear finished downloads"
+msgstr "Απαλοιφή ολοκληρωμένων λήψεων"
+
+#: ../data/PopoverDownloads.ui:103
+msgid "No active download"
+msgstr "Δεν υπάρχει ενεργή λήψη"
+
+#: ../data/PopoverGeolocation.ui:34 ../data/PopoverJavaScript.ui:44
+msgid "OK"
+msgstr "ΟΚ"
+
+#: ../data/PopoverGeolocation.ui:79 ../data/SettingsDialog.ui:649
+msgid "Forever"
+msgstr "Για πάντα"
+
+#: ../data/PopoverImages.ui:72
+msgid "Save images"
+msgstr "Αποθήκευση εικόνων"
+
+#: ../data/PopoverImages.ui:105
+msgid "Show links"
+msgstr "Εμφάνιση συνδέσμων"
+
+#: ../data/PopoverUri.ui:177
+msgid "Bookmarks"
+msgstr "Σελιδοδείκτες"
+
+#: ../data/PopoverUri.ui:314
+msgid "Clear history"
+msgstr "Καθαρισμός ιστορικού"
+
+#: ../data/PopoverUri.ui:338
+msgid "History"
+msgstr "Ιστορικό"
+
+#: ../data/QuitDialog.ui:36
+msgid "Close"
+msgstr "Κλείσιμο"
+
+#: ../data/RowDownload.ui:49
+msgid "Cancel download"
+msgstr "Ακύρωση λήψης"
+
+#: ../data/ScriptsMenu.ui:60 ../data/ScriptsMenu.ui:77
+msgid "Enable JavaScript blocker"
+msgstr "Ενεργοποίηση αποκλεισμού JavaScript"
+
+#: ../data/ScriptsMenu.ui:109
+msgid "Block policy"
+msgstr "Πολιτική αποκλεισμού"
+
+#: ../data/ScriptsMenu.ui:138
+msgid "Trust websites"
+msgstr "Αξιόπιστες ιστοσελίδες"
+
+#: ../data/SettingsDialog.ui:68
+msgid "General"
+msgstr "Γενικά"
+
+#: ../data/SettingsDialog.ui:73
+msgid "Appearance"
+msgstr "Εμφάνιση"
+
+#: ../data/SettingsDialog.ui:78
+msgid "Auto switch to night mode"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:80
+msgid "Follow system settings"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:96
+msgid "Fonts"
+msgstr "Γραμματοσειρές"
+
+#: ../data/SettingsDialog.ui:159
+msgid "Monospaced font"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:200
+msgid "Startup"
+msgstr "Εκκίνηση"
+
+#: ../data/SettingsDialog.ui:205
+msgid "Restore session"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:207
+msgid "Show previously opened pages on startup"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:223
+msgid "Start page"
+msgstr "Σελίδα εκκίνησης"
+
+#: ../data/SettingsDialog.ui:241
+msgid "Search engine"
+msgstr "Μηχανή αναζήτησης"
+
+#: ../data/SettingsDialog.ui:242 ../eolie/context.py:96
+msgid "Popular pages"
+msgstr "Δημοφιλείς σελίδες"
+
+#: ../data/SettingsDialog.ui:243
+msgid "Popular bookmarks"
+msgstr "Δημοφιλείς σελιδοδείκτες"
+
+#: ../data/SettingsDialog.ui:244
+msgid "Blank page"
+msgstr "Κενή σελίδα"
+
+#: ../data/SettingsDialog.ui:245
+msgid "Custom"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:274
+msgid "Shown bookmarks"
+msgstr "Εμφανίζονται οι σελιδοδείκτες"
+
+#: ../data/SettingsDialog.ui:275
+msgid "How many bookmarks on startup page"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:298 ../data/ToolbarEnd.ui:105
+msgid "Downloads"
+msgstr "Λήψεις"
+
+#: ../data/SettingsDialog.ui:303
+msgid "Folder"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:312 ../data/SettingsDialog.ui:478
+msgid "Select download folder"
+msgstr "Επιλογή φακέλου λήψης"
+
+#: ../data/SettingsDialog.ui:322
+msgid "Automatically open downloaded files"
+msgstr "Αυτόματο άνοιγμα ληφθέντων αρχείων"
+
+#: ../data/SettingsDialog.ui:368
+msgid "Suggestions"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:370
+msgid "Show suggestions from search engines"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:391 ../eolie/dialog_import_bookmarks.py:46
+msgid "Others"
+msgstr "Άλλα"
+
+#: ../data/SettingsDialog.ui:397
+msgid "Zoom level for current screen"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:451
+msgid "Sites allowed to notify you"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:469
+msgid "JavaScript"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:471
+msgid "Custom script"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:496
+msgid "Privacy"
+msgstr "Ιδιωτικότητα"
+
+#: ../data/SettingsDialog.ui:501
+msgid "Tracking"
+msgstr "Παρακολούθηση"
+
+#: ../data/SettingsDialog.ui:540
+msgid "Accept cookies"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:557
+msgid "Always accept"
+msgstr "Πάντα αποδοχή"
+
+#: ../data/SettingsDialog.ui:558
+msgid "Never accept"
+msgstr "Ποτέ αποδοχή"
+
+#: ../data/SettingsDialog.ui:559
+msgid "Only from visited sites"
+msgstr "Μόνο από ιστότοπους που έχουν επισκεφθεί"
+
+#: ../data/SettingsDialog.ui:577
+msgid "Data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:583
+msgid "Autocomplete credentials"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:627
+msgid "Navigation data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:628
+msgid "How much time we keep it?"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:645
+msgid "One day"
+msgstr "Μία ημέρα"
+
+#: ../data/SettingsDialog.ui:646
+msgid "One week"
+msgstr "Μία εβδομάδα"
+
+#: ../data/SettingsDialog.ui:647
+msgid "Four weeks"
+msgstr "Τέσσερις εβδομάδες"
+
+#: ../data/SettingsDialog.ui:648
+msgid "A year"
+msgstr "Ένα χρόνο"
+
+#: ../data/SettingsDialog.ui:650
+msgid "Do not keep"
+msgstr "Να μην κρατηθούν"
+
+#: ../data/SettingsDialog.ui:686
+msgid "Firefox sync"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:695
+msgid "Enable synchronization"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:697
+msgid "This will sync your history and passwords"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:715
+msgid "Status"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:722
+msgid "Sync now"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:741
+msgid "Configure"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:746
+msgid "Username"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:761
+msgid "Password"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:778
+msgid "Code"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:779
+msgid "Two factor auth"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:796
+msgid "Start syncing"
+msgstr "Έναρξη συγχρονισμού"
+
+#: ../data/Shortcuts.ui:13
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Γενικά"
+
+#: ../data/Shortcuts.ui:17
+msgctxt "shortcut window"
+msgid "New window"
+msgstr "Νέο παράθυρο"
+
+#: ../data/Shortcuts.ui:24
+msgctxt "shortcut window"
+msgid "Settings"
+msgstr "Ρυθμίσεις"
+
+#: ../data/Shortcuts.ui:31
+msgctxt "shortcut window"
+msgid "Fullscreen"
+msgstr "Πλήρης οθόνη"
+
+#: ../data/Shortcuts.ui:38
+msgctxt "shortcut window"
+msgid "Quit"
+msgstr "Έξοδος"
+
+#: ../data/Shortcuts.ui:45
+msgctxt "shortcut window"
+msgid "Enter location"
+msgstr "Εισαγωγή τοποθεσίας"
+
+#: ../data/Shortcuts.ui:52
+msgctxt "shortcut window"
+msgid "Show bookmarks"
+msgstr "Εμφάνιση σελιδοδεικτών"
+
+#: ../data/Shortcuts.ui:59
+msgctxt "shortcut window"
+msgid "Show history"
+msgstr "Εμφάνιση ιστορικού"
+
+#: ../data/Shortcuts.ui:66
+msgctxt "shortcut window"
+msgid "Search"
+msgstr "Αναζήτηση"
+
+#: ../data/Shortcuts.ui:73
+msgctxt "shortcut window"
+msgid "Show sidebar"
+msgstr "Εμφάνιση πλευρικής μπάρας"
+
+#: ../data/Shortcuts.ui:82
+msgctxt "shortcut window"
+msgid "Pages"
+msgstr "Σελίδες"
+
+#: ../data/Shortcuts.ui:86
+msgctxt "shortcut window"
+msgid "New page"
+msgstr "Νέα σελίδα"
+
+#: ../data/Shortcuts.ui:93
+msgctxt "shortcut window"
+msgid "Last closed page"
+msgstr "Τελευταία κλεισμένη σελίδα"
+
+#: ../data/Shortcuts.ui:100
+msgctxt "shortcut window"
+msgid "New private page"
+msgstr "Νέα ιδιωτική σελίδα"
+
+#: ../data/Shortcuts.ui:107
+msgctxt "shortcut window"
+msgid "Close page"
+msgstr "Κλείσιμο σελίδας"
+
+#: ../data/Shortcuts.ui:114 ../data/Shortcuts.ui:217
+msgctxt "shortcut window"
+msgid "Previous page"
+msgstr "Προηγούμενη σελίδα"
+
+#: ../data/Shortcuts.ui:121 ../data/Shortcuts.ui:224
+msgctxt "shortcut window"
+msgid "Next page"
+msgstr "Επόμενη σελίδα"
+
+#: ../data/Shortcuts.ui:128
+msgctxt "shortcut window"
+msgid "View all pages"
+msgstr "Προβολή όλων των σελίδων"
+
+#: ../data/Shortcuts.ui:135
+msgctxt "shortcut window"
+msgid "Show source code"
+msgstr "Εμφάνιση πηγαίου κώδικα"
+
+#: ../data/Shortcuts.ui:144
+msgctxt "shortcut window"
+msgid "Web page"
+msgstr "Ιστοσελίδα"
+
+#: ../data/Shortcuts.ui:148
+msgctxt "shortcut window"
+msgid "Save page"
+msgstr "Αποθήκευση σελίδας"
+
+#: ../data/Shortcuts.ui:155
+msgctxt "shortcut window"
+msgid "Print page"
+msgstr "Εκτύπωση σελίδας"
+
+#: ../data/Shortcuts.ui:162
+msgctxt "shortcut window"
+msgid "Zoom in"
+msgstr "Μεγέθυνση"
+
+#: ../data/Shortcuts.ui:169
+msgctxt "shortcut window"
+msgid "Zoom out"
+msgstr "Σμίκρυνση"
+
+#: ../data/Shortcuts.ui:176
+msgctxt "shortcut window"
+msgid "Default zoom level"
+msgstr "Προεπιλεγμένο επίπεδο μεγέθυνσης"
+
+#: ../data/Shortcuts.ui:183
+msgctxt "shortcut window"
+msgid "Search for"
+msgstr "Αναζήτηση για"
+
+#: ../data/Shortcuts.ui:190
+msgctxt "shortcut window"
+msgid "Disable adblock for current site"
+msgstr "Απενεργοποίηση του Adblock για την τρέχουσα τοποθεσία"
+
+#: ../data/Shortcuts.ui:197
+msgctxt "shortcut window"
+msgid "Enable JavaScript for current site temporarily"
+msgstr "Ενεργοποίηση JavaScript για την τρέχουσα τοποθεσία προσωρινά"
+
+#: ../data/Shortcuts.ui:204
+msgctxt "shortcut window"
+msgid "Enable \"Media Source Extension\" temporarily"
+msgstr "Προσωρινή ενεργοποίηση του \"Media Source Extension\""
+
+#: ../data/Shortcuts.ui:213
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Πλοήγηση"
+
+#: ../data/Shortcuts.ui:231
+msgctxt "shortcut window"
+msgid "Reload page"
+msgstr "Επαναφόρτωση σελίδας"
+
+#: ../data/Shortcuts.ui:238
+msgctxt "shortcut window"
+msgid "Startup page"
+msgstr "Σελίδα εκκίνησης"
+
+#: ../data/ToolbarActions.ui:50
+msgid "Backward"
+msgstr "Πίσω"
+
+#: ../data/ToolbarActions.ui:68
+msgid "Forward"
+msgstr "Μπροστά"
+
+#: ../data/ToolbarActions.ui:98
+msgid "New page"
+msgstr "Νέα σελίδα"
+
+#: ../data/ToolbarActions.ui:113
+msgid "View all pages"
+msgstr "Προβολή όλων των σελίδων"
+
+#: ../data/ToolbarActions.ui:164
+msgid "Close page"
+msgstr "Κλείσιμο σελίδας"
+
+#: ../data/ToolbarEnd.ui:13 ../data/ToolbarEnd.ui:32
+#: ../eolie/menu_toolbar.py:43
+msgid "Leave fullscreen"
+msgstr "Έξοδος από πλήρη οθόνη"
+
+#: ../data/ToolbarEnd.ui:47
+msgid "Disallow access to this site"
+msgstr "Απαγόρευση πρόσβασης σε αυτήν την τοποθεσία"
+
+#: ../data/ToolbarEnd.ui:90
+msgid "Startup page"
+msgstr "Σελίδα εκκίνησης"
+
+#: ../data/ToolbarMenu.ui:55 ../eolie/toolbar_end.py:121
+msgid "Save page"
+msgstr "Αποθήκευση σελίδας"
+
+#: ../data/ToolbarMenu.ui:72
+msgid "Print page"
+msgstr "Εκτύπωση σελίδας"
+
+#: ../data/ToolbarMenu.ui:117
+msgid "Zoom out"
+msgstr "Σμίκρυνση"
+
+#: ../data/ToolbarMenu.ui:148
+msgid "Zoom in"
+msgstr "Μεγέθυνση"
+
+#: ../data/ToolbarMenu.ui:178
+msgid "Filtering"
+msgstr "Φιλτράρισμα"
+
+#: ../data/ToolbarMenu.ui:253
+msgid "Show ads"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:265
+msgid "Show popups"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:277
+msgid "Show images"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:289
+msgid "Show multimedia"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:353 ../eolie/menu_scripts.py:131
+msgid "Scripts"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:366
+msgid "Allow audio"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:378 ../eolie/menu_application.py:84
+msgid "Night mode"
+msgstr ""
+
+#: ../eolie/application.py:635
+msgid "Do you really want to quit Eolie?"
+msgstr "Θέλετε πραγματικά να κλείσετε το Eolie;"
+
+#: ../eolie/application.py:689
+msgid "Downloads running, are you sure you want quit?"
+msgstr "Λήψεις που εκτελούνται, είστε βέβαιοι ότι θέλετε να τερματίσετε;"
+
+#: ../eolie/container.py:99
+msgid "Please consider a donation to the project"
+msgstr "Παρακαλώ λάβετε υπόψιν μια δωρεά στο έργο"
+
+#: ../eolie/container_reading.py:113
+msgid "Nothing to display"
+msgstr ""
+
+#: ../eolie/container_stack.py:242
+msgid "Do you really want to close this page?"
+msgstr "Θέλετε πραγματικά να κλείσετε αυτήν τη σελίδα;"
+
+#: ../eolie/dialog_import_bookmarks.py:87
+msgid "Import HTML bookmarks"
+msgstr "Εισαγωγή σελιδοδεικτών HTML"
+
+#: ../eolie/dialog_search_engine.py:154 ../eolie/dialog_search_engine.py:158
+msgid "New engine"
+msgstr "Νέα μηχανή"
+
+#: ../eolie/dialog_settings.py:155 ../eolie/dialog_settings.py:303
+msgid "Connecting…"
+msgstr "Σύνδεση…"
+
+#: ../eolie/dialog_settings.py:159 ../eolie/dialog_settings.py:362
+msgid "Not running"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:314
+msgid "Stopped…"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:456 ../eolie/dialog_settings.py:485
+msgid "Connected"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:459
+msgid "Check your email and connect again"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:461
+msgid "Failed"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:494
+#, python-format
+msgid "Syncing %s"
+msgstr ""
+
+#: ../eolie/menu_application.py:42
+msgid "Block ads"
+msgstr "Αποκλεισμός διαφημίσεων"
+
+#: ../eolie/menu_application.py:43
+msgid "Block popups"
+msgstr "Αποκλεισμός αναδυόμενων παραθύρων"
+
+#: ../eolie/menu_application.py:46
+msgid "Block scripts"
+msgstr ""
+
+#: ../eolie/menu_application.py:58
+msgid "Blockers"
+msgstr ""
+
+#: ../eolie/menu_application.py:65
+msgid "_Preferences"
+msgstr "_Προτιμήσεις"
+
+#: ../eolie/menu_application.py:74
+msgid "_Sidebar"
+msgstr "Πλαϊνή _μπάρα"
+
+#: ../eolie/menu_application.py:89
+msgid "_Keyboard Shortcuts"
+msgstr "_Συντομεύσεις Πληκτρολογίου"
+
+#: ../eolie/menu_application.py:95
+msgid "_About"
+msgstr "_Σχετικά"
+
+#: ../eolie/menu_form.py:36
+msgid "Saved credentials"
+msgstr "Αποθηκευμένα διαπιστευτήρια"
+
+#: ../eolie/menu_move_to.py:47 ../eolie/menu_sites.py:63
+msgid "Move to"
+msgstr "Μετακίνηση σε"
+
+#: ../eolie/menu_pages.py:41
+msgid "Closed pages"
+msgstr "Κλεισμένες σελίδες"
+
+#: ../eolie/menu_pages.py:42
+msgid "Open all pages"
+msgstr "Άνοιγμα όλων των σελίδων"
+
+#: ../eolie/menu_scripts.py:113
+msgid "Allow all scripts"
+msgstr ""
+
+#: ../eolie/menu_sites.py:73
+msgid "Modify user agent"
+msgstr "Τροποποίηση user agent"
+
+#: ../eolie/menu_sites.py:89
+msgid "Pinned site"
+msgstr ""
+
+#: ../eolie/menu_sites.py:98
+msgid "Close site"
+msgstr "Κλείσιμο τοποθεσίας"
+
+#: ../eolie/menu_toolbar.py:45
+msgid "Enter fullscreen"
+msgstr "Είσοδος σε πλήρη οθόνη"
+
+#: ../eolie/popover_downloads.py:111
+msgid "Download speed:"
+msgstr "Ταχύτητα λήψης:"
+
+#: ../eolie/popover_downloads.py:113
+msgid "bytes/s"
+msgstr "bytes/s"
+
+#: ../eolie/popover_downloads.py:116
+msgid "KiB/s"
+msgstr "KiB/s"
+
+#: ../eolie/popover_downloads.py:119
+msgid "MiB/s"
+msgstr "MiB/s"
+
+#: ../eolie/popover_downloads.py:141 ../eolie/popover_downloads.py:147
+#, python-format
+msgid "%s second"
+msgstr "%s δευτερόλεπτο"
+
+#: ../eolie/popover_downloads.py:143 ../eolie/popover_downloads.py:149
+#, python-format
+msgid "%s seconds"
+msgstr "%s δευτερόλεπτα"
+
+#: ../eolie/popover_downloads.py:155 ../eolie/popover_downloads.py:163
+#, python-format
+msgid "%s minute"
+msgstr "%s λεπτό"
+
+#: ../eolie/popover_downloads.py:158 ../eolie/popover_downloads.py:165
+#, python-format
+msgid "%s minutes"
+msgstr "%s λεπτά"
+
+#: ../eolie/popover_downloads.py:171
+#, python-format
+msgid "%s hours"
+msgstr "%s ώρες"
+
+#: ../eolie/popover_downloads.py:173
+#, python-format
+msgid "%s hour"
+msgstr "%s ώρα"
+
+#: ../eolie/popover_downloads.py:174
+msgid "Remaining time:"
+msgstr "Υπολειπόμενος χρόνος:"
+
+#: ../eolie/popover_geolocation.py:45
+msgid "Grant this page access to your location?"
+msgstr "Χορήγηση πρόσβασης της τοποθεσίας σας σε αυτή τη σελίδα;"
+
+#: ../eolie/popover_javascript.py:59
+msgid "Continue"
+msgstr "Συνέχεια"
+
+#: ../eolie/popover_tls.py:55
+msgid "The connexion is secure"
+msgstr ""
+
+#: ../eolie/popover_tls.py:60
+#, python-format
+msgid ""
+"<b>Website identity:</b> %s\n"
+"\n"
+msgstr ""
+
+#: ../eolie/popover_tls.py:65
+#, python-format
+msgid ""
+"<b>Expires on:</b> %s\n"
+"\n"
+msgstr ""
+
+#: ../eolie/popover_tls.py:70
+#, python-format
+msgid ""
+"<b>Verified by:</b> %s\n"
+"\n"
+msgstr ""
+
+#: ../eolie/popover_tls.py:74
+msgid "The connexion is unsecure"
+msgstr ""
+
+#: ../eolie/popover_uri_content.py:124
+#, python-format
+msgid "%s bookmarks"
+msgstr "%s σελιδοδείκτες"
+
+#: ../eolie/popover_uri.py:265
+msgid "Popular"
+msgstr "Δημοφιλή"
+
+#: ../eolie/popover_uri.py:268
+msgid "Recent"
+msgstr "Πρόσφατα"
+
+#: ../eolie/popover_uri.py:270
+msgid "Unclassified"
+msgstr "Αταξινόμητα"
+
+#: ../eolie/popover_uri.py:294
+msgid "From the past hour"
+msgstr "Από την τελευταία ώρα"
+
+#: ../eolie/popover_uri.py:295
+msgid "From the past day"
+msgstr "Από την προηγούμενη μέρα"
+
+#: ../eolie/popover_uri.py:296
+msgid "From the past week"
+msgstr "Από την περασμένη εβδομάδα"
+
+#: ../eolie/popover_uri.py:298
+msgid "From the past four weeks"
+msgstr "Από τις τελευταίες τέσσερις εβδομάδες"
+
+#: ../eolie/popover_uri.py:299
+msgid "From selected day"
+msgstr "Από την επιλεγμένη ημέρα"
+
+#: ../eolie/popover_uri.py:300
+msgid "From the beginning"
+msgstr "Από την αρχή"
+
+#: ../eolie/popover_uri_row.py:102
+msgid "Delete page from history"
+msgstr "Διαγραφή σελίδας από το ιστορικό"
+
+#: ../eolie/popover_uri_row.py:114
+msgid "Edit bookmark"
+msgstr "Επεξεργασία σελιδοδείκτη"
+
+#: ../eolie/popover_uri_row.py:131
+msgid "Open all pages with this tag"
+msgstr "Άνοιγμα όλων των σελίδων με αυτήν την ετικέτα"
+
+#: ../eolie/search.py:39 ../eolie/search.py:40
+msgid "https://www.google.com"
+msgstr "https://www.google.gr"
+
+#: ../eolie/search.py:61
+msgid "https://www.yahoo.com"
+msgstr "https://gr.yahoo.com"
+
+#: ../eolie/search.py:63
+msgid "https://us.search.yahoo.com"
+msgstr "https://gr.search.yahoo.com"
+
+#: ../eolie/search.py:246
+#, python-format
+msgid ""
+"Do you want to install\n"
+"the %s search engine?"
+msgstr ""
+"Θέλετε να εγκαταστήσετε\n"
+"την μηχανή αναζήτησης %s;"
+
+#: ../eolie/search.py:250
+msgid "Unsupported search engine"
+msgstr "Μη υποστηριζόμενη μηχανή αναζήτησης"
+
+#: ../eolie/toolbar_end.py:89
+msgid "Downloading:"
+msgstr "Γίνεται λήψη:"
+
+#: ../eolie/toolbar_title.py:93
+msgid ""
+"Heads-up: This page is insecure.\n"
+"If you type your password,\n"
+"it will be visible to cybercriminals!"
+msgstr ""
+"Προσοχή: αυτή η σελίδα δεν είναι ασφαλής.\n"
+"Εάν πληκτρολογήσετε τον κωδικό πρόσβασής σας,\n"
+"θα είναι ορατός στους κυβερνοεγκληματίες!"
+
+#: ../eolie/webview_errors.py:90
+msgid "Failed to load this web page"
+msgstr "Η φόρτωση αυτής της ιστοσελίδας απέτυχε"
+
+#: ../eolie/webview_errors.py:91
+msgid ""
+"It may be temporarily inaccessible or moved to a new address.<br/>You may "
+"wish to verify that your internet connection is working correctly."
+msgstr ""
+"Μπορεί να μην είναι προσβάσιμη προσωρινά ή να έχει μετακινηθεί σε νέα "
+"διεύθυνση. <br/> Ίσως θέλετε να επαληθεύσετε ότι η σύνδεσή σας στο διαδίκτυο "
+"λειτουργεί σωστά."
+
+#: ../eolie/webview_errors.py:97
+msgid "Network not available"
+msgstr "Το δίκτυο δεν είναι διαθέσιμο"
+
+#: ../eolie/webview_errors.py:98
+msgid "Check your network connection"
+msgstr "Ελέγξτε τη σύνδεσή σας στο δίκτυο"
+
+#: ../eolie/webview_errors.py:108
+msgid "Retry"
+msgstr "Επανάληψη"
+
+#: ../eolie/webview_errors.py:134
+msgid "The certificate does not match this website"
+msgstr "Το πιστοποιητικό δεν ταιριάζει με αυτή την ιστοσελίδα"
+
+#: ../eolie/webview_errors.py:136
+msgid "The certificate has expired"
+msgstr "Το πιστοποιητικό έχει λήξει"
+
+#: ../eolie/webview_errors.py:138
+msgid "The signing certificate authority is not known"
+msgstr "Η αρχή του υπογεγραμμένου πιστοποιητικού δεν είναι γνωστή"
+
+#: ../eolie/webview_errors.py:140
+msgid "The certificate contains errors"
+msgstr "Το πιστοποιητικό περιέχει σφάλματα"
+
+#: ../eolie/webview_errors.py:142
+msgid "The certificate has been revoked"
+msgstr "Το πιστοποιητικό έχει ανακληθεί"
+
+#: ../eolie/webview_errors.py:144
+msgid "The certificate is signed using a weak signature algorithm"
+msgstr "Το πιστοποιητικό έχει υπογραφεί με έναν αδύναμο αλγόριθμο υπογραφής"
+
+#: ../eolie/webview_errors.py:148
+msgid "The certificate activation time is still in the future"
+msgstr ""
+"Ο χρόνος ενεργοποίησης του πιστοποιητικού εξακολουθεί να είναι στο μέλλον"
+
+#: ../eolie/webview_errors.py:150
+msgid "The identity of this website has not been verified"
+msgstr "Η ταυτότητα αυτής της ιστοσελίδας δεν έχει επαληθευτεί"
+
+#: ../eolie/webview_errors.py:151 ../eolie/webview_errors.py:155
+msgid "Connection is not secure"
+msgstr "Η σύνδεση δεν είναι ασφαλής"
+
+#: ../eolie/webview_errors.py:157
+#, python-format
+msgid ""
+"This does not look like the real %s.<br/>Attackers might be trying to steal "
+"or alter information going to or from this site (for example, private "
+"messages, credit card information, or passwords)."
+msgstr ""
+"Αυτό δεν μοιάζει με το πραγματικό %s.<br/>Οι επιτιθέμενοι μπορεί να "
+"προσπαθούν να κλέψουν ή να αλλάξουν τις πληροφορίες που πηγαίνουν προς ή από "
+"αυτή την τοποθεσία (για παράδειγμα, προσωπικά μηνύματα, πληροφορίες "
+"πιστωτικών καρτών, ή κωδικοί πρόσβασης)."
+
+#: ../eolie/webview_errors.py:163
+msgid "Accept Risk and Proceed"
+msgstr "Αποδοχή Κινδύνου και Συνέχεια"
+
+#: ../eolie/webview_errors.py:179 ../eolie/webview_errors.py:184
+msgid "WebKit web engine crashed"
+msgstr "Η μηχανή ιστού του WebKit συνετρίβη"
+
+#: ../eolie/webview_errors.py:186
+msgid ""
+"The webpage was terminated unexpectedly. To continue, reload or go to "
+"another page.<br/><br/>If problem persists, you can report a bug :)<br/>Use "
+"<b>'WebKit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject prefix."
+msgstr ""
+"Η ιστοσελίδα τερματίστηκε απροσδόκητα. Για να συνεχίσετε, επαναφορτώστε τη ή "
+"μεταβείτε σε άλλη σελίδα.<br/><br/>Αν το πρόβλημα εξακολουθεί, μπορείτε να "
+"αναφέρετε ένα σφάλμα :)<br/>Χρησιμοποιήστε το <b>'WebKit Gtk'</b> ως "
+"συνιστώσα.<br/>Ορίστε το <b>[GTK]</b> ως πρόθεμα θέματος."
+
+#: ../eolie/webview_errors.py:192
+msgid "Report a bug now"
+msgstr "Αναφορά σφάλματος τώρα"
+
+#: ../eolie/webview_navigation.py:206
+#, python-format
+msgid "Allow notifications for %s"
+msgstr ""
+
+#: ../eolie/webview_navigation.py:207
+msgid "Allow"
+msgstr ""
+
+#: ../eolie/webview_signals_js.py:86
+msgid "Eolie is going to close this page because it is broken"
+msgstr "Το Eolie θα κλείσει αυτή τη σελίδα επειδή είναι σπασμένη"
+
+#: ../eolie/webview_signals_menu.py:60
+msgid "Reload preview"
+msgstr "Επαναφόρτωση προεπισκόπησης"
+
+#: ../eolie/webview_signals_menu.py:81
+msgid "Open link in a new page"
+msgstr "Άνοιγμα συνδέσμου σε νέα σελίδα"
+
+#: ../eolie/webview_signals_menu.py:91
+msgid "Open link in a new private page"
+msgstr "Άνοιγμα συνδέσμου σε νέα ιδιωτική σελίδα"
+
+#: ../eolie/webview_signals_menu.py:101
+msgid "Open link in a new window"
+msgstr "Άνοιγμα συνδέσμου σε νέο παράθυρο"
+
+#: ../eolie/webview_signals_menu.py:120
+msgid "Search on the Web"
+msgstr "Αναζήτηση στον Ιστό"
+
+#: ../eolie/webview_signals_menu.py:133
+msgid "Save page as image"
+msgstr "Αποθήκευση σελίδας ως εικόνα"
+
+#: ../eolie/webview_signals.py:130
+msgid "Select files to upload"
+msgstr "Επιλογή αρχείων για μεταφόρτωση"
+
+#: ../eolie/webview_signals.py:133
+msgid "Open"
+msgstr "Άνοιγμα"
+
+#: ../eolie/widget_find.py:46
+msgid "Search previous occurrence"
+msgstr "Αναζήτηση προηγούμενου συμβάντος"
+
+#: ../eolie/widget_find.py:55
+msgid "Search next occurrence"
+msgstr "Αναζήτηση επόμενου συμβάντος"
+
+#: ../eolie/widget_find.py:122
+msgid "1000 of 1000 matches"
+msgstr "1000 από 1000 αποτελέσματα"
+
+#: ../eolie/widget_uri_entry_icons.py:76
+msgid "Deny geolocation"
+msgstr "Άρνηση γεωτοποθεσίας"
+
+#: ../eolie/widget_uri_entry.py:167
+msgid "This page contains insecure content"
+msgstr "Αυτή η σελίδα περιέχει μη ασφαλές περιεχόμενο"
+
+#: ../eolie/widget_uri_entry.py:189 ../eolie/widget_uri_entry.py:192
+msgid "Search or enter address"
+msgstr "Αναζήτηση ή εισαγωγή διεύθυνσης"
+
+#: ../eolie/widget_uri_entry.py:273
+#, python-format
+msgid "Save password for: %s"
+msgstr ""
+
+#: ../eolie/widget_uri_entry.py:433
+msgid "Paste and load"
+msgstr "Επικόλληση και φόρτωση"
+
+#~ msgid "C_lear"
+#~ msgstr "_Διαγραφή"
+
+#, python-format
+#~ msgid ""
+#~ "Syncing is not available on your computer:\n"
+#~ "%s"
+#~ msgstr ""
+#~ "Ο συγχρονισμός δεν είναι διαθέσιμος στον υπολογιστή σας:\n"
+#~ "%s"
+
+#~ msgid "Search domains"
+#~ msgstr "Αναζήτηση τομέων"
+
+#~ msgid "Delete cookies"
+#~ msgstr "Διαγραφή cookies"
+
+#~ msgid "Cookies"
+#~ msgstr "Cookies"
+
+#~ msgid "Remove all passwords"
+#~ msgstr "Κατάργηση όλων των κωδικών πρόσβασης"
+
+#~ msgid "Remove all cookies"
+#~ msgstr "Αφαίρεση όλων των cookies"
+
+#~ msgid "Sans serif font"
+#~ msgstr "Γραμματοσειρά Sans serif"
+
+#~ msgid "Open this page on startup"
+#~ msgstr "Άνοιγμα αυτής της σελίδας κατά την εκκίνηση"
+
+#~ msgid "Cookies storage type"
+#~ msgstr "Τύπος αποθήκευσης cookies"
+
+#~ msgid "DNS prediction"
+#~ msgstr "Πρόβλεψη DNS"
+
+#~ msgid ""
+#~ "You can select a period of time to clear data for all websites modified "
+#~ "in that period. If you choose from the beginning of time, then you can "
+#~ "also clear data only for particular websites."
+#~ msgstr ""
+#~ "Μπορείτε να επιλέξετε μια χρονική περίοδο για την διαγραφή δεδομένων για "
+#~ "όλες τις ιστοσελίδες  που τροποποιήθηκαν εκείνη την περίοδο. Εάν "
+#~ "επιλέξετε από την αρχή του χρόνου, τότε μπορείτε επίσης να διαγράψετε "
+#~ "δεδομένα μόνο για συγκεκριμένες ιστοσελίδες."
+
+#~ msgid "Clear selected personal data _from:"
+#~ msgstr "Διαγραφή επιλεγμένων προσωπικών δεδομένων _από:"
+
+#~ msgid "the past hour"
+#~ msgstr "την τελευταία ώρα"
+
+#~ msgid "the past day"
+#~ msgstr "την προηγούμενη ημέρα"
+
+#~ msgid "the past week"
+#~ msgstr "την προηγούμενη εβδομάδα"
+
+#~ msgid "the past four weeks"
+#~ msgstr "τις τελευταίες τέσσερις εβδομάδες"
+
+#~ msgid "the beginning"
+#~ msgstr "την αρχή"
+
+#~ msgid "No data found"
+#~ msgstr "Δεν βρέθηκαν δεδομένα"
+
+#~ msgid "Cookies manager"
+#~ msgstr "Διαχειριστής cookies"
+
+#~ msgid "Preferences"
+#~ msgstr "Προτιμήσεις"
+
+#~ msgid "Download folder:"
+#~ msgstr "Φάκελος λήψης:"
+
+#~ msgid "Search engines:"
+#~ msgstr "Μηχανές αναζήτησης:"
+
+#~ msgid "Start Page:"
+#~ msgstr "Σελίδα Εκκίνησης:"
+
+#~ msgid "Set address"
+#~ msgstr "Ορισμός διεύθυνσης"
+
+#~ msgid "Remember previous pages on startup"
+#~ msgstr "Απομνημόνευση προηγούμενων σελίδων κατά την εκκίνηση"
+
+#~ msgid "Configure engines"
+#~ msgstr "Διαμόρφωση μηχανών"
+
+#~ msgid "Add suggestions"
+#~ msgstr "Προσθήκη προτάσεων"
+
+#~ msgid "Passwords"
+#~ msgstr "Κωδικοί πρόσβασης"
+
+#~ msgid "Saved data"
+#~ msgstr "Αποθηκευμένα δεδομένα"
+
+#~ msgid "Behaviour:"
+#~ msgstr "Συμπεριφορά:"
+
+#~ msgid "Manage cookies"
+#~ msgstr "Διαχείριση cookies"
+
+#~ msgid "Clear personal data"
+#~ msgstr "Απαλοιφή προσωπικών δεδομένων"
+
+#~ msgid "Manage passwords"
+#~ msgstr "Διαχείριση κωδικών πρόσβασης"
+
+#~ msgid "Keep history:"
+#~ msgstr "Διατήρηση ιστορικού:"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ "on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Μπορείτε να μοιραστείτε τους σελιδοδείκτες σας και το ιστορικό σας\n"
+#~ "σε όλες σας τις συσκευές που τρέχουν Eolie ή Firefox"
+
+#~ msgid "Allow syncing"
+#~ msgstr "Να επιτρέπεται ο συγχρονισμός"
+
+#~ msgid "Create or manage account"
+#~ msgstr "Δημιουργία ή διαχείριση λογαριασμού"
+
+#~ msgid "Syncing"
+#~ msgstr "Συγχρονισμός"
+
+#~ msgid "Start synchronization"
+#~ msgstr "Έναρξη συγχρονισμού"
+
+#~ msgid "Name"
+#~ msgstr "Όνομα"
+
+#~ msgid "Size"
+#~ msgstr "Μέγεθος"
+
+#~ msgid "Last modification"
+#~ msgstr "Τελευταία τροποποίηση"
+
+#~ msgid "Memory cache"
+#~ msgstr "Μνήμη cache"
+
+#~ msgid "HTTP disk cache"
+#~ msgstr "Cache HTTP δίσκου"
+
+#~ msgid "Offline web application cache"
+#~ msgstr "Cache εφαρμογών ιστού εκτός σύνδεσης"
+
+#~ msgid "Session storage data"
+#~ msgstr "Δεδομένα αποθήκευσης συνεδρίας"
+
+#~ msgid "Local storage data"
+#~ msgstr "Δεδομένα τοπικής αποθήκευσης"
+
+#~ msgid "WebSQL databases"
+#~ msgstr "Βάσεις δεδομένων WebSQL"
+
+#~ msgid "IndexedDB databases"
+#~ msgstr "Βάσεις δεδομένων IndexedDB"
+
+#~ msgid "Plugins data"
+#~ msgstr "Δεδομένα πρόσθετων"
+
+#~ msgid "Syncing operational"
+#~ msgstr "Συγχρονισμός λειτουργήσιμος"
+
+#~ msgid "Cancel syncing"
+#~ msgstr "Ακύρωση συγχρονισμού"
+
+#~ msgid "Syncing is not working"
+#~ msgstr "Ο συγχρονισμός δεν λειτουργεί"
+
+#~ msgid "You've received an email to validate syncing"
+#~ msgstr "Έχετε λάβει ένα email για επικύρωση συγχρονισμού"
+
+#~ msgid "Unpin this page"
+#~ msgstr "Ξεκαρφίτσωμα αυτής της σελίδας"
+
+#~ msgid "Pin this page"
+#~ msgstr "Καρφίτσωμα αυτής της σελίδας"
+
+#~ msgid "Trust websites: No adblocking of internal URIs"
+#~ msgstr ""
+#~ "Αξιόπιστες ιστοσελίδες: Χωρίς αποκλεισμό διαφημίσεων των εσωτερικών URI"
+
+#~ msgid "Trust websites: No JavaScript blocking of internal URIs"
+#~ msgstr ""
+#~ "Αξιόπιστες ιστοσελίδες: Χωρίς αποκλεισμό διαφημίσεων JavaScript των "
+#~ "εσωτερικών URI"
+
+#~ msgid "Predict websites address"
+#~ msgstr "Πρόβλεψη διευθύνσεων ιστοσελίδων"
+
+#~ msgid "Login :"
+#~ msgstr "Σύνδεση:"
+
+#~ msgid "Password :"
+#~ msgstr "Κωδικός πρόσβασης:"
+
+#~ msgid "Allow synchronization"
+#~ msgstr "Να επιτρέπεται ο συγχρονισμός"
+
+#~ msgid "Code :"
+#~ msgstr "Κωδικός:"
+
+#~ msgid "You need to enable Two Factor Authentication"
+#~ msgstr "Πρέπει να ενεργοποιήσετε τον Έλεγχο Ταυτότητας Δύο Παραγόντων"
+
+#~ msgid "This page is dangerous"
+#~ msgstr "Αυτή η σελίδα είναι επικίνδυνη"
+
+#~ msgid "Eolie will not display this page"
+#~ msgstr "Το Eolie δεν θα εμφανίσει αυτή τη σελίδα"
+
+#, python-format
+#~ msgid "%s is a phishing page"
+#~ msgstr "Το %s είναι μια σελίδα phishing"
+
+#~ msgid "Block all unwanted popups"
+#~ msgstr "Αποκλεισμός όλων των ανεπιθύμητων αναδυόμενων παραθύρων"
+
+#~ msgid "Block all images"
+#~ msgstr "Αποκλεισμός όλων των εικόνων"
+
+#~ msgid "Block all JavaScript"
+#~ msgstr "Αποκλεισμός όλων των JavaScript"
+
+#~ msgid "Do not filter current website content"
+#~ msgstr "Να μην φιλτράρεται το περιεχόμενο του τρέχον ιστότοπου"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust web sites"
+#~ msgstr "Αξιόπιστες ιστοσελίδες"
+
+#~ msgid "Enable adblocking"
+#~ msgstr "Ενεργοποίηση αποκλεισμού διαφημίσεων"
+
+#~ msgctxt "Adblock"
+#~ msgid "Enabled"
+#~ msgstr "Ενεργοποιήθηκε"
+
+#~ msgid "By default"
+#~ msgstr "Εκ προεπιλογής"
+
+#~ msgid "Do not block ads on this site"
+#~ msgstr "Να μην αποκλείονται οι διαφημίσεις σε αυτήν την τοποθεσία"
+
+#~ msgid "Not on this site"
+#~ msgstr "Όχι σε αυτή την τοποθεσία"
+
+#~ msgid "Do not block ads on this page"
+#~ msgstr "Να μην αποκλείονται οι διαφημίσεις σε αυτήν τη σελίδα"
+
+#~ msgid "Not on this page"
+#~ msgstr "Όχι σε αυτήν τη σελίδα"
+
+#~ msgctxt "popup"
+#~ msgid "Enabled"
+#~ msgstr "Ενεργοποιήθηκε"
+
+#~ msgid "Enable image blocking"
+#~ msgstr "Ενεργοποίηση αποκλεισμού εικόνας"
+
+#~ msgid "Do not block images on this site"
+#~ msgstr "Να μην αποκλείονται εικόνες σε αυτή την τοποθεσία"
+
+#~ msgid "Do not block images on this page"
+#~ msgstr "Να μην αποκλείονται εικόνες σε αυτή την σελίδα"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust websites"
+#~ msgstr "Αξιόπιστες ιστοσελίδες"
+
+#~ msgid "JavaScript blocker"
+#~ msgstr "Αποκλειστής JavaScript"
+
+#~ msgid "Enable JavaScript blocking"
+#~ msgstr "Ενεργοποίηση αποκλεισμού JavaScript"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Enabled"
+#~ msgstr "Ενεργοποιήθηκε"
+
+#~ msgid "Sync bookmarks"
+#~ msgstr "Συγχρονισμός σελιδοδεικτών"
+
+#~ msgid "Enable popup blocking"
+#~ msgstr "Ενεργοποίηση αποκλεισμού αναδυόμενων παραθύρων"
+
+#~ msgid "Do not block popups on this site"
+#~ msgstr "Χωρίς αποκλεισμό αναδυόμενων παραθύρων σε αυτήν την τοποθεσία"
+
+#~ msgid "Do not block popups on this page"
+#~ msgstr "Να μην αποκλείονται τα αναδυόμενα παράθυρα σε αυτήν τη σελίδα"
+
+#~ msgid "More actions"
+#~ msgstr "Περισσότερες ενέργειες"
+
+#~ msgid "No videos"
+#~ msgstr "Χωρίς βίντεο"
+
+#~ msgid "Do you want to modify this password?"
+#~ msgstr "Θέλετε να τροποποιήσετε αυτόν τον κωδικό πρόσβασης;"
+
+#~ msgid "Blocked popups"
+#~ msgstr "Αποκλεισμένα αναδυόμενα παράθυρα"
+
+#~ msgid "Copy address"
+#~ msgstr "Αντιγραφή διεύθυνσης"
+
+#~ msgid "Save videos"
+#~ msgstr "Αποθήκευση βίντεο"

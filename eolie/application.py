@@ -80,6 +80,13 @@ class Application(Gtk.Application, NightApplication):
         self.__quitting = False
         self.__data_dir = data_dir
         set_data_dir(data_dir)
+        # Enchant only sees its own directories. Ship en_US, and inside
+        # Flatpak the host's dictionaries, by linking anything it misses.
+        try:
+            from eolie.menu_languages import publish_bundled_dictionaries
+            publish_bundled_dictionaries()
+        except Exception as error:
+            Logger.warning("Application: dictionaries: %s", error)
         self.__app_id = app_id
         self.__base_id = base_id
         self.__content_blockers = []

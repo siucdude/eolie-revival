@@ -1,0 +1,1762 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2021-01-01 23:31+0100\n"
+"PO-Revision-Date: 2021-01-03 13:29+0000\n"
+"Last-Translator: Oğuz Ersen <oguzersen@protonmail.com>\n"
+"Language-Team: Turkish <https://hosted.weblate.org/projects/gnumdk/eolie/tr/>"
+"\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 4.4.1-dev\n"
+
+#: ../data/org.gnome.Eolie.gschema.xml:26
+msgid "Show debug messages"
+msgstr "Hata ayıklama mesajlarını göster"
+
+#: ../data/org.gnome.Eolie.gschema.xml:31
+msgid "Show Firefox Sync debug messages"
+msgstr "Firefox Sync hata ayıklama mesajlarını göster"
+
+#: ../data/org.gnome.Eolie.gschema.xml:36
+msgid "INTERNAL"
+msgstr "DAHİLİ"
+
+#: ../data/org.gnome.Eolie.gschema.xml:41
+msgid "Show sidebar(sites manager)"
+msgstr "Kenar çubuğunu göster (site yöneticisi)"
+
+#: ../data/org.gnome.Eolie.gschema.xml:46
+msgid "Minimum sidebar position"
+msgstr "Asgari kenar çubuğu konumu"
+
+#: ../data/org.gnome.Eolie.gschema.xml:51
+msgid "Enable night mode"
+msgstr "Gece modunu etkinleştir"
+
+#: ../data/org.gnome.Eolie.gschema.xml:56
+msgid "Switch to night mode with GNOME"
+msgstr "GNOME ile gece moduna geçin"
+
+#: ../data/org.gnome.Eolie.gschema.xml:61
+msgid "Block ads on pages"
+msgstr "Sayfalardaki reklamları engelle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:66
+msgid "Block unwanted popups"
+msgstr "İstenmeyen açılır pencereleri engelle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:71 ../eolie/menu_application.py:44
+msgid "Block images"
+msgstr "Görüntüleri engelle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:76 ../eolie/menu_application.py:45
+msgid "Block multimedia"
+msgstr "Multimedyayı engelle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:81 ../data/ScriptsMenu.ui:16
+msgid "Block JavaScript"
+msgstr "JavaScript'i engelle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:86
+msgid "Block Phishing"
+msgstr "Kimlik Avını Engelle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:91
+msgid "Enable smooth scrolling"
+msgstr "Düzgün kaydırmayı etkinleştir"
+
+#: ../data/org.gnome.Eolie.gschema.xml:96
+msgid "Download folder URI"
+msgstr "İndirilenler klasörü URI'si"
+
+#: ../data/org.gnome.Eolie.gschema.xml:101
+msgid "Open finished downloads"
+msgstr "Tamamlanan indirmeleri aç"
+
+#: ../data/org.gnome.Eolie.gschema.xml:106
+msgid "Web search engine"
+msgstr "Web arama motoru"
+
+#: ../data/org.gnome.Eolie.gschema.xml:111
+msgid "Remember sessions"
+msgstr "Oturumları hatırla"
+
+#: ../data/org.gnome.Eolie.gschema.xml:116 ../data/SettingsDialog.ui:582
+msgid "Remember passwords"
+msgstr "Parolaları hatırla"
+
+#: ../data/org.gnome.Eolie.gschema.xml:121 ../data/SettingsDialog.ui:432
+msgid "Enable developer tools"
+msgstr "Geliştirici araçlarını etkinleştir"
+
+#: ../data/org.gnome.Eolie.gschema.xml:126 ../data/SettingsDialog.ui:415
+msgid "Enable plugins"
+msgstr "Eklentileri etkinleştir"
+
+#: ../data/org.gnome.Eolie.gschema.xml:131 ../data/SettingsDialog.ui:101
+msgid "Use system fonts"
+msgstr "Sistem yazı tiplerini kullan"
+
+#: ../data/org.gnome.Eolie.gschema.xml:136 ../data/SettingsDialog.ui:118
+msgid "Sans-serif font"
+msgstr "Sans-serif yazı tipi"
+
+#: ../data/org.gnome.Eolie.gschema.xml:141 ../data/SettingsDialog.ui:139
+msgid "Serif font"
+msgstr "Serif yazı tipi"
+
+#: ../data/org.gnome.Eolie.gschema.xml:146
+msgid "Monospace font"
+msgstr "Monospace yazı tipi"
+
+#: ../data/org.gnome.Eolie.gschema.xml:151
+msgid "Firefox server FQDN"
+msgstr "Firefox sunucusu tam etki alanı adı"
+
+#: ../data/org.gnome.Eolie.gschema.xml:156 ../data/SettingsDialog.ui:179
+msgid "Minimum font size"
+msgstr "Asgari yazı tipi boyutu"
+
+#: ../data/org.gnome.Eolie.gschema.xml:161
+msgid "Popular items shown"
+msgstr "Gösterilen popüler ögeler"
+
+#: ../data/org.gnome.Eolie.gschema.xml:166 ../data/SettingsDialog.ui:396
+#: ../data/ToolbarMenu.ui:133
+msgid "Default zoom level"
+msgstr "Öntanımlı yakınlaştırma düzeyi"
+
+#: ../data/org.gnome.Eolie.gschema.xml:171
+msgid "Domains allowed to notify user"
+msgstr "Kullanıcıyı bilgilendirmesine izin verilen etki alanları"
+
+#: ../data/org.gnome.Eolie.gschema.xml:176
+msgid "Cookie storage type"
+msgstr "Çerez depolama türü"
+
+#: ../data/org.gnome.Eolie.gschema.xml:181
+msgid "History storage type"
+msgstr "Geçmiş depolama türü"
+
+#: ../data/org.gnome.Eolie.gschema.xml:186
+msgid "Default start page"
+msgstr "Öntanımlı başlangıç sayfası"
+
+#: ../data/org.gnome.Eolie.gschema.xml:191
+msgid "Custom start page"
+msgstr "Özel başlangıç sayfası"
+
+#: ../data/org.gnome.Eolie.gschema.xml:196
+msgid "Custom JS script"
+msgstr "Özel JS betiği"
+
+#: ../data/org.gnome.Eolie.gschema.xml:201 ../data/SettingsDialog.ui:506
+msgid "Tell websites I do not want to be tracked"
+msgstr "Web sitelerine izlenmek istemediğimi söyle"
+
+#: ../data/org.gnome.Eolie.gschema.xml:206
+msgid "Enable Firefox Sync"
+msgstr "Firefox Sync'i etkinleştir"
+
+#: ../data/org.gnome.Eolie.gschema.xml:211 ../data/SettingsDialog.ui:523
+msgid "Autoplay videos"
+msgstr "Videoları otomatik oynatma"
+
+#: ../data/org.gnome.Eolie.gschema.xml:216
+msgid "Enable search suggestions"
+msgstr "Arama önerilerini etkinleştir"
+
+#: ../data/org.gnome.Eolie.gschema.xml:221 ../data/LanguagesMenu.ui:63
+#: ../data/LanguagesMenu.ui:80
+msgid "Enable spell checking"
+msgstr "Yazım kontrolünü etkinleştir"
+
+#: ../data/AboutDialog.ui.in:14
+msgid "A web browser for GNOME."
+msgstr "GNOME için web tarayıcı."
+
+#: ../data/AboutDialog.ui.in:16
+msgid "Visit Eolie website"
+msgstr "Eolie web sitesini ziyaret et"
+
+#. Replace me with your names
+#: ../data/AboutDialog.ui.in:20
+msgctxt "Translation credits here, put your name here!"
+msgid "Cédric Bellegarde <cedric.bellegarde@adishatz.org>"
+msgstr ""
+"Emin Tufan Çetin <etcetin@gmail.com>\n"
+"Serdar Sağlam <teknomobil@yandex.com>\n"
+"Muha Aliss <muhaaliss@pm.me>\n"
+"Oğuz Ersen <oguzersen@protonmail.com>"
+
+#: ../data/AboutDialog.ui.in:52
+msgid "Donations:"
+msgstr "Bağış:"
+
+#: ../data/AboutDialog.ui.in:57
+msgid "Liberapay"
+msgstr "Liberapay ✓"
+
+#: ../data/AboutDialog.ui.in:67 ../eolie/container.py:100
+msgid "Patreon"
+msgstr "Patreon ✓"
+
+#: ../data/AboutDialog.ui.in:77 ../eolie/container.py:100
+msgid "PayPal"
+msgstr "PayPal ✓"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:7
+#: ../data/org.gnome.Eolie.desktop.in:3
+msgid "Eolie"
+msgstr "Eolie"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:8
+#: ../data/org.gnome.Eolie.desktop.in:4 ../data/org.gnome.Eolie.desktop.in:5
+msgid "Web browser"
+msgstr "Web tarayıcı"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:10
+msgid "Eolie is a new GNOME web browser."
+msgstr "Eolie yeni bir GNOME web tarayıcısıdır."
+
+#: ../data/org.gnome.Eolie.desktop.in:17 ../eolie/menu_move_to.py:63
+msgid "New window"
+msgstr "Yeni pencere"
+
+#: ../data/org.gnome.Eolie.desktop.in:21 ../eolie/menu_application.py:37
+msgid "New private page"
+msgstr "Yeni gizli sayfa"
+
+#: ../data/BookmarkEdit.ui:107 ../data/BookmarkEdit.ui:109
+msgid "Add new tag"
+msgstr "Yeni etiket ekle"
+
+#: ../data/BookmarkEdit.ui:134
+msgid "Title:"
+msgstr "Başlık:"
+
+#: ../data/BookmarkEdit.ui:159
+msgid "Remove bookmark"
+msgstr "Yer imini kaldır"
+
+#: ../data/BookmarkEdit.ui:177 ../data/DialogSearchEngine.ui:148
+msgid "Address:"
+msgstr "Adres:"
+
+#: ../data/BookmarkEdit.ui:202
+msgid "Load at startup"
+msgstr "Başlangıçta yükle"
+
+#: ../data/DialogClearData.ui:80
+msgid ""
+"You cannot undo this action. The data you are choosing to clear will be "
+"removed forever."
+msgstr ""
+"Bu işlemi geri alamazsınız. Silmek istediğiniz veriler sonsuza kadar "
+"silinecektir."
+
+#: ../data/DialogClearData.ui:103
+msgid "Clear Personal Data"
+msgstr "Kişisel Verileri Temizle"
+
+#: ../data/DialogClearData.ui:131 ../data/DialogCredentials.ui:97
+#: ../data/DialogNotifications.ui:97 ../data/PopoverUri.ui:205
+#: ../data/SettingsDialog.ui:344
+msgid "Search"
+msgstr "Ara"
+
+#: ../data/DialogClearData.ui:132 ../data/DialogCredentials.ui:98
+#: ../data/DialogNotifications.ui:98
+msgid "Filter domains"
+msgstr "Etki alanlarını filtrele"
+
+#: ../data/DialogClearData.ui:152 ../data/DialogCredentials.ui:17
+#: ../data/DialogNotifications.ui:17
+msgid "Remove"
+msgstr "Kaldır"
+
+#: ../data/DialogCredentials.ui:69
+msgid "Credentials"
+msgstr "Kimlik bilgileri"
+
+#: ../data/DialogImportBookmarks.ui:37
+msgid "Import bookmarks from:"
+msgstr "Yer imlerini şuradan içe aktar:"
+
+#: ../data/DialogImportBookmarks.ui:83 ../data/PopoverUri.ui:149
+#: ../eolie/popover_uri.py:95
+msgid "Import bookmarks"
+msgstr "Yer imlerini içe aktar"
+
+#: ../data/DialogImportBookmarks.ui:87 ../eolie/dialog_import_bookmarks.py:89
+msgid "Import"
+msgstr "İçe aktar"
+
+#: ../data/DialogModifyUA.ui:12
+msgid "Modify"
+msgstr "Değiştir"
+
+#: ../data/DialogNotifications.ui:69 ../data/SettingsDialog.ui:449
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: ../data/DialogSearchEngine.ui:135
+msgid "Name:"
+msgstr "İsim:"
+
+#: ../data/DialogSearchEngine.ui:187
+msgid "Default:"
+msgstr "Öntanımlı:"
+
+#: ../data/DialogSearchEngine.ui:213
+msgid "Bang:"
+msgstr "Arama kısayolu:"
+
+#: ../data/DialogSearchEngine.ui:226
+msgid "If bang is g, use g: in search bar to search using this engine"
+msgstr ""
+"Arama kısayolu 'g' ise, bu motoru kullanarak arama yapmak için arama "
+"çubuğuna g: yazarak kullanın"
+
+#: ../data/DialogSearchEngine.ui:243
+msgid "Search:"
+msgstr "Ara:"
+
+#: ../data/DialogSearchEngine.ui:302
+msgid ""
+"To determine the search address, perform a search using the search engine "
+"that you want to add and check the resulting address. Remove the search term "
+"from the resulting address and replace it with %s."
+msgstr ""
+"Arama adresini bulmak için, eklemek istediğiniz arama motorunu kullanarak "
+"herhangi bir arama yapın ve http adresini kontrol edin. Aradığınız terimini "
+"http adresinde bulup %s ile değiştirin."
+
+#: ../data/DialogSearchEngine.ui:329 ../data/SettingsDialog.ui:349
+msgid "Search engines"
+msgstr "Arama motorları"
+
+#: ../data/LanguagesMenu.ui:20 ../data/ToolbarMenu.ui:240
+msgid "Spell checking"
+msgstr "Yazım denetimi"
+
+#: ../data/PopoverCredentials.ui:19
+msgid "Do you want to save this password?"
+msgstr "Bu parolayı kaydetmek ister misiniz?"
+
+#: ../data/PopoverCredentials.ui:29 ../eolie/toolbar_end.py:124
+msgid "Save"
+msgstr "Kaydet"
+
+#: ../data/PopoverCredentials.ui:70 ../data/PopoverGeolocation.ui:63
+#: ../data/PopoverJavaScript.ui:72 ../data/QuitDialog.ui:22
+#: ../eolie/dialog_import_bookmarks.py:90 ../eolie/popover_javascript.py:60
+#: ../eolie/popover_uri.py:64 ../eolie/toolbar_end.py:125
+#: ../eolie/webview_signals.py:134
+msgid "Cancel"
+msgstr "İptal"
+
+#: ../data/PopoverDownloads.ui:53
+msgid "Open download folder"
+msgstr "İndirilenler klasörünü aç"
+
+#: ../data/PopoverDownloads.ui:73
+msgid "Clear finished downloads"
+msgstr "Tamamlanan indirmeleri temizle"
+
+#: ../data/PopoverDownloads.ui:103
+msgid "No active download"
+msgstr "Aktif indirme yok"
+
+#: ../data/PopoverGeolocation.ui:34 ../data/PopoverJavaScript.ui:44
+msgid "OK"
+msgstr "Tamam"
+
+#: ../data/PopoverGeolocation.ui:79 ../data/SettingsDialog.ui:649
+msgid "Forever"
+msgstr "Sonsuza dek"
+
+#: ../data/PopoverImages.ui:72
+msgid "Save images"
+msgstr "Görüntüleri kaydet"
+
+#: ../data/PopoverImages.ui:105
+msgid "Show links"
+msgstr "Bağlantıları göster"
+
+#: ../data/PopoverUri.ui:177
+msgid "Bookmarks"
+msgstr "Yer imleri"
+
+#: ../data/PopoverUri.ui:314
+msgid "Clear history"
+msgstr "Geçmişi temizle"
+
+#: ../data/PopoverUri.ui:338
+msgid "History"
+msgstr "Geçmiş"
+
+#: ../data/QuitDialog.ui:36
+msgid "Close"
+msgstr "Kapat"
+
+#: ../data/RowDownload.ui:49
+msgid "Cancel download"
+msgstr "İndirmeyi iptal et"
+
+#: ../data/ScriptsMenu.ui:60 ../data/ScriptsMenu.ui:77
+msgid "Enable JavaScript blocker"
+msgstr "JavaScript engelleyiciyi etkinleştir"
+
+#: ../data/ScriptsMenu.ui:109
+msgid "Block policy"
+msgstr "Engelleme politikası"
+
+#: ../data/ScriptsMenu.ui:138
+msgid "Trust websites"
+msgstr "Web sitesine güven"
+
+#: ../data/SettingsDialog.ui:68
+msgid "General"
+msgstr "Genel"
+
+#: ../data/SettingsDialog.ui:73
+msgid "Appearance"
+msgstr "Görünüm"
+
+#: ../data/SettingsDialog.ui:78
+msgid "Auto switch to night mode"
+msgstr "Otomatik olarak gece moduna geç"
+
+#: ../data/SettingsDialog.ui:80
+msgid "Follow system settings"
+msgstr "Sistem ayarlarını takip et"
+
+#: ../data/SettingsDialog.ui:96
+msgid "Fonts"
+msgstr "Yazı tipleri"
+
+#: ../data/SettingsDialog.ui:159
+msgid "Monospaced font"
+msgstr "Monospace yazı tipi"
+
+#: ../data/SettingsDialog.ui:200
+msgid "Startup"
+msgstr "Başlangıç"
+
+#: ../data/SettingsDialog.ui:205
+msgid "Restore session"
+msgstr "Oturumu geri yükle"
+
+#: ../data/SettingsDialog.ui:207
+msgid "Show previously opened pages on startup"
+msgstr "Başlangıçta önceden açılan sayfaları göster"
+
+#: ../data/SettingsDialog.ui:223
+msgid "Start page"
+msgstr "Başlangıç sayfası"
+
+#: ../data/SettingsDialog.ui:241
+msgid "Search engine"
+msgstr "Arama motoru"
+
+#: ../data/SettingsDialog.ui:242 ../eolie/context.py:96
+msgid "Popular pages"
+msgstr "Popüler sayfalar"
+
+#: ../data/SettingsDialog.ui:243
+msgid "Popular bookmarks"
+msgstr "Popüler yer imleri"
+
+#: ../data/SettingsDialog.ui:244
+msgid "Blank page"
+msgstr "Boş sayfa"
+
+#: ../data/SettingsDialog.ui:245
+msgid "Custom"
+msgstr "Özel"
+
+#: ../data/SettingsDialog.ui:274
+msgid "Shown bookmarks"
+msgstr "Gösterilen yer imleri"
+
+#: ../data/SettingsDialog.ui:275
+msgid "How many bookmarks on startup page"
+msgstr "Başlangıç sayfasında kaç yer imi olacağı"
+
+#: ../data/SettingsDialog.ui:298 ../data/ToolbarEnd.ui:105
+msgid "Downloads"
+msgstr "İndirilenler"
+
+#: ../data/SettingsDialog.ui:303
+msgid "Folder"
+msgstr "Klasör"
+
+#: ../data/SettingsDialog.ui:312 ../data/SettingsDialog.ui:478
+msgid "Select download folder"
+msgstr "İndirme klasörünü seç"
+
+#: ../data/SettingsDialog.ui:322
+msgid "Automatically open downloaded files"
+msgstr "İndirilen dosyaları otomatik olarak aç"
+
+#: ../data/SettingsDialog.ui:368
+msgid "Suggestions"
+msgstr "Öneriler"
+
+#: ../data/SettingsDialog.ui:370
+msgid "Show suggestions from search engines"
+msgstr "Arama motorlarından önerileri göster"
+
+#: ../data/SettingsDialog.ui:391 ../eolie/dialog_import_bookmarks.py:46
+msgid "Others"
+msgstr "Diğerleri"
+
+#: ../data/SettingsDialog.ui:397
+msgid "Zoom level for current screen"
+msgstr "Geçerli ekran için yakınlaştırma düzeyi"
+
+#: ../data/SettingsDialog.ui:451
+msgid "Sites allowed to notify you"
+msgstr "Sizi bilgilendirmesine izin verilen siteler"
+
+#: ../data/SettingsDialog.ui:469
+msgid "JavaScript"
+msgstr "JavaScript"
+
+#: ../data/SettingsDialog.ui:471
+msgid "Custom script"
+msgstr "Özel betik"
+
+#: ../data/SettingsDialog.ui:496
+msgid "Privacy"
+msgstr "Gizlilik"
+
+#: ../data/SettingsDialog.ui:501
+msgid "Tracking"
+msgstr "İzleme"
+
+#: ../data/SettingsDialog.ui:540
+msgid "Accept cookies"
+msgstr "Çerezleri kabul et"
+
+#: ../data/SettingsDialog.ui:557
+msgid "Always accept"
+msgstr "Daima kabul et"
+
+#: ../data/SettingsDialog.ui:558
+msgid "Never accept"
+msgstr "Asla kabul etme"
+
+#: ../data/SettingsDialog.ui:559
+msgid "Only from visited sites"
+msgstr "Sadece ziyaret edilen sitelerden"
+
+#: ../data/SettingsDialog.ui:577
+msgid "Data"
+msgstr "Veri"
+
+#: ../data/SettingsDialog.ui:583
+msgid "Autocomplete credentials"
+msgstr "Kimlik bilgilerini otomatik tamamla"
+
+#: ../data/SettingsDialog.ui:627
+msgid "Navigation data"
+msgstr "Gezinme verileri"
+
+#: ../data/SettingsDialog.ui:628
+msgid "How much time we keep it?"
+msgstr "Ne kadar zaman saklarız?"
+
+#: ../data/SettingsDialog.ui:645
+msgid "One day"
+msgstr "Bir gün"
+
+#: ../data/SettingsDialog.ui:646
+msgid "One week"
+msgstr "Bir hafta"
+
+#: ../data/SettingsDialog.ui:647
+msgid "Four weeks"
+msgstr "Dört hafta"
+
+#: ../data/SettingsDialog.ui:648
+msgid "A year"
+msgstr "Bir yıl"
+
+#: ../data/SettingsDialog.ui:650
+msgid "Do not keep"
+msgstr "Saklama"
+
+#: ../data/SettingsDialog.ui:686
+msgid "Firefox sync"
+msgstr "Firefox eşzamanlaması"
+
+#: ../data/SettingsDialog.ui:695
+msgid "Enable synchronization"
+msgstr "Eşzamanlamayı etkinleştir"
+
+#: ../data/SettingsDialog.ui:697
+msgid "This will sync your history and passwords"
+msgstr "Bu, geçmişinizi ve parolalarınızı eşzamanlayacak"
+
+#: ../data/SettingsDialog.ui:715
+msgid "Status"
+msgstr "Durum"
+
+#: ../data/SettingsDialog.ui:722
+msgid "Sync now"
+msgstr "Şimdi eşzamanla"
+
+#: ../data/SettingsDialog.ui:741
+msgid "Configure"
+msgstr "Yapılandır"
+
+#: ../data/SettingsDialog.ui:746
+msgid "Username"
+msgstr "Kullanıcı adı"
+
+#: ../data/SettingsDialog.ui:761
+msgid "Password"
+msgstr "Parola"
+
+#: ../data/SettingsDialog.ui:778
+msgid "Code"
+msgstr "Kod"
+
+#: ../data/SettingsDialog.ui:779
+msgid "Two factor auth"
+msgstr "İki aşamalı kimlik doğrulama"
+
+#: ../data/SettingsDialog.ui:796
+msgid "Start syncing"
+msgstr "Eşitlemeye başla"
+
+#: ../data/Shortcuts.ui:13
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Genel"
+
+#: ../data/Shortcuts.ui:17
+msgctxt "shortcut window"
+msgid "New window"
+msgstr "Yeni pencere"
+
+#: ../data/Shortcuts.ui:24
+msgctxt "shortcut window"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: ../data/Shortcuts.ui:31
+msgctxt "shortcut window"
+msgid "Fullscreen"
+msgstr "Tam ekran"
+
+#: ../data/Shortcuts.ui:38
+msgctxt "shortcut window"
+msgid "Quit"
+msgstr "Çık"
+
+#: ../data/Shortcuts.ui:45
+msgctxt "shortcut window"
+msgid "Enter location"
+msgstr "Konum gir"
+
+#: ../data/Shortcuts.ui:52
+msgctxt "shortcut window"
+msgid "Show bookmarks"
+msgstr "Yer imlerini göster"
+
+#: ../data/Shortcuts.ui:59
+msgctxt "shortcut window"
+msgid "Show history"
+msgstr "Geçmişi göster"
+
+#: ../data/Shortcuts.ui:66
+msgctxt "shortcut window"
+msgid "Search"
+msgstr "Ara"
+
+#: ../data/Shortcuts.ui:73
+msgctxt "shortcut window"
+msgid "Show sidebar"
+msgstr "Kenar çubuğunu göster"
+
+#: ../data/Shortcuts.ui:82
+msgctxt "shortcut window"
+msgid "Pages"
+msgstr "Sayfalar"
+
+#: ../data/Shortcuts.ui:86
+msgctxt "shortcut window"
+msgid "New page"
+msgstr "Yeni sayfa"
+
+#: ../data/Shortcuts.ui:93
+msgctxt "shortcut window"
+msgid "Last closed page"
+msgstr "Son kapatılan sayfa"
+
+#: ../data/Shortcuts.ui:100
+msgctxt "shortcut window"
+msgid "New private page"
+msgstr "Yeni özel sayfa"
+
+#: ../data/Shortcuts.ui:107
+msgctxt "shortcut window"
+msgid "Close page"
+msgstr "Sayfayı kapat"
+
+#: ../data/Shortcuts.ui:114 ../data/Shortcuts.ui:217
+msgctxt "shortcut window"
+msgid "Previous page"
+msgstr "Önceki sayfa"
+
+#: ../data/Shortcuts.ui:121 ../data/Shortcuts.ui:224
+msgctxt "shortcut window"
+msgid "Next page"
+msgstr "Sonraki sayfa"
+
+#: ../data/Shortcuts.ui:128
+msgctxt "shortcut window"
+msgid "View all pages"
+msgstr "Tüm sayfaları görüntüle"
+
+#: ../data/Shortcuts.ui:135
+msgctxt "shortcut window"
+msgid "Show source code"
+msgstr "Kaynak kodu göster"
+
+#: ../data/Shortcuts.ui:144
+msgctxt "shortcut window"
+msgid "Web page"
+msgstr "Web sayfası"
+
+#: ../data/Shortcuts.ui:148
+msgctxt "shortcut window"
+msgid "Save page"
+msgstr "Sayfayı kaydet"
+
+#: ../data/Shortcuts.ui:155
+msgctxt "shortcut window"
+msgid "Print page"
+msgstr "Sayfayı yazdır"
+
+#: ../data/Shortcuts.ui:162
+msgctxt "shortcut window"
+msgid "Zoom in"
+msgstr "Yakınlaştır"
+
+#: ../data/Shortcuts.ui:169
+msgctxt "shortcut window"
+msgid "Zoom out"
+msgstr "Uzaklaştır"
+
+#: ../data/Shortcuts.ui:176
+msgctxt "shortcut window"
+msgid "Default zoom level"
+msgstr "Öntanımlı yakınlaştırma düzeyi"
+
+#: ../data/Shortcuts.ui:183
+msgctxt "shortcut window"
+msgid "Search for"
+msgstr "İçin ara"
+
+#: ../data/Shortcuts.ui:190
+msgctxt "shortcut window"
+msgid "Disable adblock for current site"
+msgstr "Mevcut site için reklam engellemeyi devre dışı bırak"
+
+#: ../data/Shortcuts.ui:197
+msgctxt "shortcut window"
+msgid "Enable JavaScript for current site temporarily"
+msgstr "Mevcut site için JavaScript’i geçici olarak etkinleştir"
+
+#: ../data/Shortcuts.ui:204
+msgctxt "shortcut window"
+msgid "Enable \"Media Source Extension\" temporarily"
+msgstr "\"Medya Kaynağı Uzantısı\" nı geçici olarak etkinleştir"
+
+#: ../data/Shortcuts.ui:213
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Gezinme"
+
+#: ../data/Shortcuts.ui:231
+msgctxt "shortcut window"
+msgid "Reload page"
+msgstr "Sayfayı yeniden yükle"
+
+#: ../data/Shortcuts.ui:238
+msgctxt "shortcut window"
+msgid "Startup page"
+msgstr "Başlangıç sayfası"
+
+#: ../data/ToolbarActions.ui:50
+msgid "Backward"
+msgstr "Geriye doğru"
+
+#: ../data/ToolbarActions.ui:68
+msgid "Forward"
+msgstr "İleriye doğru"
+
+#: ../data/ToolbarActions.ui:98
+msgid "New page"
+msgstr "Yeni sayfa"
+
+#: ../data/ToolbarActions.ui:113
+msgid "View all pages"
+msgstr "Tüm sayfaları görüntüle"
+
+#: ../data/ToolbarActions.ui:164
+msgid "Close page"
+msgstr "Sayfayı kapat"
+
+#: ../data/ToolbarEnd.ui:13 ../data/ToolbarEnd.ui:32
+#: ../eolie/menu_toolbar.py:43
+msgid "Leave fullscreen"
+msgstr "Tam ekrandan çık"
+
+#: ../data/ToolbarEnd.ui:47
+msgid "Disallow access to this site"
+msgstr "Bu siteye erişime izin verme"
+
+#: ../data/ToolbarEnd.ui:90
+msgid "Startup page"
+msgstr "Başlangıç sayfası"
+
+#: ../data/ToolbarMenu.ui:55 ../eolie/toolbar_end.py:121
+msgid "Save page"
+msgstr "Sayfayı kaydet"
+
+#: ../data/ToolbarMenu.ui:72
+msgid "Print page"
+msgstr "Sayfayı yazdır"
+
+#: ../data/ToolbarMenu.ui:117
+msgid "Zoom out"
+msgstr "Uzaklaştır"
+
+#: ../data/ToolbarMenu.ui:148
+msgid "Zoom in"
+msgstr "Yakınlaştır"
+
+#: ../data/ToolbarMenu.ui:178
+msgid "Filtering"
+msgstr "Filtreleme"
+
+#: ../data/ToolbarMenu.ui:253
+msgid "Show ads"
+msgstr "Reklamları göster"
+
+#: ../data/ToolbarMenu.ui:265
+msgid "Show popups"
+msgstr "Açılır pencereleri göster"
+
+#: ../data/ToolbarMenu.ui:277
+msgid "Show images"
+msgstr "Resimleri göster"
+
+#: ../data/ToolbarMenu.ui:289
+msgid "Show multimedia"
+msgstr "Multimedyayı göster"
+
+#: ../data/ToolbarMenu.ui:353 ../eolie/menu_scripts.py:131
+msgid "Scripts"
+msgstr "Betikler"
+
+#: ../data/ToolbarMenu.ui:366
+msgid "Allow audio"
+msgstr "Sese izin ver"
+
+#: ../data/ToolbarMenu.ui:378 ../eolie/menu_application.py:84
+msgid "Night mode"
+msgstr "Gece modu"
+
+#: ../eolie/application.py:635
+msgid "Do you really want to quit Eolie?"
+msgstr "Gerçekten Eolie'den çıkmak istiyor musun?"
+
+#: ../eolie/application.py:689
+msgid "Downloads running, are you sure you want quit?"
+msgstr "İndirilen dosyalar var, çıkmak istediğine emin misin?"
+
+#: ../eolie/container.py:99
+msgid "Please consider a donation to the project"
+msgstr "Lütfen projeye bağış yapmayı düşünün"
+
+#: ../eolie/container_reading.py:113
+msgid "Nothing to display"
+msgstr "Görüntülenecek bir şey yok"
+
+#: ../eolie/container_stack.py:242
+msgid "Do you really want to close this page?"
+msgstr "Bu sayfayı gerçekten kapatmak istiyor musunuz?"
+
+#: ../eolie/dialog_import_bookmarks.py:87
+msgid "Import HTML bookmarks"
+msgstr "HTML yer işaretlerini içe aktar"
+
+#: ../eolie/dialog_search_engine.py:154 ../eolie/dialog_search_engine.py:158
+msgid "New engine"
+msgstr "Yeni motor"
+
+#: ../eolie/dialog_settings.py:155 ../eolie/dialog_settings.py:303
+msgid "Connecting…"
+msgstr "Bağlanılıyor…"
+
+#: ../eolie/dialog_settings.py:159 ../eolie/dialog_settings.py:362
+msgid "Not running"
+msgstr "Çalışmıyor"
+
+#: ../eolie/dialog_settings.py:314
+msgid "Stopped…"
+msgstr "Durduruldu…"
+
+#: ../eolie/dialog_settings.py:456 ../eolie/dialog_settings.py:485
+msgid "Connected"
+msgstr "Bağlandı"
+
+#: ../eolie/dialog_settings.py:459
+msgid "Check your email and connect again"
+msgstr "E-posta kutunuza bakın ve tekrar bağlanın"
+
+#: ../eolie/dialog_settings.py:461
+msgid "Failed"
+msgstr "Başarısız oldu"
+
+#: ../eolie/dialog_settings.py:494
+#, python-format
+msgid "Syncing %s"
+msgstr "%s eşzamanlanıyor"
+
+#: ../eolie/menu_application.py:42
+msgid "Block ads"
+msgstr "Reklamları engelle"
+
+#: ../eolie/menu_application.py:43
+msgid "Block popups"
+msgstr "Açılır pencereleri engelle"
+
+#: ../eolie/menu_application.py:46
+msgid "Block scripts"
+msgstr "Betikleri engelle"
+
+#: ../eolie/menu_application.py:58
+msgid "Blockers"
+msgstr "Engelleyiciler"
+
+#: ../eolie/menu_application.py:65
+msgid "_Preferences"
+msgstr "_Tercihler"
+
+#: ../eolie/menu_application.py:74
+msgid "_Sidebar"
+msgstr "_Kenar Çubuğu"
+
+#: ../eolie/menu_application.py:89
+msgid "_Keyboard Shortcuts"
+msgstr "_Klavye Kısayolları"
+
+#: ../eolie/menu_application.py:95
+msgid "_About"
+msgstr "_Hakkında"
+
+#: ../eolie/menu_form.py:36
+msgid "Saved credentials"
+msgstr "Kaydedilen kimlik bilgileri"
+
+#: ../eolie/menu_move_to.py:47 ../eolie/menu_sites.py:63
+msgid "Move to"
+msgstr "Şuraya taşı"
+
+#: ../eolie/menu_pages.py:41
+msgid "Closed pages"
+msgstr "Kapanmış sayfalar"
+
+#: ../eolie/menu_pages.py:42
+msgid "Open all pages"
+msgstr "Tüm sayfaları aç"
+
+#: ../eolie/menu_scripts.py:113
+msgid "Allow all scripts"
+msgstr "Tüm betiklere izin ver"
+
+#: ../eolie/menu_sites.py:73
+msgid "Modify user agent"
+msgstr "Kullanıcı aracısını değiştir"
+
+#: ../eolie/menu_sites.py:89
+msgid "Pinned site"
+msgstr "Sabitlenmiş site"
+
+#: ../eolie/menu_sites.py:98
+msgid "Close site"
+msgstr "Siteyi kapat"
+
+#: ../eolie/menu_toolbar.py:45
+msgid "Enter fullscreen"
+msgstr "Tam ekran yap"
+
+#: ../eolie/popover_downloads.py:111
+msgid "Download speed:"
+msgstr "İndirme hızı:"
+
+#: ../eolie/popover_downloads.py:113
+msgid "bytes/s"
+msgstr "bayt/s"
+
+#: ../eolie/popover_downloads.py:116
+msgid "KiB/s"
+msgstr "KiB/s"
+
+#: ../eolie/popover_downloads.py:119
+msgid "MiB/s"
+msgstr "MiB/s"
+
+#: ../eolie/popover_downloads.py:141 ../eolie/popover_downloads.py:147
+#, python-format
+msgid "%s second"
+msgstr "%s saniye"
+
+#: ../eolie/popover_downloads.py:143 ../eolie/popover_downloads.py:149
+#, python-format
+msgid "%s seconds"
+msgstr "%s saniye"
+
+#: ../eolie/popover_downloads.py:155 ../eolie/popover_downloads.py:163
+#, python-format
+msgid "%s minute"
+msgstr "%s dakika"
+
+#: ../eolie/popover_downloads.py:158 ../eolie/popover_downloads.py:165
+#, python-format
+msgid "%s minutes"
+msgstr "%s dakika"
+
+#: ../eolie/popover_downloads.py:171
+#, python-format
+msgid "%s hours"
+msgstr "%s saat"
+
+#: ../eolie/popover_downloads.py:173
+#, python-format
+msgid "%s hour"
+msgstr "%s saat"
+
+#: ../eolie/popover_downloads.py:174
+msgid "Remaining time:"
+msgstr "Kalan süre:"
+
+#: ../eolie/popover_geolocation.py:45
+msgid "Grant this page access to your location?"
+msgstr "Bu sayfaya konum erişimi izni verilsin mi?"
+
+#: ../eolie/popover_javascript.py:59
+msgid "Continue"
+msgstr "Devam"
+
+#: ../eolie/popover_tls.py:55
+msgid "The connexion is secure"
+msgstr "Bağlantı güvenli"
+
+#: ../eolie/popover_tls.py:60
+#, python-format
+msgid ""
+"<b>Website identity:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Web sitesi kimliği:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:65
+#, python-format
+msgid ""
+"<b>Expires on:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Sona erme tarihi:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:70
+#, python-format
+msgid ""
+"<b>Verified by:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Doğrulayan:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:74
+msgid "The connexion is unsecure"
+msgstr "Bağlantı güvenli değil"
+
+#: ../eolie/popover_uri_content.py:124
+#, python-format
+msgid "%s bookmarks"
+msgstr "%s yer imleri"
+
+#: ../eolie/popover_uri.py:265
+msgid "Popular"
+msgstr "Popüler"
+
+#: ../eolie/popover_uri.py:268
+msgid "Recent"
+msgstr "Son"
+
+#: ../eolie/popover_uri.py:270
+msgid "Unclassified"
+msgstr "Sınıflandırılmamış"
+
+#: ../eolie/popover_uri.py:294
+msgid "From the past hour"
+msgstr "Son bir saat"
+
+#: ../eolie/popover_uri.py:295
+msgid "From the past day"
+msgstr "Son bir gün"
+
+#: ../eolie/popover_uri.py:296
+msgid "From the past week"
+msgstr "Son bir hafta"
+
+#: ../eolie/popover_uri.py:298
+msgid "From the past four weeks"
+msgstr "Son dört hafta"
+
+#: ../eolie/popover_uri.py:299
+msgid "From selected day"
+msgstr "Seçilen günden itibaren"
+
+#: ../eolie/popover_uri.py:300
+msgid "From the beginning"
+msgstr "En baştan"
+
+#: ../eolie/popover_uri_row.py:102
+msgid "Delete page from history"
+msgstr "Sayfayı geçmişinden sil"
+
+#: ../eolie/popover_uri_row.py:114
+msgid "Edit bookmark"
+msgstr "Yer imini düzenle"
+
+#: ../eolie/popover_uri_row.py:131
+msgid "Open all pages with this tag"
+msgstr "Bu etiketle tüm sayfaları aç"
+
+#: ../eolie/search.py:39 ../eolie/search.py:40
+msgid "https://www.google.com"
+msgstr "https://www.google.com"
+
+#: ../eolie/search.py:61
+msgid "https://www.yahoo.com"
+msgstr "https://www.yahoo.com"
+
+#: ../eolie/search.py:63
+msgid "https://us.search.yahoo.com"
+msgstr "https://tr.search.yahoo.com"
+
+#: ../eolie/search.py:246
+#, python-format
+msgid ""
+"Do you want to install\n"
+"the %s search engine?"
+msgstr ""
+"%s arama motorunu\n"
+"kurmak ister misiniz?"
+
+#: ../eolie/search.py:250
+msgid "Unsupported search engine"
+msgstr "Desteklenmeyen arama motoru"
+
+#: ../eolie/toolbar_end.py:89
+msgid "Downloading:"
+msgstr "İndiriyor:"
+
+#: ../eolie/toolbar_title.py:93
+msgid ""
+"Heads-up: This page is insecure.\n"
+"If you type your password,\n"
+"it will be visible to cybercriminals!"
+msgstr ""
+"Dikkat: Bu sayfa güvensiz.\n"
+"Parolanızı yazarsanız,\n"
+"kötü niyetli kişiler erişebilir!"
+
+#: ../eolie/webview_errors.py:90
+msgid "Failed to load this web page"
+msgstr "Bu web sayfası yüklenemedi"
+
+#: ../eolie/webview_errors.py:91
+msgid ""
+"It may be temporarily inaccessible or moved to a new address.<br/>You may "
+"wish to verify that your internet connection is working correctly."
+msgstr ""
+"Geçici olarak erişilemez veya yeni bir adrese taşınmış olabilir.<br/"
+">İnternet bağlantınızın doğru çalıştığını doğrulamak isteyebilirsiniz."
+
+#: ../eolie/webview_errors.py:97
+msgid "Network not available"
+msgstr "Ağ kullanılamıyor"
+
+#: ../eolie/webview_errors.py:98
+msgid "Check your network connection"
+msgstr "Ağ bağlantınızı kontrol edin"
+
+#: ../eolie/webview_errors.py:108
+msgid "Retry"
+msgstr "Tekrar dene"
+
+#: ../eolie/webview_errors.py:134
+msgid "The certificate does not match this website"
+msgstr "Sertifika bu web sitesiyle eşleşmiyor"
+
+#: ../eolie/webview_errors.py:136
+msgid "The certificate has expired"
+msgstr "Sertifikanın süresi doldu"
+
+#: ../eolie/webview_errors.py:138
+msgid "The signing certificate authority is not known"
+msgstr "Sertifika imzalama yetkisi bilinmiyor"
+
+#: ../eolie/webview_errors.py:140
+msgid "The certificate contains errors"
+msgstr "Sertifika hata içeriyor"
+
+#: ../eolie/webview_errors.py:142
+msgid "The certificate has been revoked"
+msgstr "Sertifika iptal edildi"
+
+#: ../eolie/webview_errors.py:144
+msgid "The certificate is signed using a weak signature algorithm"
+msgstr "Sertifika zayıf bir imza algoritması kullanılarak imzalanmış"
+
+#: ../eolie/webview_errors.py:148
+msgid "The certificate activation time is still in the future"
+msgstr "Sertifika aktivasyon zamanı hala gelecekte"
+
+#: ../eolie/webview_errors.py:150
+msgid "The identity of this website has not been verified"
+msgstr "Bu web sitesinin kimliği doğrulanmadı"
+
+#: ../eolie/webview_errors.py:151 ../eolie/webview_errors.py:155
+msgid "Connection is not secure"
+msgstr "Bağlantı güvenli değil"
+
+#: ../eolie/webview_errors.py:157
+#, python-format
+msgid ""
+"This does not look like the real %s.<br/>Attackers might be trying to steal "
+"or alter information going to or from this site (for example, private "
+"messages, credit card information, or passwords)."
+msgstr ""
+"Bu gerçek gibi görünmüyor %s.<br/>Saldırganlar bu siteye veya bu siteden "
+"gelen bilgileri çalmaya veya değiştirmeye çalışıyor olabilir. (örneğin, özel "
+"mesajlar, kredi kartı bilgileri veya parolalar)."
+
+#: ../eolie/webview_errors.py:163
+msgid "Accept Risk and Proceed"
+msgstr "Riski Kabul Et ve Devam Et"
+
+#: ../eolie/webview_errors.py:179 ../eolie/webview_errors.py:184
+msgid "WebKit web engine crashed"
+msgstr "WebKit web motoru çöktü"
+
+#: ../eolie/webview_errors.py:186
+msgid ""
+"The webpage was terminated unexpectedly. To continue, reload or go to "
+"another page.<br/><br/>If problem persists, you can report a bug :)<br/>Use "
+"<b>'WebKit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject prefix."
+msgstr ""
+"Web sayfası beklenmedik bir şekilde sonlandırıldı. Devam etmek için, yeniden "
+"yükleyin veya başka bir sayfaya gidin.<br/><br/>Sorun devam ederse, hatayı "
+"bildirebilirsiniz :)<br/>Kullanım <b>'WebKit Gtk'</b> bileşen olarak <br/"
+">Ayarla <b>[GTK]</b> konu öneki olarak."
+
+#: ../eolie/webview_errors.py:192
+msgid "Report a bug now"
+msgstr "Şimdi bir hata bildir"
+
+#: ../eolie/webview_navigation.py:206
+#, python-format
+msgid "Allow notifications for %s"
+msgstr "%s için bildirimlere izin ver"
+
+#: ../eolie/webview_navigation.py:207
+msgid "Allow"
+msgstr "İzin ver"
+
+#: ../eolie/webview_signals_js.py:86
+msgid "Eolie is going to close this page because it is broken"
+msgstr "Eolie bu sayfayı kapatacak çünkü bozuk"
+
+#: ../eolie/webview_signals_menu.py:60
+msgid "Reload preview"
+msgstr "Önizlemeyi yeniden yükle"
+
+#: ../eolie/webview_signals_menu.py:81
+msgid "Open link in a new page"
+msgstr "Yeni bir sayfada bağlantı aç"
+
+#: ../eolie/webview_signals_menu.py:91
+msgid "Open link in a new private page"
+msgstr "Yeni bir özel sayfada bağlantı aç"
+
+#: ../eolie/webview_signals_menu.py:101
+msgid "Open link in a new window"
+msgstr "Yeni bir pencerede bağlantıyı aç"
+
+#: ../eolie/webview_signals_menu.py:120
+msgid "Search on the Web"
+msgstr "Web’de ara"
+
+#: ../eolie/webview_signals_menu.py:133
+msgid "Save page as image"
+msgstr "Sayfayı resim olarak kaydet"
+
+#: ../eolie/webview_signals.py:130
+msgid "Select files to upload"
+msgstr "Yüklenecek dosyaları seç"
+
+#: ../eolie/webview_signals.py:133
+msgid "Open"
+msgstr "Aç"
+
+#: ../eolie/widget_find.py:46
+msgid "Search previous occurrence"
+msgstr "Önceki oluşumu ara"
+
+#: ../eolie/widget_find.py:55
+msgid "Search next occurrence"
+msgstr "Sonraki oluşumu ara"
+
+#: ../eolie/widget_find.py:122
+msgid "1000 of 1000 matches"
+msgstr "1000 eşleşmeden 1000'si"
+
+#: ../eolie/widget_uri_entry_icons.py:76
+msgid "Deny geolocation"
+msgstr "Coğrafi konumu reddet"
+
+#: ../eolie/widget_uri_entry.py:167
+msgid "This page contains insecure content"
+msgstr "Bu sayfa güvenli olmayan ögeler içeriyor"
+
+#: ../eolie/widget_uri_entry.py:189 ../eolie/widget_uri_entry.py:192
+msgid "Search or enter address"
+msgstr "Arama yap veya adres gir"
+
+#: ../eolie/widget_uri_entry.py:273
+#, python-format
+msgid "Save password for: %s"
+msgstr "Şunun için parolayı kaydet: %s"
+
+#: ../eolie/widget_uri_entry.py:433
+msgid "Paste and load"
+msgstr "Yapıştır ve git"
+
+#~ msgid "C_lear"
+#~ msgstr "T_emizle"
+
+#, python-format
+#~ msgid ""
+#~ "Syncing is not available on your computer:\n"
+#~ "%s"
+#~ msgstr ""
+#~ "Eşitleme bilgisayarınızda mevcut değil:\n"
+#~ "%s"
+
+#~ msgid "Search domains"
+#~ msgstr "Arama alanları"
+
+#~ msgid "Delete cookies"
+#~ msgstr "Çerezleri sil"
+
+#~ msgid "Cookies"
+#~ msgstr "Çerezler"
+
+#~ msgid "Remove all passwords"
+#~ msgstr "Tüm parolaları kaldır"
+
+#~ msgid "Remove all cookies"
+#~ msgstr "Tüm çerezleri kaldır"
+
+#~ msgid "Sans serif font"
+#~ msgstr "Sans serif yazı tipi"
+
+#~ msgid "Open this page on startup"
+#~ msgstr "Başlangıçta bu sayfayı aç"
+
+#~ msgid "Cookies storage type"
+#~ msgstr "Çerez depolama türü"
+
+#~ msgid "DNS prediction"
+#~ msgstr "DNS tahmini"
+
+#~ msgid "org.gnome.Eolie"
+#~ msgstr "org.gnome.Eolie"
+
+#~ msgid ""
+#~ "You can select a period of time to clear data for all websites modified "
+#~ "in that period. If you choose from the beginning of time, then you can "
+#~ "also clear data only for particular websites."
+#~ msgstr ""
+#~ "Bu dönemde değiştirilen tüm web sitelerine ilişkin verileri silmek için "
+#~ "bir süre seçebilirsiniz. Zamanın başlangıcından birini seçerseniz, "
+#~ "yalnızca belirli web siteleri için verileri de temizleyebilirsiniz."
+
+#~ msgid "Clear selected personal data _from:"
+#~ msgstr "Seçilen kişisel verileri _şuradan temizle:"
+
+#~ msgid "the past hour"
+#~ msgstr "geçtiğimiz saat"
+
+#~ msgid "the past day"
+#~ msgstr "geçen gün"
+
+#~ msgid "the past week"
+#~ msgstr "geçen hafta"
+
+#~ msgid "the past four weeks"
+#~ msgstr "son dört hafta"
+
+#~ msgid "the beginning"
+#~ msgstr "baştan"
+
+#~ msgid "No data found"
+#~ msgstr "Veri bulunamadı"
+
+#~ msgid "Cookies manager"
+#~ msgstr "Çerez yöneticisi"
+
+#~ msgid "Preferences"
+#~ msgstr "Tercihler"
+
+#~ msgid "Download folder:"
+#~ msgstr "İndirilenler klasörü:"
+
+#~ msgid "Search engines:"
+#~ msgstr "Arama motorları:"
+
+#~ msgid "Start Page:"
+#~ msgstr "Başlangıç Sayfası:"
+
+#~ msgid "Set address"
+#~ msgstr "Adresi ayarla"
+
+#~ msgid "Remember previous pages on startup"
+#~ msgstr "Başlangıçta önceki sayfaları hatırla"
+
+#~ msgid "Configure engines"
+#~ msgstr "Motorları yapılandır"
+
+#~ msgid "Add suggestions"
+#~ msgstr "Önerileri ekle"
+
+#~ msgid "Passwords"
+#~ msgstr "Parolalar"
+
+#~ msgid "Saved data"
+#~ msgstr "Kayıtlı veri"
+
+#~ msgid "Behaviour:"
+#~ msgstr "Davranış:"
+
+#~ msgid "Manage cookies"
+#~ msgstr "Çerezleri yönet"
+
+#~ msgid "Clear personal data"
+#~ msgstr "Kişisel verileri temizle"
+
+#~ msgid "Manage passwords"
+#~ msgstr "Parolaları yönet"
+
+#~ msgid "Keep history:"
+#~ msgstr "Geçmişi sakla:"
+
+#~ msgid "Predict website addresses"
+#~ msgstr "Web sitesi adreslerini tahmin et"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ "on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Eolie veya Firefox çalıştıran tüm cihazlarınızda\n"
+#~ "Yer imlerinizi ve geçmişinizi paylaşabilirsiniz"
+
+#~ msgid "Login:"
+#~ msgstr "Giriş:"
+
+#~ msgid "Password:"
+#~ msgstr "Parola:"
+
+#~ msgid "Allow syncing"
+#~ msgstr "Eşitlemeye izin ver"
+
+#~ msgid "Create or manage account"
+#~ msgstr "Hesap oluştur veya yönet"
+
+#~ msgid "Code:"
+#~ msgstr "Kod:"
+
+#~ msgid "You need to turn on two-factor authentication"
+#~ msgstr "İki adımlı kimlik doğrulamasını açmanız gerekmektedir"
+
+#~ msgid "Fetch from Firefox Sync"
+#~ msgstr "Firefox Sync'ten Al"
+
+#~ msgid "Send to Firefox Sync"
+#~ msgstr "Firefox Sync'e Gönder"
+
+#~ msgid "Syncing"
+#~ msgstr "Eşitleniyor"
+
+#~ msgid "Start synchronization"
+#~ msgstr "Eşitlemeyi başlat"
+
+#~ msgid "Run scripts"
+#~ msgstr "Scriptleri çalıştır"
+
+#~ msgid "Name"
+#~ msgstr "İsim"
+
+#~ msgid "Size"
+#~ msgstr "Boyut"
+
+#~ msgid "Last modification"
+#~ msgstr "Son değişiklik"
+
+#~ msgid "Memory cache"
+#~ msgstr "Hafıza önbelleği"
+
+#~ msgid "HTTP disk cache"
+#~ msgstr "HTTP disk önbelleği"
+
+#~ msgid "Offline web application cache"
+#~ msgstr "Çevrimdışı web uygulaması önbelleği"
+
+#~ msgid "Session storage data"
+#~ msgstr "Oturum depolama verileri"
+
+#~ msgid "Local storage data"
+#~ msgstr "Yerel depolama verileri"
+
+#~ msgid "WebSQL databases"
+#~ msgstr "WebSQL veritabanları"
+
+#~ msgid "IndexedDB databases"
+#~ msgstr "IndexedDB veritabanları"
+
+#~ msgid "Plugins data"
+#~ msgstr "Eklenti verileri"
+
+#~ msgid "Connexion is secure"
+#~ msgstr "Bağlantı güvenli"
+
+#~ msgid "Connexion is unsecure"
+#~ msgstr "Bağlantı güvensiz"
+
+#~ msgid "Syncing operational"
+#~ msgstr "Eşitleme işleri"
+
+#~ msgid "Cancel syncing"
+#~ msgstr "Eşitlemeyi iptal et"
+
+#~ msgid "Syncing is not working"
+#~ msgstr "Eşitleme çalışmıyor"
+
+#~ msgid "You've received an email to validate syncing"
+#~ msgstr "Eşitlemeyi doğrulamak için bir e-posta aldınız"
+
+#~ msgid "Bugfixes"
+#~ msgstr "Hata düzeltmeleri"
+
+#~ msgid "Unpin this page"
+#~ msgstr "Bu sayfayı kaldır"
+
+#~ msgid "Pin this page"
+#~ msgstr "Bu sayfayı sabitle"
+
+#~ msgid "Trust websites: No adblocking of internal URIs"
+#~ msgstr "Web sitelerine güven: Dahili URI reklamını engelleme"
+
+#~ msgid "Trust websites: No JavaScript blocking of internal URIs"
+#~ msgstr "Web sitelerine güven: Dahili URI JavaScript'leri engelleme"
+
+#~ msgid "Predict websites address"
+#~ msgstr "Web sitelerinin adresini tahmin et"
+
+#~ msgid "Login :"
+#~ msgstr "Oturum aç :"
+
+#~ msgid "Password :"
+#~ msgstr "Parola:"
+
+#~ msgid "Allow synchronization"
+#~ msgstr "Eşitlemeye izin ver"
+
+#~ msgid "Code :"
+#~ msgstr "Kod :"
+
+#~ msgid "You need to enable Two Factor Authentication"
+#~ msgstr "İki Aşamalı Kimlik Doğrulamasını etkinleştirmeniz gerekir"
+
+#~ msgid "This page is dangerous"
+#~ msgstr "Bu sayfa tehlikeli"
+
+#~ msgid "Eolie will not display this page"
+#~ msgstr "Eolie bu sayfayı göstermeyecek"
+
+#, python-format
+#~ msgid "%s is a phishing page"
+#~ msgstr "%s bir kimlik avı sayfası"
+
+#~ msgid "Block all unwanted popups"
+#~ msgstr "İstenmeyen tüm açılır pencereleri engelle"
+
+#~ msgid "Block all images"
+#~ msgstr "Tüm görüntüleri engelle"
+
+#~ msgid "Block all JavaScript"
+#~ msgstr "Tüm JavaScript’leri engelle"
+
+#~ msgid "Do not filter current website content"
+#~ msgstr "Mevcut web sitesi içeriğini filtreleme"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust web sites"
+#~ msgstr "Web sitesine güven"
+
+#~ msgid "Enable adblocking"
+#~ msgstr "Reklam engellemeyi etkinleştir"
+
+#~ msgctxt "Adblock"
+#~ msgid "Enabled"
+#~ msgstr "Etkin"
+
+#~ msgid "By default"
+#~ msgstr "Varsayılan"
+
+#~ msgid "Do not block ads on this site"
+#~ msgstr "Bu sitedeki reklamları engelleme"
+
+#~ msgid "Not on this site"
+#~ msgstr "Bu sitede değil"
+
+#~ msgid "Do not block ads on this page"
+#~ msgstr "Bu sayfadaki reklamları engelleme"
+
+#~ msgid "Not on this page"
+#~ msgstr "Bu sayfada değil"
+
+#~ msgctxt "popup"
+#~ msgid "Enabled"
+#~ msgstr "Etkin"
+
+#~ msgid "Enable image blocking"
+#~ msgstr "Görüntü engellemeyi etkinleştir"
+
+#~ msgid "Do not block images on this site"
+#~ msgstr "Bu sitedeki görüntüleri engelleme"
+
+#~ msgid "Do not block images on this page"
+#~ msgstr "Bu sayfadaki görüntüleri engelleme"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust websites"
+#~ msgstr "Web sitesine güven"
+
+#~ msgid "JavaScript blocker"
+#~ msgstr "JavaScript engelleyici"
+
+#~ msgid "Enable JavaScript blocking"
+#~ msgstr "JavaScript engellemeyi etkinleştir"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Enabled"
+#~ msgstr "Etkin"
+
+#~ msgid "Sync bookmarks"
+#~ msgstr "Yer imlerini eşitle"
+
+#~ msgid "Enable popup blocking"
+#~ msgstr "Açılır pencere engellemeyi etkinleştir"
+
+#~ msgid "Do not block popups on this site"
+#~ msgstr "Bu sitedeki açılır pencereleri engelleme"
+
+#~ msgid "Do not block popups on this page"
+#~ msgstr "Bu sayfadaki açılır pencereleri engelleme"
+
+#~ msgid "More actions"
+#~ msgstr "Daha fazla hareket"
+
+#~ msgid "No videos"
+#~ msgstr "Video yok"
+
+#~ msgid "Do you want to modify this password?"
+#~ msgstr "Bu parolayı değiştirmek ister misiniz?"
+
+#~ msgid "Blocked popups"
+#~ msgstr "Engellenen açılır pencereler"
+
+#~ msgid "Copy address"
+#~ msgstr "Adresi kopyala"
+
+#~ msgid "Save videos"
+#~ msgstr "Videoları kaydet"
+
+#~ msgid "Allow user to donate to the project"
+#~ msgstr "Kullanıcının projeye bağış yapmasına izin ver"
+
+#~ msgid "Flattr"
+#~ msgstr "Flattr ✓"
+
+#~ msgid "Better favicons code"
+#~ msgstr "Daha iyi gözde simgeler kodu"
+
+#~ msgid "New profile"
+#~ msgstr "Yeni profil"
+
+#~ msgid "Profiles manager"
+#~ msgstr "Profil yöneticisi"
+
+#~ msgid "_Quit"
+#~ msgstr "_Çıkış"
+
+#~ msgid "Default"
+#~ msgstr "Öntanımlı"
+
+#~ msgid "Social networks"
+#~ msgstr "Sosyal ağlar"
+
+#~ msgid "Work"
+#~ msgstr "İş"
+
+#~ msgid "Shopping"
+#~ msgstr "Alışveriş"
+
+#~ msgid "Personal"
+#~ msgstr "Kişisel"
+
+#~ msgid "Finance"
+#~ msgstr "Finans"
+
+#~ msgid "Sport"
+#~ msgstr "Spor"
+
+#~ msgid "Profiles"
+#~ msgstr "Profiller"
+
+#~ msgid "Edit profiles"
+#~ msgstr "Profilleri düzenle"

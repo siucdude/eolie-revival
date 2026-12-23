@@ -4,6 +4,11 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
+In the tree, not released: an English Hunspell dictionary ships with the app,
+and the Flatpak can see the host's dictionaries (`bundled_dictionary`).
+Upstream translations are back in `po/` and installed (`translations`).
+Hand-try both on Monday 2026-12-28. Do not mark them ✅ before that.
+
 Released: **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2:
 Accept Risk and Proceed on a certificate warning crashed, and Eolie now
 allows that certificate on the page's network session (`accept_tls`). A crash report is saved
@@ -109,8 +114,8 @@ Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
 
 Still to do:
 
-- [ ] **Language dictionary**: Hunspell dictionaries so spell checking has words to use. The Flatpak runtime ships none
-- [ ] **Translations**: `po/` was never imported (git-ignored); bring it back from upstream and install it
+- [x] 🤖 **Language dictionary**: Eolie ships `en_US` (SCOWL, see `data/hunspell/COPYING`). Enchant already sees a system dictionary of the same code. Otherwise the pair is linked into Enchant's user directory. The Flatpak has `host-os`, so host dictionaries under `/run/host/usr/share` are linked the same way. Hand-try Monday 2026-12-28
+- [x] 🤖 **Translations**: upstream catalogs (27 languages) are in `po/` and installed. A string still in the app translates. Strings added since 0.9.101 stay English. Hand-try Monday 2026-12-28
 - [ ] **Click through every 🤖 row by hand** with `python3 run_local.py` and mark ✅
 - [ ] Passwords: save and fill a login by hand (real keyring)
 - [x] Profile idle CPU: steady state 0.1%; the earlier 6–10% reading was first-start content-blocker work (2026-12-11)
@@ -204,7 +209,7 @@ bookmark `add()` with tags could deadlock.
       and libsecret passwords are still shared
 - [x] Packages (0.10.0, 2026-12-11): `packaging/build-deb.sh` (`dist/eolie_<v>_all.deb`)
       and `packaging/build-flatpak.sh` (GNOME 51 manifest in `packaging/flatpak/`)
-- [ ] Language dictionary: see "Still to do" (Hunspell, including the Flatpak)
+- [x] 🤖 Language dictionary: see "Still to do" (Hunspell, including the Flatpak). Hand-try Monday 2026-12-28
 - [x] 🤖 Flatpak renamed `io.eolie.Eolie` (2026-12-21): meson `-Dapp-id`, the `.deb`
       stays `org.gnome.Eolie`. Old bundle → new bundle profile copy tested by hand
       on the real Flatpaks (README "Upgrading")
@@ -212,7 +217,7 @@ bookmark `add()` with tags could deadlock.
       `AGENTS.md`. Agents may prepare app code, metainfo and docs only
 - [ ] Website eolie.io (owner): install instructions; the About dialog, metainfo and
       GitHub link to it
-- [ ] Translations: see "Still to do"
+- [x] 🤖 Translations: see "Still to do". Hand-try Monday 2026-12-28
 - [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
 ## Bookmarks

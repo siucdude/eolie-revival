@@ -61,6 +61,7 @@ conf.set('APPID', appid)
 conf.set('BASE_ID', base_id)
 
 subdir('data')
+subdir('po')
 # The GNOME Shell search provider is still GTK3 code: not installed until
 # it is ported (see docs/ROADMAP.md).
 if get_option('search-provider').enabled()

@@ -2,8 +2,6 @@
 
 import sys
 import os
-import locale
-import gettext
 
 # Add current directory to sys.path to find 'eolie' module
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +15,7 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        'meson.build')) as _meson:
     VERSION = __import__('re').search(r"version: '([^']+)'",
                                       _meson.read()).group(1)
-localedir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'subprojects/po')
+_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # Development profile: ~/.local/share/eolie-dev (history, bookmarks, cookies)
 # and, via the app id, WebKit data in ~/.local/share/org.gnome.Eolie.Local.
@@ -61,8 +59,10 @@ if __name__ == "__main__":
     install_excepthook()
     
     try:
-        gettext.bindtextdomain('eolie', localedir)
-        gettext.textdomain('eolie')
+        from eolie.translations import bind_translations, compile_catalogs
+        localedir = os.path.join(_ROOT, "po", "locale")
+        compile_catalogs(os.path.join(_ROOT, "po"), localedir)
+        bind_translations(localedir)
     except Exception as e:
         print(f"Translation error: {e}")
 

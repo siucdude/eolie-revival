@@ -41,6 +41,7 @@ install_data(
 )
 
 install_subdir('javascript', install_dir: DATA_DIR)
+install_subdir('hunspell', install_dir: DATA_DIR)
 
 install_data(
   project_id + '.gschema.xml',
@@ -55,8 +56,8 @@ if get_option('flatpak').enabled()
   )
 endif
 
-# Translations are not in this repository yet (po/ was never imported), so
-# the desktop and appdata files are installed untranslated.
+# Catalogs in po/ translate the running app. This desktop file and the
+# metainfo are still installed in English.
 desktop_file = configure_file(
   input: project_id + '.desktop.in',
   output: base_id + '.desktop',

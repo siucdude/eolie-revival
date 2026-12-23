@@ -1,0 +1,1838 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2021-01-01 23:31+0100\n"
+"PO-Revision-Date: 2020-11-27 06:29+0000\n"
+"Last-Translator: Jonatan Nyberg <jonatan.nyberg.karl@gmail.com>\n"
+"Language-Team: Swedish <https://hosted.weblate.org/projects/gnumdk/eolie/sv/"
+">\n"
+"Language: sv\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 4.4-dev\n"
+
+#: ../data/org.gnome.Eolie.gschema.xml:26
+msgid "Show debug messages"
+msgstr "Visa felsökningsmeddelanden"
+
+#: ../data/org.gnome.Eolie.gschema.xml:31
+msgid "Show Firefox Sync debug messages"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:36
+msgid "INTERNAL"
+msgstr "INTERN"
+
+#: ../data/org.gnome.Eolie.gschema.xml:41
+msgid "Show sidebar(sites manager)"
+msgstr "Visa sidopanel (webbplatshanterare)"
+
+#: ../data/org.gnome.Eolie.gschema.xml:46
+msgid "Minimum sidebar position"
+msgstr "Minimal sidopanelsposition"
+
+#: ../data/org.gnome.Eolie.gschema.xml:51
+msgid "Enable night mode"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:56
+msgid "Switch to night mode with GNOME"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:61
+msgid "Block ads on pages"
+msgstr "Blockera annonser på sidor"
+
+#: ../data/org.gnome.Eolie.gschema.xml:66
+msgid "Block unwanted popups"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:71 ../eolie/menu_application.py:44
+msgid "Block images"
+msgstr "Blockera bilder"
+
+#: ../data/org.gnome.Eolie.gschema.xml:76 ../eolie/menu_application.py:45
+msgid "Block multimedia"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:81 ../data/ScriptsMenu.ui:16
+msgid "Block JavaScript"
+msgstr "Blockera JavaScript"
+
+#: ../data/org.gnome.Eolie.gschema.xml:86
+msgid "Block Phishing"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:91
+msgid "Enable smooth scrolling"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:96
+msgid "Download folder URI"
+msgstr "URI för hämtningsmapp"
+
+#: ../data/org.gnome.Eolie.gschema.xml:101
+msgid "Open finished downloads"
+msgstr "Öppna slutförda hämtningar"
+
+#: ../data/org.gnome.Eolie.gschema.xml:106
+msgid "Web search engine"
+msgstr "Sökmotor för webben"
+
+#: ../data/org.gnome.Eolie.gschema.xml:111
+msgid "Remember sessions"
+msgstr "Kom ihåg sessioner"
+
+#: ../data/org.gnome.Eolie.gschema.xml:116 ../data/SettingsDialog.ui:582
+msgid "Remember passwords"
+msgstr "Kom ihåg lösenord"
+
+#: ../data/org.gnome.Eolie.gschema.xml:121 ../data/SettingsDialog.ui:432
+msgid "Enable developer tools"
+msgstr "Aktivera utvecklarverktyg"
+
+#: ../data/org.gnome.Eolie.gschema.xml:126 ../data/SettingsDialog.ui:415
+msgid "Enable plugins"
+msgstr "Aktivera insticksmoduler"
+
+#: ../data/org.gnome.Eolie.gschema.xml:131 ../data/SettingsDialog.ui:101
+msgid "Use system fonts"
+msgstr "Använd systemtypsnitt"
+
+#: ../data/org.gnome.Eolie.gschema.xml:136 ../data/SettingsDialog.ui:118
+msgid "Sans-serif font"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:141 ../data/SettingsDialog.ui:139
+msgid "Serif font"
+msgstr "Serif-typsnitt"
+
+#: ../data/org.gnome.Eolie.gschema.xml:146
+msgid "Monospace font"
+msgstr "Typsnitt med fast breddsteg"
+
+#: ../data/org.gnome.Eolie.gschema.xml:151
+msgid "Firefox server FQDN"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:156 ../data/SettingsDialog.ui:179
+msgid "Minimum font size"
+msgstr "Minsta typsnittsstorlek"
+
+#: ../data/org.gnome.Eolie.gschema.xml:161
+msgid "Popular items shown"
+msgstr "Visade populära objekt"
+
+#: ../data/org.gnome.Eolie.gschema.xml:166 ../data/SettingsDialog.ui:396
+#: ../data/ToolbarMenu.ui:133
+msgid "Default zoom level"
+msgstr "Standardzoomnivå"
+
+#: ../data/org.gnome.Eolie.gschema.xml:171
+msgid "Domains allowed to notify user"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:176
+msgid "Cookie storage type"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:181
+msgid "History storage type"
+msgstr "Lagringstyp för historik"
+
+#: ../data/org.gnome.Eolie.gschema.xml:186
+msgid "Default start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:191
+msgid "Custom start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:196
+msgid "Custom JS script"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:201 ../data/SettingsDialog.ui:506
+msgid "Tell websites I do not want to be tracked"
+msgstr "Säg till webbplatser att jag inte vill bli spårad"
+
+#: ../data/org.gnome.Eolie.gschema.xml:206
+msgid "Enable Firefox Sync"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:211 ../data/SettingsDialog.ui:523
+msgid "Autoplay videos"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:216
+msgid "Enable search suggestions"
+msgstr "Aktivera sökförslag"
+
+#: ../data/org.gnome.Eolie.gschema.xml:221 ../data/LanguagesMenu.ui:63
+#: ../data/LanguagesMenu.ui:80
+msgid "Enable spell checking"
+msgstr "Aktivera stavningskontroll"
+
+#: ../data/AboutDialog.ui.in:14
+msgid "A web browser for GNOME."
+msgstr "En webbläsare för GNOME."
+
+#: ../data/AboutDialog.ui.in:16
+msgid "Visit Eolie website"
+msgstr "Besök webbplatsen för Eolie"
+
+#. Replace me with your names
+#: ../data/AboutDialog.ui.in:20
+msgctxt "Translation credits here, put your name here!"
+msgid "Cédric Bellegarde <cedric.bellegarde@adishatz.org>"
+msgstr ""
+"Göran Olsson <kronstadt21@gmail.com>, Ricky Lindén <rickylinden@posteo.net>"
+
+#: ../data/AboutDialog.ui.in:52
+msgid "Donations:"
+msgstr "Donationer:"
+
+#: ../data/AboutDialog.ui.in:57
+msgid "Liberapay"
+msgstr "Liberapay"
+
+#: ../data/AboutDialog.ui.in:67 ../eolie/container.py:100
+msgid "Patreon"
+msgstr "Patreon"
+
+#: ../data/AboutDialog.ui.in:77 ../eolie/container.py:100
+msgid "PayPal"
+msgstr "PayPal"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:7
+#: ../data/org.gnome.Eolie.desktop.in:3
+msgid "Eolie"
+msgstr "Eolie"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:8
+#: ../data/org.gnome.Eolie.desktop.in:4 ../data/org.gnome.Eolie.desktop.in:5
+msgid "Web browser"
+msgstr "Webbläsare"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:10
+msgid "Eolie is a new GNOME web browser."
+msgstr "Eolie är en ny webbläsare för GNOME."
+
+#: ../data/org.gnome.Eolie.desktop.in:17 ../eolie/menu_move_to.py:63
+msgid "New window"
+msgstr "Nytt fönster"
+
+#: ../data/org.gnome.Eolie.desktop.in:21 ../eolie/menu_application.py:37
+msgid "New private page"
+msgstr "Ny privat sida"
+
+#: ../data/BookmarkEdit.ui:107 ../data/BookmarkEdit.ui:109
+msgid "Add new tag"
+msgstr "Lägg till ny tagg"
+
+#: ../data/BookmarkEdit.ui:134
+msgid "Title:"
+msgstr "Titel:"
+
+#: ../data/BookmarkEdit.ui:159
+msgid "Remove bookmark"
+msgstr "Ta bort bokmärke"
+
+#: ../data/BookmarkEdit.ui:177 ../data/DialogSearchEngine.ui:148
+msgid "Address:"
+msgstr "Adress:"
+
+#: ../data/BookmarkEdit.ui:202
+msgid "Load at startup"
+msgstr ""
+
+#: ../data/DialogClearData.ui:80
+msgid ""
+"You cannot undo this action. The data you are choosing to clear will be "
+"removed forever."
+msgstr ""
+"Du kan inte ångra denna åtgärd. De data du väljer att rensa kommer att tas "
+"bort för alltid."
+
+#: ../data/DialogClearData.ui:103
+msgid "Clear Personal Data"
+msgstr "Rensa personliga data"
+
+#: ../data/DialogClearData.ui:131 ../data/DialogCredentials.ui:97
+#: ../data/DialogNotifications.ui:97 ../data/PopoverUri.ui:205
+#: ../data/SettingsDialog.ui:344
+msgid "Search"
+msgstr "Sök"
+
+#: ../data/DialogClearData.ui:132 ../data/DialogCredentials.ui:98
+#: ../data/DialogNotifications.ui:98
+msgid "Filter domains"
+msgstr "Filtrera domäner"
+
+#: ../data/DialogClearData.ui:152 ../data/DialogCredentials.ui:17
+#: ../data/DialogNotifications.ui:17
+msgid "Remove"
+msgstr ""
+
+#: ../data/DialogCredentials.ui:69
+msgid "Credentials"
+msgstr ""
+
+#: ../data/DialogImportBookmarks.ui:37
+msgid "Import bookmarks from:"
+msgstr "Importera bokmärken från:"
+
+#: ../data/DialogImportBookmarks.ui:83 ../data/PopoverUri.ui:149
+#: ../eolie/popover_uri.py:95
+msgid "Import bookmarks"
+msgstr "Importera bokmärken"
+
+#: ../data/DialogImportBookmarks.ui:87 ../eolie/dialog_import_bookmarks.py:89
+msgid "Import"
+msgstr "Importera"
+
+#: ../data/DialogModifyUA.ui:12
+msgid "Modify"
+msgstr "Modifiera"
+
+#: ../data/DialogNotifications.ui:69 ../data/SettingsDialog.ui:449
+msgid "Notifications"
+msgstr ""
+
+#: ../data/DialogSearchEngine.ui:135
+msgid "Name:"
+msgstr "Namn:"
+
+#: ../data/DialogSearchEngine.ui:187
+msgid "Default:"
+msgstr "Standard:"
+
+#: ../data/DialogSearchEngine.ui:213
+msgid "Bang:"
+msgstr "Bang:"
+
+#: ../data/DialogSearchEngine.ui:226
+msgid "If bang is g, use g: in search bar to search using this engine"
+msgstr "Om bang är g, använd g: i sökraden för att söka med denna motor"
+
+#: ../data/DialogSearchEngine.ui:243
+msgid "Search:"
+msgstr "Sök:"
+
+#: ../data/DialogSearchEngine.ui:302
+msgid ""
+"To determine the search address, perform a search using the search engine "
+"that you want to add and check the resulting address. Remove the search term "
+"from the resulting address and replace it with %s."
+msgstr ""
+"För att avgöra sökadressen, utför en sökning med sökmotorn du vill lägga "
+"till och kontrollera den resulterande adressen. Ta bort söktermen från den "
+"resulterande adressen och ersätt den med %s."
+
+#: ../data/DialogSearchEngine.ui:329 ../data/SettingsDialog.ui:349
+msgid "Search engines"
+msgstr "Sökmotorer"
+
+#: ../data/LanguagesMenu.ui:20 ../data/ToolbarMenu.ui:240
+msgid "Spell checking"
+msgstr "Stavningskontroll"
+
+#: ../data/PopoverCredentials.ui:19
+msgid "Do you want to save this password?"
+msgstr "Vill du spara detta lösenord?"
+
+#: ../data/PopoverCredentials.ui:29 ../eolie/toolbar_end.py:124
+msgid "Save"
+msgstr "Spara"
+
+#: ../data/PopoverCredentials.ui:70 ../data/PopoverGeolocation.ui:63
+#: ../data/PopoverJavaScript.ui:72 ../data/QuitDialog.ui:22
+#: ../eolie/dialog_import_bookmarks.py:90 ../eolie/popover_javascript.py:60
+#: ../eolie/popover_uri.py:64 ../eolie/toolbar_end.py:125
+#: ../eolie/webview_signals.py:134
+msgid "Cancel"
+msgstr "Avbryt"
+
+#: ../data/PopoverDownloads.ui:53
+msgid "Open download folder"
+msgstr "Öppna hämtningsmapp"
+
+#: ../data/PopoverDownloads.ui:73
+msgid "Clear finished downloads"
+msgstr "Rensa slutförda hämtningar"
+
+#: ../data/PopoverDownloads.ui:103
+msgid "No active download"
+msgstr "Ingen aktiv hämtning"
+
+#: ../data/PopoverGeolocation.ui:34 ../data/PopoverJavaScript.ui:44
+msgid "OK"
+msgstr ""
+
+#: ../data/PopoverGeolocation.ui:79 ../data/SettingsDialog.ui:649
+msgid "Forever"
+msgstr "För alltid"
+
+#: ../data/PopoverImages.ui:72
+msgid "Save images"
+msgstr "Spara bilder"
+
+#: ../data/PopoverImages.ui:105
+msgid "Show links"
+msgstr "Visa länkar"
+
+#: ../data/PopoverUri.ui:177
+msgid "Bookmarks"
+msgstr "Bokmärken"
+
+#: ../data/PopoverUri.ui:314
+msgid "Clear history"
+msgstr "Rensa historik"
+
+#: ../data/PopoverUri.ui:338
+msgid "History"
+msgstr "Historik"
+
+#: ../data/QuitDialog.ui:36
+msgid "Close"
+msgstr "Stäng"
+
+#: ../data/RowDownload.ui:49
+msgid "Cancel download"
+msgstr "Avbryt hämtning"
+
+#: ../data/ScriptsMenu.ui:60 ../data/ScriptsMenu.ui:77
+msgid "Enable JavaScript blocker"
+msgstr ""
+
+#: ../data/ScriptsMenu.ui:109
+msgid "Block policy"
+msgstr "Blockeringspolicy"
+
+#: ../data/ScriptsMenu.ui:138
+msgid "Trust websites"
+msgstr "Betrodda webbplatser"
+
+#: ../data/SettingsDialog.ui:68
+msgid "General"
+msgstr "Allmänt"
+
+#: ../data/SettingsDialog.ui:73
+msgid "Appearance"
+msgstr "Utseende"
+
+#: ../data/SettingsDialog.ui:78
+msgid "Auto switch to night mode"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:80
+msgid "Follow system settings"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:96
+msgid "Fonts"
+msgstr "Typsnitt"
+
+#: ../data/SettingsDialog.ui:159
+msgid "Monospaced font"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:200
+msgid "Startup"
+msgstr "Uppstart"
+
+#: ../data/SettingsDialog.ui:205
+msgid "Restore session"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:207
+msgid "Show previously opened pages on startup"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:223
+msgid "Start page"
+msgstr "Startsida"
+
+#: ../data/SettingsDialog.ui:241
+msgid "Search engine"
+msgstr "Sökmotor"
+
+#: ../data/SettingsDialog.ui:242 ../eolie/context.py:96
+msgid "Popular pages"
+msgstr "Populära sidor"
+
+#: ../data/SettingsDialog.ui:243
+msgid "Popular bookmarks"
+msgstr "Populära bokmärken"
+
+#: ../data/SettingsDialog.ui:244
+msgid "Blank page"
+msgstr "Tom sida"
+
+#: ../data/SettingsDialog.ui:245
+msgid "Custom"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:274
+msgid "Shown bookmarks"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:275
+msgid "How many bookmarks on startup page"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:298 ../data/ToolbarEnd.ui:105
+msgid "Downloads"
+msgstr "Hämtningar"
+
+#: ../data/SettingsDialog.ui:303
+msgid "Folder"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:312 ../data/SettingsDialog.ui:478
+msgid "Select download folder"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:322
+msgid "Automatically open downloaded files"
+msgstr "Öppna automatiskt hämtade filer"
+
+#: ../data/SettingsDialog.ui:368
+msgid "Suggestions"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:370
+msgid "Show suggestions from search engines"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:391 ../eolie/dialog_import_bookmarks.py:46
+msgid "Others"
+msgstr "Andra"
+
+#: ../data/SettingsDialog.ui:397
+msgid "Zoom level for current screen"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:451
+msgid "Sites allowed to notify you"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:469
+msgid "JavaScript"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:471
+msgid "Custom script"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:496
+msgid "Privacy"
+msgstr "Integritet"
+
+#: ../data/SettingsDialog.ui:501
+msgid "Tracking"
+msgstr "Spårning"
+
+#: ../data/SettingsDialog.ui:540
+msgid "Accept cookies"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:557
+msgid "Always accept"
+msgstr "Acceptera alltid"
+
+#: ../data/SettingsDialog.ui:558
+msgid "Never accept"
+msgstr "Acceptera aldrig"
+
+#: ../data/SettingsDialog.ui:559
+msgid "Only from visited sites"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:577
+msgid "Data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:583
+msgid "Autocomplete credentials"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:627
+msgid "Navigation data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:628
+msgid "How much time we keep it?"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:645
+msgid "One day"
+msgstr "En dag"
+
+#: ../data/SettingsDialog.ui:646
+msgid "One week"
+msgstr "En vecka"
+
+#: ../data/SettingsDialog.ui:647
+msgid "Four weeks"
+msgstr "Fyra veckor"
+
+#: ../data/SettingsDialog.ui:648
+msgid "A year"
+msgstr "Ett år"
+
+#: ../data/SettingsDialog.ui:650
+msgid "Do not keep"
+msgstr "Behåll inte"
+
+#: ../data/SettingsDialog.ui:686
+msgid "Firefox sync"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:695
+msgid "Enable synchronization"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:697
+msgid "This will sync your history and passwords"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:715
+msgid "Status"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:722
+msgid "Sync now"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:741
+msgid "Configure"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:746
+msgid "Username"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:761
+msgid "Password"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:778
+msgid "Code"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:779
+msgid "Two factor auth"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:796
+msgid "Start syncing"
+msgstr ""
+
+#: ../data/Shortcuts.ui:13
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Allmänt"
+
+#: ../data/Shortcuts.ui:17
+msgctxt "shortcut window"
+msgid "New window"
+msgstr "Nytt fönster"
+
+#: ../data/Shortcuts.ui:24
+msgctxt "shortcut window"
+msgid "Settings"
+msgstr "Inställningar"
+
+#: ../data/Shortcuts.ui:31
+msgctxt "shortcut window"
+msgid "Fullscreen"
+msgstr "Helskärm"
+
+#: ../data/Shortcuts.ui:38
+msgctxt "shortcut window"
+msgid "Quit"
+msgstr "Avsluta"
+
+#: ../data/Shortcuts.ui:45
+msgctxt "shortcut window"
+msgid "Enter location"
+msgstr "Ange plats"
+
+#: ../data/Shortcuts.ui:52
+msgctxt "shortcut window"
+msgid "Show bookmarks"
+msgstr "Visa bokmärken"
+
+#: ../data/Shortcuts.ui:59
+msgctxt "shortcut window"
+msgid "Show history"
+msgstr "Visa historik"
+
+#: ../data/Shortcuts.ui:66
+msgctxt "shortcut window"
+msgid "Search"
+msgstr "Sök"
+
+#: ../data/Shortcuts.ui:73
+msgctxt "shortcut window"
+msgid "Show sidebar"
+msgstr "Visa sidopanel"
+
+#: ../data/Shortcuts.ui:82
+msgctxt "shortcut window"
+msgid "Pages"
+msgstr "Sidor"
+
+#: ../data/Shortcuts.ui:86
+msgctxt "shortcut window"
+msgid "New page"
+msgstr "Ny sida"
+
+#: ../data/Shortcuts.ui:93
+msgctxt "shortcut window"
+msgid "Last closed page"
+msgstr "Senast stängda sida"
+
+#: ../data/Shortcuts.ui:100
+msgctxt "shortcut window"
+msgid "New private page"
+msgstr "Ny privat sida"
+
+#: ../data/Shortcuts.ui:107
+msgctxt "shortcut window"
+msgid "Close page"
+msgstr "Stäng sida"
+
+#: ../data/Shortcuts.ui:114 ../data/Shortcuts.ui:217
+msgctxt "shortcut window"
+msgid "Previous page"
+msgstr "Föregående sida"
+
+#: ../data/Shortcuts.ui:121 ../data/Shortcuts.ui:224
+msgctxt "shortcut window"
+msgid "Next page"
+msgstr "Nästa sida"
+
+#: ../data/Shortcuts.ui:128
+msgctxt "shortcut window"
+msgid "View all pages"
+msgstr "Visa alla sidor"
+
+#: ../data/Shortcuts.ui:135
+msgctxt "shortcut window"
+msgid "Show source code"
+msgstr "Visa källkod"
+
+#: ../data/Shortcuts.ui:144
+msgctxt "shortcut window"
+msgid "Web page"
+msgstr "Webbsida"
+
+#: ../data/Shortcuts.ui:148
+msgctxt "shortcut window"
+msgid "Save page"
+msgstr "Spara sida"
+
+#: ../data/Shortcuts.ui:155
+msgctxt "shortcut window"
+msgid "Print page"
+msgstr "Skriv ut sida"
+
+#: ../data/Shortcuts.ui:162
+msgctxt "shortcut window"
+msgid "Zoom in"
+msgstr "Zooma in"
+
+#: ../data/Shortcuts.ui:169
+msgctxt "shortcut window"
+msgid "Zoom out"
+msgstr "Zooma ut"
+
+#: ../data/Shortcuts.ui:176
+msgctxt "shortcut window"
+msgid "Default zoom level"
+msgstr "Standardzoomnivå"
+
+#: ../data/Shortcuts.ui:183
+msgctxt "shortcut window"
+msgid "Search for"
+msgstr "Sök efter"
+
+#: ../data/Shortcuts.ui:190
+msgctxt "shortcut window"
+msgid "Disable adblock for current site"
+msgstr "Inaktivera annonsblockering för aktuell webbplats"
+
+#: ../data/Shortcuts.ui:197
+msgctxt "shortcut window"
+msgid "Enable JavaScript for current site temporarily"
+msgstr ""
+
+#: ../data/Shortcuts.ui:204
+msgctxt "shortcut window"
+msgid "Enable \"Media Source Extension\" temporarily"
+msgstr ""
+
+#: ../data/Shortcuts.ui:213
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Navigering"
+
+#: ../data/Shortcuts.ui:231
+msgctxt "shortcut window"
+msgid "Reload page"
+msgstr "Uppdatera sida"
+
+#: ../data/Shortcuts.ui:238
+msgctxt "shortcut window"
+msgid "Startup page"
+msgstr "Startsida"
+
+#: ../data/ToolbarActions.ui:50
+msgid "Backward"
+msgstr "Bakåt"
+
+#: ../data/ToolbarActions.ui:68
+msgid "Forward"
+msgstr "Framåt"
+
+#: ../data/ToolbarActions.ui:98
+msgid "New page"
+msgstr "Ny sida"
+
+#: ../data/ToolbarActions.ui:113
+msgid "View all pages"
+msgstr "Visa alla sidor"
+
+#: ../data/ToolbarActions.ui:164
+msgid "Close page"
+msgstr "Stäng sida"
+
+#: ../data/ToolbarEnd.ui:13 ../data/ToolbarEnd.ui:32
+#: ../eolie/menu_toolbar.py:43
+msgid "Leave fullscreen"
+msgstr "Lämna helskärm"
+
+#: ../data/ToolbarEnd.ui:47
+msgid "Disallow access to this site"
+msgstr "Neka åtkomst för denna webbplats"
+
+#: ../data/ToolbarEnd.ui:90
+msgid "Startup page"
+msgstr "Startsida"
+
+#: ../data/ToolbarMenu.ui:55 ../eolie/toolbar_end.py:121
+msgid "Save page"
+msgstr "Spara sida"
+
+#: ../data/ToolbarMenu.ui:72
+msgid "Print page"
+msgstr "Skriv ut sida"
+
+#: ../data/ToolbarMenu.ui:117
+msgid "Zoom out"
+msgstr "Zooma ut"
+
+#: ../data/ToolbarMenu.ui:148
+msgid "Zoom in"
+msgstr "Zooma in"
+
+#: ../data/ToolbarMenu.ui:178
+msgid "Filtering"
+msgstr "Filtrering"
+
+#: ../data/ToolbarMenu.ui:253
+msgid "Show ads"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:265
+msgid "Show popups"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:277
+msgid "Show images"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:289
+msgid "Show multimedia"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:353 ../eolie/menu_scripts.py:131
+msgid "Scripts"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:366
+msgid "Allow audio"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:378 ../eolie/menu_application.py:84
+msgid "Night mode"
+msgstr ""
+
+#: ../eolie/application.py:635
+msgid "Do you really want to quit Eolie?"
+msgstr "Vill du verkligen avsluta Eolie?"
+
+#: ../eolie/application.py:689
+msgid "Downloads running, are you sure you want quit?"
+msgstr ""
+
+#: ../eolie/container.py:99
+msgid "Please consider a donation to the project"
+msgstr "Överväg gärna en donation till projektet"
+
+#: ../eolie/container_reading.py:113
+msgid "Nothing to display"
+msgstr ""
+
+#: ../eolie/container_stack.py:242
+msgid "Do you really want to close this page?"
+msgstr "Vill du verkligen stänga denna sida?"
+
+#: ../eolie/dialog_import_bookmarks.py:87
+msgid "Import HTML bookmarks"
+msgstr "Importera HTML-bokmärken"
+
+#: ../eolie/dialog_search_engine.py:154 ../eolie/dialog_search_engine.py:158
+msgid "New engine"
+msgstr "Ny motor"
+
+#: ../eolie/dialog_settings.py:155 ../eolie/dialog_settings.py:303
+msgid "Connecting…"
+msgstr "Ansluter…"
+
+#: ../eolie/dialog_settings.py:159 ../eolie/dialog_settings.py:362
+msgid "Not running"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:314
+msgid "Stopped…"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:456 ../eolie/dialog_settings.py:485
+msgid "Connected"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:459
+msgid "Check your email and connect again"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:461
+msgid "Failed"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:494
+#, python-format
+msgid "Syncing %s"
+msgstr ""
+
+#: ../eolie/menu_application.py:42
+msgid "Block ads"
+msgstr "Blockera annonser"
+
+#: ../eolie/menu_application.py:43
+msgid "Block popups"
+msgstr "Blockera poppupper"
+
+#: ../eolie/menu_application.py:46
+msgid "Block scripts"
+msgstr ""
+
+#: ../eolie/menu_application.py:58
+msgid "Blockers"
+msgstr ""
+
+#: ../eolie/menu_application.py:65
+msgid "_Preferences"
+msgstr "_Inställningar"
+
+#: ../eolie/menu_application.py:74
+msgid "_Sidebar"
+msgstr "_Sidofält"
+
+#: ../eolie/menu_application.py:89
+msgid "_Keyboard Shortcuts"
+msgstr "_Tangentbordsgenvägar"
+
+#: ../eolie/menu_application.py:95
+msgid "_About"
+msgstr "_Om"
+
+#: ../eolie/menu_form.py:36
+msgid "Saved credentials"
+msgstr "Sparade användaruppgifter"
+
+#: ../eolie/menu_move_to.py:47 ../eolie/menu_sites.py:63
+msgid "Move to"
+msgstr "Flytta till"
+
+#: ../eolie/menu_pages.py:41
+msgid "Closed pages"
+msgstr "Stängda sidor"
+
+#: ../eolie/menu_pages.py:42
+msgid "Open all pages"
+msgstr "Öppna alla sidor"
+
+#: ../eolie/menu_scripts.py:113
+msgid "Allow all scripts"
+msgstr ""
+
+#: ../eolie/menu_sites.py:73
+msgid "Modify user agent"
+msgstr "Ändra användaragent"
+
+#: ../eolie/menu_sites.py:89
+msgid "Pinned site"
+msgstr ""
+
+#: ../eolie/menu_sites.py:98
+msgid "Close site"
+msgstr "Stäng webbplats"
+
+#: ../eolie/menu_toolbar.py:45
+msgid "Enter fullscreen"
+msgstr "Helskärmsläge"
+
+#: ../eolie/popover_downloads.py:111
+msgid "Download speed:"
+msgstr "Hämtningshastighet:"
+
+#: ../eolie/popover_downloads.py:113
+msgid "bytes/s"
+msgstr "byte/s"
+
+#: ../eolie/popover_downloads.py:116
+msgid "KiB/s"
+msgstr "KiB/s"
+
+#: ../eolie/popover_downloads.py:119
+msgid "MiB/s"
+msgstr "MiB/s"
+
+#: ../eolie/popover_downloads.py:141 ../eolie/popover_downloads.py:147
+#, python-format
+msgid "%s second"
+msgstr "%s sekund"
+
+#: ../eolie/popover_downloads.py:143 ../eolie/popover_downloads.py:149
+#, python-format
+msgid "%s seconds"
+msgstr "%s sekunder"
+
+#: ../eolie/popover_downloads.py:155 ../eolie/popover_downloads.py:163
+#, python-format
+msgid "%s minute"
+msgstr "%s minut"
+
+#: ../eolie/popover_downloads.py:158 ../eolie/popover_downloads.py:165
+#, python-format
+msgid "%s minutes"
+msgstr "%s minuter"
+
+#: ../eolie/popover_downloads.py:171
+#, python-format
+msgid "%s hours"
+msgstr "%s timmar"
+
+#: ../eolie/popover_downloads.py:173
+#, python-format
+msgid "%s hour"
+msgstr "%s timme"
+
+#: ../eolie/popover_downloads.py:174
+msgid "Remaining time:"
+msgstr "Återstående tid:"
+
+#: ../eolie/popover_geolocation.py:45
+msgid "Grant this page access to your location?"
+msgstr ""
+
+#: ../eolie/popover_javascript.py:59
+msgid "Continue"
+msgstr "Fortsätt"
+
+#: ../eolie/popover_tls.py:55
+msgid "The connexion is secure"
+msgstr ""
+
+#: ../eolie/popover_tls.py:60
+#, python-format
+msgid ""
+"<b>Website identity:</b> %s\n"
+"\n"
+msgstr ""
+
+#: ../eolie/popover_tls.py:65
+#, python-format
+msgid ""
+"<b>Expires on:</b> %s\n"
+"\n"
+msgstr ""
+
+#: ../eolie/popover_tls.py:70
+#, python-format
+msgid ""
+"<b>Verified by:</b> %s\n"
+"\n"
+msgstr ""
+
+#: ../eolie/popover_tls.py:74
+msgid "The connexion is unsecure"
+msgstr ""
+
+#: ../eolie/popover_uri_content.py:124
+#, python-format
+msgid "%s bookmarks"
+msgstr "%s bokmärken"
+
+#: ../eolie/popover_uri.py:265
+msgid "Popular"
+msgstr "Populära"
+
+#: ../eolie/popover_uri.py:268
+msgid "Recent"
+msgstr "Senaste"
+
+#: ../eolie/popover_uri.py:270
+msgid "Unclassified"
+msgstr "Oklassificerade"
+
+#: ../eolie/popover_uri.py:294
+msgid "From the past hour"
+msgstr "Från den senaste timmen"
+
+#: ../eolie/popover_uri.py:295
+msgid "From the past day"
+msgstr "Från den senaste dagen"
+
+#: ../eolie/popover_uri.py:296
+msgid "From the past week"
+msgstr "Från senaste veckan"
+
+#: ../eolie/popover_uri.py:298
+msgid "From the past four weeks"
+msgstr "Från de senaste fyra veckorna"
+
+#: ../eolie/popover_uri.py:299
+msgid "From selected day"
+msgstr "Från vald dag"
+
+#: ../eolie/popover_uri.py:300
+msgid "From the beginning"
+msgstr "Från början"
+
+#: ../eolie/popover_uri_row.py:102
+msgid "Delete page from history"
+msgstr "Ta bort sida från historik"
+
+#: ../eolie/popover_uri_row.py:114
+msgid "Edit bookmark"
+msgstr "Redigera bokmärke"
+
+#: ../eolie/popover_uri_row.py:131
+msgid "Open all pages with this tag"
+msgstr ""
+
+#: ../eolie/search.py:39 ../eolie/search.py:40
+msgid "https://www.google.com"
+msgstr "https://www.google.se/"
+
+#: ../eolie/search.py:61
+msgid "https://www.yahoo.com"
+msgstr "https://se.yahoo.com/"
+
+#: ../eolie/search.py:63
+msgid "https://us.search.yahoo.com"
+msgstr "https://se.search.yahoo.com"
+
+#: ../eolie/search.py:246
+#, python-format
+msgid ""
+"Do you want to install\n"
+"the %s search engine?"
+msgstr ""
+
+#: ../eolie/search.py:250
+msgid "Unsupported search engine"
+msgstr "Sökmotor som inte stöds"
+
+#: ../eolie/toolbar_end.py:89
+msgid "Downloading:"
+msgstr "Hämtar:"
+
+#: ../eolie/toolbar_title.py:93
+msgid ""
+"Heads-up: This page is insecure.\n"
+"If you type your password,\n"
+"it will be visible to cybercriminals!"
+msgstr ""
+
+#: ../eolie/webview_errors.py:90
+msgid "Failed to load this web page"
+msgstr "Misslyckades med att läsa in denna webbsida"
+
+#: ../eolie/webview_errors.py:91
+msgid ""
+"It may be temporarily inaccessible or moved to a new address.<br/>You may "
+"wish to verify that your internet connection is working correctly."
+msgstr ""
+"Den kan vara tillfälligt oåtkomlig eller ha flyttat till en ny adress.<br/"
+">Du kan vilja bekräfta att din internetanslutning fungerar korrekt."
+
+#: ../eolie/webview_errors.py:97
+msgid "Network not available"
+msgstr "Nätverket är inte tillgängligt"
+
+#: ../eolie/webview_errors.py:98
+msgid "Check your network connection"
+msgstr "Kontrollera din nätverksanslutning"
+
+#: ../eolie/webview_errors.py:108
+msgid "Retry"
+msgstr "Försök igen"
+
+#: ../eolie/webview_errors.py:134
+msgid "The certificate does not match this website"
+msgstr "Certifikatet överensstämmer inte med denna webbplats"
+
+#: ../eolie/webview_errors.py:136
+msgid "The certificate has expired"
+msgstr "Certifikatet har gått ut"
+
+#: ../eolie/webview_errors.py:138
+msgid "The signing certificate authority is not known"
+msgstr "Signeringscertifikatets utfärdare är okänd"
+
+#: ../eolie/webview_errors.py:140
+msgid "The certificate contains errors"
+msgstr "Certifikatet innehåller fel"
+
+#: ../eolie/webview_errors.py:142
+msgid "The certificate has been revoked"
+msgstr "Certifikatet har spärrats"
+
+#: ../eolie/webview_errors.py:144
+msgid "The certificate is signed using a weak signature algorithm"
+msgstr "Certifikatet är signerat med en svag algoritm på signaturen"
+
+#: ../eolie/webview_errors.py:148
+msgid "The certificate activation time is still in the future"
+msgstr "Aktiveringstiden för certifikatet ligger fortfarande i framtiden"
+
+#: ../eolie/webview_errors.py:150
+msgid "The identity of this website has not been verified"
+msgstr "Denna webbplats identitet har inte verifierats"
+
+#: ../eolie/webview_errors.py:151 ../eolie/webview_errors.py:155
+msgid "Connection is not secure"
+msgstr "Anslutning är inte säker"
+
+#: ../eolie/webview_errors.py:157
+#, python-format
+msgid ""
+"This does not look like the real %s.<br/>Attackers might be trying to steal "
+"or alter information going to or from this site (for example, private "
+"messages, credit card information, or passwords)."
+msgstr ""
+"Det här ser inte ut som den riktiga %s.<br/>En angripare kan försöka stjäla "
+"eller ändra information som går till eller från denna webbplats (till "
+"exempel privata meddelanden, kreditkortsinformation eller lösenord)."
+
+#: ../eolie/webview_errors.py:163
+msgid "Accept Risk and Proceed"
+msgstr "Acceptera risken och fortsätt"
+
+#: ../eolie/webview_errors.py:179 ../eolie/webview_errors.py:184
+msgid "WebKit web engine crashed"
+msgstr "WebKit-webbmotor kraschade"
+
+#: ../eolie/webview_errors.py:186
+msgid ""
+"The webpage was terminated unexpectedly. To continue, reload or go to "
+"another page.<br/><br/>If problem persists, you can report a bug :)<br/>Use "
+"<b>'WebKit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject prefix."
+msgstr ""
+
+#: ../eolie/webview_errors.py:192
+msgid "Report a bug now"
+msgstr "Rapportera ett fel nu"
+
+#: ../eolie/webview_navigation.py:206
+#, python-format
+msgid "Allow notifications for %s"
+msgstr ""
+
+#: ../eolie/webview_navigation.py:207
+msgid "Allow"
+msgstr ""
+
+#: ../eolie/webview_signals_js.py:86
+msgid "Eolie is going to close this page because it is broken"
+msgstr "Eolie kommer att stänga denna sida för att den är trasig"
+
+#: ../eolie/webview_signals_menu.py:60
+msgid "Reload preview"
+msgstr "Uppdatera förhandsvisning"
+
+#: ../eolie/webview_signals_menu.py:81
+msgid "Open link in a new page"
+msgstr "Öppna länk i en ny sida"
+
+#: ../eolie/webview_signals_menu.py:91
+msgid "Open link in a new private page"
+msgstr "Öppna länk i en ny privat sida"
+
+#: ../eolie/webview_signals_menu.py:101
+msgid "Open link in a new window"
+msgstr "Öppna länk i ett nytt fönster"
+
+#: ../eolie/webview_signals_menu.py:120
+msgid "Search on the Web"
+msgstr "Sök på webben"
+
+#: ../eolie/webview_signals_menu.py:133
+msgid "Save page as image"
+msgstr "Spara sida som bild"
+
+#: ../eolie/webview_signals.py:130
+msgid "Select files to upload"
+msgstr "Välj filer att skicka"
+
+#: ../eolie/webview_signals.py:133
+msgid "Open"
+msgstr "Öppna"
+
+#: ../eolie/widget_find.py:46
+msgid "Search previous occurrence"
+msgstr "Sök föregående förekomst"
+
+#: ../eolie/widget_find.py:55
+msgid "Search next occurrence"
+msgstr "Sök nästa förekomst"
+
+#: ../eolie/widget_find.py:122
+msgid "1000 of 1000 matches"
+msgstr "1000 av 1000 träffar"
+
+#: ../eolie/widget_uri_entry_icons.py:76
+msgid "Deny geolocation"
+msgstr ""
+
+#: ../eolie/widget_uri_entry.py:167
+msgid "This page contains insecure content"
+msgstr "Denna sida innehåller osäkert innehåll"
+
+#: ../eolie/widget_uri_entry.py:189 ../eolie/widget_uri_entry.py:192
+msgid "Search or enter address"
+msgstr "Sök eller ange adress"
+
+#: ../eolie/widget_uri_entry.py:273
+#, python-format
+msgid "Save password for: %s"
+msgstr ""
+
+#: ../eolie/widget_uri_entry.py:433
+msgid "Paste and load"
+msgstr "Klistra in och läs in"
+
+#~ msgid "C_lear"
+#~ msgstr "R_ensa"
+
+#~ msgid "Search domains"
+#~ msgstr "Sök domäner"
+
+#~ msgid "Delete cookies"
+#~ msgstr "Ta bort kakor"
+
+#~ msgid "Cookies"
+#~ msgstr "Kakor"
+
+#~ msgid "Remove all passwords"
+#~ msgstr "Ta bort alla lösenord"
+
+#~ msgid "Remove all cookies"
+#~ msgstr "Ta bort alla kakor"
+
+#~ msgid "Sans serif font"
+#~ msgstr "Sans serif-typsnitt"
+
+#~ msgid "Open this page on startup"
+#~ msgstr "Öppna denna sida vid uppstart"
+
+#~ msgid "Cookies storage type"
+#~ msgstr "Lagringstyp för kakor"
+
+#~ msgid "DNS prediction"
+#~ msgstr "DNS-förutsägelse"
+
+#~ msgid "org.gnome.Eolie"
+#~ msgstr "org.gnome.Eolie"
+
+#~ msgid ""
+#~ "You can select a period of time to clear data for all websites modified "
+#~ "in that period. If you choose from the beginning of time, then you can "
+#~ "also clear data only for particular websites."
+#~ msgstr ""
+#~ "Du kan välja en tidsperiod för vilken data ska rensas för alla "
+#~ "webbplatser som ändrats under den perioden. Om du väljer sedan tidens "
+#~ "början kan du också rensa data för enbart särskilda webbplatser."
+
+#~ msgid "Clear selected personal data _from:"
+#~ msgstr "Rensa valda personliga data _från:"
+
+#~ msgid "the past hour"
+#~ msgstr "senaste timmen"
+
+#~ msgid "the past day"
+#~ msgstr "senaste dagen"
+
+#~ msgid "the past week"
+#~ msgstr "senaste veckan"
+
+#~ msgid "the past four weeks"
+#~ msgstr "senaste fyra veckorna"
+
+#~ msgid "the beginning"
+#~ msgstr "början"
+
+#~ msgid "No data found"
+#~ msgstr "Inga data hittades"
+
+#~ msgid "Preferences"
+#~ msgstr "Inställningar"
+
+#~ msgid "Download folder:"
+#~ msgstr "Hämtningsmapp:"
+
+#~ msgid "Search engines:"
+#~ msgstr "Sökmotorer:"
+
+#~ msgid "Start Page:"
+#~ msgstr "Startsida:"
+
+#~ msgid "Set address"
+#~ msgstr "Ställ in adress"
+
+#~ msgid "Remember previous pages on startup"
+#~ msgstr "Kom ihåg tidigare sidor vid uppstart"
+
+#~ msgid "Configure engines"
+#~ msgstr "Konfigurera motorer"
+
+#~ msgid "Add suggestions"
+#~ msgstr "Lägg till förslag"
+
+#~ msgid "Passwords"
+#~ msgstr "Lösenord"
+
+#~ msgid "Saved data"
+#~ msgstr "Sparade data"
+
+#~ msgid "Behaviour:"
+#~ msgstr "Beteende:"
+
+#~ msgid "Manage cookies"
+#~ msgstr "Hantera kakor"
+
+#~ msgid "Manage passwords"
+#~ msgstr "Hantera lösenord"
+
+#~ msgid "Keep history:"
+#~ msgstr "Behåll historik:"
+
+#~ msgid "Login:"
+#~ msgstr "Inloggning:"
+
+#~ msgid "Password:"
+#~ msgstr "Lösenord:"
+
+#~ msgid "Create or manage account"
+#~ msgstr "Skapa eller hantera konto"
+
+#~ msgid "Start synchronization"
+#~ msgstr "Starta synkronisering"
+
+#~ msgid "Name"
+#~ msgstr "Namn"
+
+#~ msgid "Size"
+#~ msgstr "Storlek"
+
+#~ msgid "Last modification"
+#~ msgstr "Senaste ändring"
+
+#~ msgid "Memory cache"
+#~ msgstr "Minnescache"
+
+#~ msgid "HTTP disk cache"
+#~ msgstr "HTTP-diskcache"
+
+#~ msgid "Offline web application cache"
+#~ msgstr "Frånkopplad webbapplikationscache"
+
+#~ msgid "Session storage data"
+#~ msgstr "Data för sessionslagring"
+
+#~ msgid "Local storage data"
+#~ msgstr "Data för lokal lagring"
+
+#~ msgid "WebSQL databases"
+#~ msgstr "WebSQL-databaser"
+
+#~ msgid "IndexedDB databases"
+#~ msgstr "IndexedDB-databaser"
+
+#~ msgid "Plugins data"
+#~ msgstr "Insticksmoduldata"
+
+#~ msgid "Predict websites address"
+#~ msgstr "Förutse webbplatsadresser"
+
+#~ msgid "Allow synchronization"
+#~ msgstr "Tillåt synkronisering"
+
+#~ msgid "This page is dangerous"
+#~ msgstr "Denna sida är farlig"
+
+#~ msgid "Eolie will not display this page"
+#~ msgstr "Eolie kommer inte att visa denna sida"
+
+#, python-format
+#~ msgid "%s is a phishing page"
+#~ msgstr "%s är en nätfiskesida"
+
+#~ msgid "Do not filter current website content"
+#~ msgstr "Filtrera inte innehåll för aktuell webbplats"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust web sites"
+#~ msgstr "Betrodda webbplatser"
+
+#~ msgctxt "Adblock"
+#~ msgid "Enabled"
+#~ msgstr "Aktiverad"
+
+#~ msgid "By default"
+#~ msgstr "Som standard"
+
+#~ msgctxt "popup"
+#~ msgid "Enabled"
+#~ msgstr "Aktiverad"
+
+#~ msgid "Enable image blocking"
+#~ msgstr "Aktivera bildblockering"
+
+#~ msgid "Enable JavaScript blocking"
+#~ msgstr "Aktivera JavaScriptblockering"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Enabled"
+#~ msgstr "Aktiverad"
+
+#~ msgid "Sync bookmarks"
+#~ msgstr "Synkronisera bokmärken"
+
+#~ msgid "Enable popup blocking"
+#~ msgstr "Aktivera poppuppblockering"
+
+#~ msgid "More actions"
+#~ msgstr "Fler åtgärder"
+
+#~ msgid "No videos"
+#~ msgstr "Inga videoklipp"
+
+#~ msgid "Do you want to modify this password?"
+#~ msgstr "Vill du ändra detta lösenord?"
+
+#~ msgid "Blocked popups"
+#~ msgstr "Blockerade poppupper"
+
+#~ msgid "Copy address"
+#~ msgstr "Kopiera adress"
+
+#~ msgid "Save videos"
+#~ msgstr "Spara videoklipp"
+
+#~ msgid "Allow user to donate to the project"
+#~ msgstr "Tillåt användaren att donera till projektet"
+
+#~ msgid "Flattr"
+#~ msgstr "Flattr"
+
+#~ msgid "New profile"
+#~ msgstr "Ny profil"
+
+#~ msgid "Profiles manager"
+#~ msgstr "Profilhanterare"
+
+#~ msgid "_Quit"
+#~ msgstr "A_vsluta"
+
+#~ msgid "Default"
+#~ msgstr "Standard"
+
+#~ msgid "Social networks"
+#~ msgstr "Sociala nätverk"
+
+#~ msgid "Work"
+#~ msgstr "Arbete"
+
+#~ msgid "Shopping"
+#~ msgstr "Shopping"
+
+#~ msgid "Personal"
+#~ msgstr "Personligt"
+
+#~ msgid "Finance"
+#~ msgstr "Finans"
+
+#~ msgid "Sport"
+#~ msgstr "Sport"
+
+#~ msgid "Profiles"
+#~ msgstr "Profiler"
+
+#~ msgid "Edit profiles"
+#~ msgstr "Redigera profiler"
+
+#~ msgid "Copy"
+#~ msgstr "Kopiera"
+
+#~ msgid "Copy link address"
+#~ msgstr "Kopiera länkadress"
+
+#~ msgid "Download this image"
+#~ msgstr "Hämta denna bild"
+
+#~ msgid "Download this video"
+#~ msgstr "Hämta denna video"
+
+#~ msgid "Download this file"
+#~ msgstr "Hämta denna fil"
+
+#~ msgid "For stronger ad blocking, install git command"
+#~ msgstr "För starkare annonsblockering, installera kommandot git"
+
+#~ msgid "Trust websites: no adblock for internal URIs"
+#~ msgstr "Betrodda webbplatser: ingen annonsblockering för interna URI:er"
+
+#~ msgid "Trust websites: no JavaScript blocking for internal URIs"
+#~ msgstr ""
+#~ "Betrodda webbplatser: ingen JavaScript-blockering för interna URI:er"
+
+#~ msgid "Block unwanted popups on pages"
+#~ msgstr "Blockera oönskade poppupper på sidor"
+
+#~ msgid "Block images on page"
+#~ msgstr "Blockera bilder på sida"
+
+#~ msgid "Block JavaScript on pages"
+#~ msgstr "Blockera JavaScript på sidor"
+
+#~ msgid "Enable adblock"
+#~ msgstr "Aktivera annonsblockerare"
+
+#~ msgid "Do not block ads for this site"
+#~ msgstr "Blockera inte annonser för denna webbplats"
+
+#~ msgid "Not for this site"
+#~ msgstr "Inte för denna webbplats"
+
+#~ msgid "Do not block ads for this page"
+#~ msgstr "Blockera inte annonser för denna sida"
+
+#~ msgid "Not for this page"
+#~ msgstr "Inte för denna sida"
+
+#~ msgid "Do not block images for this site"
+#~ msgstr "Blockera inte bilder för denna webbplats"
+
+#~ msgid "Do not block images for this page"
+#~ msgstr "Blockera inte bilder för denna sida"
+
+#~ msgid "JavaScript block"
+#~ msgstr "JavaScriptblockerare"
+
+#~ msgid "Ok"
+#~ msgstr "OK"
+
+#~ msgid "Do not block popups for this site"
+#~ msgstr "Blockera inte poppupper för denna webbplats"
+
+#~ msgid "Do not block popups for this page"
+#~ msgstr "Blockera inte poppupper för denna sida"
+
+#~ msgid "Enable javascript blocker"
+#~ msgstr "Aktivera Javascriptblockerare"
+
+#~ msgid "Select download directory"
+#~ msgstr "Välj hämtningskatalog"
+
+#~ msgid "Bookmarks shown"
+#~ msgstr "Bokmärken visade"
+
+#~ msgid "Only from sites you visit"
+#~ msgstr "Endast från sidor du besöker"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ " on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Du kan dela dina bokmärken och historik\n"
+#~ " på alla enheter som kör Eolie eller Firefox"
+
+#~ msgid "Synchronization"
+#~ msgstr "Synkronisering"
+
+#~ msgctxt "shortcut window"
+#~ msgid "Temporarily enable JavaScript for current site"
+#~ msgstr "Aktivera tillfälligt JavaScript för aktuell webbplats"
+
+#~ msgctxt "shortcut window"
+#~ msgid "Temporarily enable \"Media Source Extension\""
+#~ msgstr "Aktivera tillfälligt ”Media Source Extension”"
+
+#~ msgid "Downloads running, are you sure you want quit ?"
+#~ msgstr "Hämtningar pågår, är du säker att du vill avsluta ?"
+
+#~ msgid "Allow this page to get your location?"
+#~ msgstr "Tillåt denna sida att få tillgång till din plats?"
+
+#~ msgid "Open all pages for this tag"
+#~ msgstr "Öppna alla sidor för denna tagg"
+
+#~ msgid ""
+#~ "Do you want to install\n"
+#~ "%s search engine ?"
+#~ msgstr ""
+#~ "Vill du installera\n"
+#~ "sökmotorn %s ?"
+
+#~ msgid "Synchronization is working"
+#~ msgstr "Synkronisering pågår"
+
+#~ msgid "Cancel synchronization"
+#~ msgstr "Avbryt synkronisering"
+
+#~ msgid "Synchronization is not working"
+#~ msgstr "Synkronisering pågår inte"
+
+#~ msgid ""
+#~ "Synchronization is not available on your computer:\n"
+#~ " %s"
+#~ msgstr ""
+#~ "Synkronisering finns inte tillgänglig på din dator:\n"
+#~ " %s"
+
+#~ msgid "You've received an email to validate synchronization"
+#~ msgstr "Du har fått ett e-postmeddelande för att validera synkronisering"
+
+#~ msgid ""
+#~ "Heads-up: this page is not secure.\n"
+#~ "If you type your password,\n"
+#~ " it will be visible to cybercriminals!"
+#~ msgstr ""
+#~ "Varning: denna sida är inte säker.\n"
+#~ "Om du skriver in ditt lösenord\n"
+#~ " kommer det vara synligt för cyberbrottslingar!"
+
+#~ msgid "Disallow geolocation"
+#~ msgstr "Förbjud platsdata"
+
+#~ msgid ""
+#~ "The webpage was terminated unexpectedly.To continue, reload or go to "
+#~ "another page.<br/><br/>If problem persist, you can report a bug :)<br/"
+#~ ">Use <b>'Webkit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject "
+#~ "prefix."
+#~ msgstr ""
+#~ "Webbplatsen avbröts oväntat. För att fortsätta, uppdatera eller gå till "
+#~ "en annan sida.<br/><br/>Om problem kvarstår kan du rapportera ett "
+#~ "fel :)<br/>Använd <b>'Webkit Gtk'</b> som komponent.<br/>Ställ in "
+#~ "<b>[GTK]</b> som ämnesprefix."
+
+#~ msgid "Paypal"
+#~ msgstr "Paypal"
+
+#~ msgid "Show Mozilla sync debug messages"
+#~ msgstr "Visa felsökningsmeddelanden för Mozilla sync"
+
+#~ msgid "Webviews preloaded per window"
+#~ msgstr "Webbvyer förinlästa per fönster"
+
+#~ msgid "Restart needed"
+#~ msgstr "Omstart krävs"
+
+#~ msgid "_Help"
+#~ msgstr "_Hjälp"
+
+#~ msgid "Eolie: You need to install yelp."
+#~ msgstr "Eolie: Du behöver installera yelp."
+
+#, fuzzy
+#~ msgid "Do not block current website JavaScript"
+#~ msgstr "Blockera inte JavaScript"
+
+#~ msgctxt "Adblock exception"
+#~ msgid "None"
+#~ msgstr "Inget"
+
+#~ msgid "Current site"
+#~ msgstr "Aktuell webbplats"
+
+#~ msgid "Current page"
+#~ msgstr "Aktuell sida"
+
+#~ msgid "Exceptions"
+#~ msgstr "Undantag"
+
+#~ msgctxt "Popup exception"
+#~ msgid "None"
+#~ msgstr "Inget"
+
+#~ msgid "_Report a bug"
+#~ msgstr "_Rapportera ett fel"
+
+#~ msgid "Block javascript"
+#~ msgstr "Blockera Javascript"
+
+#~ msgid "Unknown destination"
+#~ msgstr "Okänt mål"
+
+#~ msgctxt "Image exception"
+#~ msgid "None"
+#~ msgstr "Inget"
+
+#~ msgctxt "JavasSript exception"
+#~ msgid "None"
+#~ msgstr "Inget"
+
+#~ msgid "Window size"
+#~ msgstr "Fönsterstorlek"
+
+#~ msgid "Window size (width and height)"
+#~ msgstr "Fönsterstorlek (bredd och höjd)"
+
+#~ msgid "Window position"
+#~ msgstr "Fönsterposition"
+
+#~ msgid "Window position (x and y)"
+#~ msgstr "Fönsterposition (x och y)"
+
+#~ msgid "Window maximized"
+#~ msgstr "Fönster maximerat"
+
+#~ msgid "Window maximized state"
+#~ msgstr "Maximerat fönstertillstånd"
+
+#~ msgid "Web content"
+#~ msgstr "Webbinnehåll"

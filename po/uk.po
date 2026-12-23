@@ -1,0 +1,1580 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2021-01-01 23:31+0100\n"
+"PO-Revision-Date: 2021-01-03 13:29+0000\n"
+"Last-Translator: Ihor Hordiichuk <igor_ck@outlook.com>\n"
+"Language-Team: Ukrainian <https://hosted.weblate.org/projects/gnumdk/eolie/"
+"uk/>\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && n"
+"%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
+"X-Generator: Weblate 4.4.1-dev\n"
+
+#: ../data/org.gnome.Eolie.gschema.xml:26
+msgid "Show debug messages"
+msgstr "Показати повідомлення про зневадження"
+
+#: ../data/org.gnome.Eolie.gschema.xml:31
+msgid "Show Firefox Sync debug messages"
+msgstr "Показувати повідомлення про зневадження синхронізації Firefox"
+
+#: ../data/org.gnome.Eolie.gschema.xml:36
+msgid "INTERNAL"
+msgstr "ВНУТРІШНЬО"
+
+#: ../data/org.gnome.Eolie.gschema.xml:41
+msgid "Show sidebar(sites manager)"
+msgstr "Показати бічну панель(керування сайтами)"
+
+#: ../data/org.gnome.Eolie.gschema.xml:46
+msgid "Minimum sidebar position"
+msgstr "Мінімальне положення бічної панелі"
+
+#: ../data/org.gnome.Eolie.gschema.xml:51
+msgid "Enable night mode"
+msgstr "Увімкнути нічний режим"
+
+#: ../data/org.gnome.Eolie.gschema.xml:56
+msgid "Switch to night mode with GNOME"
+msgstr "Перемикатися до нічного режиму разом з GNOME"
+
+#: ../data/org.gnome.Eolie.gschema.xml:61
+msgid "Block ads on pages"
+msgstr "Блокувати оголошення на сторінках"
+
+#: ../data/org.gnome.Eolie.gschema.xml:66
+msgid "Block unwanted popups"
+msgstr "Блокувати небажані інформаційні вікна"
+
+#: ../data/org.gnome.Eolie.gschema.xml:71 ../eolie/menu_application.py:44
+msgid "Block images"
+msgstr "Блокувати зображення"
+
+#: ../data/org.gnome.Eolie.gschema.xml:76 ../eolie/menu_application.py:45
+msgid "Block multimedia"
+msgstr "Блокувати мультимедіа"
+
+#: ../data/org.gnome.Eolie.gschema.xml:81 ../data/ScriptsMenu.ui:16
+msgid "Block JavaScript"
+msgstr "Блокувати JavaScript"
+
+#: ../data/org.gnome.Eolie.gschema.xml:86
+msgid "Block Phishing"
+msgstr "Блокувати фішинговий вміст"
+
+#: ../data/org.gnome.Eolie.gschema.xml:91
+msgid "Enable smooth scrolling"
+msgstr "Увімкнути плавне прокручування"
+
+#: ../data/org.gnome.Eolie.gschema.xml:96
+msgid "Download folder URI"
+msgstr "URI теки завантаження"
+
+#: ../data/org.gnome.Eolie.gschema.xml:101
+msgid "Open finished downloads"
+msgstr "Відкривати завершені завантаження"
+
+#: ../data/org.gnome.Eolie.gschema.xml:106
+msgid "Web search engine"
+msgstr "Засіб пошуку в Мережі"
+
+#: ../data/org.gnome.Eolie.gschema.xml:111
+msgid "Remember sessions"
+msgstr "Запам'ятовувати сеанс"
+
+#: ../data/org.gnome.Eolie.gschema.xml:116 ../data/SettingsDialog.ui:582
+msgid "Remember passwords"
+msgstr "Запам'ятовувати паролі"
+
+#: ../data/org.gnome.Eolie.gschema.xml:121 ../data/SettingsDialog.ui:432
+msgid "Enable developer tools"
+msgstr "Увімкнути інструменти розробника"
+
+#: ../data/org.gnome.Eolie.gschema.xml:126 ../data/SettingsDialog.ui:415
+msgid "Enable plugins"
+msgstr "Увімкнути плагіни"
+
+#: ../data/org.gnome.Eolie.gschema.xml:131 ../data/SettingsDialog.ui:101
+msgid "Use system fonts"
+msgstr "Використовувати системні шрифти"
+
+#: ../data/org.gnome.Eolie.gschema.xml:136 ../data/SettingsDialog.ui:118
+msgid "Sans-serif font"
+msgstr "Шрифт без зарубок"
+
+#: ../data/org.gnome.Eolie.gschema.xml:141 ../data/SettingsDialog.ui:139
+msgid "Serif font"
+msgstr "Шрифт із зарубками"
+
+#: ../data/org.gnome.Eolie.gschema.xml:146
+msgid "Monospace font"
+msgstr "Моноширний шрифт"
+
+#: ../data/org.gnome.Eolie.gschema.xml:151
+msgid "Firefox server FQDN"
+msgstr "FQDN сервера Firefox"
+
+#: ../data/org.gnome.Eolie.gschema.xml:156 ../data/SettingsDialog.ui:179
+msgid "Minimum font size"
+msgstr "Найменший розмір шрифту"
+
+#: ../data/org.gnome.Eolie.gschema.xml:161
+msgid "Popular items shown"
+msgstr "Показувати популярні елементи"
+
+#: ../data/org.gnome.Eolie.gschema.xml:166 ../data/SettingsDialog.ui:396
+#: ../data/ToolbarMenu.ui:133
+msgid "Default zoom level"
+msgstr "Типовий масштаб"
+
+#: ../data/org.gnome.Eolie.gschema.xml:171
+msgid "Domains allowed to notify user"
+msgstr "Домени, яким дозволено сповіщати користувача"
+
+#: ../data/org.gnome.Eolie.gschema.xml:176
+msgid "Cookie storage type"
+msgstr "Тип сховища cookie"
+
+#: ../data/org.gnome.Eolie.gschema.xml:181
+msgid "History storage type"
+msgstr "Тип сховища історії"
+
+#: ../data/org.gnome.Eolie.gschema.xml:186
+msgid "Default start page"
+msgstr "Типова початкова сторінка"
+
+#: ../data/org.gnome.Eolie.gschema.xml:191
+msgid "Custom start page"
+msgstr "Власна початкова сторінка"
+
+#: ../data/org.gnome.Eolie.gschema.xml:196
+msgid "Custom JS script"
+msgstr "Власний сценарій JS"
+
+#: ../data/org.gnome.Eolie.gschema.xml:201 ../data/SettingsDialog.ui:506
+msgid "Tell websites I do not want to be tracked"
+msgstr "Повідомляти вебсайтам, що я не хочу, щоб мене відстежували"
+
+#: ../data/org.gnome.Eolie.gschema.xml:206
+msgid "Enable Firefox Sync"
+msgstr "Увімкнути синхронізацію Firefox"
+
+#: ../data/org.gnome.Eolie.gschema.xml:211 ../data/SettingsDialog.ui:523
+msgid "Autoplay videos"
+msgstr "Автовідтворення відео"
+
+#: ../data/org.gnome.Eolie.gschema.xml:216
+msgid "Enable search suggestions"
+msgstr "Увімкнути пропозиції пошуку"
+
+#: ../data/org.gnome.Eolie.gschema.xml:221 ../data/LanguagesMenu.ui:63
+#: ../data/LanguagesMenu.ui:80
+msgid "Enable spell checking"
+msgstr "Увімкнути перевірку правопису"
+
+#: ../data/AboutDialog.ui.in:14
+msgid "A web browser for GNOME."
+msgstr "Переглядач мережі для GNOME."
+
+#: ../data/AboutDialog.ui.in:16
+msgid "Visit Eolie website"
+msgstr "Відвідати вебсайт Eolie"
+
+#. Replace me with your names
+#: ../data/AboutDialog.ui.in:20
+msgctxt "Translation credits here, put your name here!"
+msgid "Cédric Bellegarde <cedric.bellegarde@adishatz.org>"
+msgstr "Ihor Hordiichuk <igor_ck@outlook.com>"
+
+#: ../data/AboutDialog.ui.in:52
+msgid "Donations:"
+msgstr "Внески:"
+
+#: ../data/AboutDialog.ui.in:57
+msgid "Liberapay"
+msgstr "Liberapay"
+
+#: ../data/AboutDialog.ui.in:67 ../eolie/container.py:100
+msgid "Patreon"
+msgstr "Patreon"
+
+#: ../data/AboutDialog.ui.in:77 ../eolie/container.py:100
+msgid "PayPal"
+msgstr "PayPal"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:7
+#: ../data/org.gnome.Eolie.desktop.in:3
+msgid "Eolie"
+msgstr "Eolie"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:8
+#: ../data/org.gnome.Eolie.desktop.in:4 ../data/org.gnome.Eolie.desktop.in:5
+msgid "Web browser"
+msgstr "Переглядач Мережі"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:10
+msgid "Eolie is a new GNOME web browser."
+msgstr "Eolie — це новий переглядач Мережі для GNOME."
+
+#: ../data/org.gnome.Eolie.desktop.in:17 ../eolie/menu_move_to.py:63
+msgid "New window"
+msgstr "Нове вікно"
+
+#: ../data/org.gnome.Eolie.desktop.in:21 ../eolie/menu_application.py:37
+msgid "New private page"
+msgstr "Нове приватне вікно"
+
+#: ../data/BookmarkEdit.ui:107 ../data/BookmarkEdit.ui:109
+msgid "Add new tag"
+msgstr "Додати нову мітку"
+
+#: ../data/BookmarkEdit.ui:134
+msgid "Title:"
+msgstr "Назва:"
+
+#: ../data/BookmarkEdit.ui:159
+msgid "Remove bookmark"
+msgstr "Вилучити закладку"
+
+#: ../data/BookmarkEdit.ui:177 ../data/DialogSearchEngine.ui:148
+msgid "Address:"
+msgstr "Адреса:"
+
+#: ../data/BookmarkEdit.ui:202
+msgid "Load at startup"
+msgstr "Завантажувати під час запуску"
+
+#: ../data/DialogClearData.ui:80
+msgid ""
+"You cannot undo this action. The data you are choosing to clear will be "
+"removed forever."
+msgstr ""
+"Цю дію не можна скасувати. Дані, які ви вирішили очистити, буде вилучено "
+"назавжди."
+
+#: ../data/DialogClearData.ui:103
+msgid "Clear Personal Data"
+msgstr "Очистити особисті дані"
+
+#: ../data/DialogClearData.ui:131 ../data/DialogCredentials.ui:97
+#: ../data/DialogNotifications.ui:97 ../data/PopoverUri.ui:205
+#: ../data/SettingsDialog.ui:344
+msgid "Search"
+msgstr "Пошук"
+
+#: ../data/DialogClearData.ui:132 ../data/DialogCredentials.ui:98
+#: ../data/DialogNotifications.ui:98
+msgid "Filter domains"
+msgstr "Фільтрувати домени"
+
+#: ../data/DialogClearData.ui:152 ../data/DialogCredentials.ui:17
+#: ../data/DialogNotifications.ui:17
+msgid "Remove"
+msgstr "Вилучити"
+
+#: ../data/DialogCredentials.ui:69
+msgid "Credentials"
+msgstr "Облікові дані"
+
+#: ../data/DialogImportBookmarks.ui:37
+msgid "Import bookmarks from:"
+msgstr "Імпортувати закладки з:"
+
+#: ../data/DialogImportBookmarks.ui:83 ../data/PopoverUri.ui:149
+#: ../eolie/popover_uri.py:95
+msgid "Import bookmarks"
+msgstr "Імпортувати закладки"
+
+#: ../data/DialogImportBookmarks.ui:87 ../eolie/dialog_import_bookmarks.py:89
+msgid "Import"
+msgstr "Імпорт"
+
+#: ../data/DialogModifyUA.ui:12
+msgid "Modify"
+msgstr "Змінити"
+
+#: ../data/DialogNotifications.ui:69 ../data/SettingsDialog.ui:449
+msgid "Notifications"
+msgstr "Сповіщення"
+
+#: ../data/DialogSearchEngine.ui:135
+msgid "Name:"
+msgstr "Назва:"
+
+#: ../data/DialogSearchEngine.ui:187
+msgid "Default:"
+msgstr "Типовий:"
+
+#: ../data/DialogSearchEngine.ui:213
+msgid "Bang:"
+msgstr "Ярлик пошуку:"
+
+#: ../data/DialogSearchEngine.ui:226
+msgid "If bang is g, use g: in search bar to search using this engine"
+msgstr ""
+"Якщо ярлик g, використовуйте g: у панелі пошуку для пошуку за допомогою "
+"цього засобу"
+
+#: ../data/DialogSearchEngine.ui:243
+msgid "Search:"
+msgstr "Пошук:"
+
+#: ../data/DialogSearchEngine.ui:302
+msgid ""
+"To determine the search address, perform a search using the search engine "
+"that you want to add and check the resulting address. Remove the search term "
+"from the resulting address and replace it with %s."
+msgstr ""
+"Щоб визначити адресу пошуку, виконайте пошук за допомогою засобу пошуку, "
+"який потрібно додати та перевірте отриману адресу. Вилучіть пошуковий термін "
+"з отриманої адреси та замініть його на %s."
+
+#: ../data/DialogSearchEngine.ui:329 ../data/SettingsDialog.ui:349
+msgid "Search engines"
+msgstr "Засоби пошуку"
+
+#: ../data/LanguagesMenu.ui:20 ../data/ToolbarMenu.ui:240
+msgid "Spell checking"
+msgstr "Перевірка правопису"
+
+#: ../data/PopoverCredentials.ui:19
+msgid "Do you want to save this password?"
+msgstr "Зберегти цей пароль?"
+
+#: ../data/PopoverCredentials.ui:29 ../eolie/toolbar_end.py:124
+msgid "Save"
+msgstr "Зберегти"
+
+#: ../data/PopoverCredentials.ui:70 ../data/PopoverGeolocation.ui:63
+#: ../data/PopoverJavaScript.ui:72 ../data/QuitDialog.ui:22
+#: ../eolie/dialog_import_bookmarks.py:90 ../eolie/popover_javascript.py:60
+#: ../eolie/popover_uri.py:64 ../eolie/toolbar_end.py:125
+#: ../eolie/webview_signals.py:134
+msgid "Cancel"
+msgstr "Скасувати"
+
+#: ../data/PopoverDownloads.ui:53
+msgid "Open download folder"
+msgstr "Відкрити теку звантажень"
+
+#: ../data/PopoverDownloads.ui:73
+msgid "Clear finished downloads"
+msgstr "Очистити завершені завантаження"
+
+#: ../data/PopoverDownloads.ui:103
+msgid "No active download"
+msgstr "Немає активних звантажень"
+
+#: ../data/PopoverGeolocation.ui:34 ../data/PopoverJavaScript.ui:44
+msgid "OK"
+msgstr "OK"
+
+#: ../data/PopoverGeolocation.ui:79 ../data/SettingsDialog.ui:649
+msgid "Forever"
+msgstr "Назавжди"
+
+#: ../data/PopoverImages.ui:72
+msgid "Save images"
+msgstr "Зберегти зображення"
+
+#: ../data/PopoverImages.ui:105
+msgid "Show links"
+msgstr "Показати посилання"
+
+#: ../data/PopoverUri.ui:177
+msgid "Bookmarks"
+msgstr "Закладки"
+
+#: ../data/PopoverUri.ui:314
+msgid "Clear history"
+msgstr "Очистити історію"
+
+#: ../data/PopoverUri.ui:338
+msgid "History"
+msgstr "Історія"
+
+#: ../data/QuitDialog.ui:36
+msgid "Close"
+msgstr "Закрити"
+
+#: ../data/RowDownload.ui:49
+msgid "Cancel download"
+msgstr "Скасувати звантаження"
+
+#: ../data/ScriptsMenu.ui:60 ../data/ScriptsMenu.ui:77
+msgid "Enable JavaScript blocker"
+msgstr "Увімкнути блокувальник JavaScript"
+
+#: ../data/ScriptsMenu.ui:109
+msgid "Block policy"
+msgstr "Правила блокування"
+
+#: ../data/ScriptsMenu.ui:138
+msgid "Trust websites"
+msgstr "Довірені вебсайти"
+
+#: ../data/SettingsDialog.ui:68
+msgid "General"
+msgstr "Загальні"
+
+#: ../data/SettingsDialog.ui:73
+msgid "Appearance"
+msgstr "Зовнішній вигляд"
+
+#: ../data/SettingsDialog.ui:78
+msgid "Auto switch to night mode"
+msgstr "Автоматичний перехід у нічний режим"
+
+#: ../data/SettingsDialog.ui:80
+msgid "Follow system settings"
+msgstr "Дотримуватись системних налаштувань"
+
+#: ../data/SettingsDialog.ui:96
+msgid "Fonts"
+msgstr "Шрифти"
+
+#: ../data/SettingsDialog.ui:159
+msgid "Monospaced font"
+msgstr "Моноширний шрифт"
+
+#: ../data/SettingsDialog.ui:200
+msgid "Startup"
+msgstr "Запуск"
+
+#: ../data/SettingsDialog.ui:205
+msgid "Restore session"
+msgstr "Відновити сеанс"
+
+#: ../data/SettingsDialog.ui:207
+msgid "Show previously opened pages on startup"
+msgstr "Показувати раніше відкриті сторінки під час запуску"
+
+#: ../data/SettingsDialog.ui:223
+msgid "Start page"
+msgstr "Початкова сторінка"
+
+#: ../data/SettingsDialog.ui:241
+msgid "Search engine"
+msgstr "Засіб пошуку"
+
+#: ../data/SettingsDialog.ui:242 ../eolie/context.py:96
+msgid "Popular pages"
+msgstr "Популярні сторінки"
+
+#: ../data/SettingsDialog.ui:243
+msgid "Popular bookmarks"
+msgstr "Популярні закладки"
+
+#: ../data/SettingsDialog.ui:244
+msgid "Blank page"
+msgstr "Чиста сторінка"
+
+#: ../data/SettingsDialog.ui:245
+msgid "Custom"
+msgstr "Власна"
+
+#: ../data/SettingsDialog.ui:274
+msgid "Shown bookmarks"
+msgstr "Показані закладки"
+
+#: ../data/SettingsDialog.ui:275
+msgid "How many bookmarks on startup page"
+msgstr "Скільки закладок на початковій сторінці"
+
+#: ../data/SettingsDialog.ui:298 ../data/ToolbarEnd.ui:105
+msgid "Downloads"
+msgstr "Завантаження"
+
+#: ../data/SettingsDialog.ui:303
+msgid "Folder"
+msgstr "Тека"
+
+#: ../data/SettingsDialog.ui:312 ../data/SettingsDialog.ui:478
+msgid "Select download folder"
+msgstr "Виберіть теку завантажень"
+
+#: ../data/SettingsDialog.ui:322
+msgid "Automatically open downloaded files"
+msgstr "Автоматично відкривати завантажені файли"
+
+#: ../data/SettingsDialog.ui:368
+msgid "Suggestions"
+msgstr "Пропозиції"
+
+#: ../data/SettingsDialog.ui:370
+msgid "Show suggestions from search engines"
+msgstr "Показувати пропозиції від пошукових систем"
+
+#: ../data/SettingsDialog.ui:391 ../eolie/dialog_import_bookmarks.py:46
+msgid "Others"
+msgstr "Інше"
+
+#: ../data/SettingsDialog.ui:397
+msgid "Zoom level for current screen"
+msgstr "Масштаб для поточного екрана"
+
+#: ../data/SettingsDialog.ui:451
+msgid "Sites allowed to notify you"
+msgstr "Сайти, яким дозволено надсилати вам сповіщення"
+
+#: ../data/SettingsDialog.ui:469
+msgid "JavaScript"
+msgstr "JavaScript"
+
+#: ../data/SettingsDialog.ui:471
+msgid "Custom script"
+msgstr "Власний сценарій"
+
+#: ../data/SettingsDialog.ui:496
+msgid "Privacy"
+msgstr "Приватність"
+
+#: ../data/SettingsDialog.ui:501
+msgid "Tracking"
+msgstr "Стеження"
+
+#: ../data/SettingsDialog.ui:540
+msgid "Accept cookies"
+msgstr "Приймати cookie"
+
+#: ../data/SettingsDialog.ui:557
+msgid "Always accept"
+msgstr "Завжди приймати"
+
+#: ../data/SettingsDialog.ui:558
+msgid "Never accept"
+msgstr "Ніколи не приймати"
+
+#: ../data/SettingsDialog.ui:559
+msgid "Only from visited sites"
+msgstr "Лише з відвіданих сайтів"
+
+#: ../data/SettingsDialog.ui:577
+msgid "Data"
+msgstr "Дані"
+
+#: ../data/SettingsDialog.ui:583
+msgid "Autocomplete credentials"
+msgstr "Автозаповнення облікових даних"
+
+#: ../data/SettingsDialog.ui:627
+msgid "Navigation data"
+msgstr "Дані переходів"
+
+#: ../data/SettingsDialog.ui:628
+msgid "How much time we keep it?"
+msgstr "Скільки часу ми це зберігаємо?"
+
+#: ../data/SettingsDialog.ui:645
+msgid "One day"
+msgstr "Один день"
+
+#: ../data/SettingsDialog.ui:646
+msgid "One week"
+msgstr "Один тиждень"
+
+#: ../data/SettingsDialog.ui:647
+msgid "Four weeks"
+msgstr "Чотири тижні"
+
+#: ../data/SettingsDialog.ui:648
+msgid "A year"
+msgstr "Рік"
+
+#: ../data/SettingsDialog.ui:650
+msgid "Do not keep"
+msgstr "Не зберігати"
+
+#: ../data/SettingsDialog.ui:686
+msgid "Firefox sync"
+msgstr "Синхронізація Firefox"
+
+#: ../data/SettingsDialog.ui:695
+msgid "Enable synchronization"
+msgstr "Увімкнути синхронізацію"
+
+#: ../data/SettingsDialog.ui:697
+msgid "This will sync your history and passwords"
+msgstr "Це синхронізуватиме вашу історію та паролі"
+
+#: ../data/SettingsDialog.ui:715
+msgid "Status"
+msgstr "Стан"
+
+#: ../data/SettingsDialog.ui:722
+msgid "Sync now"
+msgstr "Синхронізувати зараз"
+
+#: ../data/SettingsDialog.ui:741
+msgid "Configure"
+msgstr "Налаштувати"
+
+#: ../data/SettingsDialog.ui:746
+msgid "Username"
+msgstr "Ім’я користувача"
+
+#: ../data/SettingsDialog.ui:761
+msgid "Password"
+msgstr "Пароль"
+
+#: ../data/SettingsDialog.ui:778
+msgid "Code"
+msgstr "Код"
+
+#: ../data/SettingsDialog.ui:779
+msgid "Two factor auth"
+msgstr "Двоетапна перевірка"
+
+#: ../data/SettingsDialog.ui:796
+msgid "Start syncing"
+msgstr "Почати синхронізацію"
+
+#: ../data/Shortcuts.ui:13
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Загальне"
+
+#: ../data/Shortcuts.ui:17
+msgctxt "shortcut window"
+msgid "New window"
+msgstr "Нове вікно"
+
+#: ../data/Shortcuts.ui:24
+msgctxt "shortcut window"
+msgid "Settings"
+msgstr "Налаштування"
+
+#: ../data/Shortcuts.ui:31
+msgctxt "shortcut window"
+msgid "Fullscreen"
+msgstr "На весь екран"
+
+#: ../data/Shortcuts.ui:38
+msgctxt "shortcut window"
+msgid "Quit"
+msgstr "Вийти"
+
+#: ../data/Shortcuts.ui:45
+msgctxt "shortcut window"
+msgid "Enter location"
+msgstr "Ввести розташування"
+
+#: ../data/Shortcuts.ui:52
+msgctxt "shortcut window"
+msgid "Show bookmarks"
+msgstr "Показати закладки"
+
+#: ../data/Shortcuts.ui:59
+msgctxt "shortcut window"
+msgid "Show history"
+msgstr "Показати історію"
+
+#: ../data/Shortcuts.ui:66
+msgctxt "shortcut window"
+msgid "Search"
+msgstr "Пошук"
+
+#: ../data/Shortcuts.ui:73
+msgctxt "shortcut window"
+msgid "Show sidebar"
+msgstr "Показати бічну панель"
+
+#: ../data/Shortcuts.ui:82
+msgctxt "shortcut window"
+msgid "Pages"
+msgstr "Сторінки"
+
+#: ../data/Shortcuts.ui:86
+msgctxt "shortcut window"
+msgid "New page"
+msgstr "Нова сторінка"
+
+#: ../data/Shortcuts.ui:93
+msgctxt "shortcut window"
+msgid "Last closed page"
+msgstr "Остання закрита сторінка"
+
+#: ../data/Shortcuts.ui:100
+msgctxt "shortcut window"
+msgid "New private page"
+msgstr "Нове приватне вікно"
+
+#: ../data/Shortcuts.ui:107
+msgctxt "shortcut window"
+msgid "Close page"
+msgstr "Закрити сторінку"
+
+#: ../data/Shortcuts.ui:114 ../data/Shortcuts.ui:217
+msgctxt "shortcut window"
+msgid "Previous page"
+msgstr "Попередня сторінка"
+
+#: ../data/Shortcuts.ui:121 ../data/Shortcuts.ui:224
+msgctxt "shortcut window"
+msgid "Next page"
+msgstr "Наступна сторінка"
+
+#: ../data/Shortcuts.ui:128
+msgctxt "shortcut window"
+msgid "View all pages"
+msgstr "Показати всі вкладки"
+
+#: ../data/Shortcuts.ui:135
+msgctxt "shortcut window"
+msgid "Show source code"
+msgstr "Показати джерельний код"
+
+#: ../data/Shortcuts.ui:144
+msgctxt "shortcut window"
+msgid "Web page"
+msgstr "Вебсторінка"
+
+#: ../data/Shortcuts.ui:148
+msgctxt "shortcut window"
+msgid "Save page"
+msgstr "Зберегти сторінку"
+
+#: ../data/Shortcuts.ui:155
+msgctxt "shortcut window"
+msgid "Print page"
+msgstr "Надрукувати сторінку"
+
+#: ../data/Shortcuts.ui:162
+msgctxt "shortcut window"
+msgid "Zoom in"
+msgstr "Збільшити"
+
+#: ../data/Shortcuts.ui:169
+msgctxt "shortcut window"
+msgid "Zoom out"
+msgstr "Зменшити"
+
+#: ../data/Shortcuts.ui:176
+msgctxt "shortcut window"
+msgid "Default zoom level"
+msgstr "Типовий масштаб"
+
+#: ../data/Shortcuts.ui:183
+msgctxt "shortcut window"
+msgid "Search for"
+msgstr "Шукати"
+
+#: ../data/Shortcuts.ui:190
+msgctxt "shortcut window"
+msgid "Disable adblock for current site"
+msgstr "Вимкнути adblock для поточного сайту"
+
+#: ../data/Shortcuts.ui:197
+msgctxt "shortcut window"
+msgid "Enable JavaScript for current site temporarily"
+msgstr "Тимчасово увімкнути JavaScript для поточного сайту"
+
+#: ../data/Shortcuts.ui:204
+msgctxt "shortcut window"
+msgid "Enable \"Media Source Extension\" temporarily"
+msgstr "Тимчасово увімкнenb «Media Source Extension»"
+
+#: ../data/Shortcuts.ui:213
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Навігація"
+
+#: ../data/Shortcuts.ui:231
+msgctxt "shortcut window"
+msgid "Reload page"
+msgstr "Перезавантажити сторінку"
+
+#: ../data/Shortcuts.ui:238
+msgctxt "shortcut window"
+msgid "Startup page"
+msgstr "Cторінка запуску"
+
+#: ../data/ToolbarActions.ui:50
+msgid "Backward"
+msgstr "Назад"
+
+#: ../data/ToolbarActions.ui:68
+msgid "Forward"
+msgstr "Вперед"
+
+#: ../data/ToolbarActions.ui:98
+msgid "New page"
+msgstr "Нова сторінка"
+
+#: ../data/ToolbarActions.ui:113
+msgid "View all pages"
+msgstr "Показати всі вкладки"
+
+#: ../data/ToolbarActions.ui:164
+msgid "Close page"
+msgstr "Закрити сторінку"
+
+#: ../data/ToolbarEnd.ui:13 ../data/ToolbarEnd.ui:32
+#: ../eolie/menu_toolbar.py:43
+msgid "Leave fullscreen"
+msgstr "Вийти з повноекранного режиму"
+
+#: ../data/ToolbarEnd.ui:47
+msgid "Disallow access to this site"
+msgstr "Заборонити доступ до цього вебсайту"
+
+#: ../data/ToolbarEnd.ui:90
+msgid "Startup page"
+msgstr "Cторінка запуску"
+
+#: ../data/ToolbarMenu.ui:55 ../eolie/toolbar_end.py:121
+msgid "Save page"
+msgstr "Зберегти сторінку"
+
+#: ../data/ToolbarMenu.ui:72
+msgid "Print page"
+msgstr "Надрукувати сторінку"
+
+#: ../data/ToolbarMenu.ui:117
+msgid "Zoom out"
+msgstr "Зменшити"
+
+#: ../data/ToolbarMenu.ui:148
+msgid "Zoom in"
+msgstr "Збільшити"
+
+#: ../data/ToolbarMenu.ui:178
+msgid "Filtering"
+msgstr "Фільтрування"
+
+#: ../data/ToolbarMenu.ui:253
+msgid "Show ads"
+msgstr "Показувати оголошення"
+
+#: ../data/ToolbarMenu.ui:265
+msgid "Show popups"
+msgstr "Показувати інформаційні вікна"
+
+#: ../data/ToolbarMenu.ui:277
+msgid "Show images"
+msgstr "Показувати зображення"
+
+#: ../data/ToolbarMenu.ui:289
+msgid "Show multimedia"
+msgstr "Показувати мультимедіа"
+
+#: ../data/ToolbarMenu.ui:353 ../eolie/menu_scripts.py:131
+msgid "Scripts"
+msgstr "Сценарії"
+
+#: ../data/ToolbarMenu.ui:366
+msgid "Allow audio"
+msgstr "Дозволити звук"
+
+#: ../data/ToolbarMenu.ui:378 ../eolie/menu_application.py:84
+msgid "Night mode"
+msgstr "Нічний режим"
+
+#: ../eolie/application.py:635
+msgid "Do you really want to quit Eolie?"
+msgstr "Ви дійсно хочете вийти з Eolie?"
+
+#: ../eolie/application.py:689
+msgid "Downloads running, are you sure you want quit?"
+msgstr "Виконуються завантаження. Ви впевнені, що хочете вийти?"
+
+#: ../eolie/container.py:99
+msgid "Please consider a donation to the project"
+msgstr "Підтримайте проєкт"
+
+#: ../eolie/container_reading.py:113
+msgid "Nothing to display"
+msgstr "Нічого показати"
+
+#: ../eolie/container_stack.py:242
+msgid "Do you really want to close this page?"
+msgstr "Ви справді бажаєте закрити цю сторінку?"
+
+#: ../eolie/dialog_import_bookmarks.py:87
+msgid "Import HTML bookmarks"
+msgstr "Імпорт закладок HTML"
+
+#: ../eolie/dialog_search_engine.py:154 ../eolie/dialog_search_engine.py:158
+msgid "New engine"
+msgstr "Новий засіб"
+
+#: ../eolie/dialog_settings.py:155 ../eolie/dialog_settings.py:303
+msgid "Connecting…"
+msgstr "З'єднання…"
+
+#: ../eolie/dialog_settings.py:159 ../eolie/dialog_settings.py:362
+msgid "Not running"
+msgstr "Не запущено"
+
+#: ../eolie/dialog_settings.py:314
+msgid "Stopped…"
+msgstr "Зупинено…"
+
+#: ../eolie/dialog_settings.py:456 ../eolie/dialog_settings.py:485
+msgid "Connected"
+msgstr "З'єднано"
+
+#: ../eolie/dialog_settings.py:459
+msgid "Check your email and connect again"
+msgstr "Перевірте електронну пошту та під'єднайтеся знову"
+
+#: ../eolie/dialog_settings.py:461
+msgid "Failed"
+msgstr "Не вдалося"
+
+#: ../eolie/dialog_settings.py:494
+#, python-format
+msgid "Syncing %s"
+msgstr "Синхронізація %s"
+
+#: ../eolie/menu_application.py:42
+msgid "Block ads"
+msgstr "Блокувати оголошення"
+
+#: ../eolie/menu_application.py:43
+msgid "Block popups"
+msgstr "Блокувати інформаційні вікна"
+
+#: ../eolie/menu_application.py:46
+msgid "Block scripts"
+msgstr "Блокувати сценарії"
+
+#: ../eolie/menu_application.py:58
+msgid "Blockers"
+msgstr "Блокатори"
+
+#: ../eolie/menu_application.py:65
+msgid "_Preferences"
+msgstr "_Параметри"
+
+#: ../eolie/menu_application.py:74
+msgid "_Sidebar"
+msgstr "_Бічна панель"
+
+#: ../eolie/menu_application.py:89
+msgid "_Keyboard Shortcuts"
+msgstr "_Комбінації клавіш"
+
+#: ../eolie/menu_application.py:95
+msgid "_About"
+msgstr "_Про"
+
+#: ../eolie/menu_form.py:36
+msgid "Saved credentials"
+msgstr "Збережені облікові дані"
+
+#: ../eolie/menu_move_to.py:47 ../eolie/menu_sites.py:63
+msgid "Move to"
+msgstr "Перенести до"
+
+#: ../eolie/menu_pages.py:41
+msgid "Closed pages"
+msgstr "Закриті сторінки"
+
+#: ../eolie/menu_pages.py:42
+msgid "Open all pages"
+msgstr "Відкрити всі сторінки"
+
+#: ../eolie/menu_scripts.py:113
+msgid "Allow all scripts"
+msgstr "Дозволити всі сценарії"
+
+#: ../eolie/menu_sites.py:73
+msgid "Modify user agent"
+msgstr "Змінити user agent"
+
+#: ../eolie/menu_sites.py:89
+msgid "Pinned site"
+msgstr "Прикріплений сайт"
+
+#: ../eolie/menu_sites.py:98
+msgid "Close site"
+msgstr "Закрити сайт"
+
+#: ../eolie/menu_toolbar.py:45
+msgid "Enter fullscreen"
+msgstr "Увійти в повноекранний режим"
+
+#: ../eolie/popover_downloads.py:111
+msgid "Download speed:"
+msgstr "Швидкість завантаження:"
+
+#: ../eolie/popover_downloads.py:113
+msgid "bytes/s"
+msgstr "байт/с"
+
+#: ../eolie/popover_downloads.py:116
+msgid "KiB/s"
+msgstr "КіБ/с"
+
+#: ../eolie/popover_downloads.py:119
+msgid "MiB/s"
+msgstr "МіБ/с"
+
+#: ../eolie/popover_downloads.py:141 ../eolie/popover_downloads.py:147
+#, python-format
+msgid "%s second"
+msgstr "%s секунда"
+
+#: ../eolie/popover_downloads.py:143 ../eolie/popover_downloads.py:149
+#, python-format
+msgid "%s seconds"
+msgstr "%s секунд"
+
+#: ../eolie/popover_downloads.py:155 ../eolie/popover_downloads.py:163
+#, python-format
+msgid "%s minute"
+msgstr "%s хвилина"
+
+#: ../eolie/popover_downloads.py:158 ../eolie/popover_downloads.py:165
+#, python-format
+msgid "%s minutes"
+msgstr "%s хвилин"
+
+#: ../eolie/popover_downloads.py:171
+#, python-format
+msgid "%s hours"
+msgstr "%s годин"
+
+#: ../eolie/popover_downloads.py:173
+#, python-format
+msgid "%s hour"
+msgstr "%s година"
+
+#: ../eolie/popover_downloads.py:174
+msgid "Remaining time:"
+msgstr "Залишилося часу:"
+
+#: ../eolie/popover_geolocation.py:45
+msgid "Grant this page access to your location?"
+msgstr "Надати цій сторінці доступ до вашого розташування?"
+
+#: ../eolie/popover_javascript.py:59
+msgid "Continue"
+msgstr "Продовжити"
+
+#: ../eolie/popover_tls.py:55
+msgid "The connexion is secure"
+msgstr "З'єднання безпечне"
+
+#: ../eolie/popover_tls.py:60
+#, python-format
+msgid ""
+"<b>Website identity:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Ідентичність вебсайту:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:65
+#, python-format
+msgid ""
+"<b>Expires on:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Чинний до:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:70
+#, python-format
+msgid ""
+"<b>Verified by:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Перевірено:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:74
+msgid "The connexion is unsecure"
+msgstr "З'єднання не захищене"
+
+#: ../eolie/popover_uri_content.py:124
+#, python-format
+msgid "%s bookmarks"
+msgstr "%s закладок"
+
+#: ../eolie/popover_uri.py:265
+msgid "Popular"
+msgstr "Популярні"
+
+#: ../eolie/popover_uri.py:268
+msgid "Recent"
+msgstr "Нещодавні"
+
+#: ../eolie/popover_uri.py:270
+msgid "Unclassified"
+msgstr "Некласифіковані"
+
+#: ../eolie/popover_uri.py:294
+msgid "From the past hour"
+msgstr "З минулої години"
+
+#: ../eolie/popover_uri.py:295
+msgid "From the past day"
+msgstr "З минулого дня"
+
+#: ../eolie/popover_uri.py:296
+msgid "From the past week"
+msgstr "З минулого тижня"
+
+#: ../eolie/popover_uri.py:298
+msgid "From the past four weeks"
+msgstr "З останніх чотирьох тижнів"
+
+#: ../eolie/popover_uri.py:299
+msgid "From selected day"
+msgstr "З вибраного дня"
+
+#: ../eolie/popover_uri.py:300
+msgid "From the beginning"
+msgstr "З самого початку"
+
+#: ../eolie/popover_uri_row.py:102
+msgid "Delete page from history"
+msgstr "Видалити сторінку з історії"
+
+#: ../eolie/popover_uri_row.py:114
+msgid "Edit bookmark"
+msgstr "Редагувати закладку"
+
+#: ../eolie/popover_uri_row.py:131
+msgid "Open all pages with this tag"
+msgstr "Відкрити всі сторінки з цією міткою"
+
+#: ../eolie/search.py:39 ../eolie/search.py:40
+msgid "https://www.google.com"
+msgstr "https://www.google.com.ua"
+
+#: ../eolie/search.py:61
+msgid "https://www.yahoo.com"
+msgstr "https://www.yahoo.com"
+
+#: ../eolie/search.py:63
+msgid "https://us.search.yahoo.com"
+msgstr "https://uk.search.yahoo.com"
+
+#: ../eolie/search.py:246
+#, python-format
+msgid ""
+"Do you want to install\n"
+"the %s search engine?"
+msgstr ""
+"Ви хочете встановити\n"
+"засіб пошуку %s?"
+
+#: ../eolie/search.py:250
+msgid "Unsupported search engine"
+msgstr "Непідтримуваний засіб пошуку"
+
+#: ../eolie/toolbar_end.py:89
+msgid "Downloading:"
+msgstr "Завантаження:"
+
+#: ../eolie/toolbar_title.py:93
+msgid ""
+"Heads-up: This page is insecure.\n"
+"If you type your password,\n"
+"it will be visible to cybercriminals!"
+msgstr ""
+"Попередження: Ця сторінка небезпечна.\n"
+"Якщо ви вводите свій пароль,\n"
+"його буде видно кіберзлочинцям!"
+
+#: ../eolie/webview_errors.py:90
+msgid "Failed to load this web page"
+msgstr "Не вдалося завантажити цю вебсторінку"
+
+#: ../eolie/webview_errors.py:91
+msgid ""
+"It may be temporarily inaccessible or moved to a new address.<br/>You may "
+"wish to verify that your internet connection is working correctly."
+msgstr ""
+"Можливо, вона тимчасово недоступна або переміщена на нову адресу.<br/"
+">Можливо, ви захочете переконатися, що з'єднання з Інтернетом працює "
+"належним чином."
+
+#: ../eolie/webview_errors.py:97
+msgid "Network not available"
+msgstr "Мережа недоступна"
+
+#: ../eolie/webview_errors.py:98
+msgid "Check your network connection"
+msgstr "Перевірте з'єднання з мережею"
+
+#: ../eolie/webview_errors.py:108
+msgid "Retry"
+msgstr "Повторити спробу"
+
+#: ../eolie/webview_errors.py:134
+msgid "The certificate does not match this website"
+msgstr "Сертифікат не належить цьому вебсайту"
+
+#: ../eolie/webview_errors.py:136
+msgid "The certificate has expired"
+msgstr "Термін дії сертифіката минув"
+
+#: ../eolie/webview_errors.py:138
+msgid "The signing certificate authority is not known"
+msgstr "Центр сертифікації підпису невідомий"
+
+#: ../eolie/webview_errors.py:140
+msgid "The certificate contains errors"
+msgstr "Сертифікат містить помилки"
+
+#: ../eolie/webview_errors.py:142
+msgid "The certificate has been revoked"
+msgstr "Сертифікат відкликано"
+
+#: ../eolie/webview_errors.py:144
+msgid "The certificate is signed using a weak signature algorithm"
+msgstr "Сертифікат підписано за допомогою слабкого алгоритму підпису"
+
+#: ../eolie/webview_errors.py:148
+msgid "The certificate activation time is still in the future"
+msgstr "Час активації сертифіката ще в майбутньому"
+
+#: ../eolie/webview_errors.py:150
+msgid "The identity of this website has not been verified"
+msgstr "Ідентичність цього вебсайту не підтверджено"
+
+#: ../eolie/webview_errors.py:151 ../eolie/webview_errors.py:155
+msgid "Connection is not secure"
+msgstr "З'єднання не є безпечним"
+
+#: ../eolie/webview_errors.py:157
+#, python-format
+msgid ""
+"This does not look like the real %s.<br/>Attackers might be trying to steal "
+"or alter information going to or from this site (for example, private "
+"messages, credit card information, or passwords)."
+msgstr ""
+"Це не схоже на справжній %s.<br/>Зловмисники можуть намагатися вкрасти або "
+"змінити дані, що збираються або надсилаються з цього сайту (наприклад, "
+"приватні повідомлення, дані про кредитну картку або паролі)."
+
+#: ../eolie/webview_errors.py:163
+msgid "Accept Risk and Proceed"
+msgstr "Погодитиссь на ризик і продовжити"
+
+#: ../eolie/webview_errors.py:179 ../eolie/webview_errors.py:184
+msgid "WebKit web engine crashed"
+msgstr "Стався збій вебрушія WebKit"
+
+#: ../eolie/webview_errors.py:186
+msgid ""
+"The webpage was terminated unexpectedly. To continue, reload or go to "
+"another page.<br/><br/>If problem persists, you can report a bug :)<br/>Use "
+"<b>'WebKit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject prefix."
+msgstr ""
+"Роботу вебсторінки було несподівано зупинено. Щоб продовжити, перезавантажте "
+"або перейдіть на іншу сторінку.<br/><br/>Якщо проблема не зникне, ви можете "
+"повідомити про помилку :)<br/>Вкажіть<b>«WebKit Gtk»</b> компонентом.<br/> "
+"Встановіть <b>[GTK]</b> префіксом теми."
+
+#: ../eolie/webview_errors.py:192
+msgid "Report a bug now"
+msgstr "Повідомити про ваду зараз"
+
+#: ../eolie/webview_navigation.py:206
+#, python-format
+msgid "Allow notifications for %s"
+msgstr "Дозволити сповіщення для %s"
+
+#: ../eolie/webview_navigation.py:207
+msgid "Allow"
+msgstr "Длзволити"
+
+#: ../eolie/webview_signals_js.py:86
+msgid "Eolie is going to close this page because it is broken"
+msgstr "Еолі збирається закрити цю сторінку, оскільки вона зламана"
+
+#: ../eolie/webview_signals_menu.py:60
+msgid "Reload preview"
+msgstr "Перезавантажити попередній перегляд"
+
+#: ../eolie/webview_signals_menu.py:81
+msgid "Open link in a new page"
+msgstr "Відкрити посилання на новій сторінці"
+
+#: ../eolie/webview_signals_menu.py:91
+msgid "Open link in a new private page"
+msgstr "Відкрити посилання на новій приватній сторінці"
+
+#: ../eolie/webview_signals_menu.py:101
+msgid "Open link in a new window"
+msgstr "Відкрити посилання в новому вікні"
+
+#: ../eolie/webview_signals_menu.py:120
+msgid "Search on the Web"
+msgstr "Шукати в мережі"
+
+#: ../eolie/webview_signals_menu.py:133
+msgid "Save page as image"
+msgstr "Зберегти сторінку як зображення"
+
+#: ../eolie/webview_signals.py:130
+msgid "Select files to upload"
+msgstr "Виберіть файли для передавання"
+
+#: ../eolie/webview_signals.py:133
+msgid "Open"
+msgstr "Відкрити"
+
+#: ../eolie/widget_find.py:46
+msgid "Search previous occurrence"
+msgstr "Шукати попереднє входження"
+
+#: ../eolie/widget_find.py:55
+msgid "Search next occurrence"
+msgstr "Шукати наступне входження"
+
+#: ../eolie/widget_find.py:122
+msgid "1000 of 1000 matches"
+msgstr "1000 з 1000 збігів"
+
+#: ../eolie/widget_uri_entry_icons.py:76
+msgid "Deny geolocation"
+msgstr "Заборонити геолокацію"
+
+#: ../eolie/widget_uri_entry.py:167
+msgid "This page contains insecure content"
+msgstr "Ця сторінка містить незахищений вміст"
+
+#: ../eolie/widget_uri_entry.py:189 ../eolie/widget_uri_entry.py:192
+msgid "Search or enter address"
+msgstr "Шукайте або введіть адресу"
+
+#: ../eolie/widget_uri_entry.py:273
+#, python-format
+msgid "Save password for: %s"
+msgstr "Зберегти пароль для: %s"
+
+#: ../eolie/widget_uri_entry.py:433
+msgid "Paste and load"
+msgstr "Вставити і завантажити"
+
+#~ msgid "C_lear"
+#~ msgstr "_Очистити"
+
+#, python-format
+#~ msgid ""
+#~ "Syncing is not available on your computer:\n"
+#~ "%s"
+#~ msgstr ""
+#~ "Синхронізація недоступна на вашому комп’ютері:\n"
+#~ "%s"
+
+#~ msgid "Search domains"
+#~ msgstr "Шукати домени"
+
+#~ msgid "Delete cookies"
+#~ msgstr "Видалити cookie"
+
+#~ msgid "Cookies"
+#~ msgstr "Cookies"
+
+#~ msgid "Remove all passwords"
+#~ msgstr "Вилучити всі паролі"
+
+#~ msgid "Remove all cookies"
+#~ msgstr "Вилучити всі cookie"
+
+#~ msgid "Your navigation data"
+#~ msgstr "Ваші навігаційні дані"
+
+#~ msgid "Sans serif font"
+#~ msgstr "Шрифт без зарубок"
+
+#~ msgid "Open this page on startup"
+#~ msgstr "Відкрити цю сторінку під час запуску"
+
+#~ msgid "Cookies storage type"
+#~ msgstr "Тип сховища cookie"
+
+#~ msgid "DNS prediction"
+#~ msgstr "Прогнозування DNS"
+
+#~ msgid "org.gnome.Eolie"
+#~ msgstr "org.gnome.Eolie"
+
+#~ msgid ""
+#~ "You can select a period of time to clear data for all websites modified "
+#~ "in that period. If you choose from the beginning of time, then you can "
+#~ "also clear data only for particular websites."
+#~ msgstr ""
+#~ "Ви можете вибрати період часу, щоб очистити дані для всіх вебсайтів, "
+#~ "змінених за цей період. Якщо вибрати за весь час, можна також очистити "
+#~ "дані лише для певних вебсайтів."
+
+#~ msgid "Clear selected personal data _from:"
+#~ msgstr "Очистити вибрані особисті дані _за:"
+
+#~ msgid "the past hour"
+#~ msgstr "минулу годину"
+
+#~ msgid "the past day"
+#~ msgstr "минулий день"
+
+#~ msgid "the past week"
+#~ msgstr "минулий тиждень"
+
+#~ msgid "the past four weeks"
+#~ msgstr "останні чотири тижні"
+
+#~ msgid "the beginning"
+#~ msgstr "за весь час"
+
+#~ msgid "No data found"
+#~ msgstr "Даних не знайдено"
+
+#~ msgid "Cookies manager"
+#~ msgstr "Менеджер cookie"
+
+#~ msgid "Preferences"
+#~ msgstr "Параметри"
+
+#~ msgid "Download folder:"
+#~ msgstr "Тека завантажень:"
+
+#~ msgid "Search engines:"
+#~ msgstr "Засоби пошуку:"
+
+#~ msgid "Start Page:"
+#~ msgstr "Початкова сторінка:"
+
+#~ msgid "Set address"
+#~ msgstr "Вказати адресу"
+
+#~ msgid "Remember previous pages on startup"
+#~ msgstr "Відновлювати сторінки попереднього сеансу"
+
+#~ msgid "Configure engines"
+#~ msgstr "Налаштувати засоби пошуку"
+
+#~ msgid "Add suggestions"
+#~ msgstr "Додати пропозиції"
+
+#~ msgid "Passwords"
+#~ msgstr "Паролі"
+
+#~ msgid "Saved data"
+#~ msgstr "Збережені дані"
+
+#~ msgid "Behaviour:"
+#~ msgstr "Поведінка:"
+
+#~ msgid "Manage cookies"
+#~ msgstr "Керувати cookie"
+
+#~ msgid "Clear personal data"
+#~ msgstr "Очистити особисті дані"
+
+#~ msgid "Manage passwords"
+#~ msgstr "Керувати паролями"
+
+#~ msgid "Keep history:"
+#~ msgstr "Зберігати історію:"
+
+#~ msgid "Predict website addresses"
+#~ msgstr "Прогнозувати адреси вебсайтів"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ "on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Ви можете ділитися своїми закладками та історією\n"
+#~ "між всіма вашими пристроями з Eolie або Firefox"
+
+#~ msgid "Login:"
+#~ msgstr "Ім'я користувача:"
+
+#~ msgid "Password:"
+#~ msgstr "Пароль:"
+
+#~ msgid "Allow syncing"
+#~ msgstr "Дозволити синхронізацію"
+
+#~ msgid "Create or manage account"
+#~ msgstr "Створити обліковий запис або керувати ним"
+
+#~ msgid "Code:"
+#~ msgstr "Код:"
+
+#~ msgid "You need to turn on two-factor authentication"
+#~ msgstr "Потрібно ввімкнути двоетапну перевірку"
+
+#~ msgid "Fetch from Firefox Sync"
+#~ msgstr "Отримати з синхронізації Firefox"
+
+#~ msgid "Send to Firefox Sync"
+#~ msgstr "Надіслати до синхронізації Firefox"
+
+#~ msgid "Syncing"
+#~ msgstr "Синхронізація"
+
+#~ msgid "Start synchronization"
+#~ msgstr "Почати синхронізацію"
+
+#~ msgid "Run scripts"
+#~ msgstr "Запуск сценаріїв"
+
+#~ msgid "Name"
+#~ msgstr "Назва"
+
+#~ msgid "Size"
+#~ msgstr "Розмір"
+
+#~ msgid "Last modification"
+#~ msgstr "Востаннє змінено"
+
+#~ msgid "Memory cache"
+#~ msgstr "Кеш пам'яті"
+
+#~ msgid "HTTP disk cache"
+#~ msgstr "Кэш HTTP-диска"
+
+#~ msgid "Offline web application cache"
+#~ msgstr "Кеш автономних вебзастосунків"
+
+#~ msgid "Session storage data"
+#~ msgstr "Дані сховища сеансів"
+
+#~ msgid "Local storage data"
+#~ msgstr "Дані локального сховища"
+
+#~ msgid "WebSQL databases"
+#~ msgstr "Бази даних WebSQL"
+
+#~ msgid "IndexedDB databases"
+#~ msgstr "Індексовані бази даних"
+
+#~ msgid "Plugins data"
+#~ msgstr "Дані плагінів"
+
+#~ msgid "Connexion is secure"
+#~ msgstr "З'єднання безпечне"
+
+#~ msgid "Connexion is unsecure"
+#~ msgstr "З'єднання не захищене"
+
+#~ msgid "Syncing operational"
+#~ msgstr "Синхронізація працює"
+
+#~ msgid "Cancel syncing"
+#~ msgstr "Скасувати синхронізацію"
+
+#~ msgid "Syncing is not working"
+#~ msgstr "Синхронізація не працює"
+
+#~ msgid "You've received an email to validate syncing"
+#~ msgstr "Ви отримали електронного листа для перевірки синхронізації"

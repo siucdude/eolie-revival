@@ -12,6 +12,7 @@
         "--socket=pulseaudio",
         "--device=dri",
         "--filesystem=home",
+        "--filesystem=host-os",
         "--filesystem=~/.mozilla/firefox:ro",
         "--filesystem=~/.config/chromium:ro",
         "--filesystem=~/.config/google-chrome:ro",

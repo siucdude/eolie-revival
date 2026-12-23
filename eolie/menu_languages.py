@@ -16,30 +16,178 @@ import json
 import os
 import re
 
-# GtkSpell (GTK3-only) used to list languages. WebKit's own spell checker
-# (Enchant) reads Hunspell dictionaries, so list those files directly.
-DICTIONARY_DIRS = [os.path.join(GLib.get_user_config_dir(), "enchant",
-                                "hunspell"),
-                   "/usr/share/hunspell", "/usr/share/myspell",
-                   "/usr/share/myspell/dicts"]
+# GtkSpell (GTK3-only) used to list languages. WebKit's spell checker is
+# Enchant, and Enchant 2 reads Hunspell pairs (*.dic and *.aff) from
+# ~/.config/enchant/hunspell and from <system data dir>/hunspell.
+# The Flatpak runtime's data dir has none. Eolie ships en_US and, inside
+# Flatpak, also sees the host's dictionaries under /run/host (host-os).
+_CODE = re.compile(r"[a-z]{2,3}(_[A-Z]{2})?")
+_HOST_SHARE = "/run/host/usr/share"
 ISO_CODES_DIR = "/usr/share/iso-codes/json"
 
 
-def get_dictionary_codes():
+def bundled_dictionary_dir():
     """
-        Installed spell-check dictionaries, e.g. ["en_GB", "pl_PL"]
+        Hunspell files shipped with Eolie
+        @return str
+    """
+    from eolie.utils import get_resource_path
+    return get_resource_path("/org/gnome/Eolie/hunspell")
+
+
+def enchant_dictionary_directories():
+    """
+        Directories Enchant 2 searches
         @return [str]
     """
+    dirs = [os.path.join(GLib.get_user_config_dir(), "enchant", "hunspell")]
+    for base in GLib.get_system_data_dirs():
+        dirs.append(os.path.join(base, "hunspell"))
+    return dirs
+
+
+def dictionary_directories():
+    """
+        Directories the language menu lists
+        @return [str]
+    """
+    dirs = enchant_dictionary_directories()
+    dirs.append(bundled_dictionary_dir())
+    bases = list(GLib.get_system_data_dirs()) + [_HOST_SHARE]
+    dirs.append(os.path.join(_HOST_SHARE, "hunspell"))
+    for base in bases:
+        dirs.append(os.path.join(base, "myspell"))
+        dirs.append(os.path.join(base, "myspell", "dicts"))
+    return dirs
+
+
+def _codes_in(directory):
+    """
+        Dictionary codes in directory. Variants such as de_AT_frami and
+        hyphenation files are skipped.
+        @param directory as str
+        @return [str]
+    """
+    if not os.path.isdir(directory):
+        return []
+    codes = []
+    for name in os.listdir(directory):
+        code = name[:-4]
+        if name.endswith(".dic") and _CODE.fullmatch(code):
+            codes.append(code)
+    return codes
+
+
+def get_dictionary_codes(directories=None):
+    """
+        Installed spell-check dictionaries, e.g. ["en_GB", "pl_PL"]
+        @param directories as [str] or None for the menu's directories
+        @return [str]
+    """
+    if directories is None:
+        directories = dictionary_directories()
     codes = set()
-    for directory in DICTIONARY_DIRS:
-        if os.path.isdir(directory):
-            for name in os.listdir(directory):
-                code = name[:-4]
-                # skip variants like de_AT_frami and hyphenation files
-                if name.endswith(".dic") and \
-                        re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?", code):
-                    codes.add(code)
+    for directory in directories:
+        codes.update(_codes_in(directory))
     return sorted(codes)
+
+
+def _inside(path, directory):
+    """
+        @param path as str
+        @param directory as str
+        @return bool
+    """
+    path = os.path.realpath(path)
+    directory = os.path.realpath(directory)
+    return path == directory or path.startswith(directory + os.sep)
+
+
+def _drop_our_links(user_dir, code, source_dirs):
+    """
+        Remove symlinks this module made for code
+        @param user_dir as str
+        @param code as str
+        @param source_dirs as [str]
+    """
+    for ext in (".dic", ".aff"):
+        dest = os.path.join(user_dir, code + ext)
+        if os.path.islink(dest) and any(
+                _inside(dest, source) for source in source_dirs
+                if os.path.isdir(source)):
+            os.remove(dest)
+
+
+def _link_file(src, dest, source_dirs):
+    """
+        Point dest at src. A regular file, or a symlink to somewhere else,
+        is left alone.
+        @param src as str
+        @param dest as str
+        @param source_dirs as [str]
+        @return bool
+    """
+    if os.path.lexists(dest):
+        if os.path.islink(dest) and \
+                os.path.realpath(dest) == os.path.realpath(src):
+            return True
+        if os.path.islink(dest) and any(
+                _inside(dest, source) for source in source_dirs
+                if os.path.isdir(source)):
+            os.remove(dest)
+        else:
+            return False
+    os.symlink(src, dest)
+    return True
+
+
+def publish_bundled_dictionaries(user_dir=None, system_dirs=None,
+                                 source_dirs=None):
+    """
+        Symlink dictionaries Enchant would not see into its user hunspell
+        directory. A dictionary Enchant already searches wins. A symlink
+        made here is removed once that code is visible to Enchant.
+        @param user_dir as str or None
+        @param system_dirs as [str] or None
+        @param source_dirs as [str] or None
+    """
+    if user_dir is None:
+        user_dir = os.path.join(GLib.get_user_config_dir(), "enchant",
+                                "hunspell")
+    if system_dirs is None:
+        system_dirs = [
+            directory for directory in enchant_dictionary_directories()
+            if os.path.abspath(directory) != os.path.abspath(user_dir)]
+    if source_dirs is None:
+        source_dirs = [bundled_dictionary_dir(),
+                       os.path.join(_HOST_SHARE, "hunspell")]
+        for base in list(GLib.get_system_data_dirs()) + [_HOST_SHARE]:
+            source_dirs.append(os.path.join(base, "myspell"))
+            source_dirs.append(os.path.join(base, "myspell", "dicts"))
+    visible = set()
+    for directory in system_dirs:
+        visible.update(_codes_in(directory))
+    linked = set()
+    for directory in source_dirs:
+        if not os.path.isdir(directory):
+            continue
+        for code in _codes_in(directory):
+            if code in visible:
+                _drop_our_links(user_dir, code, source_dirs)
+                continue
+            if code in linked:
+                continue
+            dic_src = os.path.join(directory, code + ".dic")
+            aff_src = os.path.join(directory, code + ".aff")
+            if not (os.path.isfile(dic_src) and os.path.isfile(aff_src)):
+                continue
+            os.makedirs(user_dir, exist_ok=True)
+            dic_ok = _link_file(
+                dic_src, os.path.join(user_dir, code + ".dic"), source_dirs)
+            aff_ok = _link_file(
+                aff_src, os.path.join(user_dir, code + ".aff"), source_dirs)
+            if dic_ok and aff_ok:
+                linked.add(code)
 
 
 def _load_iso(name, key, code_field):

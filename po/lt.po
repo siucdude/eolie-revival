@@ -1,0 +1,1951 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2021-01-01 23:31+0100\n"
+"PO-Revision-Date: 2020-02-02 09:50+0000\n"
+"Last-Translator: Moo <hazap@hotmail.com>\n"
+"Language-Team: Lithuanian <https://hosted.weblate.org/projects/gnumdk/eolie/"
+"lt/>\n"
+"Language: lt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n % 10 == 1 && (n % 100 < 11 || n % 100 > "
+"19)) ? 0 : ((n % 10 >= 2 && n % 10 <= 9 && (n % 100 < 11 || n % 100 > 19)) ? "
+"1 : 2);\n"
+"X-Generator: Weblate 3.11-dev\n"
+
+#: ../data/org.gnome.Eolie.gschema.xml:26
+msgid "Show debug messages"
+msgstr "Rodyti derinimo pranešimus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:31
+msgid "Show Firefox Sync debug messages"
+msgstr "Rodyti Firefox Sync derinimo pranešimus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:36
+msgid "INTERNAL"
+msgstr "VIDINĖ"
+
+#: ../data/org.gnome.Eolie.gschema.xml:41
+msgid "Show sidebar(sites manager)"
+msgstr "Rodyti šoninę juostą (svetainių tvarkytuvę)"
+
+#: ../data/org.gnome.Eolie.gschema.xml:46
+msgid "Minimum sidebar position"
+msgstr "Minimali šoninės juostos pozicija"
+
+#: ../data/org.gnome.Eolie.gschema.xml:51
+msgid "Enable night mode"
+msgstr "Įjungti naktinę veikseną"
+
+#: ../data/org.gnome.Eolie.gschema.xml:56
+msgid "Switch to night mode with GNOME"
+msgstr "Perjungti į naktinę veikseną naudojant GNOME"
+
+#: ../data/org.gnome.Eolie.gschema.xml:61
+msgid "Block ads on pages"
+msgstr "Blokuoti puslapiuose reklamas"
+
+#: ../data/org.gnome.Eolie.gschema.xml:66
+msgid "Block unwanted popups"
+msgstr "Blokuoti nepageidaujamus iškylančiuosius langus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:71 ../eolie/menu_application.py:44
+msgid "Block images"
+msgstr "Blokuoti paveikslus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:76 ../eolie/menu_application.py:45
+msgid "Block multimedia"
+msgstr "Blokuoti multimediją"
+
+#: ../data/org.gnome.Eolie.gschema.xml:81 ../data/ScriptsMenu.ui:16
+msgid "Block JavaScript"
+msgstr "Blokuoti JavaScript"
+
+#: ../data/org.gnome.Eolie.gschema.xml:86
+msgid "Block Phishing"
+msgstr "Blokuoti sukčiavimus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:91
+msgid "Enable smooth scrolling"
+msgstr "Įjungti glotnų slinkimą"
+
+#: ../data/org.gnome.Eolie.gschema.xml:96
+msgid "Download folder URI"
+msgstr "Atsiuntimų aplanko URI"
+
+#: ../data/org.gnome.Eolie.gschema.xml:101
+msgid "Open finished downloads"
+msgstr "Atverti užbaigtus atsiuntimus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:106
+msgid "Web search engine"
+msgstr "Saityno paieškos sistema"
+
+#: ../data/org.gnome.Eolie.gschema.xml:111
+msgid "Remember sessions"
+msgstr "Prisiminti seansus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:116 ../data/SettingsDialog.ui:582
+msgid "Remember passwords"
+msgstr "Prisiminti slaptažodžius"
+
+#: ../data/org.gnome.Eolie.gschema.xml:121 ../data/SettingsDialog.ui:432
+msgid "Enable developer tools"
+msgstr "Įjungti kūrėjo įrankius"
+
+#: ../data/org.gnome.Eolie.gschema.xml:126 ../data/SettingsDialog.ui:415
+msgid "Enable plugins"
+msgstr "Įjungti įskiepius"
+
+#: ../data/org.gnome.Eolie.gschema.xml:131 ../data/SettingsDialog.ui:101
+msgid "Use system fonts"
+msgstr "Naudoti sistemos šriftus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:136 ../data/SettingsDialog.ui:118
+msgid "Sans-serif font"
+msgstr "Neserifinis šriftas"
+
+#: ../data/org.gnome.Eolie.gschema.xml:141 ../data/SettingsDialog.ui:139
+msgid "Serif font"
+msgstr "Serifinis šriftas"
+
+#: ../data/org.gnome.Eolie.gschema.xml:146
+msgid "Monospace font"
+msgstr "Lygiaplotis šriftas"
+
+#: ../data/org.gnome.Eolie.gschema.xml:151
+msgid "Firefox server FQDN"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:156 ../data/SettingsDialog.ui:179
+msgid "Minimum font size"
+msgstr "Mažiausias šrifto dydis"
+
+#: ../data/org.gnome.Eolie.gschema.xml:161
+msgid "Popular items shown"
+msgstr "Rodoma populiarių elementų"
+
+#: ../data/org.gnome.Eolie.gschema.xml:166 ../data/SettingsDialog.ui:396
+#: ../data/ToolbarMenu.ui:133
+msgid "Default zoom level"
+msgstr "Numatytasis mastelio lygis"
+
+#: ../data/org.gnome.Eolie.gschema.xml:171
+msgid "Domains allowed to notify user"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:176
+msgid "Cookie storage type"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:181
+msgid "History storage type"
+msgstr "Istorijos saugyklos tipas"
+
+#: ../data/org.gnome.Eolie.gschema.xml:186
+msgid "Default start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:191
+msgid "Custom start page"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:196
+msgid "Custom JS script"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:201 ../data/SettingsDialog.ui:506
+msgid "Tell websites I do not want to be tracked"
+msgstr "Nurodyti svetainėms, jog aš nenoriu, kad mane sektų"
+
+#: ../data/org.gnome.Eolie.gschema.xml:206
+msgid "Enable Firefox Sync"
+msgstr ""
+
+#: ../data/org.gnome.Eolie.gschema.xml:211 ../data/SettingsDialog.ui:523
+msgid "Autoplay videos"
+msgstr "Automatiškai atkurti vaizdo įrašus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:216
+msgid "Enable search suggestions"
+msgstr "Įjungti paieškos pasiūlymus"
+
+#: ../data/org.gnome.Eolie.gschema.xml:221 ../data/LanguagesMenu.ui:63
+#: ../data/LanguagesMenu.ui:80
+msgid "Enable spell checking"
+msgstr "Įjungti rašybos tikrinimą"
+
+#: ../data/AboutDialog.ui.in:14
+msgid "A web browser for GNOME."
+msgstr "Saityno naršyklė, skirta GNOME."
+
+#: ../data/AboutDialog.ui.in:16
+msgid "Visit Eolie website"
+msgstr "Apsilankyti Eolie internetinėje svetainėje"
+
+#. Replace me with your names
+#: ../data/AboutDialog.ui.in:20
+msgctxt "Translation credits here, put your name here!"
+msgid "Cédric Bellegarde <cedric.bellegarde@adishatz.org>"
+msgstr "Moo"
+
+#: ../data/AboutDialog.ui.in:52
+msgid "Donations:"
+msgstr "Paaukojimai:"
+
+#: ../data/AboutDialog.ui.in:57
+msgid "Liberapay"
+msgstr "Liberapay"
+
+#: ../data/AboutDialog.ui.in:67 ../eolie/container.py:100
+msgid "Patreon"
+msgstr "Patreon"
+
+#: ../data/AboutDialog.ui.in:77 ../eolie/container.py:100
+msgid "PayPal"
+msgstr "PayPal"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:7
+#: ../data/org.gnome.Eolie.desktop.in:3
+msgid "Eolie"
+msgstr "Eolie"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:8
+#: ../data/org.gnome.Eolie.desktop.in:4 ../data/org.gnome.Eolie.desktop.in:5
+msgid "Web browser"
+msgstr "Saityno naršyklė"
+
+#: ../data/org.gnome.Eolie.appdata.xml.in:10
+msgid "Eolie is a new GNOME web browser."
+msgstr "Eolie yra nauja GNOME saityno naršyklė."
+
+#: ../data/org.gnome.Eolie.desktop.in:17 ../eolie/menu_move_to.py:63
+msgid "New window"
+msgstr "Naujas langas"
+
+#: ../data/org.gnome.Eolie.desktop.in:21 ../eolie/menu_application.py:37
+msgid "New private page"
+msgstr "Naujas privatus puslapis"
+
+#: ../data/BookmarkEdit.ui:107 ../data/BookmarkEdit.ui:109
+msgid "Add new tag"
+msgstr "Pridėti naują žymę"
+
+#: ../data/BookmarkEdit.ui:134
+msgid "Title:"
+msgstr "Pavadinimas:"
+
+#: ../data/BookmarkEdit.ui:159
+msgid "Remove bookmark"
+msgstr "Šalinti adresyno įrašą"
+
+#: ../data/BookmarkEdit.ui:177 ../data/DialogSearchEngine.ui:148
+msgid "Address:"
+msgstr "Adresas:"
+
+#: ../data/BookmarkEdit.ui:202
+msgid "Load at startup"
+msgstr "Įkelti paleidimo metu"
+
+#: ../data/DialogClearData.ui:80
+msgid ""
+"You cannot undo this action. The data you are choosing to clear will be "
+"removed forever."
+msgstr ""
+"Jūs negalėsite atšaukti šio veiksmo. Išvalymui pažymėti duomenys bus "
+"pašalinti visiems laikams."
+
+#: ../data/DialogClearData.ui:103
+msgid "Clear Personal Data"
+msgstr "Išvalyti asmeninius duomenis"
+
+#: ../data/DialogClearData.ui:131 ../data/DialogCredentials.ui:97
+#: ../data/DialogNotifications.ui:97 ../data/PopoverUri.ui:205
+#: ../data/SettingsDialog.ui:344
+msgid "Search"
+msgstr "Paieška"
+
+#: ../data/DialogClearData.ui:132 ../data/DialogCredentials.ui:98
+#: ../data/DialogNotifications.ui:98
+msgid "Filter domains"
+msgstr "Sričių filtras"
+
+#: ../data/DialogClearData.ui:152 ../data/DialogCredentials.ui:17
+#: ../data/DialogNotifications.ui:17
+msgid "Remove"
+msgstr ""
+
+#: ../data/DialogCredentials.ui:69
+msgid "Credentials"
+msgstr ""
+
+#: ../data/DialogImportBookmarks.ui:37
+msgid "Import bookmarks from:"
+msgstr "Importuoti adresyną iš:"
+
+#: ../data/DialogImportBookmarks.ui:83 ../data/PopoverUri.ui:149
+#: ../eolie/popover_uri.py:95
+msgid "Import bookmarks"
+msgstr "Importuoti adresyną"
+
+#: ../data/DialogImportBookmarks.ui:87 ../eolie/dialog_import_bookmarks.py:89
+msgid "Import"
+msgstr "Importuoti"
+
+#: ../data/DialogModifyUA.ui:12
+msgid "Modify"
+msgstr "Keisti"
+
+#: ../data/DialogNotifications.ui:69 ../data/SettingsDialog.ui:449
+msgid "Notifications"
+msgstr ""
+
+#: ../data/DialogSearchEngine.ui:135
+msgid "Name:"
+msgstr "Pavadinimas:"
+
+#: ../data/DialogSearchEngine.ui:187
+msgid "Default:"
+msgstr "Numatytoji:"
+
+#: ../data/DialogSearchEngine.ui:213
+msgid "Bang:"
+msgstr "Trumpinys:"
+
+#: ../data/DialogSearchEngine.ui:226
+msgid "If bang is g, use g: in search bar to search using this engine"
+msgstr ""
+"Jei trumpinys yra g, tuomet norėdami atlikti paiešką naudojant šią sistemą, "
+"paieškos juostoje naudokite g:"
+
+#: ../data/DialogSearchEngine.ui:243
+msgid "Search:"
+msgstr "Paieška:"
+
+#: ../data/DialogSearchEngine.ui:302
+msgid ""
+"To determine the search address, perform a search using the search engine "
+"that you want to add and check the resulting address. Remove the search term "
+"from the resulting address and replace it with %s."
+msgstr ""
+"Norėdami nustatyti paieškos adresą, atlikite paiešką norimoje pridėti "
+"paieškos sistemoje ir patikrinkite galutinį adresą.  Pašalinkite iš "
+"galutinio adreso paieškos žodį ir pakeiskite jį į %s."
+
+#: ../data/DialogSearchEngine.ui:329 ../data/SettingsDialog.ui:349
+msgid "Search engines"
+msgstr "Paieškos sistemos"
+
+#: ../data/LanguagesMenu.ui:20 ../data/ToolbarMenu.ui:240
+msgid "Spell checking"
+msgstr "Rašybos tikrinimas"
+
+#: ../data/PopoverCredentials.ui:19
+msgid "Do you want to save this password?"
+msgstr "Ar norite įrašyti šį slaptažodį?"
+
+#: ../data/PopoverCredentials.ui:29 ../eolie/toolbar_end.py:124
+msgid "Save"
+msgstr "Įrašyti"
+
+#: ../data/PopoverCredentials.ui:70 ../data/PopoverGeolocation.ui:63
+#: ../data/PopoverJavaScript.ui:72 ../data/QuitDialog.ui:22
+#: ../eolie/dialog_import_bookmarks.py:90 ../eolie/popover_javascript.py:60
+#: ../eolie/popover_uri.py:64 ../eolie/toolbar_end.py:125
+#: ../eolie/webview_signals.py:134
+msgid "Cancel"
+msgstr "Atsisakyti"
+
+#: ../data/PopoverDownloads.ui:53
+msgid "Open download folder"
+msgstr "Atverti atsiuntimų aplanką"
+
+#: ../data/PopoverDownloads.ui:73
+msgid "Clear finished downloads"
+msgstr "Išvalyti užbaigtus atsiuntimus"
+
+#: ../data/PopoverDownloads.ui:103
+msgid "No active download"
+msgstr "Nėra aktyvių atsiuntimų"
+
+#: ../data/PopoverGeolocation.ui:34 ../data/PopoverJavaScript.ui:44
+msgid "OK"
+msgstr "Gerai"
+
+#: ../data/PopoverGeolocation.ui:79 ../data/SettingsDialog.ui:649
+msgid "Forever"
+msgstr "Visiems laikams"
+
+#: ../data/PopoverImages.ui:72
+msgid "Save images"
+msgstr "Įrašyti paveikslus"
+
+#: ../data/PopoverImages.ui:105
+msgid "Show links"
+msgstr "Rodyti nuorodas"
+
+#: ../data/PopoverUri.ui:177
+msgid "Bookmarks"
+msgstr "Adresynas"
+
+#: ../data/PopoverUri.ui:314
+msgid "Clear history"
+msgstr "Išvalyti istoriją"
+
+#: ../data/PopoverUri.ui:338
+msgid "History"
+msgstr "Istorija"
+
+#: ../data/QuitDialog.ui:36
+msgid "Close"
+msgstr "Užverti"
+
+#: ../data/RowDownload.ui:49
+msgid "Cancel download"
+msgstr "Atsisakyti atsiuntimo"
+
+#: ../data/ScriptsMenu.ui:60 ../data/ScriptsMenu.ui:77
+msgid "Enable JavaScript blocker"
+msgstr "Įjungti JavaScript blokavimo programą"
+
+#: ../data/ScriptsMenu.ui:109
+msgid "Block policy"
+msgstr "Blokavimo politika"
+
+#: ../data/ScriptsMenu.ui:138
+msgid "Trust websites"
+msgstr "Pasitikėti svetainėmis"
+
+#: ../data/SettingsDialog.ui:68
+msgid "General"
+msgstr "Bendra"
+
+#: ../data/SettingsDialog.ui:73
+msgid "Appearance"
+msgstr "Išvaizda"
+
+#: ../data/SettingsDialog.ui:78
+msgid "Auto switch to night mode"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:80
+msgid "Follow system settings"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:96
+msgid "Fonts"
+msgstr "Šriftai"
+
+#: ../data/SettingsDialog.ui:159
+msgid "Monospaced font"
+msgstr "Lygiaplotis šriftas"
+
+#: ../data/SettingsDialog.ui:200
+msgid "Startup"
+msgstr "Paleidimas"
+
+#: ../data/SettingsDialog.ui:205
+msgid "Restore session"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:207
+msgid "Show previously opened pages on startup"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:223
+msgid "Start page"
+msgstr "Pradžios puslapis"
+
+#: ../data/SettingsDialog.ui:241
+msgid "Search engine"
+msgstr "Paieškos sistema"
+
+#: ../data/SettingsDialog.ui:242 ../eolie/context.py:96
+msgid "Popular pages"
+msgstr "Populiarūs puslapiai"
+
+#: ../data/SettingsDialog.ui:243
+msgid "Popular bookmarks"
+msgstr "Populiarūs adresyno įrašai"
+
+#: ../data/SettingsDialog.ui:244
+msgid "Blank page"
+msgstr "Tuščias puslapis"
+
+#: ../data/SettingsDialog.ui:245
+msgid "Custom"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:274
+msgid "Shown bookmarks"
+msgstr "Rodoma adresyno įrašų"
+
+#: ../data/SettingsDialog.ui:275
+msgid "How many bookmarks on startup page"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:298 ../data/ToolbarEnd.ui:105
+msgid "Downloads"
+msgstr "Atsiuntimai"
+
+#: ../data/SettingsDialog.ui:303
+msgid "Folder"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:312 ../data/SettingsDialog.ui:478
+msgid "Select download folder"
+msgstr "Pasirinkti atsiuntimų aplanką"
+
+#: ../data/SettingsDialog.ui:322
+msgid "Automatically open downloaded files"
+msgstr "Automatiškai atverti atsisiųstus failus"
+
+#: ../data/SettingsDialog.ui:368
+msgid "Suggestions"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:370
+msgid "Show suggestions from search engines"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:391 ../eolie/dialog_import_bookmarks.py:46
+msgid "Others"
+msgstr "Kiti"
+
+#: ../data/SettingsDialog.ui:397
+msgid "Zoom level for current screen"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:451
+msgid "Sites allowed to notify you"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:469
+msgid "JavaScript"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:471
+msgid "Custom script"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:496
+msgid "Privacy"
+msgstr "Privatumas"
+
+#: ../data/SettingsDialog.ui:501
+msgid "Tracking"
+msgstr "Sekimas"
+
+#: ../data/SettingsDialog.ui:540
+msgid "Accept cookies"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:557
+msgid "Always accept"
+msgstr "Visada priimti"
+
+#: ../data/SettingsDialog.ui:558
+msgid "Never accept"
+msgstr "Niekada nepriimti"
+
+#: ../data/SettingsDialog.ui:559
+msgid "Only from visited sites"
+msgstr "Tik iš aplankytų svetainių"
+
+#: ../data/SettingsDialog.ui:577
+msgid "Data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:583
+msgid "Autocomplete credentials"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:627
+msgid "Navigation data"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:628
+msgid "How much time we keep it?"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:645
+msgid "One day"
+msgstr "Vieną dieną"
+
+#: ../data/SettingsDialog.ui:646
+msgid "One week"
+msgstr "Vieną savaitę"
+
+#: ../data/SettingsDialog.ui:647
+msgid "Four weeks"
+msgstr "Keturias savaites"
+
+#: ../data/SettingsDialog.ui:648
+msgid "A year"
+msgstr "Vienerius metus"
+
+#: ../data/SettingsDialog.ui:650
+msgid "Do not keep"
+msgstr "Nesaugoti"
+
+#: ../data/SettingsDialog.ui:686
+msgid "Firefox sync"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:695
+msgid "Enable synchronization"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:697
+msgid "This will sync your history and passwords"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:715
+msgid "Status"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:722
+msgid "Sync now"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:741
+msgid "Configure"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:746
+msgid "Username"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:761
+msgid "Password"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:778
+msgid "Code"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:779
+msgid "Two factor auth"
+msgstr ""
+
+#: ../data/SettingsDialog.ui:796
+msgid "Start syncing"
+msgstr "Pradėti sinchronizavimą"
+
+#: ../data/Shortcuts.ui:13
+msgctxt "shortcut window"
+msgid "General"
+msgstr "Bendra"
+
+#: ../data/Shortcuts.ui:17
+msgctxt "shortcut window"
+msgid "New window"
+msgstr "Naujas langas"
+
+#: ../data/Shortcuts.ui:24
+msgctxt "shortcut window"
+msgid "Settings"
+msgstr "Nustatymai"
+
+#: ../data/Shortcuts.ui:31
+msgctxt "shortcut window"
+msgid "Fullscreen"
+msgstr "Visas ekranas"
+
+#: ../data/Shortcuts.ui:38
+msgctxt "shortcut window"
+msgid "Quit"
+msgstr "Išeiti"
+
+#: ../data/Shortcuts.ui:45
+msgctxt "shortcut window"
+msgid "Enter location"
+msgstr "Įvesti vietą"
+
+#: ../data/Shortcuts.ui:52
+msgctxt "shortcut window"
+msgid "Show bookmarks"
+msgstr "Rodyti adresyną"
+
+#: ../data/Shortcuts.ui:59
+msgctxt "shortcut window"
+msgid "Show history"
+msgstr "Rodyti istoriją"
+
+#: ../data/Shortcuts.ui:66
+msgctxt "shortcut window"
+msgid "Search"
+msgstr "Paieška"
+
+#: ../data/Shortcuts.ui:73
+msgctxt "shortcut window"
+msgid "Show sidebar"
+msgstr "Rodyti šoninę juostą"
+
+#: ../data/Shortcuts.ui:82
+msgctxt "shortcut window"
+msgid "Pages"
+msgstr "Puslapiai"
+
+#: ../data/Shortcuts.ui:86
+msgctxt "shortcut window"
+msgid "New page"
+msgstr "Naujas puslapis"
+
+#: ../data/Shortcuts.ui:93
+msgctxt "shortcut window"
+msgid "Last closed page"
+msgstr "Paskutinis užvertas puslapis"
+
+#: ../data/Shortcuts.ui:100
+msgctxt "shortcut window"
+msgid "New private page"
+msgstr "Naujas privatus puslapis"
+
+#: ../data/Shortcuts.ui:107
+msgctxt "shortcut window"
+msgid "Close page"
+msgstr "Užverti puslapį"
+
+#: ../data/Shortcuts.ui:114 ../data/Shortcuts.ui:217
+msgctxt "shortcut window"
+msgid "Previous page"
+msgstr "Ankstesnis puslapis"
+
+#: ../data/Shortcuts.ui:121 ../data/Shortcuts.ui:224
+msgctxt "shortcut window"
+msgid "Next page"
+msgstr "Kitas puslapis"
+
+#: ../data/Shortcuts.ui:128
+msgctxt "shortcut window"
+msgid "View all pages"
+msgstr "Rodyti visus puslapius"
+
+#: ../data/Shortcuts.ui:135
+msgctxt "shortcut window"
+msgid "Show source code"
+msgstr "Rodyti pirminį kodą"
+
+#: ../data/Shortcuts.ui:144
+msgctxt "shortcut window"
+msgid "Web page"
+msgstr "Internetinis puslapis"
+
+#: ../data/Shortcuts.ui:148
+msgctxt "shortcut window"
+msgid "Save page"
+msgstr "Įrašyti puslapį"
+
+#: ../data/Shortcuts.ui:155
+msgctxt "shortcut window"
+msgid "Print page"
+msgstr "Spausdinti puslapį"
+
+#: ../data/Shortcuts.ui:162
+msgctxt "shortcut window"
+msgid "Zoom in"
+msgstr "Didinti"
+
+#: ../data/Shortcuts.ui:169
+msgctxt "shortcut window"
+msgid "Zoom out"
+msgstr "Mažinti"
+
+#: ../data/Shortcuts.ui:176
+msgctxt "shortcut window"
+msgid "Default zoom level"
+msgstr "Numatytasis mastelis"
+
+#: ../data/Shortcuts.ui:183
+msgctxt "shortcut window"
+msgid "Search for"
+msgstr "Ieškoti"
+
+#: ../data/Shortcuts.ui:190
+msgctxt "shortcut window"
+msgid "Disable adblock for current site"
+msgstr "Išjungti dabartinei svetainei reklamos blokavimą"
+
+#: ../data/Shortcuts.ui:197
+msgctxt "shortcut window"
+msgid "Enable JavaScript for current site temporarily"
+msgstr "Įjungti laikinai esamai svetainei JavaScript"
+
+#: ../data/Shortcuts.ui:204
+msgctxt "shortcut window"
+msgid "Enable \"Media Source Extension\" temporarily"
+msgstr "Įjungti laikinai \"Media Source Extension\""
+
+#: ../data/Shortcuts.ui:213
+msgctxt "shortcut window"
+msgid "Navigation"
+msgstr "Naršymas"
+
+#: ../data/Shortcuts.ui:231
+msgctxt "shortcut window"
+msgid "Reload page"
+msgstr "Iš naujo įkelti puslapį"
+
+#: ../data/Shortcuts.ui:238
+msgctxt "shortcut window"
+msgid "Startup page"
+msgstr "Paleidimo puslapis"
+
+#: ../data/ToolbarActions.ui:50
+msgid "Backward"
+msgstr "Atgal"
+
+#: ../data/ToolbarActions.ui:68
+msgid "Forward"
+msgstr "Pirmyn"
+
+#: ../data/ToolbarActions.ui:98
+msgid "New page"
+msgstr "Naujas puslapis"
+
+#: ../data/ToolbarActions.ui:113
+msgid "View all pages"
+msgstr "Rodyti visus puslapius"
+
+#: ../data/ToolbarActions.ui:164
+msgid "Close page"
+msgstr "Užverti puslapį"
+
+#: ../data/ToolbarEnd.ui:13 ../data/ToolbarEnd.ui:32
+#: ../eolie/menu_toolbar.py:43
+msgid "Leave fullscreen"
+msgstr "Išeiti iš viso ekrano"
+
+#: ../data/ToolbarEnd.ui:47
+msgid "Disallow access to this site"
+msgstr "Nebeleisti prieigos prie šios svetainės"
+
+#: ../data/ToolbarEnd.ui:90
+msgid "Startup page"
+msgstr "Paleidimo puslapis"
+
+#: ../data/ToolbarMenu.ui:55 ../eolie/toolbar_end.py:121
+msgid "Save page"
+msgstr "Įrašyti puslapį"
+
+#: ../data/ToolbarMenu.ui:72
+msgid "Print page"
+msgstr "Spausdinti puslapį"
+
+#: ../data/ToolbarMenu.ui:117
+msgid "Zoom out"
+msgstr "Mažinti"
+
+#: ../data/ToolbarMenu.ui:148
+msgid "Zoom in"
+msgstr "Didinti"
+
+#: ../data/ToolbarMenu.ui:178
+msgid "Filtering"
+msgstr "Filtravimas"
+
+#: ../data/ToolbarMenu.ui:253
+msgid "Show ads"
+msgstr "Rodyti reklamas"
+
+#: ../data/ToolbarMenu.ui:265
+msgid "Show popups"
+msgstr "Rodyti iškylančiuosius langus"
+
+#: ../data/ToolbarMenu.ui:277
+msgid "Show images"
+msgstr "Rodyti paveikslus"
+
+#: ../data/ToolbarMenu.ui:289
+msgid "Show multimedia"
+msgstr "Rodyti multimediją"
+
+#: ../data/ToolbarMenu.ui:353 ../eolie/menu_scripts.py:131
+msgid "Scripts"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:366
+msgid "Allow audio"
+msgstr ""
+
+#: ../data/ToolbarMenu.ui:378 ../eolie/menu_application.py:84
+msgid "Night mode"
+msgstr "Naktinė veiksena"
+
+#: ../eolie/application.py:635
+msgid "Do you really want to quit Eolie?"
+msgstr "Ar tikrai norite išeiti iš Eolie?"
+
+#: ../eolie/application.py:689
+msgid "Downloads running, are you sure you want quit?"
+msgstr "Yra vykdomi atsiuntimai, ar tikrai norite išeiti?"
+
+#: ../eolie/container.py:99
+msgid "Please consider a donation to the project"
+msgstr "Pasvarstykite paaukoti šiam projektui"
+
+#: ../eolie/container_reading.py:113
+msgid "Nothing to display"
+msgstr ""
+
+#: ../eolie/container_stack.py:242
+msgid "Do you really want to close this page?"
+msgstr "Ar tikrai norite užverti šį puslapį?"
+
+#: ../eolie/dialog_import_bookmarks.py:87
+msgid "Import HTML bookmarks"
+msgstr "Importuoti HTML adresyną"
+
+#: ../eolie/dialog_search_engine.py:154 ../eolie/dialog_search_engine.py:158
+msgid "New engine"
+msgstr "Nauja paieškos sistema"
+
+#: ../eolie/dialog_settings.py:155 ../eolie/dialog_settings.py:303
+msgid "Connecting…"
+msgstr "Jungiamasi…"
+
+#: ../eolie/dialog_settings.py:159 ../eolie/dialog_settings.py:362
+msgid "Not running"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:314
+msgid "Stopped…"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:456 ../eolie/dialog_settings.py:485
+msgid "Connected"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:459
+msgid "Check your email and connect again"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:461
+msgid "Failed"
+msgstr ""
+
+#: ../eolie/dialog_settings.py:494
+#, python-format
+msgid "Syncing %s"
+msgstr ""
+
+#: ../eolie/menu_application.py:42
+msgid "Block ads"
+msgstr "Blokuoti reklamas"
+
+#: ../eolie/menu_application.py:43
+msgid "Block popups"
+msgstr "Blokuoti iškylančiuosius langus"
+
+#: ../eolie/menu_application.py:46
+msgid "Block scripts"
+msgstr "Blokuoti scenarijus"
+
+#: ../eolie/menu_application.py:58
+msgid "Blockers"
+msgstr "Blokatoriai"
+
+#: ../eolie/menu_application.py:65
+msgid "_Preferences"
+msgstr "_Nuostatos"
+
+#: ../eolie/menu_application.py:74
+msgid "_Sidebar"
+msgstr "Š_oninė juosta"
+
+#: ../eolie/menu_application.py:89
+msgid "_Keyboard Shortcuts"
+msgstr "_Klaviatūros trumpiniai"
+
+#: ../eolie/menu_application.py:95
+msgid "_About"
+msgstr "_Apie"
+
+#: ../eolie/menu_form.py:36
+msgid "Saved credentials"
+msgstr "Įrašyti prisijungimo duomenys"
+
+#: ../eolie/menu_move_to.py:47 ../eolie/menu_sites.py:63
+msgid "Move to"
+msgstr "Perkelti į"
+
+#: ../eolie/menu_pages.py:41
+msgid "Closed pages"
+msgstr "Užverti puslapiai"
+
+#: ../eolie/menu_pages.py:42
+msgid "Open all pages"
+msgstr "Atverti visus puslapius"
+
+#: ../eolie/menu_scripts.py:113
+msgid "Allow all scripts"
+msgstr ""
+
+#: ../eolie/menu_sites.py:73
+msgid "Modify user agent"
+msgstr "Pakeisti naršyklės atpažinimą"
+
+#: ../eolie/menu_sites.py:89
+msgid "Pinned site"
+msgstr "Prisegta svetainė"
+
+#: ../eolie/menu_sites.py:98
+msgid "Close site"
+msgstr "Užverti svetainę"
+
+#: ../eolie/menu_toolbar.py:45
+msgid "Enter fullscreen"
+msgstr "Rodyti visame ekrane"
+
+#: ../eolie/popover_downloads.py:111
+msgid "Download speed:"
+msgstr "Atsiuntimo greitis:"
+
+#: ../eolie/popover_downloads.py:113
+msgid "bytes/s"
+msgstr "baitų/s"
+
+#: ../eolie/popover_downloads.py:116
+msgid "KiB/s"
+msgstr "KiB/s"
+
+#: ../eolie/popover_downloads.py:119
+msgid "MiB/s"
+msgstr "MiB/s"
+
+#: ../eolie/popover_downloads.py:141 ../eolie/popover_downloads.py:147
+#, python-format
+msgid "%s second"
+msgstr "%s sekundė"
+
+#: ../eolie/popover_downloads.py:143 ../eolie/popover_downloads.py:149
+#, python-format
+msgid "%s seconds"
+msgstr "%s sekundės(-ių)"
+
+#: ../eolie/popover_downloads.py:155 ../eolie/popover_downloads.py:163
+#, python-format
+msgid "%s minute"
+msgstr "%s minutė"
+
+#: ../eolie/popover_downloads.py:158 ../eolie/popover_downloads.py:165
+#, python-format
+msgid "%s minutes"
+msgstr "%s minutės(-ių)"
+
+#: ../eolie/popover_downloads.py:171
+#, python-format
+msgid "%s hours"
+msgstr "%s valandos(-ų)"
+
+#: ../eolie/popover_downloads.py:173
+#, python-format
+msgid "%s hour"
+msgstr "%s valanda"
+
+#: ../eolie/popover_downloads.py:174
+msgid "Remaining time:"
+msgstr "Liko:"
+
+#: ../eolie/popover_geolocation.py:45
+msgid "Grant this page access to your location?"
+msgstr "Suteikti šiam puslapiui prieigą prie jūsų buvimo vietos?"
+
+#: ../eolie/popover_javascript.py:59
+msgid "Continue"
+msgstr "Tęsti"
+
+#: ../eolie/popover_tls.py:55
+msgid "The connexion is secure"
+msgstr ""
+
+#: ../eolie/popover_tls.py:60
+#, python-format
+msgid ""
+"<b>Website identity:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Internetinės svetainės tapatybė:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:65
+#, python-format
+msgid ""
+"<b>Expires on:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Baigia galioti:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:70
+#, python-format
+msgid ""
+"<b>Verified by:</b> %s\n"
+"\n"
+msgstr ""
+"<b>Patvirtino:</b> %s\n"
+"\n"
+
+#: ../eolie/popover_tls.py:74
+msgid "The connexion is unsecure"
+msgstr ""
+
+#: ../eolie/popover_uri_content.py:124
+#, python-format
+msgid "%s bookmarks"
+msgstr "%s adresyno įrašai(-ų)"
+
+#: ../eolie/popover_uri.py:265
+msgid "Popular"
+msgstr "Populiarūs"
+
+#: ../eolie/popover_uri.py:268
+msgid "Recent"
+msgstr "Paskiausi"
+
+#: ../eolie/popover_uri.py:270
+msgid "Unclassified"
+msgstr "Nesuskirstyti"
+
+#: ../eolie/popover_uri.py:294
+msgid "From the past hour"
+msgstr "Nuo praeitos valandos"
+
+#: ../eolie/popover_uri.py:295
+msgid "From the past day"
+msgstr "Nuo praeitos dienos"
+
+#: ../eolie/popover_uri.py:296
+msgid "From the past week"
+msgstr "Nuo praeitos savaitės"
+
+#: ../eolie/popover_uri.py:298
+msgid "From the past four weeks"
+msgstr "Nuo praeitų keturių savaičių"
+
+#: ../eolie/popover_uri.py:299
+msgid "From selected day"
+msgstr "Nuo pasirinktos dienos"
+
+#: ../eolie/popover_uri.py:300
+msgid "From the beginning"
+msgstr "Nuo pradžios"
+
+#: ../eolie/popover_uri_row.py:102
+msgid "Delete page from history"
+msgstr "Ištrinti puslapį iš istorijos"
+
+#: ../eolie/popover_uri_row.py:114
+msgid "Edit bookmark"
+msgstr "Taisyti adresyno įrašą"
+
+#: ../eolie/popover_uri_row.py:131
+msgid "Open all pages with this tag"
+msgstr "Atverti visus puslapius, turinčius šią žymę"
+
+#: ../eolie/search.py:39 ../eolie/search.py:40
+msgid "https://www.google.com"
+msgstr "https://www.google.lt"
+
+#: ../eolie/search.py:61
+msgid "https://www.yahoo.com"
+msgstr "https://www.yahoo.com"
+
+#: ../eolie/search.py:63
+msgid "https://us.search.yahoo.com"
+msgstr "https://us.search.yahoo.com"
+
+#: ../eolie/search.py:246
+#, python-format
+msgid ""
+"Do you want to install\n"
+"the %s search engine?"
+msgstr ""
+"Ar norite įdiegti %s\n"
+"paieškos sistemą?"
+
+#: ../eolie/search.py:250
+msgid "Unsupported search engine"
+msgstr "Nepalaikoma paieškos sistema"
+
+#: ../eolie/toolbar_end.py:89
+msgid "Downloading:"
+msgstr "Atsiunčiama:"
+
+#: ../eolie/toolbar_title.py:93
+msgid ""
+"Heads-up: This page is insecure.\n"
+"If you type your password,\n"
+"it will be visible to cybercriminals!"
+msgstr ""
+"Atsargiai: Šis puslapis yra nesaugus.\n"
+"Jeigu įrašysite savo slaptažodį,\n"
+"jis bus matomas kibernetiniams nusikaltėliams!"
+
+#: ../eolie/webview_errors.py:90
+msgid "Failed to load this web page"
+msgstr "Nepavyko įkelti šio saityno puslapio"
+
+#: ../eolie/webview_errors.py:91
+msgid ""
+"It may be temporarily inaccessible or moved to a new address.<br/>You may "
+"wish to verify that your internet connection is working correctly."
+msgstr ""
+"Galbūt, jis yra laikinai nepasiekiamas arba perkeltas į naują adresą..<br/"
+">Jūs, tikriausiai, norėtumėte patikrinti ar tinkamai veikia jūsų interneto "
+"ryšys."
+
+#: ../eolie/webview_errors.py:97
+msgid "Network not available"
+msgstr "Tinklas neprieinamas"
+
+#: ../eolie/webview_errors.py:98
+msgid "Check your network connection"
+msgstr "Patikrinkite savo tinklo ryšį"
+
+#: ../eolie/webview_errors.py:108
+msgid "Retry"
+msgstr "Bandyti dar kartą"
+
+#: ../eolie/webview_errors.py:134
+msgid "The certificate does not match this website"
+msgstr "Liudijimas neatitinka šios internetinės svetainės"
+
+#: ../eolie/webview_errors.py:136
+msgid "The certificate has expired"
+msgstr "Pasibaigė liudijimo galiojimas"
+
+#: ../eolie/webview_errors.py:138
+msgid "The signing certificate authority is not known"
+msgstr "Pasirašiusi liudijimų įstaiga nėra žinoma"
+
+#: ../eolie/webview_errors.py:140
+msgid "The certificate contains errors"
+msgstr "Liudijime yra klaidų"
+
+#: ../eolie/webview_errors.py:142
+msgid "The certificate has been revoked"
+msgstr "Liudijimas yra panaikintas"
+
+#: ../eolie/webview_errors.py:144
+msgid "The certificate is signed using a weak signature algorithm"
+msgstr "Liudijimas pasirašytas, naudojant silpną parašo algoritmą"
+
+#: ../eolie/webview_errors.py:148
+msgid "The certificate activation time is still in the future"
+msgstr "Liudijimo aktyvavimo laikas yra vis dar ateityje"
+
+#: ../eolie/webview_errors.py:150
+msgid "The identity of this website has not been verified"
+msgstr "Šios svetainės tapatybė nebuvo patvirtinta"
+
+#: ../eolie/webview_errors.py:151 ../eolie/webview_errors.py:155
+msgid "Connection is not secure"
+msgstr "Ryšys nėra saugus"
+
+#: ../eolie/webview_errors.py:157
+#, python-format
+msgid ""
+"This does not look like the real %s.<br/>Attackers might be trying to steal "
+"or alter information going to or from this site (for example, private "
+"messages, credit card information, or passwords)."
+msgstr ""
+"Tai nepanašu į tikrąjį %s.<br/>Tikriausiai, užpuolikai bando pavogti ar "
+"pakeisti į šią svetainę ar iš jos keliaujančią informaciją (pavyzdžiui, "
+"privačias žinutes, kreditinių kortelių informaciją ar slaptažodžius)."
+
+#: ../eolie/webview_errors.py:163
+msgid "Accept Risk and Proceed"
+msgstr "Prisiimti riziką ir tęsti"
+
+#: ../eolie/webview_errors.py:179 ../eolie/webview_errors.py:184
+msgid "WebKit web engine crashed"
+msgstr "WebKit saityno modulis užstrigo"
+
+#: ../eolie/webview_errors.py:186
+msgid ""
+"The webpage was terminated unexpectedly. To continue, reload or go to "
+"another page.<br/><br/>If problem persists, you can report a bug :)<br/>Use "
+"<b>'WebKit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject prefix."
+msgstr ""
+"Internetinė svetainė buvo netikėtai nutraukta. Norėdami tęsti, įkelkite iš "
+"naujo ar pereikite į kitą puslapį.<br/><br/>Jei problema išlieka, galite "
+"pranešti apie klaidą :)<br/>Naudokite <b>\"WebKit Gtk\"</b> kaip komponentą."
+"<br/>Kaip temos priesagą nustatykite <b>[GTK]</b>."
+
+#: ../eolie/webview_errors.py:192
+msgid "Report a bug now"
+msgstr "Pranešti apie klaidą dabar"
+
+#: ../eolie/webview_navigation.py:206
+#, python-format
+msgid "Allow notifications for %s"
+msgstr ""
+
+#: ../eolie/webview_navigation.py:207
+msgid "Allow"
+msgstr ""
+
+#: ../eolie/webview_signals_js.py:86
+msgid "Eolie is going to close this page because it is broken"
+msgstr "Eolie ketina užverti šį puslapį, nes jis yra sugadintas"
+
+#: ../eolie/webview_signals_menu.py:60
+msgid "Reload preview"
+msgstr "Įkelti peržiūrą iš naujo"
+
+#: ../eolie/webview_signals_menu.py:81
+msgid "Open link in a new page"
+msgstr "Atverti nuorodą naujame puslapyje"
+
+#: ../eolie/webview_signals_menu.py:91
+msgid "Open link in a new private page"
+msgstr "Atverti nuorodą naujame privačiame puslapyje"
+
+#: ../eolie/webview_signals_menu.py:101
+msgid "Open link in a new window"
+msgstr "Atverti nuorodą naujame lange"
+
+#: ../eolie/webview_signals_menu.py:120
+msgid "Search on the Web"
+msgstr "Ieškoti saityne"
+
+#: ../eolie/webview_signals_menu.py:133
+msgid "Save page as image"
+msgstr "Įrašyti puslapį kaip paveikslą"
+
+#: ../eolie/webview_signals.py:130
+msgid "Select files to upload"
+msgstr "Pasirinkite norimus įkelti failus"
+
+#: ../eolie/webview_signals.py:133
+msgid "Open"
+msgstr "Atverti"
+
+#: ../eolie/widget_find.py:46
+msgid "Search previous occurrence"
+msgstr "Ieškoti ankstesnio atitikmens"
+
+#: ../eolie/widget_find.py:55
+msgid "Search next occurrence"
+msgstr "Ieškoti kito atitikmens"
+
+#: ../eolie/widget_find.py:122
+msgid "1000 of 1000 matches"
+msgstr "1000 iš 1000 atitikmenų"
+
+#: ../eolie/widget_uri_entry_icons.py:76
+msgid "Deny geolocation"
+msgstr "Atmesti geografinės vietos nustatymą"
+
+#: ../eolie/widget_uri_entry.py:167
+msgid "This page contains insecure content"
+msgstr "Šiame puslapyje yra nesaugus turinys"
+
+#: ../eolie/widget_uri_entry.py:189 ../eolie/widget_uri_entry.py:192
+msgid "Search or enter address"
+msgstr "Įveskite paiešką arba adresą"
+
+#: ../eolie/widget_uri_entry.py:273
+#, python-format
+msgid "Save password for: %s"
+msgstr "Įrašyti slaptažodį, skirtą: %s"
+
+#: ../eolie/widget_uri_entry.py:433
+msgid "Paste and load"
+msgstr "Įdėti ir įkelti"
+
+#~ msgid "C_lear"
+#~ msgstr "Išva_lyti"
+
+#, python-format
+#~ msgid ""
+#~ "Syncing is not available on your computer:\n"
+#~ "%s"
+#~ msgstr ""
+#~ "Jūsų kompiuteryje sinchronizavimas nėra prieinamas:\n"
+#~ "%s"
+
+#~ msgid "Search domains"
+#~ msgstr "Paieškos sritys"
+
+#~ msgid "Delete cookies"
+#~ msgstr "Ištrinti slapukus"
+
+#~ msgid "Cookies"
+#~ msgstr "Slapukai"
+
+#~ msgid "Remove all passwords"
+#~ msgstr "Šalinti visus slaptažodžius"
+
+#~ msgid "Remove all cookies"
+#~ msgstr "Šalinti visus slapukus"
+
+#~ msgid "Sans serif font"
+#~ msgstr "Neserifinis šriftas"
+
+#~ msgid "Open this page on startup"
+#~ msgstr "Atverti šį puslapį paleidimo metu"
+
+#~ msgid "Cookies storage type"
+#~ msgstr "Slapukų saugyklos tipas"
+
+#~ msgid "DNS prediction"
+#~ msgstr "DNS nuspėjimas"
+
+#~ msgid "org.gnome.Eolie"
+#~ msgstr "org.gnome.Eolie"
+
+#~ msgid ""
+#~ "You can select a period of time to clear data for all websites modified "
+#~ "in that period. If you choose from the beginning of time, then you can "
+#~ "also clear data only for particular websites."
+#~ msgstr ""
+#~ "Galite pasirinkti laikotarpį ir išvalyti visas per šį laikotarpį "
+#~ "modifikuotas svetaines. Jei pasirinksite nuo laiko pradžios, tuomet taip "
+#~ "pat galėsite išvalyti tik tam tikrų svetainių duomenis."
+
+#~ msgid "Clear selected personal data _from:"
+#~ msgstr "Išvalyti pažymėtus asmeninius duomenis _nuo:"
+
+#~ msgid "the past hour"
+#~ msgstr "praeitos valandos"
+
+#~ msgid "the past day"
+#~ msgstr "praeitos dienos"
+
+#~ msgid "the past week"
+#~ msgstr "praeitos savaitės"
+
+#~ msgid "the past four weeks"
+#~ msgstr "praeitų keturių savaičių"
+
+#~ msgid "the beginning"
+#~ msgstr "pradžios"
+
+#~ msgid "No data found"
+#~ msgstr "Nerasta jokių duomenų"
+
+#~ msgid "Cookies manager"
+#~ msgstr "Slapukų tvarkytuvė"
+
+#~ msgid "Preferences"
+#~ msgstr "Nuostatos"
+
+#~ msgid "Download folder:"
+#~ msgstr "Atsiuntimo aplankas:"
+
+#~ msgid "Search engines:"
+#~ msgstr "Paieškos sistemos:"
+
+#~ msgid "Start Page:"
+#~ msgstr "Pradžios puslapis:"
+
+#~ msgid "Set address"
+#~ msgstr "Nustatyti adresą"
+
+#~ msgid "Remember previous pages on startup"
+#~ msgstr "Paleidimo metu prisiminti ankstesnius puslapius"
+
+#~ msgid "Configure engines"
+#~ msgstr "Konfigūruoti paieškos sistemas"
+
+#~ msgid "Add suggestions"
+#~ msgstr "Pridėti pasiūlymus"
+
+#~ msgid "Passwords"
+#~ msgstr "Slaptažodžiai"
+
+#~ msgid "Saved data"
+#~ msgstr "Įrašyti duomenys"
+
+#~ msgid "Behaviour:"
+#~ msgstr "Elgsena:"
+
+#~ msgid "Manage cookies"
+#~ msgstr "Tvarkyti slapukus"
+
+#~ msgid "Clear personal data"
+#~ msgstr "Išvalyti asmeninius duomenis"
+
+#~ msgid "Manage passwords"
+#~ msgstr "Tvarkyti slaptažodžius"
+
+#~ msgid "Keep history:"
+#~ msgstr "Saugoti istoriją:"
+
+#~ msgid "Predict website addresses"
+#~ msgstr "Nuspėti internetinių svetainių adresus"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ "on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Galite bendrinti savo adresyną ir istoriją\n"
+#~ "visuose įrenginiuose, kuriuose veikia Eolie\n"
+#~ "ar Firefox"
+
+#~ msgid "Login:"
+#~ msgstr "Prisijungimas:"
+
+#~ msgid "Password:"
+#~ msgstr "Slaptažodis:"
+
+#~ msgid "Allow syncing"
+#~ msgstr "Leisti sinchronizavimą"
+
+#~ msgid "Create or manage account"
+#~ msgstr "Susikurti ar tvarkyti paskyrą"
+
+#~ msgid "Code:"
+#~ msgstr "Kodas:"
+
+#~ msgid "You need to turn on two-factor authentication"
+#~ msgstr "Turite įjungti dviejų faktorių tapatybės nustatymą"
+
+#~ msgid "Fetch from Firefox Sync"
+#~ msgstr "Gauti iš Firefox Sync"
+
+#~ msgid "Send to Firefox Sync"
+#~ msgstr "Siųsti į Firefox Sync"
+
+#~ msgid "Syncing"
+#~ msgstr "Sinchronizavimas"
+
+#~ msgid "Start synchronization"
+#~ msgstr "Pradėti sinchronizaciją"
+
+#~ msgid "Run scripts"
+#~ msgstr "Vykdyti scenarijus"
+
+#~ msgid "Name"
+#~ msgstr "Pavadinimas"
+
+#~ msgid "Size"
+#~ msgstr "Dydis"
+
+#~ msgid "Last modification"
+#~ msgstr "Paskutinis pakeitimas"
+
+#~ msgid "Memory cache"
+#~ msgstr "Atminties podėlis"
+
+#~ msgid "HTTP disk cache"
+#~ msgstr "HTTP disko podėlis"
+
+#~ msgid "Offline web application cache"
+#~ msgstr "Autonominis saityno programų podėlis"
+
+#~ msgid "Session storage data"
+#~ msgstr "Seansų kaupiklio duomenys"
+
+#~ msgid "Local storage data"
+#~ msgstr "Vietinio kaupiklio duomenys"
+
+#~ msgid "WebSQL databases"
+#~ msgstr "WebSQL duomenų bazės"
+
+#~ msgid "IndexedDB databases"
+#~ msgstr "IndexedDB duomenų bazės"
+
+#~ msgid "Plugins data"
+#~ msgstr "Įskiepių duomenys"
+
+#~ msgid "Connexion is secure"
+#~ msgstr "Ryšys yra saugus"
+
+#~ msgid "Connexion is unsecure"
+#~ msgstr "Ryšys nėra saugus"
+
+#~ msgid "Syncing operational"
+#~ msgstr "Sinchronizavimas veikia"
+
+#~ msgid "Cancel syncing"
+#~ msgstr "Atsisakyti sinchronizavimo"
+
+#~ msgid "Syncing is not working"
+#~ msgstr "Sinchronizavimas neveikia"
+
+#~ msgid "You've received an email to validate syncing"
+#~ msgstr "Jūs gavote el. laišką, skirtą patvirtinti sinchronizavimą"
+
+#~ msgid "Unpin this page"
+#~ msgstr "Atsegti šį puslapį"
+
+#~ msgid "Pin this page"
+#~ msgstr "Prisegti šį puslapį"
+
+#~ msgid "Trust websites: No adblocking of internal URIs"
+#~ msgstr "Pasitikėti svetainėmis: Neblokuoti reklamų vidiniams URI"
+
+#~ msgid "Trust websites: No JavaScript blocking of internal URIs"
+#~ msgstr "Pasitikėti svetainėmis: Neblokuoti JavaScript vidiniams URI"
+
+#~ msgid "Predict websites address"
+#~ msgstr "Nuspėti svetainių adresus"
+
+#~ msgid "Login :"
+#~ msgstr "Prisijungimas :"
+
+#~ msgid "Password :"
+#~ msgstr "Slaptažodis :"
+
+#~ msgid "Allow synchronization"
+#~ msgstr "Leisti sinchronizaciją"
+
+#~ msgid "Code :"
+#~ msgstr "Kodas :"
+
+#~ msgid "You need to enable Two Factor Authentication"
+#~ msgstr "Turite įjungti dviejų veiksnių tapatybės nustatymą"
+
+#~ msgid "This page is dangerous"
+#~ msgstr "Šis puslapis yra pavojingas"
+
+#~ msgid "Eolie will not display this page"
+#~ msgstr "Eolie nerodys šio puslapio"
+
+#, python-format
+#~ msgid "%s is a phishing page"
+#~ msgstr "%s yra duomenų išviliojimo puslapis"
+
+#~ msgid "Block all unwanted popups"
+#~ msgstr "Blokuoti visus nepageidaujamus iškylančiuosius langus"
+
+#~ msgid "Block all images"
+#~ msgstr "Blokuoti visus paveikslus"
+
+#~ msgid "Block all JavaScript"
+#~ msgstr "Blokuoti visus JavaScript"
+
+#~ msgid "Do not filter current website content"
+#~ msgstr "Nefiltruoti esamos svetainės turinio"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust web sites"
+#~ msgstr "Pasitikėti svetainėmis"
+
+#~ msgid "Enable adblocking"
+#~ msgstr "Įjungti reklamų blokavimą"
+
+#~ msgctxt "Adblock"
+#~ msgid "Enabled"
+#~ msgstr "Įjungta"
+
+#~ msgid "By default"
+#~ msgstr "Pagal numatymą"
+
+#~ msgid "Do not block ads on this site"
+#~ msgstr "Neblokuoti reklamų šioje svetainėje"
+
+#~ msgid "Not on this site"
+#~ msgstr "Ne šioje svetainėje"
+
+#~ msgid "Do not block ads on this page"
+#~ msgstr "Neblokuoti reklamų šiame puslapyje"
+
+#~ msgid "Not on this page"
+#~ msgstr "Ne šiame puslapyje"
+
+#~ msgctxt "popup"
+#~ msgid "Enabled"
+#~ msgstr "Įjungta"
+
+#~ msgid "Enable image blocking"
+#~ msgstr "Įjungti paveikslų blokavimą"
+
+#~ msgid "Do not block images on this site"
+#~ msgstr "Neblokuoti paveikslų šioje svetainėje"
+
+#~ msgid "Do not block images on this page"
+#~ msgstr "Neblokuoti paveikslų šiame puslapyje"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Trust websites"
+#~ msgstr "Pasitikėti svetainėmis"
+
+#~ msgid "JavaScript blocker"
+#~ msgstr "JavaScript blokavimo programa"
+
+#~ msgid "Enable JavaScript blocking"
+#~ msgstr "Įjungti JavaScript blokavimą"
+
+#~ msgctxt "Trust web sites"
+#~ msgid "Enabled"
+#~ msgstr "Įjungta"
+
+#~ msgid "Sync bookmarks"
+#~ msgstr "Sinchronizuoti adresyną"
+
+#~ msgid "Enable popup blocking"
+#~ msgstr "Įjungti iškylančiųjų langų blokavimą"
+
+#~ msgid "Do not block popups on this site"
+#~ msgstr "Neblokuoti iškylančiuosius langus šioje svetainėje"
+
+#~ msgid "Do not block popups on this page"
+#~ msgstr "Neblokuoti iškylančiuosius langus šiame puslapyje"
+
+#~ msgid "More actions"
+#~ msgstr "Daugiau veiksmų"
+
+#~ msgid "No videos"
+#~ msgstr "Nėra vaizdo įrašų"
+
+#~ msgid "Do you want to modify this password?"
+#~ msgstr "Ar norite pakeisti šį slaptažodį?"
+
+#~ msgid "Blocked popups"
+#~ msgstr "Užblokuoti iškylantieji langai"
+
+#~ msgid "Copy address"
+#~ msgstr "Kopijuoti adresą"
+
+#~ msgid "Save videos"
+#~ msgstr "Įrašyti vaizdo įrašus"
+
+#~ msgid "Allow user to donate to the project"
+#~ msgstr "Leisti naudotojui paaukoti projektui"
+
+#~ msgid "Flattr"
+#~ msgstr "Flattr"
+
+#~ msgid "Better favicons code"
+#~ msgstr "Geresnis svetainių piktogramų kodas"
+
+#~ msgid "New profile"
+#~ msgstr "Naujas profilis"
+
+#~ msgid "Profiles manager"
+#~ msgstr "Profilių tvarkytuvė"
+
+#~ msgid "_Quit"
+#~ msgstr "_Išeiti"
+
+#~ msgid "Default"
+#~ msgstr "Pagal numatymą"
+
+#~ msgid "Social networks"
+#~ msgstr "Socialiniai tinklai"
+
+#~ msgid "Work"
+#~ msgstr "Darbas"
+
+#~ msgid "Shopping"
+#~ msgstr "Apsipirkimai"
+
+#~ msgid "Personal"
+#~ msgstr "Asmeninis"
+
+#~ msgid "Finance"
+#~ msgstr "Finansai"
+
+#~ msgid "Sport"
+#~ msgstr "Sportas"
+
+#~ msgid "Profiles"
+#~ msgstr "Profiliai"
+
+#~ msgid "Edit profiles"
+#~ msgstr "Taisyti profilius"
+
+#~ msgid "Remove profiles feature"
+#~ msgstr "Profilių šalinimo ypatybė"
+
+#~ msgid "Copy"
+#~ msgstr "Kopijuoti"
+
+#~ msgid "Copy link address"
+#~ msgstr "Kopijuoti nuorodos adresą"
+
+#~ msgid "Download this image"
+#~ msgstr "Atsisiųsti šį paveikslą"
+
+#~ msgid "Download this video"
+#~ msgstr "Atsisiųsti šį vaizdo įrašą"
+
+#~ msgid "Download this file"
+#~ msgstr "Atsisiųsti šį failą"
+
+#~ msgid "Fix Ctrl+clic feature"
+#~ msgstr "Pataisyti Vald+spustelėjimo ypatybę"
+
+#~ msgid "For stronger ad blocking, install git command"
+#~ msgstr "Griežtesniam reklamų blokavimui, įdiekite git komandą"
+
+#~ msgid "Trust websites: no adblock for internal URIs"
+#~ msgstr "Pasitikėti svetainėmis: jokio reklamos blokavimo vidiniams URI"
+
+#~ msgid "Trust websites: no JavaScript blocking for internal URIs"
+#~ msgstr "Pasitikėti svetainėmis: jokio JavaScript blokavimo vidiniams URI"
+
+#~ msgid "Block unwanted popups on pages"
+#~ msgstr "Blokuoti nepageidaujamus iškylančiuosius langus puslapiuose"
+
+#~ msgid "Block images on page"
+#~ msgstr "Blokuoti puslapyje paveikslus"
+
+#~ msgid "Block JavaScript on pages"
+#~ msgstr "Blokuoti puslapiuose JavaScript"
+
+#~ msgid "Enable adblock"
+#~ msgstr "Įjungti reklamų blokavimą"
+
+#~ msgid "Do not block ads for this site"
+#~ msgstr "Neblokuoti reklamų šiai svetainei"
+
+#~ msgid "Not for this site"
+#~ msgstr "Šiai svetainei ne"
+
+#~ msgid "Do not block ads for this page"
+#~ msgstr "Neblokuoti reklamų šiam puslapiui"
+
+#~ msgid "Not for this page"
+#~ msgstr "Šiam puslapiui ne"
+
+#~ msgid "Do not block images for this site"
+#~ msgstr "Neblokuoti paveikslus šiai svetainei"
+
+#~ msgid "Do not block images for this page"
+#~ msgstr "Neblokuoti paveikslus šiam puslapiui"
+
+#~ msgid "JavaScript block"
+#~ msgstr "JavaScript blokavimas"
+
+#~ msgid "Ok"
+#~ msgstr "Gerai"
+
+#~ msgid "Do not block popups for this site"
+#~ msgstr "Neblokuoti iškylančiuosius langus šiai svetainei"
+
+#~ msgid "Do not block popups for this page"
+#~ msgstr "Neblokuoti iškylančiuosius langus šiam puslapiui"
+
+#~ msgid "Enable javascript blocker"
+#~ msgstr "Įjungti javascript blokavimo programą"
+
+#~ msgid "Select download directory"
+#~ msgstr "Pasirinkite atsiuntimų katalogą"
+
+#~ msgid "Bookmarks shown"
+#~ msgstr "Rodoma adresyno įrašų"
+
+#~ msgid "Only from sites you visit"
+#~ msgstr "Tik iš lankomų svetainių"
+
+#~ msgid ""
+#~ "You can share your bookmarks and history\n"
+#~ " on all your devices running Eolie or Firefox"
+#~ msgstr ""
+#~ "Jūs galite bendrinti savo adresyną ir istoriją\n"
+#~ " visuose įrenginiuose, kuriuose naudojate Eolie ar Firefox"
+
+#~ msgid "Synchronization"
+#~ msgstr "Sinchronizacija"
+
+#~ msgctxt "shortcut window"
+#~ msgid "Temporarily enable JavaScript for current site"
+#~ msgstr "Laikinai įjungti JavaScript esamai svetainei"
+
+#~ msgctxt "shortcut window"
+#~ msgid "Temporarily enable \"Media Source Extension\""
+#~ msgstr "Laikinai įjungti \"Media Source Extension\""
+
+#~ msgid "Downloads running, are you sure you want quit ?"
+#~ msgstr "Yra vykdomi atsiuntimai, ar tikrai norite išeiti?"
+
+#~ msgid "Allow this page to get your location?"
+#~ msgstr "Leisti šiam puslapiui sužinoti jūsų buvimo vietą?"
+
+#~ msgid "Open all pages for this tag"
+#~ msgstr "Atverti visus puslapius su šia žyme"
+
+#~ msgid ""
+#~ "Do you want to install\n"
+#~ "%s search engine ?"
+#~ msgstr ""
+#~ "Ar norite įdiegti\n"
+#~ "%s paieškos sistemą?"
+
+#~ msgid "Synchronization is working"
+#~ msgstr "Sinchronizacija veikia"
+
+#~ msgid "Cancel synchronization"
+#~ msgstr "Atsisakyti sinchronizacijos"
+
+#~ msgid "Synchronization is not working"
+#~ msgstr "Sinchronizacija neveikia"
+
+#~ msgid ""
+#~ "Synchronization is not available on your computer:\n"
+#~ " %s"
+#~ msgstr ""
+#~ "Sinchronizacija jūsų kompiuteryje yra neprieinama:\n"
+#~ " %s"
+
+#~ msgid "You've received an email to validate synchronization"
+#~ msgstr "Jūs gavote el. laišką, skirtą patvirtinti sinchronizaciją"
+
+#~ msgid ""
+#~ "Heads-up: this page is not secure.\n"
+#~ "If you type your password,\n"
+#~ " it will be visible to cybercriminals!"
+#~ msgstr ""
+#~ "Saugokitės: šis puslapis nėra saugus.\n"
+#~ "Jeigu įrašysite savo slaptažodį,\n"
+#~ " jis taps matomas kibernetiniams nusikaltėliams!"
+
+#~ msgid ""
+#~ "The webpage was terminated unexpectedly.To continue, reload or go to "
+#~ "another page.<br/><br/>If problem persist, you can report a bug :)<br/"
+#~ ">Use <b>'Webkit Gtk'</b> as component.<br/>Set <b>[GTK]</b> as subject "
+#~ "prefix."
+#~ msgstr ""
+#~ "Ši internetinė svetainė buvo netikėtai nutraukta. Norėdami tęsti, "
+#~ "įkelkite ją iš naujo arba pereikite į kitą puslapį.<br/><br/>Jei problema "
+#~ "išlieka, galite pranešti apie klaidą :)<br/>Kaip komponentą, naudokite <b>"
+#~ "\"Webkit Gtk\"</b>.<br/>Kaip temos priešdėlį, nustatykite <b>[GTK]</b>."
+
+#~ msgid "Paypal"
+#~ msgstr "Paypal"
+
+#~ msgid "Show Mozilla sync debug messages"
+#~ msgstr "Rodyti Mozilla sinchronizavimo derinimo pranešimus"
+
+#~ msgid "Restart needed"
+#~ msgstr "Reikalingas paleidimas iš naujo"
+
+#~ msgid "_Help"
+#~ msgstr "Ži_nynas"
+
+#~ msgid "Eolie: You need to install yelp."
+#~ msgstr "Eolie: Turite įsidiegti yelp."
+
+#~ msgctxt "Adblock exception"
+#~ msgid "None"
+#~ msgstr "Nėra"
+
+#~ msgid "Current site"
+#~ msgstr "Dabartinė svetainė"
+
+#~ msgid "Current page"
+#~ msgstr "Dabartinis puslapis"
+
+#~ msgid "Exceptions"
+#~ msgstr "Išimtys"
+
+#~ msgctxt "Popup exception"
+#~ msgid "None"
+#~ msgstr "Nėra"
+
+#~ msgid "_Report a bug"
+#~ msgstr "P_ranešti apie klaidą"

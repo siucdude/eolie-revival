@@ -2152,6 +2152,71 @@ def s_spell_languages():
           "spell-check language list is empty")
 
 
+def s_bundled_dictionary():
+    # Every reported install has spell checking on. Enchant reads Hunspell
+    # files only from its own search path, and the Flatpak runtime ships none.
+    import shutil
+    from eolie.menu_languages import (
+        bundled_dictionary_dir, get_dictionary_codes,
+        publish_bundled_dictionaries)
+    bundled = bundled_dictionary_dir()
+    check(os.path.isfile(os.path.join(bundled, "en_US.dic")) and
+          os.path.isfile(os.path.join(bundled, "en_US.aff")),
+          "Eolie does not ship an English Hunspell dictionary")
+    extra = tempfile.mkdtemp()
+    user = tempfile.mkdtemp()
+    system = tempfile.mkdtemp()
+    system_hit = tempfile.mkdtemp()
+    try:
+        for name in ("zz_ZZ.dic", "zz_ZZ.aff"):
+            open(os.path.join(extra, name), "w").close()
+        check("zz_ZZ" in get_dictionary_codes([extra]),
+              "a dictionary directory was not listed")
+        publish_bundled_dictionaries(user_dir=user, system_dirs=[system],
+                                     source_dirs=[bundled])
+        dic = os.path.join(user, "en_US.dic")
+        check(os.path.islink(dic) and os.path.isfile(dic),
+              "English dictionary was not linked where Enchant looks")
+        check(os.path.isfile(os.path.join(user, "en_US.aff")),
+              "English affix file was not linked")
+        for name in ("en_US.dic", "en_US.aff"):
+            open(os.path.join(system_hit, name), "w").close()
+        publish_bundled_dictionaries(user_dir=user, system_dirs=[system_hit],
+                                     source_dirs=[bundled])
+        check(not os.path.lexists(dic),
+              "bundled English replaced a dictionary Enchant already sees")
+    finally:
+        for path in (extra, user, system, system_hit):
+            shutil.rmtree(path)
+
+
+def s_translations():
+    # po/ used to be git-ignored. The catalogs come back from upstream and
+    # a string that is still in the app translates. Compiling does not
+    # need the gettext package.
+    import gettext
+    from eolie.translations import compile_catalogs
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    po = os.path.join(root, "po", "fr.po")
+    check(os.path.isfile(po), "upstream French catalog po/fr.po is missing")
+    dest = tempfile.mkdtemp()
+    try:
+        compile_catalogs(os.path.join(root, "po"), dest)
+        catalog = gettext.translation("eolie", dest, languages=["fr"])
+        check(catalog.gettext("Spell checking") ==
+              "Correction orthographique",
+              "French catalog did not translate Spell checking")
+        check(catalog.gettext("New window") == "Nouvelle fenêtre",
+              "French catalog did not translate New window")
+    finally:
+        import shutil
+        shutil.rmtree(dest)
+    with open(os.path.join(root, "meson.build")) as handle:
+        build = handle.read()
+    check("subdir('po')" in build,
+          "translations are not installed by meson")
+
+
 def s_new_tab_link():
     with open(os.path.join(SITE, "blank.html"), "w") as f:
         f.write("<a id='b' target='_blank' href='/page2.html'>new tab</a>")
@@ -4807,7 +4872,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
