@@ -2552,6 +2552,51 @@ def s_security_icon():
     popover[0].unparent()
 
 
+def s_accept_tls():
+    # Accepting a bad certificate must allow it on the page's network
+    # session. WebKit 6 removed WebContext.allow_tls_certificate_for_host
+    # (Bugsink EOLIE-2: Accept Risk and Proceed crashed in 0.12.3).
+    import ssl
+    import subprocess
+    key, crt = os.path.join(TMP, "accept.key"), os.path.join(TMP, "accept.crt")
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+         "-days", "1", "-keyout", key, "-out", crt,
+         "-subj", "/CN=127.0.0.1",
+         "-addext", "subjectAltName=IP:127.0.0.1"],
+        check=True, capture_output=True)
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"<html><head><title>accepted-tls</title></head></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(crt, key)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        page = current()
+        page.load_uri("https://127.0.0.1:%d/" % port)
+        check(wait_for(lambda: page.bad_tls is not None, 15),
+              "the bad certificate was not kept")
+        page.load_uri("accept://127.0.0.1:%d/" % port)
+        check(wait_for(lambda: page.get_title() == "accepted-tls", 15),
+              "accepting the certificate did not load the page "
+              "(title %r)" % page.get_title())
+    finally:
+        server.shutdown()
+
+
 def s_tls_certificate_info():
     # The TLS popover reads the certificate with Gio.TlsCertificate
     # (pyOpenSSL is not in the Flatpak runtime; it showed an error there).
@@ -4398,6 +4443,105 @@ def s_telemetry():
             App().settings.reset(key)
 
 
+def s_crash_report():
+    # A crash is scrubbed and saved in the profile. It is not uploaded
+    # because reporting is on. The next start shows it. Send submits it.
+    # Don't send leaves the file on disk and does not ask again.
+    import eolie.telemetry as telemetry
+    directory = os.path.join(EOLIE_DATA_PATH, "crash-reports")
+    event = {
+        "event_id": "crashreport0001",
+        "message": "see https://secret.example/a",
+        "exception": {"values": [{
+            "type": "AttributeError",
+            "value": "missing /home/siucdude/x https://secret.example/a",
+            "stacktrace": {"frames": [{
+                "filename": "/home/siucdude/code/eolie/context.py",
+                "lineno": 186,
+                "function": "__on_accept_scheme",
+                "in_app": True,
+            }]},
+        }]},
+    }
+    sent = []
+
+    def fake(saved):
+        sent.append(saved)
+        return fake.ok
+
+    fake.ok = True
+    App().settings.set_boolean("telemetry", True)
+    telemetry._reports = False
+    try:
+        check("asks before sending" in telemetry.HELP_TEXT,
+              "the statistics text still says errors are sent on their own")
+        check(telemetry._before_send(dict(event), {}) is None and
+              not os.path.isdir(directory),
+              "a report was saved while crash reports are off")
+        telemetry._reports = True
+        check(telemetry._before_send(event, {}) is None,
+              "the crash was uploaded instead of saved")
+        path = os.path.join(directory, "crashreport0001.json")
+        check(os.path.isfile(path), "the crash report is not in the profile")
+        raw = open(path, encoding="utf-8").read()
+        saved = json.loads(raw)
+        check(saved["status"] == "pending" and
+              "secret.example" not in raw and "/home/" not in raw and
+              "<url>" in raw and "~/" in raw,
+              "saved report was not scrubbed: %s" % raw)
+        dialog = telemetry.offer_saved_report(window(), send=fake)
+        check(dialog is not None and
+              "AttributeError" in dialog.get_body() and
+              "secret.example" not in dialog.get_body() and
+              "/home/" not in dialog.get_body(),
+              "the saved report was not shown")
+        dialog.emit("response", "off")
+        if dialog.get_visible():
+            close_dialog(dialog)
+        check(not sent and json.loads(open(path, encoding="utf-8").read())[
+            "status"] == "refused" and os.path.isfile(path),
+              "Don't send deleted the report or uploaded it")
+        check(telemetry.offer_saved_report(window(), send=fake) is None,
+              "a refused report was asked again")
+
+        again = dict(event)
+        again["event_id"] = "crashreport0002"
+        check(telemetry._before_send(again, {}) is None, "second crash")
+        path2 = os.path.join(directory, "crashreport0002.json")
+        dialog = telemetry.offer_saved_report(window(), send=fake)
+        check(dialog is not None, "a new crash was not shown")
+        dialog.emit("response", "on")
+        if dialog.get_visible():
+            close_dialog(dialog)
+        check(sent and "secret.example" not in json.dumps(sent[-1]) and
+              json.loads(open(path2, encoding="utf-8").read())[
+                  "status"] == "sent" and os.path.isfile(path2),
+              "Send did not submit the saved report: %s" % sent)
+
+        third = dict(event)
+        third["event_id"] = "crashreport0003"
+        telemetry._before_send(third, {})
+        path3 = os.path.join(directory, "crashreport0003.json")
+        fake.ok = False
+        dialog = telemetry.offer_saved_report(window(), send=fake)
+        dialog.emit("response", "on")
+        if dialog.get_visible():
+            close_dialog(dialog)
+        check(json.loads(open(path3, encoding="utf-8").read())[
+            "status"] == "pending",
+              "a failed send was marked sent")
+        App().settings.set_boolean("telemetry", False)
+        check(telemetry.offer_saved_report(window(), send=fake) is None,
+              "a report was offered while statistics are off")
+    finally:
+        telemetry._reports = False
+        telemetry._report_dialog = None
+        App().settings.reset("telemetry")
+        if os.path.isdir(directory):
+            for name in os.listdir(directory):
+                os.remove(os.path.join(directory, name))
+
+
 def s_settings_page():
     # Every section and row is labelled (the GTK4 .ui lost all titles) and
     # every switch shows its setting: GTK4 switches have "active" (knob)
@@ -4662,10 +4806,10 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
 
 
 # --- runner ------------------------------------------------------------------

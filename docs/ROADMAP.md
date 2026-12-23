@@ -4,7 +4,13 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.12.2** (2026-12-21), a bugfix. A full bookmarks bar no longer
+Released: **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2:
+Accept Risk and Proceed on a certificate warning crashed, and Eolie now
+allows that certificate on the page's network session (`accept_tls`). A crash report is saved
+and shown on the next start, and sent only if you submit it (`crash_report`).
+A page that stops responding shows a bar and can still be closed; that fix
+landed after 0.12.3 and ships here. **0.12.3** (2026-12-21) renamed the Flatpak
+to `io.eolie.Eolie`. Before that, **0.12.2** (2026-12-21), a bugfix. A full bookmarks bar no longer
 forces the window wider than the screen; the rest sit on the chevron. Before
 that, **0.12.1** (2026-12-21), a bugfix. The bookmark star's editor
 takes typing and its Delete works (error report EOLIE-1), choosing a folder no
@@ -60,7 +66,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
 | Restore after a kill | 🤖 | `session_crash`. Settings → Startup, off by default |
 | Page not responding | ✅ | `page_not_responding`, tried by hand 2026-12-21. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |
-| Opt-in telemetry | 🤖 | `telemetry`. Off until turned on. No pages, titles, searches, or install id |
+| Opt-in telemetry | 🤖 | `telemetry`, `crash_report`. Off until turned on. No pages, titles, searches, or install id. A crash report is saved and asked on the next start; Don't send leaves the file |
 | Update check | 🤖 | `update_check`. About links a newer GitHub release. Nothing is downloaded |
 | Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload`. Opening a finished file and the folder button: `downloads_popover` (FileLauncher; the OpenURI portal refuses `file:`) |
 | Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
@@ -103,6 +109,8 @@ Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
 
 Still to do:
 
+- [ ] **Language dictionary**: Hunspell dictionaries so spell checking has words to use. The Flatpak runtime ships none
+- [ ] **Translations**: `po/` was never imported (git-ignored); bring it back from upstream and install it
 - [ ] **Click through every 🤖 row by hand** with `python3 run_local.py` and mark ✅
 - [ ] Passwords: save and fill a login by hand (real keyring)
 - [x] Profile idle CPU: steady state 0.1%; the earlier 6–10% reading was first-start content-blocker work (2026-12-11)
@@ -196,7 +204,7 @@ bookmark `add()` with tags could deadlock.
       and libsecret passwords are still shared
 - [x] Packages (0.10.0, 2026-12-11): `packaging/build-deb.sh` (`dist/eolie_<v>_all.deb`)
       and `packaging/build-flatpak.sh` (GNOME 51 manifest in `packaging/flatpak/`)
-- [ ] Flatpak: Hunspell dictionaries for spell checking (none in the runtime)
+- [ ] Language dictionary: see "Still to do" (Hunspell, including the Flatpak)
 - [x] 🤖 Flatpak renamed `io.eolie.Eolie` (2026-12-21): meson `-Dapp-id`, the `.deb`
       stays `org.gnome.Eolie`. Old bundle → new bundle profile copy tested by hand
       on the real Flatpaks (README "Upgrading")
@@ -204,7 +212,7 @@ bookmark `add()` with tags could deadlock.
       `AGENTS.md`. Agents may prepare app code, metainfo and docs only
 - [ ] Website eolie.io (owner): install instructions; the About dialog, metainfo and
       GitHub link to it
-- [ ] Translations: `po/` was never imported (git-ignored); bring back from upstream
+- [ ] Translations: see "Still to do"
 - [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
 ## Bookmarks
@@ -239,10 +247,10 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 - [x] 🤖 **Update check**: once a day, a release build asks GitHub for the latest
       release and About shows a link when that release is newer. A development
       build does not ask. Nothing is downloaded or installed (`update_check`)
-- [ ] **Ask before a crash report** (later): keep the scrubber, write that text
-      in the profile, and do not upload it just because reporting is on. On the
-      next start, show the report. Send it only if the person submits it, and
-      leave a refused report on disk. Firefox's crash reporter works this way
+- [x] 🤖 **Ask before a crash report**: the scrubber stays. The report is written
+      in the profile and is not uploaded just because reporting is on. On the
+      next start Eolie shows it. Send submits it. Don't send leaves the file
+      and does not ask again (`crash_report`)
 - [ ] **Bookmark sync, floccus-compatible** (after telemetry): read/write floccus' XBEL
       file on WebDAV (e.g. the owner's server or Nextcloud), so bookmarks sync with
       Firefox/Chrome/Edge (floccus add-on) and phones. First study floccus' file details

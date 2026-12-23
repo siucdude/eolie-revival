@@ -183,7 +183,9 @@ class Context:
         uri = request_uri.replace("accept://", "https://")
         if not App().websettings.get("accept_tls", uri):
             App().websettings.set("accept_tls", uri, True)
-        self.__context.allow_tls_certificate_for_host(
+        # WebKit 6: TLS exceptions live on the page's NetworkSession.
+        # WebContext no longer has this call (Bugsink EOLIE-2).
+        view.get_network_session().allow_tls_certificate_for_host(
             view.bad_tls,
             # Remove port
             parsed.netloc.split(":")[0])

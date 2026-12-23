@@ -1,9 +1,32 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.12.3 (2026-12-21)**. When this file
+against the code and the releases as of **Eolie 0.12.4 (2026-12-23)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
+
+## Release 0.12.4 (2026-12-23)
+
+The Holiday Edition. Publish it on https://eolie.io in place of 0.12.3. The GitHub
+release is
+https://github.com/siucdude/eolie-revival/releases/tag/v0.12.4
+Copy the SHA-256 checksums from those notes. Do not invent them.
+
+Replace every **0.12.3** on the site with **0.12.4**, including the home badge, the
+download buttons, the install commands, and the user-agent example (`Eolie/0.12.4`).
+
+Download files, attached to that release:
+
+- `eolie_0.12.4_all.deb`
+- `eolie-0.12.4.flatpak`
+
+What changed:
+
+- Fixes EOLIE-2. Accept Risk and Proceed on a certificate warning crashed in 0.12.3. Eolie now allows that certificate on the page's network session, and the page loads.
+- When statistics are on and Eolie hits an error, it saves a report and asks on the next start. The report is sent only if the person submits it. Don't send leaves the report on disk.
+- A page that stops responding shows a bar, and that tab or window can still be closed.
+
+The Flatpak name from 0.12.3 is unchanged: `io.eolie.Eolie`. The `.deb` stays `org.gnome.Eolie`.
 
 ## Release 0.12.3 (2026-12-21)
 
@@ -134,7 +157,7 @@ bookmarks. It doesn't.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.12.3)
+### Features (all present in 0.12.4)
 
 - A bookmark library and a bookmarks toolbar. Bookmarks is in the app menu, and
   Ctrl+B opens the library. Search, edit, folders, drag between folders, and HTML
@@ -179,12 +202,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.12.3**.
+`eolie-<version>.flatpak`. The current version is **0.12.4**, the Holiday Edition.
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.12.3_all.deb
+sudo apt install ./eolie_0.12.4_all.deb
 ```
 
 Tell people to use `apt`, not `dpkg -i`. `dpkg` does not download dependencies,
@@ -197,7 +220,7 @@ which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.12.3.flatpak
+flatpak install --user eolie-0.12.4.flatpak
 flatpak run io.eolie.Eolie
 ```
 
@@ -236,8 +259,9 @@ app library until the user logs out completely or restarts once.
   - Usage statistics and crash reports exist. They are off until the person turns
     them on, and the first start asks once. Once a day, a turned-on copy sends
     its version, the Linux distribution and desktop, the GTK and WebKitGTK
-    versions, and which main features are switched on. A crash report sends what
-    went wrong and where in Eolie's code. Never sent: pages, titles, searches,
+    versions, and which main features are switched on. A crash report saves what
+    went wrong and where in Eolie's code, and asks on the next start. It is
+    sent only if the person submits it. Never sent: pages, titles, searches,
     or an install id. The IP address is not stored.
   - A release build asks GitHub once a day whether a newer version exists. That
     request sends no browsing data, and Eolie does not download the update.
@@ -301,7 +325,7 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.12.3** (2026-12-21) is the current release. The Flatpak is renamed
+  **0.12.4** (2026-12-23), the Holiday Edition, is the current release. **0.12.3** (2026-12-21) renamed the Flatpak to
   `io.eolie.Eolie`. **0.12.2** (2026-12-21) kept a full bookmarks bar on the screen. **0.12.1** (2026-12-21) was a bugfix for bookmarks and the
   idle address bar. **0.12.0** (2026-12-20) added a bookmarks toolbar, a quieter
   address bar, tab mute and tear-off, optional restore-after-a-kill, opt-in

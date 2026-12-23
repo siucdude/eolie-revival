@@ -13,6 +13,16 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.12.4" date="2026-12-23">
+      <description>
+        <p>Holiday Edition.</p>
+        <ul>
+          <li>Fixes EOLIE-2. Accept Risk and Proceed on a certificate warning crashed. Eolie now allows that certificate on the page's network session, and the page loads.</li>
+          <li>When statistics are on and Eolie hits an error, it saves a report and asks on the next start. The report is sent only if you submit it. Don't send leaves it on disk.</li>
+          <li>A page that stops responding shows a bar, and that tab or window can still be closed.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.3" date="2026-12-21">
       <description>
         <p>The Flatpak has a new name.</p>

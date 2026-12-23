@@ -14,28 +14,33 @@ import json
 import os
 import re
 import threading
+import uuid
 from datetime import datetime, timezone
 from gettext import gettext as _
 from urllib import error, request
 
 from gi.repository import GLib
 
-from eolie.define import App
+from eolie.define import App, EOLIE_DATA_PATH
 from eolie.logger import Logger
 
 
 # Contract: ~/code/builer/eolie/docs/TELEMETRY-CONTRACT.md (2026-12-20).
-# Nothing is sent until the person turns statistics on. The exercise app
-# never asks and never sends.
+# Nothing is sent until the person turns statistics on. A crash report is
+# saved in the profile and shown on the next start. It is uploaded only
+# when the person submits it. The exercise app never asks and never sends.
 PING_URL = "https://stats.eolie.io/v1/ping"
 DSN = "https://a786b22e504943ffad718a18cd8e6341@errors.eolie.io/1"
 HELP_TEXT = (
     "Help improve Eolie. Once a day, Eolie sends its version, your Linux "
     "distribution and desktop, the GTK and WebKitGTK versions, and which "
-    "main features are switched on. If Eolie hits an error, it sends what "
-    "went wrong and where in Eolie's code. Never sent: the pages you visit, "
-    "page titles, searches, or any ID. Your IP address is never stored. "
-    "Off until you turn it on.")
+    "main features are switched on. If Eolie hits an error, it saves what "
+    "went wrong and where in Eolie's code, and asks before sending that. "
+    "Never sent: the pages you visit, page titles, searches, or any ID. "
+    "Your IP address is never stored. Off until you turn it on.")
+REPORT_INTRO = (
+    "Eolie saved this from the last time it ran. "
+    "Nothing is sent unless you submit it.")
 
 # (ping name, org.gnome.Eolie key). "spaces" is not a setting.
 _FLAGS = (
@@ -56,7 +61,10 @@ _URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*:(?://|[^\s'\"]*@)[^\s'\"]*")
 
 _reports = False
 _sentry_ready = False
+_submitting = False
 _dialog = None
+_report_dialog = None
+_sending_paths = set()
 _connected = False
 _attempted = None
 
@@ -262,6 +270,7 @@ def start(window):
     if settings.get_boolean("telemetry"):
         enable_reports()
         ping()
+        GLib.idle_add(lambda: offer_saved_report(window) and False)
 
 
 def ask(window):
@@ -403,14 +412,271 @@ def _live_allowed():
     return not _is_exercise() and App().settings.get_boolean("telemetry")
 
 
+def report_text(event):
+    """
+        The saved crash, short enough to read in a dialog
+        @param event as dict
+        @return str
+    """
+    lines = []
+    values = (event.get("exception") or {}).get("values") or []
+    for exc in values:
+        if not isinstance(exc, dict):
+            continue
+        lines.append("%s: %s" % (exc.get("type") or "Error",
+                                 exc.get("value") or ""))
+        frames = (exc.get("stacktrace") or {}).get("frames") or []
+        shown = [frame for frame in frames
+                 if isinstance(frame, dict) and frame.get("in_app")]
+        if not shown:
+            shown = [frame for frame in frames if isinstance(frame, dict)]
+        for frame in shown[-8:]:
+            lineno = frame.get("lineno")
+            lines.append("%s, line %s, in %s" % (
+                frame.get("filename") or "?",
+                "?" if lineno is None else lineno,
+                frame.get("function") or "?"))
+    if not lines:
+        message = event.get("message")
+        lines.append(message if isinstance(message, str) and message
+                     else "Eolie hit an error.")
+    return "\n".join(lines)
+
+
+def offer_saved_report(window, send=None):
+    """
+        Show one saved crash report. Send submits it. Don't send leaves
+        the file in the profile and does not ask about it again
+        @param window as Gtk.Window
+        @param send as function or None
+        @return Adw.AlertDialog or None
+    """
+    global _report_dialog
+    if _report_dialog is not None:
+        return _report_dialog
+    if not App().settings.get_boolean("telemetry"):
+        return None
+    if send is None and _is_exercise():
+        return None
+    pending = [path for path in _pending_reports()
+               if path not in _sending_paths]
+    if not pending:
+        return None
+    path = pending[-1]
+    data = _load_report(path)
+    if data is None:
+        return None
+    from gi.repository import Adw
+    dialog = Adw.AlertDialog.new(
+        _("Send this error report?"),
+        _(REPORT_INTRO) + "\n\n" + report_text(data["event"]))
+    dialog.add_response("off", _("_Don't send"))
+    dialog.add_response("on", _("_Send"))
+    dialog.set_default_response("off")
+    dialog.set_close_response("off")
+    dialog.connect("response", _on_report_response, path, send)
+    _report_dialog = dialog
+    dialog.present(window)
+    return dialog
+
+
+def _crash_dir():
+    """
+        Profile directory for saved crash reports
+        @return str
+    """
+    return os.path.join(EOLIE_DATA_PATH, "crash-reports")
+
+
+def _report_path(event_id):
+    """
+        @param event_id as str
+        @return str
+    """
+    safe = re.sub(r"[^0-9A-Za-z-]", "", event_id or "")[:80]
+    if not safe:
+        safe = uuid.uuid4().hex
+    return os.path.join(_crash_dir(), safe + ".json")
+
+
+def _store(path, data):
+    """
+        Replace path with data. A crash mid-write keeps the previous file
+        @param path as str
+        @param data as dict
+    """
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=True, separators=(",", ":"))
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+
+
+def _load_report(path):
+    """
+        @param path as str
+        @return dict or None
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("event"), dict):
+        return None
+    return data
+
+
+def _save_pending(event):
+    """
+        Write a scrubbed event as a pending report
+        @param event as dict
+        @return str
+    """
+    event_id = event.get("event_id")
+    if not isinstance(event_id, str) or not event_id:
+        event_id = uuid.uuid4().hex
+        event["event_id"] = event_id
+    path = _report_path(event_id)
+    _store(path, {"status": "pending", "event": event})
+    return path
+
+
+def _pending_reports():
+    """
+        Pending report paths, oldest first
+        @return [str]
+    """
+    directory = _crash_dir()
+    if not os.path.isdir(directory):
+        return []
+    found = []
+    for name in os.listdir(directory):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(directory, name)
+        data = _load_report(path)
+        if data is None or data.get("status") != "pending":
+            continue
+        try:
+            stamp = os.path.getmtime(path)
+        except OSError:
+            stamp = 0
+        found.append((stamp, name, path))
+    found.sort()
+    return [path for stamp, name, path in found]
+
+
+def _mark_report(path, status):
+    """
+        @param path as str
+        @param status as str
+    """
+    data = _load_report(path)
+    if data is None:
+        return
+    data["status"] = status
+    _store(path, data)
+
+
+def _send_saved_event(event):
+    """
+        Upload one saved event through sentry-sdk
+        @param event as dict
+        @return bool
+    """
+    global _submitting
+    if _is_exercise():
+        return False
+    if not _sentry_ready:
+        enable_reports()
+    if not _sentry_ready:
+        return False
+    import sentry_sdk
+    _submitting = True
+    try:
+        sentry_sdk.capture_event(event)
+        return bool(sentry_sdk.flush(timeout=10))
+    finally:
+        _submitting = False
+
+
+def _on_report_response(dialog, response, path, send):
+    """
+        Send stores the report as sent. Anything else stores it as refused
+        @param dialog as Adw.AlertDialog
+        @param response as str
+        @param path as str
+        @param send as function or None
+    """
+    global _report_dialog
+    if dialog is not _report_dialog:
+        return
+    _report_dialog = None
+    data = _load_report(path)
+    if data is None:
+        return
+    if response != "on":
+        data["status"] = "refused"
+        try:
+            _store(path, data)
+        except Exception as exc:
+            Logger.info("Telemetry::keep report: %s", exc)
+        return
+    if send is not None:
+        ok = False
+        try:
+            ok = bool(send(data["event"]))
+        except Exception as exc:
+            Logger.info("Telemetry::send report: %s", exc)
+        if ok:
+            data["status"] = "sent"
+            try:
+                _store(path, data)
+            except Exception as exc:
+                Logger.info("Telemetry::keep report: %s", exc)
+        return
+    _sending_paths.add(path)
+
+    def work():
+        ok = False
+        try:
+            ok = bool(_send_saved_event(data["event"]))
+        except Exception as exc:
+            Logger.info("Telemetry::send report: %s", exc)
+
+        def finish():
+            _sending_paths.discard(path)
+            if ok:
+                try:
+                    _mark_report(path, "sent")
+                except Exception as exc:
+                    Logger.info("Telemetry::keep report: %s", exc)
+            return False
+        GLib.idle_add(finish)
+    threading.Thread(target=work, daemon=True).start()
+
+
 def _before_send(event, hint):
     """
-        sentry-sdk hook. None drops the event
+        sentry-sdk hook. A report is saved and not uploaded. None drops
+        the upload. While a person is submitting a saved report, the
+        scrubbed event is returned so the SDK can send that one
         @return dict or None
     """
     if not _reports:
         return None
-    return scrub_event(event, hint)
+    scrubbed = scrub_event(event, hint)
+    if _submitting:
+        return scrubbed
+    try:
+        _save_pending(scrubbed)
+    except Exception as exc:
+        Logger.info("Telemetry::save report: %s", exc)
+    return None
 
 
 def _on_telemetry_changed(settings, key):
@@ -427,6 +693,9 @@ def _on_telemetry_changed(settings, key):
     if settings.get_boolean("telemetry"):
         enable_reports()
         ping()
+        active = App().active_window
+        if active is not None:
+            offer_saved_report(active)
     else:
         disable_reports()
 
