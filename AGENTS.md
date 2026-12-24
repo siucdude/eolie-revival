@@ -249,7 +249,11 @@ with upstream's, from `~/code/eolie-archive/eolie-master.zip`):
 Harness rules learned the hard way: dialogs' buttons map after the dialog itself
 (click only mapped buttons; `close_dialog()` waits for `closed`); `load()` waits
 for that load's `FINISHED` (Eolie focuses the page right after); popovers opened
-without real input need `set_autohide(False)` in tests (Wayland drops the grab).
+without real input need `set_autohide(False)` in tests (Wayland drops the grab). Answer an
+`Adw.AlertDialog` with `_answer()`, which presses its button: on libadwaita 1.5
+(Ubuntu 24.04) an emitted `response` leaves it open, and it then takes the
+keyboard from every later scenario. A flaky scenario can be a real bug: rerun it
+in several CI jobs before calling it timing (note 62 was found that way).
 
 It starts the real app under its own app id, with a **throwaway profile** (temp
 XDG dirs), in-memory GSettings and a local HTTP test site. It never touches
