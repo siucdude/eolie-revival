@@ -259,10 +259,9 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 ## Next: bookmark sync
 
 - [x] Default user agent carries `Eolie/<version>` (owner's choice, 0.10.0), so
-      sites can count Eolie. The platform token is `Ubuntu` on a Debian-family
-      install and generic `Linux` on Fedora, Arch and the Flatpak
-      (`define.py` `default_user_agent()`, scenario `user_agent`). Telemetry
-      is a separate opt-in
+      sites can count Eolie. The rest of the string is the WebKitGTK this
+      process links (`define.py` `default_user_agent()`, scenario `user_agent`).
+      Telemetry is a separate opt-in
 
 - [x] **Telemetry server** (owner's own server): PHP + MySQL pings at
       `https://stats.eolie.io/v1/ping` and Bugsink at `https://errors.eolie.io`.

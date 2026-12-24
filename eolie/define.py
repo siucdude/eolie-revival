@@ -30,106 +30,44 @@ WEBSITE_URL = "https://eolie.io"
 DONATE_URL = "https://www.linuxfoundation.org/about/donate"
 
 
-# Debian and Ubuntu build WebKitGTK with USER_AGENT_BRANDING=Ubuntu, so a
-# native install on that family (ID or ID_LIKE is ubuntu or debian) keeps
-# the token those sites already see. Fedora dropped its own branding in
-# 2022. The Flatpak links the GNOME runtime's WebKit, which is unbranded,
-# and /.flatpak-info means /etc/os-release is the runtime, not the host.
-_DEBIAN_FAMILY = ("ubuntu", "debian")
-_ua_platform = None
+# One read of WebKit's own default agent. Branding and the CPU token are
+# compiled into that library (Ubuntu's WebKit says Ubuntu; Debian, Fedora
+# and the GNOME runtime do not), so Eolie does not guess from os-release.
+_webkit_user_agent = None
 
 
-def _os_release_ids(text):
+def eolie_user_agent(webkit_ua, version):
     """
-        ID and ID_LIKE values from an os-release file, lower case
-        @param text as str
-        @return list of str
-    """
-    ids = []
-    for line in (text or "").splitlines():
-        if line.startswith("ID="):
-            ids.append(line[3:].strip().strip('"').strip("'").lower())
-        elif line.startswith("ID_LIKE="):
-            raw = line[8:].strip().strip('"').strip("'")
-            ids.extend(part.lower() for part in raw.split() if part)
-    return ids
-
-
-def ua_distributor(os_release_text, in_flatpak):
-    """
-        "Ubuntu" on a native Debian-family install, else "" (generic Linux).
-        A Flatpak stays generic even when the host is Ubuntu: the string
-        should match the WebKit it is linked to, and the host distro is
-        already in the opt-in stats ping.
-        @param os_release_text as str
-        @param in_flatpak as bool
+        Insert Eolie/<version> before the Safari token of a WebKit user agent
+        @param webkit_ua as str, WebKit.Settings.get_user_agent()
+        @param version as str, App().version ("0.10.0+v0.10.0-3-gabc")
         @return str
     """
-    if in_flatpak:
-        return ""
-    for value in _os_release_ids(os_release_text):
-        if value in _DEBIAN_FAMILY:
-            return "Ubuntu"
-    return ""
-
-
-def ua_cpu(machine):
-    """
-        CPU token. 32-bit x86 and anything unknown report x86_64, the
-        freeze Firefox and Chrome use, so a new architecture cannot put a
-        token sites have never seen into the string. aarch64 stays, which
-        is what WebKitGTK's uname reports.
-        @param machine as str
-        @return str
-    """
-    if (machine or "").lower() in ("aarch64", "arm64"):
-        return "aarch64"
-    return "x86_64"
-
-
-def user_agent_platform(os_release_text=None, in_flatpak=None, machine=None):
-    """
-        Platform comment of the default user agent
-        @param os_release_text as str or None, read /etc/os-release
-        @param in_flatpak as bool or None, /.flatpak-info
-        @param machine as str or None, os.uname().machine
-        @return str, "X11; Ubuntu; Linux x86_64" or "X11; Linux x86_64"
-    """
-    if in_flatpak is None:
-        in_flatpak = os.path.exists("/.flatpak-info")
-    if os_release_text is None:
-        os_release_text = ""
-        if not in_flatpak:
-            try:
-                with open("/etc/os-release", encoding="utf-8") as handle:
-                    os_release_text = handle.read()
-            except OSError:
-                os_release_text = ""
-    if machine is None:
-        machine = os.uname().machine
-    parts = ["X11"]
-    distributor = ua_distributor(os_release_text, bool(in_flatpak))
-    if distributor:
-        parts.append(distributor)
-    parts.append("Linux %s" % ua_cpu(machine))
-    return "; ".join(parts)
+    match = re.match(r"\d+(\.\d+)*", version or "")
+    token = "Eolie/%s" % (match.group(0) if match else "0")
+    ua = webkit_ua or ""
+    needle = " Safari/"
+    at = ua.rfind(needle)
+    if at == -1:
+        return (ua + " " + token).strip()
+    return ua[:at] + " " + token + ua[at:]
 
 
 def default_user_agent(version):
     """
-        Eolie's default user agent: Safari's format plus an Eolie token,
-        so Eolie shows up in site statistics. The platform token follows
-        the WebKit this install is linked to (see user_agent_platform).
+        Eolie's default user agent: this process's WebKitGTK agent, plus an
+        Eolie token so Eolie shows up in site statistics. The parenthesis
+        (Ubuntu or not, and the CPU) is whatever that WebKit was built with.
         @param version as str, App().version ("0.10.0+v0.10.0-3-gabc")
         @return str
     """
-    global _ua_platform
-    if _ua_platform is None:
-        _ua_platform = user_agent_platform()
-    match = re.match(r"\d+(\.\d+)*", version or "")
-    return ("Mozilla/5.0 (%s) AppleWebKit/605.1.15 "
-            "(KHTML, like Gecko) Version/60.5 Eolie/%s Safari/605.1.15" %
-            (_ua_platform, match.group(0) if match else "0"))
+    global _webkit_user_agent
+    if _webkit_user_agent is None:
+        import gi
+        gi.require_version("WebKit", "6.0")
+        from gi.repository import WebKit
+        _webkit_user_agent = WebKit.Settings().get_user_agent() or ""
+    return eolie_user_agent(_webkit_user_agent, version)
 
 
 EOLIE_DATA_PATH = GLib.get_user_data_dir() + "/" + PROFILE

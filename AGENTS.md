@@ -176,13 +176,11 @@ Branding (owner's decisions, 0.10.x): tagline **"The web, on a lighter breeze."*
 (shown under the name in About: `Adw.AboutDialog` developer-name), maintained by
 **ExColo**, website **https://eolie.io**, contact **hello@eolie.io**. GitHub
 stays the source and issue tracker. Cédric Bellegarde stays credited as original
-author. Default user agent is Safari's format plus `Eolie/<version>`
-(`define.py` `default_user_agent()`), so sites can count Eolie. The
-platform token follows the WebKit this install links: `X11; Ubuntu; Linux …`
-on a Debian-family system (Ubuntu, Debian, Zorin, Mint, Pop), and
-`X11; Linux …` on Fedora, Arch and the Flatpak. The Flatpak does not copy
-the host's name into the string. 32-bit x86 reports `x86_64`; `aarch64`
-stays `aarch64`. Opt-in telemetry is separate and stays off until the person turns it on.
+author. Default user agent is this process's WebKitGTK agent plus
+`Eolie/<version>` (`define.py` `default_user_agent()`), so sites can count
+Eolie. Ubuntu shows up only when that WebKit was built with Ubuntu branding.
+Debian, Fedora, Arch and the Flatpak's runtime say `Linux`, and the CPU
+token is the one WebKit already reports. Opt-in telemetry is separate and stays off until the person turns it on.
 
 ### Smoke test (do this after every change)
 
