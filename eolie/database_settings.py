@@ -265,7 +265,7 @@ class DatabaseSettings:
             Return a new sqlite cursor
         """
         try:
-            c = sqlite3.connect(self.__DB_PATH, 600.0)
+            c = sqlite3.connect(self.__DB_PATH, timeout=600.0)
             return c
         except Exception as e:
             Logger.error("DatabaseSettings::get_cursor(): %s", e)
