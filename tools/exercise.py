@@ -2716,9 +2716,23 @@ def s_accept_tls():
     context.load_cert_chain(crt, key)
     server.socket = context.wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    servers = [server]
     try:
         port = server.server_address[1]
         page = current()
+        # WebKit reports some refused certificates (about 1 in 7) as a
+        # cancelled load, which showed an error page without Accept.
+        # Before accepting: that allows the certificate for the whole host.
+        for unused in range(20):
+            extra = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            extra.socket = context.wrap_socket(extra.socket, server_side=True)
+            threading.Thread(target=extra.serve_forever, daemon=True).start()
+            servers.append(extra)
+            uri = "https://127.0.0.1:%d/" % extra.server_address[1]
+            page.load_uri(uri)
+            check(wait_for(lambda: page.bad_tls is not None, 5),
+                  "a bad certificate showed %r" % page.get_title())
+            wait_for(lambda: False, 0.05)
         page.load_uri("https://127.0.0.1:%d/" % port)
         check(wait_for(lambda: page.bad_tls is not None, 15),
               "the bad certificate was not kept")
@@ -2727,7 +2741,8 @@ def s_accept_tls():
               "accepting the certificate did not load the page "
               "(title %r)" % page.get_title())
     finally:
-        server.shutdown()
+        for item in servers:
+            item.shutdown()
 
 
 def s_tls_certificate_info():

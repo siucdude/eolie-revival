@@ -28,6 +28,7 @@ class WebViewErrors:
             Init errors
         """
         self.__bad_tls = None  # Keep invalid TLS certificate
+        self.__cancelled = (None, 0)  # (uri, loads WebKit cancelled itself)
         self.connect("load-failed", self.__on_load_failed)
         self.connect("load-failed-with-tls-errors", self.__on_load_failed_tls)
         # WebKit6: web-process-crashed renamed to web-process-terminated
@@ -71,6 +72,17 @@ class WebViewErrors:
             @param uri as str
             @param error as GLib.Error
         """
+        # WebKit reports some refused certificates as a cancelled load,
+        # without load-failed-with-tls-errors: load again to get it. Stop
+        # and a new navigation give WebKit.NetworkError.CANCELLED instead.
+        if error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+            (cancelled_uri, count) = self.__cancelled
+            count = count + 1 if cancelled_uri == uri else 1
+            self.__cancelled = (uri, count)
+            if count <= 4:
+                self.load_uri(uri)
+                return True
+        self.__cancelled = (None, 0)
         self._loading_state = LoadingState.ERROR
         # Ignore HTTP errors
         if error.code > 101:
@@ -122,6 +134,7 @@ class WebViewErrors:
         """
         self._loading_state = LoadingState.ERROR
         self.__bad_tls = certificate
+        self.__cancelled = (None, 0)
         accept_uri = uri.replace("https://", "accept://")
         if App().websettings.get("accept_tls", uri):
             self.load_uri(accept_uri)
