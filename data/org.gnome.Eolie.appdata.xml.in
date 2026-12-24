@@ -13,6 +13,20 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.12.6" date="2026-12-24">
+      <description>
+        <p>Holiday Version.</p>
+        <ul>
+          <li>Eolie speaks 27 languages again. The translations come from the original Eolie, so newer texts are still in English.</li>
+          <li>Spell checking has an English dictionary everywhere, and the Flatpak also uses the dictionaries installed on your system.</li>
+          <li>Eolie starts on Python 3.15, which Fedora 45 uses.</li>
+          <li>The main menu and zoom keep working on systems where WebKitGTK loses the zoom level after a tab changes site.</li>
+          <li>A site with a bad certificate always shows the certificate warning. Sometimes it showed a general loading error instead, with no way to proceed.</li>
+          <li>The user agent says Ubuntu only when WebKitGTK itself does. Fedora, Debian, Arch and the Flatpak say Linux.</li>
+          <li>New packages for Fedora 44 and 45, Enterprise Linux 10 and Arch Linux. They have had limited testing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.5" date="2026-12-24">
       <description>
         <p>Holiday Version.</p>
