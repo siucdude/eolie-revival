@@ -209,6 +209,9 @@ bookmark `add()` with tags could deadlock.
       and libsecret passwords are still shared
 - [x] Packages (0.10.0, 2026-12-11): `packaging/build-deb.sh` (`dist/eolie_<v>_all.deb`)
       and `packaging/build-flatpak.sh` (GNOME 51 manifest in `packaging/flatpak/`)
+- [ ] Current-distro packages beyond the `.deb`: 🤖 RPM spec (Fedora, EL 10) and
+      Arch `PKGBUILD`, built, installed and started by CI (2026-12-24). Left:
+      a try by hand, then COPR and AUR. See `docs/PACKAGING.md`
 - [x] 🤖 Language dictionary: see "Still to do" (Hunspell, including the Flatpak). Hand-try Monday 2026-12-28
 - [x] 🤖 Flatpak renamed `io.eolie.Eolie` (2026-12-21): meson `-Dapp-id`, the `.deb`
       stays `org.gnome.Eolie`. Old bundle → new bundle profile copy tested by hand

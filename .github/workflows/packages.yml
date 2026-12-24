@@ -1,0 +1,54 @@
+# Builds the RPM and the Arch package in a clean container of each
+# distribution, installs it with that distribution's package manager, and
+# starts the installed browser. The packages are kept as artifacts.
+name: Packages
+
+on:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/packages.yml"
+      - "meson.build"
+      - "**/meson.build"
+      - "eolie.in"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "fedora:44", slug: fedora-44 }
+          - { image: "fedora:45", slug: fedora-45 }
+          - { image: "almalinux:10", slug: el-10 }
+          - { image: "archlinux:base-devel", slug: arch }
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Install git
+        run: |
+          if command -v dnf; then dnf install -y -q git-core
+          else pacman -Syu --noconfirm --needed git; fi
+      - uses: actions/checkout@v7
+      - name: Build, install, start
+        run: packaging/build-package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eolie-${{ matrix.slug }}
+          path: |
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+          retention-days: 14

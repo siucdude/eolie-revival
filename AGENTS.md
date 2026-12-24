@@ -50,7 +50,8 @@ passwords into the tree, a commit, or a chat.
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
-| `packaging/` | `.deb` and Flatpak build scripts and the Flatpak manifest (see "Releases") |
+| `packaging/` | `.deb` and Flatpak build scripts, the Flatpak manifest, the RPM spec and the Arch `PKGBUILD` (see "Releases") |
+| `docs/PACKAGING.md` | RPM (Fedora, EL 10) and Arch packages: what exists, which distros, what is left |
 | `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
 | `docs/superpowers/plans/2026-03-28-gtk4-migration.md` | The original GTK4 migration plan |
 | `docs/superpowers/specs/2026-12-14-spaces-design.md` | Spaces design. The site-facing summary is in `docs/WEBSITE_BRIEF.md` |
@@ -118,7 +119,9 @@ Current release: **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Ac
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
-1. Bump `version:` in `meson.build`, add a `<release>` (newest first) to
+1. Bump `version:` in `meson.build`, `Version:` and `%changelog` in
+   `packaging/rpm/eolie.spec`, and `pkgver` in `packaging/arch/PKGBUILD` (its
+   `sha256sums` can only be updated after the tag is pushed), add a `<release>` (newest first) to
    `data/org.gnome.Eolie.appdata.xml.in`, update the file names in `README.md`.
 2. Full suite + smoke test, commit, fast-forward `master` and `gtk4-migration`.
 3. `git tag -a vX.Y.Z` **before** building: a build from the tag reports the plain

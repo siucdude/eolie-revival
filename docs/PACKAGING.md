@@ -1,0 +1,79 @@
+# Packaging beyond the .deb
+
+Saved 2026-12-24, started the same day: the RPM spec and the `PKGBUILD` exist
+and CI builds, installs and starts both. Publishing them (COPR, AUR) needs the
+owner's accounts and has not happened. Do not package old releases.
+
+Usage on 2026-12-24 (35 pings, a small sample): Fedora 6, CachyOS 1, openSUSE
+Leap 1, no Enterprise Linux. So Fedora is first and Arch second.
+
+| File | What it does |
+|---|---|
+| `packaging/rpm/eolie.spec` | Fedora 44, 45 and EL 10 |
+| `packaging/arch/PKGBUILD` | Arch and its derivatives |
+| `packaging/build-package.sh` | In a throwaway container: builds, installs with dnf or pacman, starts the browser for 20 s |
+| `.github/workflows/packages.yml` | Runs that script per distribution on a packaging pull request and on a `v*` tag. Packages are kept as artifacts |
+
+The floor stays GTK 4.14+, libadwaita 1.5+, WebKitGTK 2.50+ (the 6.0 API),
+libsoup 3, Python 3.10+. Ubuntu 22.04, Debian 12, RHEL 9 and their clones are
+out: their libadwaita is below 1.5. Flatpak is how those machines run Eolie,
+and we already ship one.
+
+## What we ship today
+
+| Artifact | Covers |
+|---|---|
+| `packaging/build-deb.sh` → `dist/eolie_<v>_all.deb` | Debian 13, Ubuntu 24.04+, Mint 22, Pop!_OS, Zorin OS 18 |
+| `packaging/build-flatpak.sh` → `dist/eolie-<v>.flatpak` | Any current Linux that can install Flatpak (GNOME 51 runtime) |
+| Meson install from source | Fedora and Arch dependency lists are already in the README, untested |
+
+Eolie is pure Python. A new package is a Meson install plus that distro's
+dependency names. There is no compiled extension.
+
+## Target set
+
+Four artifacts. That is the set worth maintaining.
+
+| Current system | Library stack (checked 2026-12-24) | What to ship |
+|---|---|---|
+| Debian-family, as above | Meets the floor | The `.deb` |
+| Any current Linux with Flatpak | GNOME 51 runtime | The Flatpak |
+| Fedora 44 and 45 (current on 2026-12-24) | `webkitgtk6.0` is 2.50+ | One RPM spec, rebuilt per release in [COPR](https://copr.fedorainfracloud.org/) |
+| RHEL 10, Alma 10, Rocky 10 | libadwaita 1.6, `webkitgtk6.0` in EPEL 10 | The same spec, EL 10 chroot in COPR |
+| openSUSE Tumbleweed | Current GNOME stack | Same spec on the openSUSE Build Service. Package names differ |
+| Arch, Manjaro, EndeavourOS | Always current | A `PKGBUILD`, usually via the AUR |
+| Alpine, Void, Gentoo, NixOS | Current can build from Meson | Leave to those distros |
+| FreeBSD | GTK 4 is current. Ports `webkit2-gtk_60` is still 2.46.6 | Nothing until ports reach 2.50 |
+| OpenBSD `-current` | `webkitgtk60` is 2.52+ | A port in their tree, only if someone there asks |
+
+Fedora runtime names, already in the README: `python3-gobject`,
+`python3-cairo`, `python3-beautifulsoup4`, `gtk4`, `libadwaita`,
+`webkitgtk6.0`, `libsoup3`, `libsecret`, `python3-sentry-sdk`.
+
+## The RPM catch
+
+Debian installs into `/usr/lib/python3/dist-packages`, so one `.deb` fits every
+current Debian-family release. Fedora installs into
+`/usr/lib/python3.13/site-packages` (3.14 on the next Fedora). Meson writes
+that path into the `eolie` launcher (`PYTHON_DIR` in `meson.build`). An RPM
+built on the Ubuntu machine installs on exactly one Fedora Python.
+
+Build the RPM inside COPR, once per current Fedora and once for EL 10. People
+then `dnf copr enable` and `dnf install eolie`. Do not attach a single noarch
+RPM built on Ubuntu to the GitHub release and call it done for Fedora. The CI
+artifacts are built on each Fedora, so those can go on a release, one file per
+Fedora version.
+
+## Still to do
+
+1. Try both by hand on a real desktop. CI only shows that the browser starts.
+   Until then the README keeps saying "not tested".
+2. Owner: a Fedora account for COPR, and an AUR account.
+3. Add the COPR build to the release steps in `AGENTS.md`.
+4. openSUSE Tumbleweed is an extra half day on the Build Service after the
+   Fedora spec exists.
+5. Skip apk, xbps, ebuild, nix, and BSD ports. Their packagers can take the
+   Meson project. FreeBSD's packaged WebKitGTK 6.0 is below 2.50.
+
+Flathub stays owner-only and not before about 2027-01-21. See `AGENTS.md`.
+This note is about GitHub release artifacts and COPR, not the Flathub listing.
