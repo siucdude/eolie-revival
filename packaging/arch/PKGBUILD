@@ -15,7 +15,7 @@ checkdepends=('appstream' 'desktop-file-utils')
 optdepends=('python-sentry_sdk: crash reports, sent only when you submit them'
             'gst-plugins-good: more audio and video formats')
 source=("eolie-revival-$pkgver.tar.gz::https://github.com/siucdude/eolie-revival/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('98c7649b77727d3901569d791470fe78ecb18b3e2c0f49d0439fae6f63329ff1')
 
 build() {
   # Meson asks git for the version. Without this it would find the git
