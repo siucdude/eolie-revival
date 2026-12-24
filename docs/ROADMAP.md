@@ -4,12 +4,13 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-In the tree, not released: an English Hunspell dictionary ships with the app,
-and the Flatpak can see the host's dictionaries (`bundled_dictionary`).
-Upstream translations are back in `po/` and installed (`translations`).
-Hand-try both on Monday 2026-12-28. Do not mark them ✅ before that.
+Released: **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
+(`translations`), an English dictionary (`bundled_dictionary`), start on Python
+3.15 (Fedora 45), the NaN zoom fallback (`zoom`), and the first RPM and Arch
+packages, with limited testing. Hand-try the first two on Monday 2026-12-28. Do
+not mark them ✅ before that.
 
-Released: **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2:
+Before that: **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2:
 Accept Risk and Proceed on a certificate warning crashed, and Eolie now
 allows that certificate on the page's network session (`accept_tls`). A crash report is saved
 and shown on the next start, and sent only if you submit it (`crash_report`).

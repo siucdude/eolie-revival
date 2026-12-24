@@ -53,7 +53,7 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 | Ubuntu 24.04+, Zorin OS 18 | ✅ Tested |
 | Pop!_OS 26.04 (COSMIC desktop) | ✅ Tested: install, app icon in the dock and app library, full feature test suite |
 | Linux Mint 22, Pop!_OS 24.04, Debian 13 | Should work |
-| Fedora 40+, Arch Linux | Should work, not tested yet |
+| Fedora 44 and 45, Enterprise Linux 10, Arch Linux | New packages, limited testing: they install and start in an automated check, not yet tried by hand |
 | Debian 12, Ubuntu 22.04 and older | ❌ Too old (libadwaita lacks what Eolie needs) |
 
 ## 📦 Installation
@@ -64,7 +64,7 @@ Download the package for your system from the
 ### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
 
 ```bash
-sudo apt install ./eolie_0.12.4_all.deb
+sudo apt install ./eolie_0.12.5_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
@@ -72,16 +72,35 @@ stops on `python3-sentry-sdk` and leaves Eolie unpacked. If that already
 happened, finish it with `sudo apt install -f`. `apt` installs that package
 from Ubuntu's universe archive. To remove Eolie: `sudo apt remove eolie`.
 
+### Fedora and Enterprise Linux 10: `.rpm` (new, limited testing)
+
+Take the file for your release: `fc44`, `fc45` or `el10`. One does not fit
+another. Enterprise Linux needs [EPEL](https://docs.fedoraproject.org/en-US/epel/)
+and the CRB repository.
+
+```bash
+sudo dnf install ./eolie-0.12.5-1.fc45.noarch.rpm
+```
+
+### Arch Linux, Manjaro, EndeavourOS, CachyOS (new, limited testing)
+
+```bash
+sudo pacman -U ./eolie-0.12.5-1-any.pkg.tar.zst
+```
+
+Please [report](https://github.com/siucdude/eolie-revival/issues) what works and
+what doesn't with these new packages.
+
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.12.4.flatpak
+flatpak install --user eolie-0.12.5.flatpak
 flatpak run io.eolie.Eolie
 ```
 
 The GNOME runtime comes from Flathub, which must be set up
-([flathub.org/setup](https://flathub.org/setup)). Spell checking has no
-dictionaries in the Flatpak yet.
+([flathub.org/setup](https://flathub.org/setup)). Spell checking comes with
+English and also uses the dictionaries installed on your system.
 
 **Upgrading from the 0.12.2 Flatpak or older.** The Flatpak was renamed from
 `org.gnome.Eolie` to `io.eolie.Eolie`, so the new one installs as a second app

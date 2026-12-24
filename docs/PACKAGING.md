@@ -1,7 +1,8 @@
 # Packaging beyond the .deb
 
 Saved 2026-12-24, started the same day: the RPM spec and the `PKGBUILD` exist
-and CI builds, installs and starts both. Publishing them (COPR, AUR) needs the
+and CI builds, installs and starts both. 0.12.5 is the first GitHub release with
+them, marked as limited testing. Publishing them (COPR, AUR) needs the
 owner's accounts and has not happened. Do not package old releases.
 
 Usage on 2026-12-24 (35 pings, a small sample): Fedora 6, CachyOS 1, openSUSE
@@ -67,7 +68,7 @@ Fedora version.
 ## Still to do
 
 1. Try both by hand on a real desktop. CI only shows that the browser starts.
-   Until then the README keeps saying "not tested".
+   Until then the README says "limited testing".
 2. Owner: a Fedora account for COPR, and an AUR account.
 3. Add the COPR build to the release steps in `AGENTS.md`.
 4. openSUSE Tumbleweed is an extra half day on the Build Service after the

@@ -119,13 +119,13 @@ are still installed in English. The GNOME Shell search provider
 
 ### Releases and packages
 
-Current release: **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
+Current release: **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
 1. Bump `version:` in `meson.build`, `Version:` and `%changelog` in
-   `packaging/rpm/eolie.spec`, and `pkgver` in `packaging/arch/PKGBUILD` (its
-   `sha256sums` can only be updated after the tag is pushed), add a `<release>` (newest first) to
+   `packaging/rpm/eolie.spec`, and `pkgver` in `packaging/arch/PKGBUILD` (set its
+   `sha256sums` to `SKIP`, and to the tag tarball's after the tag is pushed), add a `<release>` (newest first) to
    `data/org.gnome.Eolie.appdata.xml.in`, update the file names in `README.md`.
 2. Full suite + smoke test, commit, fast-forward `master` and `gtk4-migration`.
 3. `git tag -a vX.Y.Z` **before** building: a build from the tag reports the plain
@@ -142,7 +142,9 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
    runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data
    dir and reports the SDK "not installed") and `--no-documents-portal`.
-6. Push the tag, then `gh release create vX.Y.Z dist/*.deb dist/*.flatpak` with
+6. Push the tag. `packages.yml` builds the RPMs and the Arch package from it:
+   `gh run download` them into `dist/`. Then `gh release create vX.Y.Z` with the
+   `.deb`, `.flatpak`, `.rpm` and `.pkg.tar.zst` files and
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
 

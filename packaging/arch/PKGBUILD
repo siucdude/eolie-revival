@@ -1,7 +1,7 @@
 # Maintainer: ExColo <hello@eolie.io>
 # Arch Linux, Manjaro, EndeavourOS, CachyOS. Build and install: makepkg -si
 pkgname=eolie
-pkgver=0.12.4
+pkgver=0.12.5
 pkgrel=1
 pkgdesc="Web browser for GNOME (GTK 4, libadwaita, WebKitGTK)"
 arch=('any')
@@ -15,7 +15,7 @@ checkdepends=('appstream' 'desktop-file-utils')
 optdepends=('python-sentry_sdk: crash reports, sent only when you submit them'
             'gst-plugins-good: more audio and video formats')
 source=("eolie-revival-$pkgver.tar.gz::https://github.com/siucdude/eolie-revival/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('4558366536f8e9c9e1a8c3e9a0aa0908a8316b4af8503975be6e5d4047c6c726')
+sha256sums=('SKIP')
 
 build() {
   # Meson asks git for the version. Without this it would find the git
