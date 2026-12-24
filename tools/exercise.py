@@ -1200,7 +1200,7 @@ def s_spaces_move_pin():
                 self.thread_lock = Lock()
 
             def get_cursor(self):
-                return sqlite3.connect(self.__DB_PATH, 600.0)
+                return sqlite3.connect(self.__DB_PATH, timeout=600.0)
 
         DatabaseUpgrade(Type.SETTINGS).upgrade(_PinUpgradeDb(path))
         conn = sqlite3.connect(path)
