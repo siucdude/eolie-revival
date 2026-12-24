@@ -277,7 +277,8 @@ app library until the user logs out completely or restarts once.
   "Works great on GNOME" is fine.
 - Claim **"no tracking" or "no telemetry"** without the owner's OK:
   - Eolie's user agent includes `Eolie/<version>` on purpose, so websites can count
-    Eolie users.
+    Eolie users. A Debian-family install says `Ubuntu` in that string, matching
+    WebKitGTK there. Fedora, Arch and the Flatpak say generic `Linux`.
   - Usage statistics and crash reports exist. They are off until the person turns
     them on, and the first start asks once. Once a day, a turned-on copy sends
     its version, the Linux distribution and desktop, the GTK and WebKitGTK

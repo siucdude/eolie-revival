@@ -2536,8 +2536,41 @@ def s_js_dialogs():
 
 def s_user_agent():
     # Per-site user agent dialog (Adw.Dialog; GTK3 Gtk.Dialog + TreeView):
-    # choose the Firefox preset, save, and the page sees it after reload
+    # choose the Firefox preset, save, and the page sees it after reload.
+    # The default agent keeps Ubuntu on a Debian-family install and says
+    # generic Linux on Fedora, Arch and inside Flatpak.
+    from eolie.define import (default_user_agent, ua_cpu, ua_distributor,
+                               user_agent_platform)
     from eolie.dialog_modify_ua import ModifyUADialog
+    samples = [
+        ('ID=ubuntu\n', False, "Ubuntu"),
+        ('ID="debian"\n', False, "Ubuntu"),
+        ('ID=pop\nID_LIKE="ubuntu debian"\n', False, "Ubuntu"),
+        ('ID=zorin\nID_LIKE=ubuntu\n', False, "Ubuntu"),
+        ('ID=linuxmint\nID_LIKE="ubuntu debian"\n', False, "Ubuntu"),
+        ('ID=fedora\n', False, ""),
+        ('ID=arch\n', False, ""),
+        ('ID=rhel\nID_LIKE="fedora"\n', False, ""),
+        ('ID=ubuntu\n', True, ""),
+        ('ID="org.gnome.Platform"\n', True, ""),
+        ("", False, ""),
+    ]
+    for text, in_flatpak, want in samples:
+        got = ua_distributor(text, in_flatpak)
+        check(got == want,
+              "distributor %r flatpak=%s -> %r" % (text, in_flatpak, got))
+    check(ua_cpu("x86_64") == "x86_64" and ua_cpu("i686") == "x86_64" and
+          ua_cpu("aarch64") == "aarch64" and ua_cpu("riscv64") == "x86_64",
+          "cpu token")
+    check(user_agent_platform("ID=fedora\n", False, "x86_64") ==
+          "X11; Linux x86_64", "fedora platform")
+    check(user_agent_platform("ID=ubuntu\n", False, "aarch64") ==
+          "X11; Ubuntu; Linux aarch64", "ubuntu arm platform")
+    check(user_agent_platform("ID=ubuntu\n", True, "x86_64") ==
+          "X11; Linux x86_64", "flatpak stays generic")
+    built = default_user_agent("1.2.3+abc")
+    check("Eolie/1.2.3 Safari/605.1.15" in built and "+" not in built,
+          "version token %r" % built)
     load(BASE + "/index.html")
     uri = current().get_uri()
     dialog = ModifyUADialog(uri, window())
@@ -2567,9 +2600,7 @@ def s_user_agent():
         wait_for(lambda: current().is_loading(), 2)
         wait_for(lambda: not current().is_loading(), 10)
         ua = _js("navigator.userAgent")
-        want = ("Mozilla/5.0 (X11; Ubuntu; Linux x86_64) "
-                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 "
-                "Eolie/%s Safari/605.1.15" % run_local.VERSION)
+        want = default_user_agent(run_local.VERSION)
         check(ua == want, "default user agent %r" % ua)
     finally:
         App().websettings.set("user_agent", uri, "")
