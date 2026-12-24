@@ -2829,6 +2829,18 @@ def s_bookmarks():
           "bookmark not removed")
 
 
+def _press(button):
+    """
+        A real click when there is a pointer (--headless), else the signal.
+        Wayland can refuse a popover that no input event asked for.
+        @param button as Gtk.Button
+    """
+    if os.environ.get("EXERCISE_HEADLESS"):
+        click(button)
+    else:
+        button.emit("clicked")
+
+
 def s_bookmark_star():
     # The star's popover edits the bookmark. GTK3 Glade files set
     # can-focus=False on every container; in GTK4 that keeps all children
@@ -2848,7 +2860,7 @@ def s_bookmark_star():
         popovers = [c for c in iter_children(star)
                     if isinstance(c, Gtk.Popover) and c.get_mapped()]
         return popovers[0] if popovers else None
-    star.emit("clicked")
+    _press(star)
     bookmark_id = None
     try:
         popover = wait_for(shown, 3)
@@ -2874,7 +2886,9 @@ def s_bookmark_star():
               "the title was not saved when the popover closed")
         check(wait_for(lambda: star.get_icon_name() == "starred-symbolic",
                        3), "the star is not filled for a bookmarked page")
-        star.emit("clicked")
+        check(wait_for(lambda: shown() is None, 3),
+              "the star's popover stayed open")
+        _press(star)
         popover = wait_for(shown, 3)
         check(popover, "the star did not open its popover again")
         trash = [w for w in walk_widgets(popover.get_child())
@@ -2919,7 +2933,7 @@ def s_bookmark_star_toolbar():
     clock = window().get_frame_clock()
     layouts = []
     handler = clock.connect("layout", lambda c: layouts.append(1))
-    star.emit("clicked")
+    _press(star)
     bookmark_id = None
     try:
         popover = wait_for(shown, 3)
@@ -3117,6 +3131,26 @@ def _alert(widget):
     return None
 
 
+def _answer(alert, response):
+    """
+        Press the alert's own button, as a person does, and wait until it is
+        gone. Emitting "response" by hand skips the button's close: on
+        libadwaita 1.5 (Ubuntu 24.04) the question then stays open, and the
+        next scenario answers it instead of its own.
+        @param alert as Adw.AlertDialog
+        @param response as str
+    """
+    label = alert.get_response_label(response)
+    # The buttons map after the alert itself
+    buttons = wait_for(lambda: [
+        w for w in walk_widgets(alert) if isinstance(w, Gtk.Button) and
+        w.get_label() == label and w.get_mapped()], 3)
+    check(buttons, "the question has no %s button" % response)
+    buttons[0].emit("clicked")
+    check(wait_for(lambda: not alert.get_mapped(), 3),
+          "the question stayed open after %s" % response)
+
+
 def s_bookmark_library_edit():
     # Edit saves the title and refuses a colliding address. Export writes
     # the library. Delete asks, then removes the bookmark.
@@ -3166,7 +3200,7 @@ def s_bookmark_library_edit():
         dialog.delete_button.emit("clicked")
         alert = wait_for(lambda: _alert(dialog.dialog), 3)
         check(alert, "delete did not ask")
-        alert.emit("response", "delete")
+        _answer(alert, "delete")
         check(wait_for(lambda: App().bookmarks.get_exact_id(uri) is None, 3),
               "bookmark not deleted")
         # The editor's own trash button deletes and goes back to the list
@@ -3234,7 +3268,7 @@ def s_bookmark_library_menu():
                                       GLib.Variant.new_int64(bookmark_id))
         alert = wait_for(lambda: _alert(dialog.dialog), 3)
         check(alert, "Delete from the menu did not ask")
-        alert.emit("response", "delete")
+        _answer(alert, "delete")
         check(wait_for(lambda: App().bookmarks.get_exact_id(uri) is None, 3),
               "Delete from the menu did not remove the bookmark")
         check(uri not in dialog.listed_uris(), "deleted row still listed")
@@ -3275,7 +3309,7 @@ def s_bookmark_toolbar_menu():
                                  GLib.Variant.new_int64(bookmark_id))
         alert = wait_for(lambda: _alert(window()), 3)
         check(alert, "Delete on the bar did not ask")
-        alert.emit("response", "delete")
+        _answer(alert, "delete")
         check(wait_for(lambda: db.get_exact_id(uri) is None, 3),
               "Delete on the bar did not remove the bookmark")
         check(wait_for(lambda: _alert(window()) is None, 3),
@@ -3523,7 +3557,7 @@ def s_bookmark_folders():
         dialog.bookmark_list.emit("row-activated", news_row)
         check(dialog.delete_button.get_sensitive(),
               "opening the folder turned Delete off")
-        alert[0].emit("response", "delete")
+        _answer(alert[0], "delete")
         check(wait_for(lambda: not App().bookmarks.is_folder(news), 3),
               "News folder still stored")
         check(App().bookmarks.get_parent_guid(story) == "toolbar",
