@@ -42,6 +42,9 @@ treat it as a download count.
 Dashboard access lives in the stats host notes, not in this repo. Do not copy
 passwords into the tree, a commit, or a chat.
 
+If `AGENTS.local.md` exists (git-ignored, the owner's machines), read it too: it
+says where the owner's task list is and how to update it.
+
 ## Docs map
 
 | File | What it holds |
