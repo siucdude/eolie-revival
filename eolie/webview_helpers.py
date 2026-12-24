@@ -116,6 +116,9 @@ class WebViewHelpers:
         """
         try:
             data = source.run_javascript_from_gresource_finish(result)
+            # No answer: the page was closed or stopped meanwhile
+            if data is None:
+                return
             self.__readability_status = bool(data.get_js_value().to_string())
             emit_signal(self, "readability-status", self.__readability_status)
         except Exception as e:

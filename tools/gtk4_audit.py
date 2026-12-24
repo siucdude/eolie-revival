@@ -88,15 +88,18 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
 # leftovers.
 known.update({
     "load_certificate", "get_subject", "get_notAfter", "get_notBefore",
-    "get_serial_number", "fromstring", "iter", "findAll", "setFormatter",
+    "get_serial_number", "fromstring", "iter", "findAll", "find_all",
+    "find_parent", "capture_event", "setFormatter",
     "set_debug", "collect", "get_for_desktop_id", "raise_for_status", "json",
     "HTTPError", "check_session_status", "fetch_keys", "totp_verify",
     "get_identity_assertion", "encrypt", "decrypt"})
 
 # Python standard library modules Eolie uses
 import configparser as _cp, glob as _glob, platform as _platform, \
-    shutil as _shutil, tempfile as _tempfile  # noqa: E401
-for _mod in (_cp, _cp.ConfigParser, _glob, _platform, _shutil, _tempfile):
+    shutil as _shutil, tempfile as _tempfile, gettext as _gettext, \
+    locale as _locale, urllib.request as _request, uuid as _uuid  # noqa: E401
+for _mod in (_cp, _cp.ConfigParser, _glob, _platform, _shutil, _tempfile,
+             _gettext, _locale, _request, _uuid):
     known.update(dir(_mod))
 
 # names defined in eolie itself (methods, functions, attributes)
