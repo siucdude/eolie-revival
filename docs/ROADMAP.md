@@ -85,7 +85,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Night mode | 🤖 | `night_mode` |
 | Find in page | 🤖 | `find_in_page` |
 | Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
-| Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #42) |
+| Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #61) |
 | Fullscreen | 🤖 | `fullscreen` |
 | Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. Underlining in pages ❓ |
 | Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
@@ -127,7 +127,7 @@ Still to do:
 
 Open from CI (2026-12-15):
 
-- [ ] Zoom after changing site (#42): on Pop!_OS 26.04 by hand, open a site, go to another
+- [ ] Zoom after changing site (#61): on Pop!_OS 26.04 by hand, open a site, go to another
       site in the same tab, open the main menu (shows 100 %), zoom in/out
 - [ ] Ubuntu 26.04 container only: `WebKitSnapshotError` while taking page thumbnails
       (`save_as_image` / `spaces_move_pin` log it; no GPU there, may be the container).
@@ -309,7 +309,7 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       `meson test`, the GTK4 audit and every `tools/exercise.py` scenario headless (real keys
       and pointer) on each push, in `ubuntu:24.04` and `ubuntu:26.04` (experimental)
       containers. Same run locally: `tools/ci-docker.sh`. First find: NaN zoom on 26.04
-      (MAINTAINER_NOTES #42)
+      (MAINTAINER_NOTES #61)
 - [ ] Rebrand (name, app id, icon), if wanted
 - [ ] Update `README.md` / translations
 
