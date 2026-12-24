@@ -15,6 +15,14 @@ import struct
 import sys
 
 
+# GNU gettext joins a context to its msgid with EOT
+_CONTEXT_GLUE = "\x04"
+# Upstream names the Chinese catalogs by script. A locale is named by
+# territory, and gettext does not map one to the other.
+_ALIASES = {"zh_Hans": ("zh_CN", "zh_SG"),
+            "zh_Hant": ("zh_TW", "zh_HK")}
+
+
 def _unescape(text):
     """
         Undo PO string escapes. The file is UTF-8, so this is not
@@ -61,21 +69,27 @@ def parse_po(path):
     """
         msgid/msgstr pairs. Fuzzy entries are dropped. An empty msgstr
         is dropped too, so gettext falls back to the English msgid.
-        The empty-msgid header is kept.
+        The empty-msgid header is kept. An entry with a msgctxt gets the
+        key gettext looks up, "context EOT msgid".
         @param path as str
         @return [(str, str)]
     """
     entries = []
     fuzzy = False
+    msgctxt = None
     msgid = None
     msgstr = None
     mode = None
 
     def flush():
-        nonlocal msgid, msgstr, mode, fuzzy
+        nonlocal msgctxt, msgid, msgstr, mode, fuzzy
         if msgid is not None and msgstr is not None and not fuzzy and \
                 (msgstr or msgid == ""):
-            entries.append((msgid, msgstr))
+            key = msgid
+            if msgctxt is not None:
+                key = msgctxt + _CONTEXT_GLUE + msgid
+            entries.append((key, msgstr))
+        msgctxt = None
         msgid = None
         msgstr = None
         mode = None
@@ -93,6 +107,12 @@ def parse_po(path):
             if line.strip() == "":
                 flush()
                 continue
+            if line.startswith("msgctxt "):
+                if mode == "msgstr":
+                    flush()
+                mode = "msgctxt"
+                msgctxt = _quoted(line[len("msgctxt "):]) or ""
+                continue
             if line.startswith("msgid "):
                 if mode == "msgstr":
                     flush()
@@ -107,7 +127,9 @@ def parse_po(path):
             piece = _quoted(line)
             if piece is None:
                 continue
-            if mode == "msgid" and msgid is not None:
+            if mode == "msgctxt" and msgctxt is not None:
+                msgctxt += piece
+            elif mode == "msgid" and msgid is not None:
                 msgid += piece
             elif mode == "msgstr" and msgstr is not None:
                 msgstr += piece
@@ -175,23 +197,35 @@ def compile_catalogs(po_dir, locale_dir):
         languages = handle.read().split()
     for language in languages:
         po_path = os.path.join(po_dir, language + ".po")
-        mo_path = os.path.join(locale_dir, language, "LC_MESSAGES", "eolie.mo")
         if not os.path.isfile(po_path):
             raise OSError("missing catalog %s" % po_path)
-        if os.path.isfile(mo_path) and \
-                os.path.getmtime(mo_path) >= os.path.getmtime(po_path):
-            continue
-        compile_catalog(po_path, mo_path)
+        # This file decides what a catalog holds, so it counts as a source
+        source_time = max(os.path.getmtime(po_path),
+                          os.path.getmtime(os.path.abspath(__file__)))
+        for name in (language,) + _ALIASES.get(language, ()):
+            mo_path = os.path.join(locale_dir, name, "LC_MESSAGES",
+                                   "eolie.mo")
+            if os.path.isfile(mo_path) and \
+                    os.path.getmtime(mo_path) >= source_time:
+                continue
+            compile_catalog(po_path, mo_path)
 
 
 def bind_translations(locale_dir):
     """
-        Use locale_dir for the eolie gettext domain
+        Use locale_dir for the eolie gettext domain. Python's gettext
+        serves _() in the code. Gtk.Builder uses the C library's, which
+        has its own binding.
         @param locale_dir as str
     """
     import gettext
+    import locale
     gettext.bindtextdomain("eolie", locale_dir)
     gettext.textdomain("eolie")
+    # Not in every C library (musl)
+    if hasattr(locale, "bindtextdomain"):
+        locale.bindtextdomain("eolie", locale_dir)
+        locale.textdomain("eolie")
 
 
 def main(argv):

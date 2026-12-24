@@ -2157,8 +2157,8 @@ def s_bundled_dictionary():
     # files only from its own search path, and the Flatpak runtime ships none.
     import shutil
     from eolie.menu_languages import (
-        bundled_dictionary_dir, get_dictionary_codes,
-        publish_bundled_dictionaries)
+        bundled_dictionary_dir, dictionary_source_directories,
+        get_dictionary_codes, publish_bundled_dictionaries)
     bundled = bundled_dictionary_dir()
     check(os.path.isfile(os.path.join(bundled, "en_US.dic")) and
           os.path.isfile(os.path.join(bundled, "en_US.aff")),
@@ -2185,6 +2185,17 @@ def s_bundled_dictionary():
                                      source_dirs=[bundled])
         check(not os.path.lexists(dic),
               "bundled English replaced a dictionary Enchant already sees")
+        # A host dictionary (Flatpak) is newer than ours: it goes first
+        sources = dictionary_source_directories()
+        check(sources[-1] == bundled,
+              "the bundled dictionary is linked before the host's")
+        # A link left by an install that has moved is repaired
+        os.symlink(os.path.join(extra, "gone", "en_US.dic"), dic)
+        os.symlink(os.path.join(extra, "gone", "en_US.aff"),
+                   os.path.join(user, "en_US.aff"))
+        publish_bundled_dictionaries(user_dir=user, system_dirs=[system],
+                                     source_dirs=[bundled])
+        check(os.path.isfile(dic), "a dead dictionary link was kept")
     finally:
         for path in (extra, user, system, system_hit):
             shutil.rmtree(path)
@@ -2195,6 +2206,7 @@ def s_translations():
     # a string that is still in the app translates. Compiling does not
     # need the gettext package.
     import gettext
+    import subprocess
     from eolie.translations import compile_catalogs
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     po = os.path.join(root, "po", "fr.po")
@@ -2208,6 +2220,41 @@ def s_translations():
               "French catalog did not translate Spell checking")
         check(catalog.gettext("New window") == "Nouvelle fenêtre",
               "French catalog did not translate New window")
+        # The same English text has another translation in Shortcuts.ui
+        german = gettext.translation("eolie", dest, languages=["de"])
+        check(german.gettext("Default zoom level") ==
+              "Standard-Vergrößerung", "msgctxt was ignored")
+        check(german.pgettext("shortcut window", "Default zoom level") ==
+              "Vergrößerungsstufe wiederherstellen",
+              "the shortcut window's own translation is missing")
+        # Chinese locales are zh_CN and zh_TW, not zh_Hans and zh_Hant
+        for name in ("zh_CN", "zh_TW"):
+            check(gettext.find("eolie", dest, languages=[name]),
+                  "no catalog opens for %s" % name)
+        # .ui files go through the C library's gettext, not Python's. That
+        # needs a real locale, so ask a new process for one that exists.
+        names = subprocess.run(["locale", "-a"], capture_output=True,
+                               text=True).stdout.split()
+        name = next((n for n in names if n.lower() in
+                     ("de_de.utf8", "de_de.utf-8")), None)
+        if name is not None:
+            code = (
+                "import sys; sys.path.insert(0, sys.argv[1])\n"
+                "from eolie.translations import bind_translations\n"
+                "bind_translations(sys.argv[2])\n"
+                "import gi; gi.require_version('Gtk', '4.0')\n"
+                "from gi.repository import Gtk\n"
+                "b = Gtk.Builder()\n"
+                "b.add_from_file(sys.argv[1] + '/data/LanguagesMenu.ui')\n"
+                "print([o.get_label() for o in b.get_objects()\n"
+                "       if isinstance(o, Gtk.Label)])\n")
+            env = dict(os.environ, LC_ALL=name, LANGUAGE="de")
+            result = subprocess.run(
+                [sys.executable, "-c", code, root, dest], env=env,
+                capture_output=True, text=True, timeout=60)
+            check("Rechtschreibprüfung" in result.stdout,
+                  ".ui files are not translated: %s%s" % (
+                      result.stdout, result.stderr[-300:]))
     finally:
         import shutil
         shutil.rmtree(dest)

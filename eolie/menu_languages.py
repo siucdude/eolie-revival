@@ -61,6 +61,20 @@ def dictionary_directories():
     return dirs
 
 
+def dictionary_source_directories():
+    """
+        Directories holding dictionaries Enchant does not search. The
+        host's go first: distributions ship newer lists than ours.
+        @return [str]
+    """
+    dirs = [os.path.join(_HOST_SHARE, "hunspell")]
+    for base in list(GLib.get_system_data_dirs()) + [_HOST_SHARE]:
+        dirs.append(os.path.join(base, "myspell"))
+        dirs.append(os.path.join(base, "myspell", "dicts"))
+    dirs.append(bundled_dictionary_dir())
+    return dirs
+
+
 def _codes_in(directory):
     """
         Dictionary codes in directory. Variants such as de_AT_frami and
@@ -103,6 +117,21 @@ def _inside(path, directory):
     return path == directory or path.startswith(directory + os.sep)
 
 
+def _is_our_link(path, source_dirs):
+    """
+        True for a symlink into source_dirs, and for a dead one: an install
+        that moved or was removed left it.
+        @param path as str
+        @param source_dirs as [str]
+        @return bool
+    """
+    if not os.path.islink(path):
+        return False
+    return not os.path.exists(path) or any(
+        _inside(path, source) for source in source_dirs
+        if os.path.isdir(source))
+
+
 def _drop_our_links(user_dir, code, source_dirs):
     """
         Remove symlinks this module made for code
@@ -112,16 +141,14 @@ def _drop_our_links(user_dir, code, source_dirs):
     """
     for ext in (".dic", ".aff"):
         dest = os.path.join(user_dir, code + ext)
-        if os.path.islink(dest) and any(
-                _inside(dest, source) for source in source_dirs
-                if os.path.isdir(source)):
+        if _is_our_link(dest, source_dirs):
             os.remove(dest)
 
 
 def _link_file(src, dest, source_dirs):
     """
-        Point dest at src. A regular file, or a symlink to somewhere else,
-        is left alone.
+        Point dest at src. A regular file, or a working symlink to
+        somewhere else, is left alone.
         @param src as str
         @param dest as str
         @param source_dirs as [str]
@@ -131,9 +158,7 @@ def _link_file(src, dest, source_dirs):
         if os.path.islink(dest) and \
                 os.path.realpath(dest) == os.path.realpath(src):
             return True
-        if os.path.islink(dest) and any(
-                _inside(dest, source) for source in source_dirs
-                if os.path.isdir(source)):
+        if _is_our_link(dest, source_dirs):
             os.remove(dest)
         else:
             return False
@@ -159,11 +184,7 @@ def publish_bundled_dictionaries(user_dir=None, system_dirs=None,
             directory for directory in enchant_dictionary_directories()
             if os.path.abspath(directory) != os.path.abspath(user_dir)]
     if source_dirs is None:
-        source_dirs = [bundled_dictionary_dir(),
-                       os.path.join(_HOST_SHARE, "hunspell")]
-        for base in list(GLib.get_system_data_dirs()) + [_HOST_SHARE]:
-            source_dirs.append(os.path.join(base, "myspell"))
-            source_dirs.append(os.path.join(base, "myspell", "dicts"))
+        source_dirs = dictionary_source_directories()
     visible = set()
     for directory in system_dirs:
         visible.update(_codes_in(directory))

@@ -43,6 +43,15 @@ def compile_schemas():
 
 compile_schemas()
 
+try:
+    from eolie.translations import bind_translations, compile_catalogs
+    localedir = os.path.join(_ROOT, "po", "locale")
+    compile_catalogs(os.path.join(_ROOT, "po"), localedir)
+    # Before the application's modules: some translate text when imported
+    bind_translations(localedir)
+except Exception as e:
+    print(f"Translation error: {e}")
+
 from eolie.application import Application
 
 def install_excepthook():
@@ -57,14 +66,6 @@ def install_excepthook():
 
 if __name__ == "__main__":
     install_excepthook()
-    
-    try:
-        from eolie.translations import bind_translations, compile_catalogs
-        localedir = os.path.join(_ROOT, "po", "locale")
-        compile_catalogs(os.path.join(_ROOT, "po"), localedir)
-        bind_translations(localedir)
-    except Exception as e:
-        print(f"Translation error: {e}")
 
     # We are NOT loading gresource. We patched the code to load from file.
     

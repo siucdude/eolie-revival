@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 
 import sys
-import gettext
 
 # Make sure we'll find the eolie modules
 sys.path.insert(1, '@PYTHON_DIR@')
 
 localedir = '@LOCALE_DIR@'
 pkgdatadir = '@DATA_DIR@'
+
+from eolie.translations import bind_translations  # noqa: E402
+# Before the application's modules: some translate text when imported
+bind_translations(localedir)
 
 from eolie.application import Application  # noqa: E402
 
@@ -24,8 +27,6 @@ def install_excepthook():
 
 if __name__ == "__main__":
     install_excepthook()
-    gettext.bindtextdomain('eolie', localedir)
-    gettext.textdomain('eolie')
     # UI files, CSS and JS are read from pkgdatadir (no GResource)
     app_id = None if "@APPID@" == "None" else "@APPID@"
     app = Application("@REVISION@", pkgdatadir, app_id, "@BASE_ID@")
