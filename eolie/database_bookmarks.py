@@ -1049,7 +1049,8 @@ class DatabaseBookmarks:
                         shutil.copy(path + suffix, os.path.join(
                             copy_dir, "places.sqlite" + suffix))
                 c = sqlite3.connect(
-                    os.path.join(copy_dir, "places.sqlite"), 600.0)
+                    os.path.join(copy_dir, "places.sqlite"),
+                    timeout=600.0)
                 # Add bookmarks
                 bookmarks = self.__get_firefox_bookmarks(c)
                 for (title, uri, parent_name, bookmark_guid,
