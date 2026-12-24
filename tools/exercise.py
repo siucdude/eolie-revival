@@ -472,8 +472,11 @@ def close_dialog(dialog):
     next scenario"""
     done = []
     dialog.connect("closed", lambda d: done.append(1))
+    # libadwaita 1.5 ignores a close in the moment the dialog opens. Left
+    # open, it keeps the keyboard from every later scenario.
+    wait_for(lambda: False, 0.3)
     dialog.close()
-    wait_for(lambda: done, 3)
+    check(wait_for(lambda: done, 3), "a dialog did not close")
     wait_for(lambda: False, 0.1)
 
 
@@ -2888,6 +2891,8 @@ def s_bookmark_star():
                        3), "the star is not filled for a bookmarked page")
         check(wait_for(lambda: shown() is None, 3),
               "the star's popover stayed open")
+        # The compositor gives the pointer back a moment later
+        wait_for(lambda: False, 0.5)
         _press(star)
         popover = wait_for(shown, 3)
         check(popover, "the star did not open its popover again")
@@ -3292,7 +3297,16 @@ def s_bookmark_toolbar_menu():
         check(wait_for(lambda: bar.get_mapped(), 3), "bar not shown")
         button = [b for b in bar.buttons
                   if b.bookmark_title == "Bar menu"][0]
-        menu = bar.show_link_menu(button)
+        if os.environ.get("EXERCISE_HEADLESS"):
+            # Wayland can refuse a menu that no input event asked for
+            wait_for(lambda: button.get_width() > 0, 3)
+            click(button, 3)
+            menus = [w for w in walk_widgets(window())
+                     if isinstance(w, Gtk.PopoverMenu) and w.get_mapped()]
+            check(menus, "right-click gave no menu on the bar")
+            menu = menus[-1]
+        else:
+            menu = bar.show_link_menu(button)
         check(wait_for(lambda: menu.get_mapped(), 3), "no menu on the bar")
         actions = _menu_actions(menu.get_menu_model())
         check(actions == [("win.bookmark-open-tab", bookmark_id),
