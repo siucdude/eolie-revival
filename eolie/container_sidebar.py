@@ -45,10 +45,7 @@ class SidebarContainer:
         self.set_resize_start_child(False)
         self.connect("notify::position", self.__on_paned_notify_position)
         self.connect("map", self.__on_map)
-        if App().settings.get_value("show-sidebar"):
-            self.__sites_manager.show()
-        else:
-            self.__sites_manager.hide()
+        self.__apply_sidebar()
         App().settings.connect("changed::show-sidebar",
                                self.__on_show_sidebar_changed)
 
@@ -76,9 +73,11 @@ class SidebarContainer:
             Apply the saved width once the pane has an allocation.
             Setting it during init is discarded, and the notify that
             follows would store 0 and collapse the column for good.
+            A hidden column stays at 0: restoring the saved width here
+            would leave an empty strip until the next window.
             @param paned as Gtk.Paned
         """
-        self.__apply_position()
+        self.__apply_sidebar()
 
     def __on_paned_notify_position(self, paned, ignore):
         """
@@ -96,14 +95,34 @@ class SidebarContainer:
                                  GLib.Variant("i", position))
         self.__sites_manager.show_labels(position > 60)
 
+    def __apply_sidebar(self):
+        """
+            Show the sites column at the saved width, or give that
+            width to the page
+        """
+        if App().settings.get_boolean("show-sidebar"):
+            self.__sites_manager.show()
+            self.__apply_position()
+            return
+        self.__sites_manager.hide()
+        # get_position() otherwise stays at the old width. A later
+        # resize can then keep an empty column.
+        self.__applying_position = True
+        self.set_position(0)
+        self.__applying_position = False
+
     def __on_show_sidebar_changed(self, settings, key):
         """
             Show/hide panel
             @param settings as Gio.Settings
             @param key as str
         """
-        if App().settings.get_value("show-sidebar"):
-            self.__sites_manager.show()
-            self.__apply_position()
-        else:
-            self.__sites_manager.hide()
+        self.__apply_sidebar()
+        # F9 and the header button write the setting. The app-menu
+        # check has its own action and would stay ticked.
+        action = App().lookup_action("sidebar")
+        shown = settings.get_boolean("show-sidebar")
+        if action is not None:
+            state = action.get_state()
+            if state is None or state.get_boolean() != shown:
+                action.set_state(GLib.Variant.new_boolean(shown))

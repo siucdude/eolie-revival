@@ -1338,6 +1338,95 @@ def s_sites_sidebar():
     shot(window().container.sites_manager, "sites-sidebar")
 
 
+def s_hide_sidebar():
+    # The sites column took the width, and F9 did nothing until the next
+    # start: the shortcut runs after the focused page, and the page eats
+    # the key. A second press then puts the column back, so it looks like
+    # nothing happened. The header button is the same switch and stays
+    # when the column is hidden. The overview and Ctrl+Tab still switch.
+    check(load(BASE + "/index.html"), "page did not load")
+    other = BASE.replace("127.0.0.1", "localhost") + "/page2.html"
+    window().container.add_webview_for_uri(other, LoadingType.FOREGROUND)
+    check(wait_for(lambda: (current().get_uri() or "").endswith("page2.html")
+                   and not current().is_loading(), 10),
+          "second page did not load")
+    sidebar = window().container.sites_manager
+    page = current()
+    button = window().toolbar.actions.sidebar_button
+    try:
+        check(button.get_visible() and
+              button.get_icon_name() == "sidebar-show-symbolic" and
+              button.get_parent() is window().toolbar.actions and
+              button.has_css_class("flat"),
+              "sidebar button is not the panel icon at the left of the header")
+        check(wait_for(lambda: sidebar.get_visible() and
+                       sidebar.get_width() >= 50 and page.get_width() > 100, 5),
+              "sidebar was not open (width %s)" % sidebar.get_width())
+        wide = page.get_width()
+        button.emit("clicked")
+        check(wait_for(lambda: not sidebar.get_visible() and
+                       sidebar.get_width() == 0 and
+                       page.get_width() > wide and
+                       window().container.get_position() < 50, 3),
+              "the button did not give the page the column "
+              "(visible %s, column %s, page %s -> %s, position %s)" % (
+                  sidebar.get_visible(), sidebar.get_width(), wide,
+                  page.get_width(), window().container.get_position()))
+        check(button.get_visible() and
+              button.get_tooltip_text() == "Show sidebar",
+              "the button left with the column (tooltip %r)" %
+              button.get_tooltip_text())
+        shot(window(), "window-sidebar-hidden")
+        button.emit("clicked")
+        check(wait_for(lambda: sidebar.get_visible() and
+                       sidebar.get_width() >= 50 and
+                       window().container.get_position() >= 50, 3),
+              "a second press did not bring the column back "
+              "(visible %s, width %s, position %s)" % (
+                  sidebar.get_visible(), sidebar.get_width(),
+                  window().container.get_position()))
+        check(button.get_tooltip_text() == "Hide sidebar",
+              "tooltip stayed %r" % button.get_tooltip_text())
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: not sidebar.get_visible() and
+                       window().container.get_position() < 50, 3),
+              "the shortcut did not hide the column")
+        action = App().lookup_action("sidebar")
+        if action is None:
+            from eolie.menu_application import ApplicationMenu
+            ApplicationMenu(window())
+            action = App().lookup_action("sidebar")
+        check(action is not None and
+              action.get_state().get_boolean() is False,
+              "the app menu still says the sidebar is shown")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: sidebar.get_visible() and
+                       action.get_state().get_boolean() is True, 3),
+              "the shortcut did not show the column again")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: not sidebar.get_visible(), 3),
+              "could not hide before switching tabs")
+        first = current()
+        window().lookup_action("shortcut").activate(GLib.Variant("s", "next"))
+        check(wait_for(lambda: window().container.in_expose or
+                       current() is not first, 3),
+              "Ctrl+Tab did nothing while the sidebar was hidden")
+        window().toolbar.actions.view_button.set_active(True)
+        check(wait_for(lambda: window().container.in_expose, 3),
+              "the overview did not open while the sidebar was hidden")
+        window().toolbar.actions.view_button.set_active(False)
+        check(wait_for(lambda: not window().container.in_expose, 3),
+              "the overview stayed open")
+    finally:
+        if window().container.in_expose:
+            window().container.set_expose(False)
+        App().settings.reset("show-sidebar")
+        wait_for(lambda: sidebar.get_visible(), 3)
+
+
 def sidebar_rows():
     """Every SitesManagerChild in the sites sidebar, top to bottom"""
     from eolie.sites_manager_child import SitesManagerChild
@@ -5649,7 +5738,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
