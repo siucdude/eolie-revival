@@ -391,17 +391,15 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       Ctrl+Tab) working while it is hidden. Confirm by hand whether F9 already
       gives the page the width before adding a control.
 
-## Later: from Vivaldi and Dia
+## Later
 
-Looked at Vivaldi desktop 7.8 through 8.3 and Dia's changelog through December 2026. These are the ones that fit. Mail, calendar, an assistant, and connected work apps stay out.
-
-- [ ] **Copy a link without the tracking**. Strip the known tracking parameters when copying the page address. (Vivaldi 8.3)
-- [ ] **Open a pasted list of links**. Pasting several addresses in the address bar opens each in its own tab. (Vivaldi 8.3)
-- [ ] **Widen the icon column on hover**. The narrow sites column grows while the pointer is over it, and shrinks when the pointer leaves. Part of hiding the column: the tabs stay one move away. (Vivaldi 8.3)
-- [ ] **Two pages at once**. Put the page you are reading beside another, and open a link in that second page so the first one stays put. (Vivaldi tiling and Follower Tab, Dia Splits)
-- [ ] **Peek a link**. A short preview of a link without leaving the page. (Dia)
-- [ ] **Archive idle tabs**. Tabs that have sat unused leave the column, and can be brought back. (Dia)
-- [ ] **Escape closes an empty new tab**. (Dia)
+- [ ] **Copy a link without the tracking**. Strip the known tracking parameters when copying the page address.
+- [ ] **Open a pasted list of links**. Pasting several addresses in the address bar opens each in its own tab.
+- [ ] **Widen the icon column on hover**. The narrow sites column grows while the pointer is over it, and shrinks when the pointer leaves. Part of hiding the column: the tabs stay one move away.
+- [ ] **Two pages at once**. Put the page you are reading beside another, and open a link in that second page so the first one stays put.
+- [ ] **Peek a link**. A short preview of a link without leaving the page.
+- [ ] **Archive idle tabs**. Tabs that have sat unused leave the column, and can be brought back.
+- [ ] **Escape closes an empty new tab**.
 
 ## Then: bookmark sync
 
