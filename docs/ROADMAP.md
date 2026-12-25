@@ -383,13 +383,13 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 
 ## Next: hide the sites sidebar
 
-- [ ] **Hide the left sites column** so the page can use the width. The header
+- [x] ✅ **Hide the left sites column** so the page can use the width. The header
       has a panel button at the far left (a window with a column). It stays
       when the column is hidden, and the tooltip says Hide sidebar or Show
       sidebar. F9 is the same switch. The page used to receive that key, so
       it did nothing until the next start. With the column hidden, the tab
       list goes with it. The overview and Ctrl+Tab still switch tabs
-      (`hide_sidebar`). Not tried by hand as the button yet.
+      (`hide_sidebar`). Tried by hand 2026-12-25.
 
 ## Later
 
