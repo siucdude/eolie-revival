@@ -1078,12 +1078,91 @@ class BookmarksDialog:
 
     def _on_export_clicked(self, button):
         """
+            HTML or floccus XBEL. The choice stays on the button, which
+            is still here when the file dialog opens.
+            @param button as Gtk.Button
+        """
+        previous = getattr(self, "_export_popover", None)
+        if previous is not None:
+            previous.unparent()
+            self._export_popover = None
+        popover = Gtk.Popover.new()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.set_margin_top(6)
+        box.set_margin_bottom(6)
+        box.set_margin_start(6)
+        box.set_margin_end(6)
+        for label, callback in (
+                (_("HTML file"), self._on_export_html),
+                (_("XBEL file"), self._on_export_xbel)):
+            choice = Gtk.Button.new_with_label(label)
+            choice.add_css_class("flat")
+            choice.set_has_frame(False)
+            choice.set_hexpand(True)
+            choice.connect("clicked", callback)
+            box.append(choice)
+        popover.set_child(box)
+        popover.set_parent(button)
+        popover.connect("closed", self._on_export_popover_closed)
+        self._export_popover = popover
+        popover.popup()
+
+    def _on_export_popover_closed(self, popover):
+        """
+            @param popover as Gtk.Popover
+        """
+        if popover.get_parent() is not None:
+            popover.unparent()
+        if getattr(self, "_export_popover", None) is popover:
+            self._export_popover = None
+
+    def _on_export_html(self, button):
+        """
             Ask where to write bookmarks.html
             @param button as Gtk.Button
         """
+        popover = getattr(self, "_export_popover", None)
+        if popover is not None:
+            popover.popdown()
         dialog = Gtk.FileDialog.new()
         dialog.set_initial_name("bookmarks.html")
         dialog.save(self._window, None, self._on_export_chosen)
+
+    def _on_export_xbel(self, button):
+        """
+            Ask where to write bookmarks.xbel
+            @param button as Gtk.Button
+        """
+        popover = getattr(self, "_export_popover", None)
+        if popover is not None:
+            popover.popdown()
+        dialog = Gtk.FileDialog.new()
+        dialog.set_initial_name("bookmarks.xbel")
+        dialog.save(self._window, None, self._on_xbel_export_chosen)
+
+    def _on_xbel_export_chosen(self, dialog, result):
+        """
+            Write the chosen XBEL file
+            @param dialog as Gtk.FileDialog
+            @param result as Gio.AsyncResult
+        """
+        try:
+            chosen = dialog.save_finish(result)
+        except GLib.Error as e:
+            if not e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED):
+                Logger.warning("BookmarksDialog::export: %s", e)
+            return
+        path = chosen.get_path() if chosen is not None else None
+        if not path:
+            return
+        if not App().bookmarks.export_xbel(path):
+            alert = Adw.AlertDialog.new(
+                _("Could not write bookmarks"),
+                _("If another program is updating that file, "
+                  "try again in a few minutes."))
+            alert.add_response("close", _("_Close"))
+            alert.set_close_response("close")
+            alert.present(self.dialog)
 
     def _on_export_chosen(self, dialog, result):
         """
