@@ -120,6 +120,7 @@ class WebViewErrors:
                        detail,
                        "suggested-action",
                        _("Retry"))
+        self._showing_error_page = True
         self.load_alternate_html(html, uri)
         if not network_available:
             GLib.timeout_add(1000, self.__check_for_network, uri)
@@ -176,6 +177,7 @@ class WebViewErrors:
                              " information, or passwords).") % uri,
                            "destructive-action",
                            _("Accept Risk and Proceed"))
+            self._showing_error_page = True
             self.load_alternate_html(html, uri)
         return True
 
@@ -185,6 +187,7 @@ class WebViewErrors:
             @param webview as WebKit.WebView
         """
         self._loading_state = LoadingState.ERROR
+        self._showing_error_page = True
         f = Gio.File.new_for_path(get_resource_path("/org/gnome/Eolie/error.css"))
         (status, css_content, tag) = f.load_contents(None)
         css = css_content.decode("utf-8")
