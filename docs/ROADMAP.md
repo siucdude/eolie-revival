@@ -56,6 +56,130 @@ Keep this file current: tick items when they're done, and add what you find.
 Status values: ✅ verified by hand · 🤖 passes its `tools/exercise.py` scenario,
 not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ untested · ➖ removed
 
+## 2027 proposal (for review, not decided)
+
+Written 2026-12-24, after the Holiday Version (0.12.6) and the first wave of
+press. This is a proposal for the owner to mark up over the holidays. Nothing
+below is scheduled until that review.
+
+Where things stand: the GTK 4 port browses, Spaces and bookmarks are in, and
+packages exist for Debian-family, Fedora, EL 10, Arch and Flatpak. Almost
+every feature is still 🤖, not clicked through by hand. The press is ahead of
+the daily-use list.
+
+What the articles actually say. Two pieces were written from the project, and
+the rest repeat them:
+
+- [OMG! Ubuntu](https://www.omgubuntu.co.uk/2026/12/eolie-web-browser-is-back-from-the-dead-thanks-to-ai),
+  Joey Sneddon, 23 December. He tried it briefly, called it functional, and
+  told readers the README already says not to make it a default. The headline
+  is the AI port. He notes Firefox Sync is gone, and that Flathub still
+  carries the 2021 build.
+- [Linuxiac](https://linuxiac.com/eolie-web-browser-for-gnome-returns-after-five-years/),
+  Bobby Borisov, 23 December. The calmer write-up: GTK 4, Spaces, still in
+  testing. This is the one copied into Chinese.
+- The same day, an OpenNet-style note was rewritten across Russian, German,
+  Spanish and Chinese tech sites (ProHoster, PCNews, Playground, TGLand,
+  unixforum, and others). Those pieces add the gaps: no WebExtensions and no
+  date for them, Flathub still on 0.9.101, and (in the copies that predate
+  0.12.5) no dictionaries in the Flatpak.
+- LXer carried the OMG piece and had no comments. A large Linux account on X
+  posted the 0.12 summary on 24 December. GitHub has one issue, closed in
+  0.10.2. There is no review thread of feature requests yet.
+
+The sample on the day of 0.12.6 was 35 opt-in pings: Fedora 6, CachyOS 1,
+openSUSE Leap 1, no Enterprise Linux (`docs/PACKAGING.md`). Small, and enough
+to put Fedora and Arch packaging in the first quarter.
+
+The plan below follows that. The first quarter makes the browser the articles
+described actually installable and honest. The half year adds the two things
+people will miss once they stay: bookmarks that travel, and a way to run
+one's own scripts. The year waits on WebKit for real extensions, and keeps
+the packages current. It does not try to become Firefox.
+
+### Stays out of all three
+
+Decided already, and the articles do not change them:
+
+- Firefox Sync. Mozilla closed the old login. The replacement is floccus
+  bookmarks, below.
+- A WebExtensions runtime of our own. GNOME Web's partial one stalled.
+- Widevine, so Netflix, Disney+ and Spotify web stay out.
+- Client hints. WebKit does not send `Sec-CH-UA`. Checked 2026-12-24.
+- macOS, Windows, and a phone.
+- An assistant inside the browser. The OMG headline is already "thanks to
+  AI". A year of ordinary reliability answers that better than a chatbot.
+
+### Three months, through 31 March 2027
+
+Make it a browser a person can install and keep, and stop the 2021 Flatpak
+being what "Eolie" means in the software store.
+
+1. Review this proposal, then do the hand pass that is already booked.
+   Dictionary and translations on Monday 28 December. After that, the rest
+   of the 🤖 list: passwords on the real keyring, ads on a real site,
+   YouTube and a podcast, the address-bar suggestions under Wayland, the
+   Privacy pages, Enter / Ctrl+F / Alt+E on COSMIC, zoom after changing
+   site, and whether sidebar thumbnails show on Pop!_OS 26.04. A failure
+   jumps the queue. No new feature while that list is open.
+2. Flathub, by the owner, by hand, not before about 21 January 2027. The
+   articles all say the new browser is a GitHub file and the store still
+   has 0.9.101. That is the distribution bug. Agents do not write the
+   Flathub manifest or the submission text.
+3. Try the Fedora RPM and the Arch package on a real desktop. CI only shows
+   that they start. If that try is clean, publish COPR and the AUR. Those
+   need the owner's accounts. openSUSE Build Service comes after those two,
+   because one Leap ping is not a queue of its own.
+4. Put the known limits on eolie.io in one short place the next article can
+   link: no WebExtensions yet, no Firefox Sync, no Widevine, no client
+   hints, spell-check dictionaries come from the system plus the English
+   pair we ship. The site already says the browser is in testing. Keep
+   that sentence until the hand pass is done.
+5. Write the floccus study (lock file, id numbering, encryption) and do not
+   read or write a WebDAV file until that note exists.
+6. Read the March 2027 WebKitGTK stable notes for a real extension runner.
+   Record what they say. Do not start an extension UI on a maybe.
+
+### Six months, through 30 June 2027
+
+Only if the March list is done. These are the gaps the articles name that
+we can actually close.
+
+1. Bookmark sync, floccus XBEL on WebDAV. Bookmarks only. History stays on
+   the machine. Open tabs wait until this has been used for real.
+2. A user-scripts manager: several scripts and styles, each with a site
+   match, each able to be switched off. WebKitGTK 2.52 can inject those.
+   This is the extension-shaped feature for 2027 if the engine still cannot
+   run a Chrome or Firefox package.
+3. Translate the strings added since upstream 0.9.101 that a person sees on
+   first start, in Settings, and in bookmarks. The 27 old catalogs already
+   ship. The press is in more languages than the new UI.
+4. The GNOME Shell search provider is still GTK 3. Port it, or remove it
+   from the tree. Do not leave it as a promise.
+5. Default browser on GNOME, and a written note of what COSMIC does when
+   you ask it to use Eolie.
+6. If March's WebKitGTK did not grow an extension runner, say so again in
+   this file and on the site.
+
+### One year, through 31 December 2027
+
+A maintained browser with a release every time something breaks, not a
+second rewrite.
+
+1. The September 2027 WebKitGTK release is the extension decision. If it
+   can run a package, build the install, list and permissions UI around
+   that API. If it cannot, user scripts remain the answer through the end
+   of the year.
+2. Open-tab sync only after bookmark sync has survived a season of real
+   use. History sync stays unplanned.
+3. Every release stays on the `.deb`, the Flatpak, Flathub, COPR and the
+   AUR. The articles turned packaging into the product. A release that
+   updates GitHub and leaves the stores behind is how people stay on
+   0.9.101.
+4. The work queue is the owner's daily use and the crash reports people
+   choose to send. A new idea waits behind a crash in a version people
+   are running.
+
 ## Feature status
 
 | Feature | Status | Notes |
@@ -65,31 +189,32 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 | Tabs: open / close / switch | 🤖 | `tabs`: closed tabs now leave the stack *and* the sidebar |
 | `target=_blank` / `window.open` links | 🤖 | `new_tab_link`: new tab shares the opener's WebContext (`related-view`) |
 | Back / forward + history menu | 🤖 | `back_forward` |
-| History | 🤖 | `history`. URL-bar suggestions ❓ |
+| History | 🤖 | `history`. `stats_suggestions`: with search suggestions on, the stubbed suggestions are listed. Off, they are not. History rows can still show. Typing in the address bar by hand ❓ |
 | Bookmarks: add / edit / remove | ✅ | `bookmarks` (DB + edit widget), `bookmark_star`, `bookmark_star_toolbar`, `bookmark_library_edit`. Star, folder choice, library and bar edit/delete tried by hand 2026-12-21. Import ❓ |
 | Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar. A full bar used to set the window's minimum width; 0.12.2 keeps that width small and moves the rest onto the chevron |
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
-| Restore after a kill | 🤖 | `session_crash`. Settings → Startup, off by default |
+| Restore after a kill | 🤖 | `session_crash`, `stats_session`. Settings → Startup, off by default. Off, a saved file is not opened. On, the saved page loads |
 | Page not responding | ✅ | `page_not_responding`, tried by hand 2026-12-21. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |
 | Opt-in telemetry | 🤖 | `telemetry`, `crash_report`. Off until turned on. No pages, titles, searches, or install id. A crash report is saved and asked on the next start; Don't send leaves the file |
 | Update check | 🤖 | `update_check`. About links a newer GitHub release. Nothing is downloaded |
 | Downloads (normal, private tab, re-download) | 🤖 | `download`, `private_download`, `redownload`. Opening a finished file and the folder button: `downloads_popover` (FileLauncher; the OpenURI portal refuses `file:`) |
 | Open files / `mailto:` etc. in other apps | 🤖 | `external_link` (launches are recorded, not performed, in tests) |
 | Clear browsing data dialog | 🤖 | `clear_data`: chooser is the window's space, or All spaces. Clearing one space leaves the other's cookies |
-| Spaces | 🤖 | `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`. One space per window; separate cookies; move a page; pin per space. A restored window shows the space it was saved on. Create one from the arrow button at the top of the sidebar, or right-click a site → Move to space → New space… (that also moves the site). Creating a space that way was tried by hand on 2026-12-14. The colour picker marks the selected colour with a check; that was tried by hand the same day. The rest of this row is scenario-only. Spaces shipped in 0.11.0, the colour mark in 0.11.1 |
+| Spaces | 🤖 | `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`. One space per window; separate cookies; move a page; pin per space. A restored window shows the space it was saved on. Create one from the arrow button at the top of the sidebar, or right-click a site → Move to space → New space… (that also moves the site). Creating a space that way was tried by hand on 2026-12-14. The colour picker marks the selected colour with a check; that was tried by hand the same day. The rest of this row is scenario-only. Spaces shipped in 0.11.0, the colour mark in 0.11.1. The stats flag is on only when more than one space exists (`stats_spaces`); the Default space cannot be deleted |
 | Favicons | 🤖 | `favicon` |
 | Cookies (store + persistent DB) | 🤖 | `cookies`. Cookie *policy* setting ❓ |
-| Ad / phishing / popup blockers | 🤖 | `content_blockers`: filters compile. Not yet checked that ads are actually hidden on a real site |
-| Password save / fill (libsecret) | ❓ | Test by hand: automated tests would touch the real keyring |
+| Ad / phishing / popup blockers | 🤖 | `content_blockers` compiles the lists. `stats_ads`, `stats_popups`, `stats_phishing` turn each one on and off against a local page (an image, a third-party `window.open`, a listed page). JavaScript blocking is off by default: `stats_scripts` (a third-party script stops, a same-site script runs). Ads on a real site are still a hand check |
+| Password save / fill (libsecret) | ❓ | `stats_passwords`: while Save passwords is off, a login does not offer to save. On, the address-bar lock offers it. Save is not clicked. The real keyring is still a hand check |
 | Reader mode (Readability) | 🤖 | `reader_mode` |
-| Night mode | 🤖 | `night_mode` |
+| Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background |
 | Find in page | 🤖 | `find_in_page` |
 | Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
 | Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #61) |
 | Fullscreen | 🤖 | `fullscreen` |
-| Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. Underlining in pages ❓ |
+| Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. `stats_spell`: the WebKit flag follows the setting. Underlining in pages ❓ |
 | Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
+| Client hints | ❌ | A site said: "Client hints aren’t available in this browser. The results above use the UA string." WebKitGTK does not send them. See Hard limits |
 | Firefox Sync | ➖ | Removed 2026-12-11 (Mozilla login changes, abandoned `pycrypto`/PyFxA). Replaced by planned floccus bookmark sync |
 | Popover warnings | ⚠️ | `Tried to map a grabbing popup with a non-top most parent` when the app opens a popover by itself (download notice, reader button) while another popup is open. Cosmetic so far. Also: the address-bar suggestions popover is a grabbing popup, so Wayland only shows it after real keyboard input; scripted typing gets it dismissed. Check by hand that typing in the address bar shows suggestions and keeps your text |
 
@@ -256,7 +381,29 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       Delete. In the library a click selects and a double-click opens
       (`bookmark_library_menu`, `bookmark_toolbar_menu`)
 
-## Next: bookmark sync
+## Next: hide the sites sidebar
+
+- [ ] **Hide the left sites column** so the page can use the width. Some people
+      need it gone. F9 and the application menu already toggle `show-sidebar`
+      (on by default). A drag cannot close the column. With it hidden, the tab
+      list goes with it. Give the page the full width, leave a visible way to
+      bring the column back, and keep switching tabs (the overview and
+      Ctrl+Tab) working while it is hidden. Confirm by hand whether F9 already
+      gives the page the width before adding a control.
+
+## Later: from Vivaldi and Dia
+
+Looked at Vivaldi desktop 7.8 through 8.3 and Dia's changelog through December 2026. These are the ones that fit. Mail, calendar, an assistant, and connected work apps stay out.
+
+- [ ] **Copy a link without the tracking**. Strip the known tracking parameters when copying the page address. (Vivaldi 8.3)
+- [ ] **Open a pasted list of links**. Pasting several addresses in the address bar opens each in its own tab. (Vivaldi 8.3)
+- [ ] **Widen the icon column on hover**. The narrow sites column grows while the pointer is over it, and shrinks when the pointer leaves. Part of hiding the column: the tabs stay one move away. (Vivaldi 8.3)
+- [ ] **Two pages at once**. Put the page you are reading beside another, and open a link in that second page so the first one stays put. (Vivaldi tiling and Follower Tab, Dia Splits)
+- [ ] **Peek a link**. A short preview of a link without leaving the page. (Dia)
+- [ ] **Archive idle tabs**. Tabs that have sat unused leave the column, and can be brought back. (Dia)
+- [ ] **Escape closes an empty new tab**. (Dia)
+
+## Then: bookmark sync
 
 - [x] Default user agent carries `Eolie/<version>` (owner's choice, 0.10.0), so
       sites can count Eolie. The rest of the string is the WebKitGTK this
@@ -342,3 +489,4 @@ PlayStation SDK). So a Mac or Windows Eolie would be a new front end, not a port
 - Chrome/Firefox (WebExtensions) extensions: not yet. WebKitGTK is adding support
   (see Extensions above), so this limit should go away
 - Some Google/Microsoft web apps degrade on non-Chromium/Firefox engines
+- User-Agent client hints. A site reported: "Client hints aren’t available in this browser. The results above use the UA string." That fallback is what WebKit leaves the site. WebKitGTK 2.52 sends no `Sec-CH-UA` headers. `navigator.userAgentData` is an internal feature (`NavigatorUserAgentDataJavaScriptAPI`), off by default, and the page only gets it for a site quirk (`digits.t-mobile.com` in 2.52). Turning the feature on does not expose it anywhere else, and the requests still carry no hint headers. Checked 2026-12-24 on WebKitGTK 2.52.6. Leave it until WebKit ships the headers as a stable feature. Do not fake the JavaScript object
