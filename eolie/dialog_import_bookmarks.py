@@ -116,6 +116,7 @@ class ImportBookmarksDialog:
             sources.append((_("HTML file…"), self.__choose_html, None))
         except Exception as e:
             Logger.info("No HTML bookmarks import: %s", e)
+        sources.append((_("XBEL file…"), self.__choose_xbel, None))
         first = None
         for (label, function, arg) in sources:
             check = Gtk.CheckButton.new()
@@ -203,3 +204,32 @@ class ImportBookmarksDialog:
         path = f.get_path() if f is not None else None
         if path is not None:
             App().bookmarks.import_html(path)
+
+    def __choose_xbel(self):
+        """
+            Ask for a floccus XBEL file
+        """
+        filechooser = Gtk.FileDialog.new()
+        filechooser.set_title(_("Import XBEL bookmarks"))
+        filechooser.set_accept_label(_("Import"))
+        xbel = Gtk.FileFilter.new()
+        xbel.set_name(_("XBEL bookmarks"))
+        xbel.add_pattern("*.xbel")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(xbel)
+        filechooser.set_filters(filters)
+        filechooser.open(self.__window, None, self.__on_xbel_chosen)
+
+    def __on_xbel_chosen(self, dialog, result):
+        """
+            Import the XBEL file. HTML import stays on its own callback.
+            @param dialog as Gtk.FileDialog
+            @param result as Gio.AsyncResult
+        """
+        try:
+            f = dialog.open_finish(result)
+        except GLib.Error:
+            return   # dismissed
+        path = f.get_path() if f is not None else None
+        if path is not None:
+            App().bookmarks.import_xbel(path)

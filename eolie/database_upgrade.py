@@ -30,6 +30,7 @@ class DatabaseUpgrade:
             self.__UPGRADES = {
                 1: self.__upgrade_bookmarks_1,
                 2: "ALTER TABLE bookmarks ADD startup INT NOT NULL DEFAULT 0",
+                3: self.__upgrade_bookmarks_3,
             }
         elif t == Type.HISTORY:
             self.__UPGRADES = {
@@ -106,3 +107,16 @@ class DatabaseUpgrade:
                            SELECT id, title, uri, popularity, atime, guid,
                             mtime, position FROM _bookmarks""")
             sql.execute("DROP TABLE _bookmarks")
+
+    def __upgrade_bookmarks_3(self, db):
+        """
+            Floccus integer ids. sync_id is nullable: a row with none
+            gets one the next time it is written to an XBEL file.
+            The three roots are not bookmark rows, so their ids live
+            in bookmark_sync.
+            @param db as DatabaseBookmarks
+        """
+        with SqlCursor(db, True) as sql:
+            sql.execute("ALTER TABLE bookmarks ADD sync_id INT")
+            sql.execute("CREATE TABLE IF NOT EXISTS bookmark_sync ("
+                        "guid TEXT PRIMARY KEY, sync_id INT NOT NULL)")

@@ -3230,6 +3230,233 @@ def s_bookmark_export():
             App().bookmarks.remove(folder_id)
 
 
+def _xbel_id(items, href):
+    """Floccus id of the bookmark with this address."""
+    want = href.rstrip("/")
+    for item in items:
+        if (item.kind == "bookmark" and item.href and
+                item.href.rstrip("/") == want):
+            return item.item_id
+        found = _xbel_id(item.children, href)
+        if found is not None:
+            return found
+    return None
+
+
+def s_bookmark_xbel():
+    # Floccus XBEL: stable integer ids, tags in floccus metadata, a fresh
+    # lock blocks the write, and a file that is not XBEL is left alone.
+    import sqlite3
+    from threading import current_thread
+    from eolie.bookmark_xbel import LOCK_BODY, parse_xbel
+    from eolie.database_bookmarks import DatabaseBookmarks
+    from eolie.dialog_bookmarks import BookmarksDialog
+    from eolie.dialog_import_bookmarks import ImportBookmarksDialog
+    db = App().bookmarks
+    key = current_thread().name + "DatabaseBookmarks"
+    check(key not in App().cursors, "a bookmark cursor is still open")
+    v2 = os.path.join(TMP, "bookmarks-v2.db")
+    conn = sqlite3.connect(v2)
+    conn.execute("""CREATE TABLE bookmarks (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        uri TEXT NOT NULL,
+        popularity INT NOT NULL,
+        atime REAL NOT NULL,
+        guid TEXT NOT NULL,
+        mtime REAL NOT NULL,
+        position INT DEFAULT 0,
+        startup INT NOT NULL DEFAULT 0)""")
+    conn.execute("PRAGMA user_version=2")
+    conn.commit()
+    conn.close()
+    upgraded = object.__new__(DatabaseBookmarks)
+    upgraded.DB_PATH = v2
+    DatabaseBookmarks.__init__(upgraded)
+    conn = sqlite3.connect(v2)
+    cols = [row[1] for row in conn.execute("PRAGMA table_info(bookmarks)")]
+    names = [row[0] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")]
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    conn.close()
+    check("sync_id" in cols, "upgrade 3 did not add sync_id: %s" % cols)
+    check("bookmark_sync" in names, "upgrade 3 missed bookmark_sync")
+    check(version >= 3, "bookmarks db stayed at %s" % version)
+
+    uri = "https://xbel.example/page"
+    nested_uri = "https://xbel.example/nested"
+    phone_uri = "https://xbel.example/phone"
+    link = db.add("XBEL page", uri, None, ["alpha", "beta"])
+    folder = db.add_folder("XBEL Trips", "unfiled")
+    nested = db.add("Nested", nested_uri, None, [])
+    db.move_bookmark(nested, db.get_guid(folder), 0)
+    mobile = db.add_folder("Mobile Bookmarks", "unfiled")
+    phone = db.add("Phone", phone_uri, None, [])
+    db.move_bookmark(phone, db.get_guid(mobile), 0)
+    path = os.path.join(TMP, "bookmarks.xbel")
+    dialog = None
+    importer = None
+    try:
+        check(db.export_xbel(path), "export_xbel failed")
+        text = open(path, encoding="utf-8").read()
+        check("<xbel" in text and 'version="1.0"' in text, "not XBEL")
+        check('owner="https://floccus.org"' in text, "no floccus metadata")
+        check("<tag>alpha</tag>" in text and "<tag>beta</tag>" in text,
+              "tags missing")
+        check("Bookmarks Menu" in text and "Bookmarks Toolbar" in text and
+              "Other Bookmarks" in text, "roots missing")
+        check('href="%s"' % db.get_guid(folder) not in text,
+              "folder guid written as an address")
+        check('id="NaN"' not in text and 'id="None"' not in text, text)
+        items = parse_xbel(text)
+        titles = [item.title for item in items]
+        check(titles[:3] == ["Bookmarks Menu", "Bookmarks Toolbar",
+                             "Other Bookmarks"], "root order %s" % titles)
+        check("Mobile Bookmarks" in titles, "mobile not lifted: %s" % titles)
+        other = [item for item in items if item.title == "Other Bookmarks"][0]
+        check(all(child.title != "Mobile Bookmarks"
+                  for child in other.children),
+              "mobile stayed inside Other Bookmarks")
+        page_id = _xbel_id(items, uri)
+        check(isinstance(page_id, int) and page_id != 0, "page id %s" % page_id)
+        check(db.export_xbel(path), "second export failed")
+        again = parse_xbel(open(path, encoding="utf-8").read())
+        check(_xbel_id(again, uri) == page_id, "id changed on the second export")
+        for row in (link, nested, phone, folder, mobile):
+            if db.get_uri(row):
+                db.remove(row)
+        check(db.import_xbel(path), "import_xbel failed")
+        restored = db.get_exact_id(uri)
+        check(restored, "link not imported")
+        check(sorted(db.get_tags(restored)) == ["alpha", "beta"],
+              "tags came back as %s" % db.get_tags(restored))
+        check(db.get_sync_id(restored) == page_id, "imported id changed")
+        check(db.get_parent_guid(restored) == "unfiled",
+              "link parent %s" % db.get_parent_guid(restored))
+        trips = [db.get_id_by_guid(guid) for guid in db.get_children("unfiled")
+                 if db.get_title(db.get_id_by_guid(guid)) == "XBEL Trips"]
+        check(len(trips) == 1, "XBEL Trips: %s" % trips)
+        kids = [db.get_uri(db.get_id_by_guid(guid))
+                for guid in db.get_children(db.get_guid(trips[0]))]
+        check(nested_uri in kids, "nested link not in the folder: %s" % kids)
+        mobiles = [db.get_id_by_guid(guid)
+                   for guid in db.get_children("unfiled")
+                   if db.get_title(db.get_id_by_guid(guid)) ==
+                   "Mobile Bookmarks"]
+        check(len(mobiles) == 1, "mobile folder: %s" % mobiles)
+        phones = [db.get_uri(db.get_id_by_guid(guid))
+                  for guid in db.get_children(db.get_guid(mobiles[0]))]
+        check(phone_uri in phones, "phone link: %s" % phones)
+        check(db.import_xbel(path), "second import failed")
+        trips = [guid for guid in db.get_children("unfiled")
+                 if db.get_title(db.get_id_by_guid(guid)) == "XBEL Trips"]
+        check(len(trips) == 1, "second import duplicated the folder")
+        written = os.path.join(TMP, "bookmarks-again.xbel")
+        check(db.export_xbel(written), "export after import failed")
+        body = open(written, encoding="utf-8").read()
+        check(body.count(uri) == 1, "link duplicated")
+        check(body.count(nested_uri) == 1, "nested link duplicated")
+        check(_xbel_id(parse_xbel(body), uri) == page_id,
+              "id changed after import")
+
+        lock = written + ".lock"
+        with open(lock, "w", encoding="utf-8") as handle:
+            handle.write(LOCK_BODY)
+        check(db.export_xbel(written) is False, "a fresh lock did not block")
+        check(os.path.isfile(lock), "export removed a lock it does not hold")
+        os.remove(lock)
+        check(db.export_xbel(written) is True, "export stayed blocked")
+        check(not os.path.isfile(written + ".lock"), "lock left behind")
+
+        junk = os.path.join(TMP, "not-bookmarks.xbel")
+        with open(junk, "w", encoding="utf-8") as handle:
+            handle.write("this is not xml")
+        before = db.get_sync_id(db.get_exact_id(uri))
+        check(db.import_xbel(junk) is False, "a non-XML file was imported")
+        check(db.get_sync_id(db.get_exact_id(uri)) == before,
+              "a non-XML file changed the bookmark")
+        secret = os.path.join(TMP, "secret.xbel")
+        with open(secret, "wb") as handle:
+            handle.write(b"\x00not-xbel")
+        check(db.export_xbel(secret) is False, "wrote over a non-XBEL file")
+        check(open(secret, "rb").read() == b"\x00not-xbel",
+              "the non-XBEL file was replaced")
+
+        extra = os.path.join(TMP, "extra.xbel")
+        with open(extra, "w", encoding="utf-8") as handle:
+            handle.write(
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<xbel version="1.0">'
+                '<bookmark href="https://xbel.example/neg" id="-4">'
+                "<title>Neg</title></bookmark>"
+                '<bookmark href="https://xbel.example/fresh">'
+                "<title>Fresh</title></bookmark>"
+                '<bookmark href="https://xbel.example/nan" id="NaN">'
+                "<title>Nan</title></bookmark>"
+                "</xbel>\n")
+        check(db.import_xbel(extra), "extra ids were not imported")
+        neg = db.get_exact_id("https://xbel.example/neg")
+        fresh = db.get_exact_id("https://xbel.example/fresh")
+        nan = db.get_exact_id("https://xbel.example/nan")
+        check(db.get_sync_id(neg) == -4, "negative id %s" % db.get_sync_id(neg))
+        check(db.get_sync_id(fresh) > 0, "missing id %s" % db.get_sync_id(fresh))
+        check(db.get_sync_id(nan) > 0, "NaN id %s" % db.get_sync_id(nan))
+        check(db.export_xbel(extra), "could not write the extra file back")
+        back = open(extra, encoding="utf-8").read()
+        check('id="-4"' in back, "negative id was not written back")
+        check('id="NaN"' not in back and 'id="None"' not in back, back)
+        entities = os.path.join(TMP, "entities.xbel")
+        with open(entities, "w", encoding="utf-8") as handle:
+            handle.write('<!DOCTYPE xbel [<!ENTITY x "y">]>'
+                         '<xbel version="1.0"></xbel>')
+        check(db.import_xbel(entities) is False, "an entity file was imported")
+
+        dialog = BookmarksDialog(window())
+        dialog.show()
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5),
+              "library did not open")
+        dialog.export_button.emit("clicked")
+        popover = dialog._export_popover
+        check(popover is not None, "export did not open a menu")
+        labels = [w.get_label() for w in walk_widgets(popover)
+                  if isinstance(w, Gtk.Button)]
+        check("HTML file" in labels and "XBEL file" in labels,
+              "export choices: %s" % labels)
+        popover.popdown()
+        close_dialog(dialog.dialog)
+        dialog = None
+        importer = ImportBookmarksDialog(window())
+        importer.show()
+        adw = importer._ImportBookmarksDialog__dialog
+        check(wait_for(lambda: adw.get_mapped(), 5), "import dialog did not open")
+        titles = [w.get_title() for w in walk_widgets(adw)
+                  if isinstance(w, Adw.ActionRow)]
+        check(any("XBEL" in (title or "") for title in titles),
+              "no XBEL import row: %s" % titles)
+        close_dialog(adw)
+        importer = None
+    finally:
+        if dialog is not None and dialog.dialog.get_mapped():
+            close_dialog(dialog.dialog)
+        if importer is not None:
+            adw = importer._ImportBookmarksDialog__dialog
+            if adw.get_mapped():
+                close_dialog(adw)
+        for item in (uri, nested_uri, phone_uri,
+                     "https://xbel.example/neg",
+                     "https://xbel.example/fresh",
+                     "https://xbel.example/nan"):
+            row = db.get_exact_id(item)
+            if row:
+                db.remove(row)
+        for title in ("XBEL Trips", "Mobile Bookmarks"):
+            for guid in list(db.get_children("unfiled")):
+                row = db.get_id_by_guid(guid)
+                if (row and db.is_folder(row) and
+                        db.get_title(row) == title):
+                    db.delete_folder(row)
+
+
 def s_bookmark_library():
     # The library lists every link, filters by tag, and searches title
     # and address across the whole set. Folder rows (uri == guid) stay out.
@@ -5776,7 +6003,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]

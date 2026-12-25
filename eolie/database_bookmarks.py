@@ -23,6 +23,9 @@ from threading import Lock
 
 from eolie.utils import get_resource_path, noaccents, get_random_string
 from eolie.define import EOLIE_DATA_PATH, Type
+from eolie.bookmark_xbel import (
+    MOBILE_TITLE, ROOT_BY_TITLE, XbelItem, free_lock, hold_lock,
+    lock_is_held, parse_xbel, render_xbel)
 from eolie.localized import LocalizedCollation
 from eolie.sqlcursor import SqlCursor
 from eolie.logger import Logger
@@ -60,8 +63,13 @@ class DatabaseBookmarks:
                                                guid TEXT NOT NULL,
                                                mtime REAL NOT NULL,
                                                position INT DEFAULT 0,
-                                               startup INT DEFAULT 0
+                                               startup INT DEFAULT 0,
+                                               sync_id INT
                                                )'''
+    # Floccus ids for the three roots. Those roots are not bookmark rows.
+    __create_bookmark_sync = '''CREATE TABLE bookmark_sync (
+                                        guid TEXT PRIMARY KEY,
+                                        sync_id INT NOT NULL)'''
     __create_tags = '''CREATE TABLE tags (id INTEGER PRIMARY KEY,
                                           title TEXT NOT NULL)'''
     __create_bookmarks_tags = '''CREATE TABLE bookmarks_tags (
@@ -91,6 +99,7 @@ class DatabaseBookmarks:
                     sql.execute(self.__create_tags)
                     sql.execute(self.__create_bookmarks_tags)
                     sql.execute(self.__create_parents)
+                    sql.execute(self.__create_bookmark_sync)
                     sql.execute("PRAGMA user_version=%s" % upgrade.version)
             except Exception as e:
                 Logger.error("DatabaseBookmarks::__init__(): %s", e)
@@ -1154,6 +1163,82 @@ class DatabaseBookmarks:
                 return None
             return row[0]
 
+    def get_sync_id(self, bookmark_id):
+        """
+            Floccus id stored for this bookmark, or None
+            @param bookmark_id as int
+            @return int or None
+        """
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT sync_id FROM bookmarks\
+                                  WHERE rowid=?", (bookmark_id,))
+            v = result.fetchone()
+            if v is None or v[0] is None:
+                return None
+            return v[0]
+
+    def export_xbel(self, path):
+        """
+            Write a floccus XBEL file. A lock younger than 15 minutes
+            blocks the write and is left in place. An existing file that
+            is not XBEL (an encrypted sync file, for one) is left as it is.
+            @param path as str
+            @return bool
+        """
+        if lock_is_held(path):
+            Logger.warning("DatabaseBookmarks::export_xbel(): %s is locked",
+                           path)
+            return False
+        if os.path.isfile(path) and os.path.getsize(path) > 0:
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    head = handle.read(8192)
+            except (OSError, UnicodeError) as e:
+                Logger.warning(
+                    "DatabaseBookmarks::export_xbel(): %s is not XBEL (%s)",
+                    path, e)
+                return False
+            if "<xbel" not in head.lower():
+                Logger.warning(
+                    "DatabaseBookmarks::export_xbel(): %s is not XBEL", path)
+                return False
+        try:
+            hold_lock(path)
+            temporary = path + ".temp"
+            with open(temporary, "w", encoding="utf-8") as handle:
+                handle.write(render_xbel(self.__xbel_tree()))
+            os.replace(temporary, path)
+            return True
+        except Exception as e:
+            Logger.error("DatabaseBookmarks::export_xbel(): %s", e)
+            return False
+        finally:
+            free_lock(path)
+
+    def import_xbel(self, path):
+        """
+            Read a floccus XBEL file. A file that is not XBEL, including
+            an encrypted one, changes nothing. Bookmarks already here are
+            updated. Bookmarks only here are left.
+            @param path as str
+            @return bool
+        """
+        try:
+            with open(path, encoding="utf-8") as handle:
+                items = parse_xbel(handle.read())
+        except Exception as e:
+            Logger.warning("DatabaseBookmarks::import_xbel(): %s", e)
+            return False
+        SqlCursor.add(self)
+        try:
+            self.__import_xbel_top(items)
+        except Exception as e:
+            Logger.error("DatabaseBookmarks::import_xbel(): %s", e)
+            self.__abort_batch()
+            return False
+        SqlCursor.remove(self)
+        return True
+
     def export_html(self, path):
         """
             Write a Netscape bookmark file of the folder tree.
@@ -1398,6 +1483,340 @@ class DatabaseBookmarks:
             if tags:
                 attrs += ' TAGS="%s"' % escape(tags, quote=True)
             lines.append("<DT><A%s>%s</A>" % (attrs, escape(title)))
+
+    def __abort_batch(self):
+        """
+            Close the shared cursor without committing
+        """
+        from threading import current_thread
+        from eolie.define import App
+        name = current_thread().getName() + self.__class__.__name__
+        cursor = App().cursors.pop(name, None)
+        if cursor is not None:
+            cursor.close()
+
+    def __set_sync_id(self, bookmark_id, sync_id):
+        """
+            @param bookmark_id as int
+            @param sync_id as int
+        """
+        with SqlCursor(self, True) as sql:
+            sql.execute("UPDATE bookmarks SET sync_id=?\
+                         WHERE rowid=?", (sync_id, bookmark_id))
+
+    def __sync_owner(self, sync_id):
+        """
+            Who already stores this floccus id
+            @param sync_id as int
+            @return ("bookmark", int) or ("root", str) or None
+        """
+        if not sync_id:
+            return None
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT rowid FROM bookmarks\
+                                  WHERE sync_id=?", (sync_id,))
+            v = result.fetchone()
+            if v is not None:
+                return ("bookmark", v[0])
+            result = sql.execute("SELECT guid FROM bookmark_sync\
+                                  WHERE sync_id=?", (sync_id,))
+            v = result.fetchone()
+            if v is not None:
+                return ("root", v[0])
+        return None
+
+    def __fresh_sync_id(self, used):
+        """
+            Next positive id, skipping ones already stored or chosen
+            @param used as set
+            @return int
+        """
+        floor = 0
+        with SqlCursor(self) as sql:
+            result = sql.execute(
+                "SELECT MAX(n) FROM ("
+                "SELECT sync_id AS n FROM bookmarks WHERE sync_id > 0 "
+                "UNION ALL "
+                "SELECT sync_id AS n FROM bookmark_sync WHERE sync_id > 0)")
+            v = result.fetchone()
+            if v is not None and v[0] is not None:
+                floor = v[0]
+        for taken in used:
+            if isinstance(taken, int) and taken > floor:
+                floor = taken
+        chosen = floor + 1
+        used.add(chosen)
+        return chosen
+
+    def __accept_sync_id(self, explicit, kind, key, used):
+        """
+            The id to store. An explicit id that another row already
+            has is left there, and this row gets a new positive one.
+            0 is not an id.
+            @param explicit as int or None
+            @param kind as str
+            @param key as int or str
+            @param used as set
+            @return int
+        """
+        if not explicit:
+            return self.__fresh_sync_id(used)
+        owner = self.__sync_owner(explicit)
+        if owner is None or owner == (kind, key):
+            used.add(explicit)
+            return explicit
+        Logger.warning(
+            "DatabaseBookmarks::import_xbel(): id %s is already used",
+            explicit)
+        return self.__fresh_sync_id(used)
+
+    def __claim_sync_id(self, current, used):
+        """
+            An id for export. Keep a stored one, including a negative
+            derived id. Never 0.
+            @param current as int or None
+            @param used as set
+            @return int
+        """
+        if isinstance(current, int) and current != 0 and current not in used:
+            used.add(current)
+            return current
+        return self.__fresh_sync_id(used)
+
+    def __root_sync_id(self, guid):
+        """
+            @param guid as str
+            @return int or None
+        """
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT sync_id FROM bookmark_sync\
+                                  WHERE guid=?", (guid,))
+            v = result.fetchone()
+            if v is None:
+                return None
+            return v[0]
+
+    def __set_root_sync_id(self, guid, sync_id):
+        """
+            @param guid as str
+            @param sync_id as int
+        """
+        with SqlCursor(self, True) as sql:
+            sql.execute("INSERT INTO bookmark_sync (guid, sync_id)\
+                         VALUES (?, ?)\
+                         ON CONFLICT(guid) DO UPDATE\
+                         SET sync_id=excluded.sync_id", (guid, sync_id))
+
+    def __replace_tags(self, bookmark_id, tags):
+        """
+            @param bookmark_id as int
+            @param tags as [str]
+        """
+        with SqlCursor(self, True) as sql:
+            sql.execute("DELETE FROM bookmarks_tags\
+                         WHERE bookmark_id=?", (bookmark_id,))
+        for tag in tags or []:
+            if not tag:
+                continue
+            tag_id = self.get_tag_id(tag)
+            if tag_id is None:
+                tag_id = self.add_tag(tag)
+            self.add_tag_to(tag_id, bookmark_id)
+        self.clean_tags()
+
+    def __xbel_tree(self):
+        """
+            The three roots, plus a Mobile Bookmarks folder lifted out
+            of Other Bookmarks
+            @return [XbelItem]
+        """
+        used = set()
+        items = []
+        lifted = []
+        for guid, title in FOLDER_ROOTS:
+            current = self.__root_sync_id(guid)
+            sync_id = self.__claim_sync_id(current, used)
+            if sync_id != current:
+                self.__set_root_sync_id(guid, sync_id)
+            folder = XbelItem("folder", title, sync_id)
+            folder.children = self.__xbel_children(guid, used)
+            if guid == "unfiled":
+                stayed = []
+                for child in folder.children:
+                    if (child.kind == "folder" and
+                            child.title == MOBILE_TITLE):
+                        lifted.append(child)
+                    else:
+                        stayed.append(child)
+                folder.children = stayed
+            items.append(folder)
+        items.extend(lifted)
+        return items
+
+    def __xbel_children(self, parent_guid, used):
+        """
+            Children in position order. Other Bookmarks also includes
+            rows that have no real parent.
+            @param parent_guid as str
+            @param used as set
+            @return [XbelItem]
+        """
+        rows = []
+        seen = set()
+        for guid in self.get_children(parent_guid):
+            bookmark_id = self.get_id_by_guid(guid)
+            if bookmark_id is None or bookmark_id in seen:
+                continue
+            seen.add(bookmark_id)
+            rows.append(bookmark_id)
+        if parent_guid == "unfiled":
+            folders, links = self.list_children("unfiled")
+            extra = []
+            for bookmark_id, uri, title in folders + links:
+                if bookmark_id not in seen:
+                    extra.append((self.get_position(bookmark_id),
+                                  bookmark_id))
+            for position, bookmark_id in sorted(extra):
+                rows.append(bookmark_id)
+                seen.add(bookmark_id)
+        children = []
+        for bookmark_id in rows:
+            current = self.get_sync_id(bookmark_id)
+            sync_id = self.__claim_sync_id(current, used)
+            if sync_id != current:
+                self.__set_sync_id(bookmark_id, sync_id)
+            title = self.get_title(bookmark_id) or ""
+            if self.is_folder(bookmark_id):
+                item = XbelItem("folder", title, sync_id)
+                item.children = self.__xbel_children(
+                    self.get_guid(bookmark_id), used)
+            else:
+                item = XbelItem("bookmark", title, sync_id,
+                                self.get_uri(bookmark_id),
+                                self.get_tags(bookmark_id))
+            children.append(item)
+        return children
+
+    def __bookmark_for_sync_id(self, sync_id, want_folder):
+        """
+            Bookmark row with this id, when it is the kind asked for.
+            A folder id is not used to overwrite a link, or the reverse.
+            @param sync_id as int or None
+            @param want_folder as bool
+            @return int or None
+        """
+        owner = self.__sync_owner(sync_id)
+        if owner is None or owner[0] != "bookmark":
+            return None
+        bookmark_id = owner[1]
+        if self.is_folder(bookmark_id) != want_folder:
+            return None
+        return bookmark_id
+
+    def __import_xbel_top(self, items):
+        """
+            @param items as [XbelItem]
+        """
+        used = set()
+        for position, item in enumerate(items):
+            if item.kind == "folder" and item.title in ROOT_BY_TITLE:
+                guid = ROOT_BY_TITLE[item.title]
+                self.__keep_root_id(guid, item.item_id, used)
+                self.__import_xbel_children(item.children, guid, used)
+            elif item.kind == "folder":
+                self.__import_xbel_folder(item, "unfiled", position, used)
+            elif item.kind == "bookmark":
+                self.__import_xbel_bookmark(item, "unfiled", position, used)
+
+    def __keep_root_id(self, guid, explicit, used):
+        """
+            @param guid as str
+            @param explicit as int or None
+            @param used as set
+        """
+        if not explicit:
+            current = self.__root_sync_id(guid)
+            if current:
+                used.add(current)
+                return
+            self.__set_root_sync_id(guid, self.__fresh_sync_id(used))
+            return
+        chosen = self.__accept_sync_id(explicit, "root", guid, used)
+        self.__set_root_sync_id(guid, chosen)
+
+    def __import_xbel_children(self, children, parent_guid, used):
+        """
+            @param children as [XbelItem]
+            @param parent_guid as str
+            @param used as set
+        """
+        for position, child in enumerate(children):
+            if child.kind == "folder":
+                self.__import_xbel_folder(child, parent_guid, position, used)
+            else:
+                self.__import_xbel_bookmark(child, parent_guid, position,
+                                            used)
+
+    def __import_xbel_folder(self, item, parent_guid, position, used):
+        """
+            @param item as XbelItem
+            @param parent_guid as str
+            @param position as int
+            @param used as set
+        """
+        title = item.title or ""
+        bookmark_id = self.__bookmark_for_sync_id(item.item_id, True)
+        if bookmark_id is None:
+            bookmark_id = self.__existing_folder(parent_guid, title)
+        if bookmark_id is None:
+            bookmark_id = self.add_folder(title, parent_guid)
+        else:
+            if (self.get_title(bookmark_id) or "") != title:
+                self.rename_folder(bookmark_id, title)
+            if self.get_parent_guid(bookmark_id) != parent_guid:
+                self.move_bookmark(bookmark_id, parent_guid, position)
+        self.set_position(bookmark_id, position)
+        sync_id = self.__accept_sync_id(
+            item.item_id, "bookmark", bookmark_id, used)
+        self.__set_sync_id(bookmark_id, sync_id)
+        self.__import_xbel_children(
+            item.children, self.get_guid(bookmark_id), used)
+
+    def __import_xbel_bookmark(self, item, parent_guid, position, used):
+        """
+            @param item as XbelItem
+            @param parent_guid as str
+            @param position as int
+            @param used as set
+        """
+        href = (item.href or "").strip().rstrip("/")
+        if not href:
+            return
+        bookmark_id = self.__bookmark_for_sync_id(item.item_id, False)
+        if bookmark_id is None:
+            bookmark_id = self.get_exact_id(href)
+        if bookmark_id is not None and self.is_folder(bookmark_id):
+            bookmark_id = None
+        title = item.title or ""
+        if bookmark_id is None:
+            bookmark_id = self.add(title or href, href, None,
+                                   [tag for tag in item.tags if tag], 0)
+            self.move_bookmark(bookmark_id, parent_guid, position)
+        else:
+            if (self.get_title(bookmark_id) or "") != title:
+                self.set_title(bookmark_id, title)
+            if self.get_uri(bookmark_id) != href:
+                if not self.set_uri(bookmark_id, href):
+                    Logger.warning(
+                        "DatabaseBookmarks::import_xbel(): kept %s",
+                        self.get_uri(bookmark_id))
+            if self.get_parent_guid(bookmark_id) != parent_guid:
+                self.move_bookmark(bookmark_id, parent_guid, position)
+            self.__replace_tags(bookmark_id, item.tags)
+        self.set_position(bookmark_id, position)
+        sync_id = self.__accept_sync_id(
+            item.item_id, "bookmark", bookmark_id, used)
+        self.__set_sync_id(bookmark_id, sync_id)
 
     def __parent_display_name(self, parent_guid):
         """

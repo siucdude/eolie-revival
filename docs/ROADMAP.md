@@ -423,10 +423,16 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       in the profile and is not uploaded just because reporting is on. On the
       next start Eolie shows it. Send submits it. Don't send leaves the file
       and does not ask again (`crash_report`)
-- [ ] **Bookmark sync, floccus-compatible** (after telemetry): read/write floccus' XBEL
-      file on WebDAV (e.g. the owner's server or Nextcloud), so bookmarks sync with
-      Firefox/Chrome/Edge (floccus add-on) and phones. First study floccus' file details
-      (lock file, id numbering, encryption). Open tabs later; history not planned
+- [x] 🤖 **Bookmark file, floccus XBEL** (scenario `bookmark_xbel`): the library
+      imports and exports floccus' XBEL file. Each bookmark and folder keeps a
+      stable integer id, tags sit in floccus' metadata, and a write takes the
+      lock file floccus uses. A lock younger than 15 minutes blocks the write.
+      An encrypted file is left untouched. This is the file on disk. It does
+      not upload anywhere yet
+- [ ] **Bookmark sync over WebDAV**: read and write that XBEL file on WebDAV
+      (the owner's server or Nextcloud), including the passphrase floccus uses
+      for an encrypted file, so bookmarks can move with the floccus add-on and
+      phones. Open tabs later; history not planned
 
 ## Extensions
 
