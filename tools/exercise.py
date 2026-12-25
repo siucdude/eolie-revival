@@ -2465,22 +2465,20 @@ def s_page_not_responding():
                    page.get_title() == "Page stopped", 5),
           "Stop page did not stop it (title %r)" % page.get_title())
     check(wait_for(lambda: not bar(), 3), "the bar stayed after Stop page")
-    # The stopped document can still be loading after its title is set.
-    # A fixed pause is too short on the CI runner, so is_loading stayed
-    # true and looked like night mode had started another load.
-    check(wait_for(lambda: page.get_title() == "Page stopped" and
-                   not page.is_loading(), 10),
-          "the stopped page never finished loading (title %r, loading %s)" %
-          (page.get_title(), page.is_loading()))
     # Night mode reloads every http page. This one must stay stopped.
     # Reloading it runs the loop again, and a stuck process makes the
-    # Clear data list wait forever for website data. Wait for a reload
-    # to show itself: the page is already settled, so the first sample
-    # would pass even if a load starts a moment later.
+    # Clear data list wait forever for website data.
+    # is_loading() is not the signal. On the Ubuntu 24.04 runner the
+    # stopped document still reports loading more than 10 s after the
+    # title is "Page stopped" (same WebKit 2.52 as 26.04, where the load
+    # does finish). A reload replaces that title, or the new process
+    # stops answering. The page is already showing the stopped document,
+    # so wait for a change rather than for the current good state: the
+    # first sample would pass even if a load starts a moment later.
     page.night_mode()
     reloaded = wait_for(
-        lambda: page.get_title() != "Page stopped" or page.is_loading() or
-        not page.get_is_web_process_responsive(), 4)
+        lambda: page.get_title() != "Page stopped" or
+        not page.get_is_web_process_responsive(), 6)
     check(not reloaded,
           "night mode reloaded a stopped page (title %r, responsive %s, "
           "loading %s)" % (page.get_title(),
