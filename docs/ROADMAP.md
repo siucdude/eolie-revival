@@ -212,7 +212,7 @@ second rewrite.
 | Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
 | Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #61) |
 | Fullscreen | 🤖 | `fullscreen` |
-| Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. `stats_spell`: the WebKit flag follows the setting. Underlining in pages ❓ |
+| Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. `stats_spell`: the WebKit flag follows the setting, and an installed dictionary is selected (a `C` locale uses `en_US`). Underlining in pages ❓ |
 | Audio / video playback | ⚠️ | GStreamer range-check warnings; not tested |
 | Client hints | ❌ | A site said: "Client hints aren’t available in this browser. The results above use the UA string." WebKitGTK does not send them. See Hard limits |
 | Firefox Sync | ➖ | Removed 2026-12-11 (Mozilla login changes, abandoned `pycrypto`/PyFxA). Replaced by planned floccus bookmark sync |
