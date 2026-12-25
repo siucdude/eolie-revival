@@ -577,6 +577,8 @@ def s_spaces_old_session():
     with open(path, "wb") as handle:
         pickle.dump([saved], handle)
     try:
+        # A saved file is opened only while Restore session is on.
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
         App()._Application__restore_state()
         opened = wait_for(lambda: [w for w in App().windows
                                    if w not in before], 5)
@@ -601,6 +603,7 @@ def s_spaces_old_session():
               [(getattr(p, "uri", None), getattr(p, "space", None))
                for p in pages])
     finally:
+        App().settings.reset("remember-session")
         for restored in list(App().windows):
             if restored not in before:
                 restored.destroy()
@@ -645,6 +648,8 @@ def s_spaces_restore():
     try:
         with open(path, "wb") as handle:
             pickle.dump([saved], handle)
+        # A saved file is opened only while Restore session is on.
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
         App()._Application__restore_state()
         opened = wait_for(lambda: [w for w in App().windows
                                    if w not in before], 5)
@@ -692,6 +697,7 @@ def s_spaces_restore():
         check(not any_pinned(DEFAULT_SPACE, work_windows),
               "Default pin opened in a Work window")
     finally:
+        App().settings.reset("remember-session")
         App().websettings.set_pinned(pin_uri, work.id, False)
         App().websettings.set_pinned(pin_uri, DEFAULT_SPACE, False)
         for restored in list(App().windows):
@@ -2459,6 +2465,17 @@ def s_page_not_responding():
                    page.get_title() == "Page stopped", 5),
           "Stop page did not stop it (title %r)" % page.get_title())
     check(wait_for(lambda: not bar(), 3), "the bar stayed after Stop page")
+    # Night mode reloads every http page. This one must stay stopped.
+    # Reloading it runs the loop again, and a stuck process makes the
+    # Clear data list wait forever for website data.
+    page.night_mode()
+    wait_for(lambda: False, 1.5)
+    check(page.get_title() == "Page stopped" and
+          page.get_is_web_process_responsive() and not page.is_loading(),
+          "night mode reloaded a stopped page (title %r, responsive %s, "
+          "loading %s)" % (page.get_title(),
+                           page.get_is_web_process_responsive(),
+                           page.is_loading()))
 
     # A stuck tab closes at once (it used to wait 3 s for a reply)
     page = _stuck_page("hang-tab")
@@ -5020,6 +5037,572 @@ def s_donation():
         widget.set_reveal_child(False)
 
 
+def _write_page(name, html):
+    with open(os.path.join(SITE, name), "w") as handle:
+        handle.write(html)
+    return BASE + "/" + name
+
+
+def _silence_list_download(name):
+    """Stop a blocker fetching a remote list over this test's own rules."""
+    blocker = App().get_content_blocker(name)
+    blocker.stop()
+    for attr in dir(blocker):
+        if attr.endswith("__download_uri") or attr.endswith("__download_uris"):
+            setattr(blocker, attr, lambda *args, **kwargs: None)
+    return blocker
+
+
+def _install_rules(name, rules):
+    """Compile these rules and attach them. The setting is turned on."""
+    blocker = _silence_list_download(name)
+    App().settings.set_value(name, GLib.Variant("b", True))
+    attached = []
+    blocker.connect("set-filter", lambda *args: attached.append(True))
+    blocker.save(json.dumps(rules).encode("utf-8"))
+    check(wait_for(lambda: attached and blocker.filter is not None, 20),
+          "%s rules did not attach" % name)
+    return blocker
+
+
+def _page_color():
+    value = _js("getComputedStyle(document.body).backgroundColor")
+    return value or ""
+
+
+def _suggestion_titles():
+    from eolie.define import Type
+    from eolie.popover_uri_row import Row
+    box = window().toolbar.title.entry.popover._search_box
+    titles = []
+    child = box.get_first_child()
+    while child is not None:
+        if isinstance(child, Row) and \
+                child.item.get_property("type") == Type.SUGGESTION:
+            titles.append(child.item.get_property("title"))
+        child = child.get_next_sibling()
+    return titles
+
+
+def _other_site():
+    """A second loopback host. localhost and 127.0.0.1 are not always
+    different sites to WebKit, and this server shares the test files."""
+    if getattr(_other_site, "base", None):
+        return _other_site.base
+    extra = Server(("127.0.0.2", 0), Handler)
+    threading.Thread(target=extra.serve_forever, daemon=True).start()
+    _other_site.base = "http://127.0.0.2:%d" % extra.server_address[1]
+    return _other_site.base
+
+
+def _close_background_pages():
+    page = current()
+    for view in list(webviews()):
+        if view is not page:
+            window().container.close_webview(view)
+    wait_for(lambda: len(webviews()) == 1, 3)
+
+
+def s_stats_ads():
+    # Stats: Ad blocking is on for every ping. The old scenario waits until
+    # a list compiles. This one checks a request the rule names, and that
+    # turning the setting off lets that request through.
+    png = os.path.join(SITE, "blocked-ad.png")
+    with open(ICON, "rb") as src, open(png, "wb") as dst:
+        dst.write(src.read())
+    page = _write_page(
+        "ads.html",
+        "<img id='ad' src='blocked-ad.png?v=1'>"
+        "<img id='ok' src='/icon.png'>")
+    rule = [{
+        "trigger": {"url-filter": "blocked-ad\\.png",
+                    "resource-type": ["image"]},
+        "action": {"type": "block"},
+    }]
+    try:
+        _install_rules("block-ads", rule)
+        check(load(page), "ads page did not load")
+
+        def widths(version):
+            raw = _js(
+                "(function(){var ad=document.getElementById('ad');"
+                "var ok=document.getElementById('ok');"
+                "return JSON.stringify({ad:ad?ad.naturalWidth:-1,"
+                "ok:ok?ok.naturalWidth:-1});})()")
+            try:
+                return json.loads(raw or "")
+            except (TypeError, json.JSONDecodeError):
+                return None
+        blocked = wait_for(
+            lambda: (lambda sizes: sizes if sizes and sizes["ok"] > 0 and
+                     sizes["ad"] == 0 else None)(widths(1)), 8)
+        check(blocked, "ad image was not blocked (sizes %s)" % widths(1))
+        App().settings.set_value("block-ads", GLib.Variant("b", False))
+        page_off = _write_page(
+            "ads-off.html",
+            "<img id='ad' src='blocked-ad.png?v=2'>"
+            "<img id='ok' src='/icon.png?v=2'>")
+        check(load(page_off), "ads page did not reload with blocking off")
+        opened = wait_for(
+            lambda: (lambda sizes: sizes if sizes and sizes["ad"] > 0 and
+                     sizes["ok"] > 0 else None)(widths(2)), 8)
+        check(opened, "ad image stayed blocked after turning it off "
+              "(sizes %s)" % widths(2))
+    finally:
+        App().settings.reset("block-ads")
+
+
+def s_stats_popups():
+    # Stats: Pop-up blocking is on for every ping. A third-party
+    # window.open stays closed. A same-site one still opens. Turning the
+    # setting off lets the third-party one through.
+    _write_page("popup-same.html", "<p>same</p>")
+    _write_page("popup-third.html", "<p>third</p>")
+    other = _other_site()
+    opener = _write_page("popup-opener.html", "<p>opener</p>")
+    # window.open brings its new tab forward. The checks after this one
+    # load into whichever tab is in front, so this one has to leave the
+    # original tab there.
+    page = None
+    try:
+        blocker = App().get_content_blocker("block-popups")
+        check(wait_for(lambda: blocker.filter is not None, 20),
+              "popup filter did not compile")
+        check(App().settings.get_value("block-popups"),
+              "pop-up blocking is off by default")
+        # The page already open may be another site (the start page).
+        # A same-site popup has to come from this test's own pages.
+        check(load(opener), "popup opener did not load")
+        page = current()
+
+        def close_other_pages():
+            for view in list(webviews()):
+                if view is not page:
+                    window().container.close_webview(view)
+            wait_for(lambda: len(webviews()) == 1, 3)
+
+        before = len(webviews())
+        page.run_javascript(
+            "window.open('%s/popup-same.html')" % BASE, None, None)
+        check(wait_for(lambda: len(webviews()) > before, 5),
+              "a same-site window.open was blocked")
+        # Closing the new tab while its first load is still starting
+        # has crashed WebKit.
+        check(wait_for(lambda: any(
+            "popup-same" in (view.get_property("uri") or "") and
+            not view.is_loading() for view in webviews()), 5),
+              "the same-site popup did not finish loading")
+        close_other_pages()
+        before = len(webviews())
+        page.run_javascript(
+            "window.open('%s/popup-third.html')" % other, None, None)
+        wait_for(lambda: False, 1.5)
+        third = [view for view in webviews()
+                 if "popup-third" in (view.get_property("uri") or "") or
+                 "popup-third" in (view.uri or "")]
+        check(not third and len(webviews()) == before,
+              "a third-party popup opened while blocking is on")
+        removed = []
+        blocker.connect("unset-filter", lambda *args: removed.append(True))
+        App().settings.set_value("block-popups", GLib.Variant("b", False))
+        check(wait_for(lambda: removed, 5),
+              "pop-up filter was not removed")
+        # The filter already on this document keeps matching until a new
+        # page is loaded. The same address can also come back from the
+        # page cache with the old filter still in effect.
+        fresh = _write_page("popup-fresh.html", "<p>fresh</p>")
+        check(load(fresh), "fresh page did not load with pop-up blocking off")
+        page = current()
+        page.run_javascript(
+            "window.open('%s/popup-third.html')" % other, None, None)
+        opened = wait_for(lambda: [
+            view for view in webviews()
+            if "popup-third" in ((view.get_property("uri") or "") +
+                                 (view.uri or ""))], 5)
+        check(opened, "turning pop-up blocking off still blocked the popup "
+              "(views %s)" % [
+                  (view.uri, view.get_property("uri")) for view in webviews()])
+        # Closing the new tab while its first load is still starting
+        # has crashed WebKit.
+        check(wait_for(lambda: any(
+            "popup-third" in (view.get_property("uri") or "") and
+            not view.is_loading() for view in webviews()), 5),
+              "the third-party popup did not finish loading")
+    finally:
+        if page is not None and page in list(webviews()):
+            window().container.set_visible_webview(page)
+            for view in list(webviews()):
+                if view is not page:
+                    window().container.close_webview(view)
+            wait_for(lambda: len(webviews()) == 1, 3)
+        else:
+            _close_background_pages()
+        App().settings.reset("block-popups")
+
+
+def _pause_filter_rebuilds():
+    """A list download finishing mid-test removes every filter and puts
+    the app's own ones back. Hold that off until the check has read the
+    page."""
+    saved = []
+    for blocker in App()._Application__content_blockers:
+        blocker.stop()
+        saved.append((blocker, blocker._ContentBlocker__publish_filter))
+        blocker._ContentBlocker__publish_filter = lambda *args, **kwargs: None
+    return saved
+
+
+def _resume_filter_rebuilds(saved):
+    for blocker, publish in saved:
+        blocker._ContentBlocker__publish_filter = publish
+
+
+def _compile_filter(name, rules):
+    """Compile rules in a side store. The app's own store keeps downloading
+    its list, and that save was replacing a test rule."""
+    store_path = os.path.join(EOLIE_DATA_PATH, "qa-filters")
+    os.makedirs(store_path, exist_ok=True)
+    store = WebKit.UserContentFilterStore.new(store_path)
+    done = []
+
+    def saved(store_obj, result):
+        try:
+            done.append(store_obj.save_finish(result))
+        except Exception as error:
+            done.append(error)
+
+    store.save(name, GLib.Bytes(json.dumps(rules).encode("utf-8")),
+               None, saved)
+    check(wait_for(lambda: done, 20), "%s filter did not compile" % name)
+    check(not isinstance(done[0], Exception),
+          "%s filter failed to compile (%s)" % (name, done[0]))
+    _compile_filter.stores.append(store)
+    return done[0]
+
+
+_compile_filter.stores = []
+
+
+def s_stats_phishing():
+    # Stats: Phishing protection is on for every ping. A page on the list
+    # does not load its contents. Turning the setting off loads them.
+    # The downloaded list is one rule: block every request whose top
+    # page is a listed address.
+    with open(ICON, "rb") as src, open(os.path.join(SITE, "phish-pixel.png"),
+                                       "wb") as dst:
+        dst.write(src.read())
+    _write_page(
+        "phish-me.html",
+        "<title>phish</title><img id='pixel' src='phish-pixel.png'>")
+    rule = [{
+        "trigger": {"url-filter": ".*",
+                    "if-top-url": [".*phish-me\\.html.*"]},
+        "action": {"type": "block"},
+    }]
+    blocker = _silence_list_download("block-phishing")
+    content_filter = _compile_filter("qa-phishing", rule)
+    # The next load drops every filter and puts the blocker's current
+    # one back. A filter added beside that is gone before the document
+    # is created, so the listed page has to be the blocker's filter.
+    previous_filter = blocker._ContentBlocker__filter
+    paused = _pause_filter_rebuilds()
+    blocker._ContentBlocker__filter = content_filter
+
+    def pixel():
+        raw = _js("(function(){var img=document.getElementById('pixel');"
+                  "return img?String(img.naturalWidth):'missing';})()")
+        return raw
+
+    try:
+        check(load(BASE + "/phish-me.html?on=1"),
+              "phishing page did not settle while protection is on")
+        blocked = wait_for(lambda: pixel() in ("0", "missing"), 8)
+        check(blocked, "a listed phishing page loaded its image "
+              "(pixel %s)" % pixel())
+        App().settings.set_value("block-phishing", GLib.Variant("b", False))
+        check(load(BASE + "/phish-me.html?off=1"),
+              "phishing page did not load with protection off")
+
+        def opened_pixel():
+            raw = pixel()
+            if raw and raw.isdigit() and int(raw) > 0:
+                return raw
+            return None
+        opened = wait_for(opened_pixel, 8)
+        check(opened, "the phishing image stayed blocked after turning "
+              "protection off (pixel %s)" % pixel())
+    finally:
+        blocker._ContentBlocker__filter = previous_filter
+        if paused:
+            _resume_filter_rebuilds(paused)
+        App().settings.reset("block-phishing")
+        load(BASE + "/index.html")
+
+
+def s_stats_scripts():
+    # Stats: JavaScript blocking is off for every ping (the default).
+    # On, a third-party script does not run. A same-site script does.
+    # Off, both run. The rule is the one the app already ships.
+    _write_page(
+        "party.js",
+        "var side=new URL(document.currentScript.src).searchParams.get('side');"
+        "document.documentElement.dataset.party="
+        "(document.documentElement.dataset.party||'')+side+';'")
+    other = _other_site()
+
+    def party(version):
+        html = (
+            "<script src='/party.js?side=first&v=%s'></script>"
+            "<script src='%s/party.js?side=third&v=%s'></script>"
+            % (version, other, version))
+        uri = _write_page("party-%s.html" % version, html)
+        check(load(uri), "script page did not load")
+        return _js("document.documentElement.dataset.party || ''") or ""
+    try:
+        check(not App().settings.get_value("block-scripts"),
+              "JavaScript blocking is on by default")
+        both = party("off")
+        check(both == "first;third;",
+              "with JavaScript blocking off, scripts left %r" % both)
+        blocker = App().get_content_blocker("block-scripts")
+        attached = []
+        blocker.connect("set-filter", lambda *args: attached.append(True))
+        App().settings.set_value("block-scripts", GLib.Variant("b", True))
+        check(wait_for(lambda: attached, 20),
+              "script filter did not attach")
+        # The filter reaches the web process after set-filter.
+        load(BASE + "/index.html")
+        paused = _pause_filter_rebuilds()
+        try:
+            first_only = party("on")
+        finally:
+            _resume_filter_rebuilds(paused)
+        check(first_only == "first;",
+              "a third-party script ran while JavaScript blocking is on "
+              "(%r)" % first_only)
+    finally:
+        App().settings.reset("block-scripts")
+
+
+def s_stats_night():
+    # Stats: Night mode. The chrome goes dark, and a page opened while
+    # it is on gets the dark background. Turning it off loads a page
+    # without that background.
+    on_page = _write_page("night-on.html",
+                          "<html><body><p>night</p></body></html>")
+    off_page = _write_page("night-off.html",
+                           "<html><body><p>day</p></body></html>")
+    paused = _pause_filter_rebuilds()
+    try:
+        App().settings.set_value("night-mode", GLib.Variant("b", True))
+        check(Adw.StyleManager.get_default().get_dark(),
+              "night mode did not darken the window")
+        check(load(on_page), "night page did not load")
+        check(wait_for(lambda: "53, 53, 53" in _page_color(), 8),
+              "night mode left the page background %r" % _page_color())
+        App().settings.set_value("night-mode", GLib.Variant("b", False))
+        check(load(off_page), "day page did not load")
+        check(wait_for(lambda: "53, 53, 53" not in _page_color(), 8),
+              "turning night mode off left the page dark (%r)" %
+              _page_color())
+    finally:
+        _resume_filter_rebuilds(paused)
+        App().settings.reset("night-mode")
+
+
+def s_stats_session():
+    # Stats: Restore last session. Off, a saved file is not opened again.
+    # On, those pages come back in a window, and the page actually loads.
+    import pickle
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+    if os.path.exists(path):
+        os.remove(path)
+    uri = _write_page("session-qa.html", "<title>session-qa</title><p>qa</p>")
+    keep = window()
+
+    def saved():
+        if not os.path.exists(path):
+            return False
+        with open(path, "rb") as handle:
+            states = pickle.load(handle)
+        return any(view.uri == uri.rstrip("/") or view.uri == uri
+                   for state in states
+                   for view in getattr(state, "webview_states", []))
+
+    def close_extra_windows():
+        for extra in list(App().windows):
+            if extra is not keep:
+                extra.destroy()
+        wait_for(lambda: App().windows == [keep] or
+                 len(App().windows) == 1, 3)
+        keep.present()
+    try:
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        check(load(uri), "session page did not load")
+        check(wait_for(saved, 5), "Restore session did not write the page")
+        App().settings.set_value("remember-session", GLib.Variant("b", False))
+        before = len(App().windows)
+        App()._Application__restore_state()
+        wait_for(lambda: False, 0.5)
+        check(len(App().windows) == before,
+              "Restore session opened a window while the setting is off")
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        App()._Application__restore_state()
+        opened = wait_for(lambda: [
+            view for extra in App().windows if extra is not keep
+            for view in extra.container.webviews
+            if (view.get_property("uri") or "").rstrip("/") == uri.rstrip("/")
+        ], 10)
+        check(opened, "restoring did not load the saved page")
+    finally:
+        close_extra_windows()
+        App().settings.reset("remember-session")
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def s_stats_passwords():
+    # Stats: Save passwords. Off (the default), a login submit does not
+    # offer to save. On, the address-bar lock offers it. Save itself is
+    # not clicked: that would write to the real keyring.
+    _write_page("logged-in.html", "<title>logged-in</title><p>in</p>")
+    form = _write_page(
+        "login.html",
+        "<form action='logged-in.html'>"
+        "<input name='login' type='text' value='ada'>"
+        "<input name='password' type='password' value='secret'>"
+        "<button id='go' type='submit'>Go</button></form>")
+    lock = window().toolbar.title.entry._UriEntry__lock_button
+
+    def logged_in():
+        # The form is GET, so the address is logged-in.html?login=...
+        path = (current().get_uri() or "").split("?")[0]
+        return path.endswith("logged-in.html")
+
+    def submit():
+        # password_search asks with UNLOCK, which can open the real
+        # keyring. The offer is the lock icon. Save is not clicked.
+        current()._WebViewCredentials__helper.get = lambda *a, **k: None
+        # WebKitGTK 2.52 has no HTMLFormElement.requestSubmit. A click
+        # on the submit button fires the listener, as a real press does.
+        current().run_javascript(
+            "document.getElementById('go').click()", None, None)
+    try:
+        check(not App().settings.get_value("remember-passwords"),
+              "Save passwords is on by default")
+        check(load(form), "login page did not load")
+        submit()
+        check(wait_for(logged_in, 8),
+              "login form did not submit (at %s)" %
+              (current().get_uri() or "").split("?")[0])
+        wait_for(lambda: False, 0.4)
+        check(current().ctime == 0 and
+              lock.get_icon_name() != "dialog-password-symbolic",
+              "a save-password prompt appeared while Save passwords is off")
+        App().settings.set_value("remember-passwords",
+                                 GLib.Variant("b", True))
+        check(load(form), "login page did not load again")
+        submit()
+        check(wait_for(
+            lambda: logged_in() and
+            lock.get_icon_name() == "dialog-password-symbolic", 8),
+              "Save passwords did not offer to save "
+              "(icon %s)" % lock.get_icon_name())
+    finally:
+        App().settings.reset("remember-passwords")
+
+
+def s_stats_suggestions():
+    # Stats: Search suggestions. History can still show. A suggestion from
+    # the search engine shows only while the setting is on, and the test
+    # does not ask the real search engine.
+    search = App().search
+    real = search.search_suggestions
+    calls = []
+
+    def fake(value, cancellable, callback):
+        calls.append(value)
+        body = '["typed",["qa suggestion one","qa suggestion two"]]'
+        callback("http://suggestions.invalid/", True,
+                 body.encode("utf-8"), "utf-8", value)
+    entry = window().toolbar.title.entry
+    popover = entry.popover
+    search.search_suggestions = fake
+    try:
+        load(BASE + "/index.html")
+        App().settings.set_value("enable-suggestions",
+                                 GLib.Variant("b", False))
+        widget = entry.widget
+        widget.grab_focus()
+        wait_for(lambda: False, 0.2)
+        widget.set_text("")
+        widget.set_text("zzqqfeature")
+        widget.set_position(-1)
+        wait_for(lambda: False, 0.6)
+        check(not calls, "search suggestions ran while the setting is off")
+        check(not _suggestion_titles(),
+              "a search suggestion was shown while the setting is off")
+        popover.popdown()
+        calls.clear()
+        App().settings.set_value("enable-suggestions",
+                                 GLib.Variant("b", True))
+        widget.set_text("")
+        widget.set_text("zzqqfeature")
+        widget.set_position(-1)
+        shown = wait_for(lambda: "qa suggestion one" in _suggestion_titles(),
+                         5)
+        check(shown, "search suggestions did not appear (%s)" %
+              _suggestion_titles())
+        check(calls, "the search engine was not asked")
+    finally:
+        search.search_suggestions = real
+        popover.popdown()
+        entry.widget.set_text("")
+        App().settings.reset("enable-suggestions")
+        wait_for(lambda: False, 0.3)
+
+
+def s_stats_spell():
+    # Stats: Spell checking is on for every ping. The WebKit context
+    # follows the setting, including when Settings writes the key and
+    # nothing else tells WebKit. A dictionary is selected while it is on.
+    check(load(BASE + "/index.html"), "page did not load")
+    context = current().get_context()
+    try:
+        check(context.get_spell_checking_enabled(),
+              "spell checking is off while the setting is on")
+        languages = context.get_spell_checking_languages()
+        check(languages, "spell checking is on with no language (%r)" %
+              (languages,))
+        App().settings.set_value("enable-spell-check",
+                                 GLib.Variant("b", False))
+        check(not context.get_spell_checking_enabled(),
+              "turning spell checking off left WebKit checking")
+        App().settings.set_value("enable-spell-check",
+                                 GLib.Variant("b", True))
+        check(context.get_spell_checking_enabled(),
+              "turning spell checking on left WebKit unchecked")
+    finally:
+        App().settings.reset("enable-spell-check")
+
+
+def s_stats_spaces():
+    # Stats: More than one space. The ping flag is that count, and the
+    # spaces scenarios already open, switch, pin and restore one.
+    from eolie.telemetry import feature_flags
+    from eolie.spaces import PALETTE
+    check(feature_flags()["spaces"] is False,
+          "the ping says more than one space on a fresh profile")
+    space = App().spaces.add("Stats", PALETTE[3])
+    try:
+        check(feature_flags()["spaces"] is True,
+              "a second space did not flip the ping flag")
+    finally:
+        App().spaces.remove(space.id)
+    check(feature_flags()["spaces"] is False,
+          "removing the space left the ping flag on")
+
+
 def s_fullscreen():
     # The address bar fills the header bar's middle when maximized and in
     # fullscreen (it stayed at its natural ~270 px)
@@ -5053,7 +5636,8 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
+             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
 # --- runner ------------------------------------------------------------------
