@@ -204,8 +204,12 @@ class UriEntry(Gtk.Overlay):
         root = self.get_root()
         if root is not None:
             root.set_focus(self.__entry)
-        uri = self.__window.container.webview.uri
-        parsed = urlparse(uri)
+        # The showing page is None between removing one and showing the
+        # next. A click on the address bar is queued, so it lands there
+        # (Bugsink EOLIE-3).
+        webview = self.__window.container.webview
+        uri = webview.uri if webview is not None else None
+        parsed = urlparse(uri or "")
         if parsed.scheme in ["http", "https", "file"]:
             self.set_text_entry(uri)
             self.__entry.select_region(0, -1)
@@ -313,7 +317,7 @@ class UriEntry(Gtk.Overlay):
         """
         webview = self.__window.container.webview
         self.set_text_entry("")
-        uri = webview.uri
+        uri = webview.uri if webview is not None else None
         if uri is not None:
             bookmark_id = App().bookmarks.get_id(uri)
             self.__icons.set_bookmarked(bookmark_id is not None)
@@ -402,6 +406,9 @@ class UriEntry(Gtk.Overlay):
             Update PRIMARY icon, Gtk.Entry should be set
         """
         webview = self.__window.container.webview
+        if webview is None:
+            self.__set_primary_icon("system-search-symbolic", "")
+            return
         if time() - webview.ctime < 10:
             self.__set_primary_icon(
                 "dialog-password-symbolic",
@@ -460,10 +467,11 @@ class UriEntry(Gtk.Overlay):
             @param popover as Gtk.popover
         """
         webview = self.__window.container.webview
-        webview.grab_focus()
+        if webview is not None:
+            webview.grab_focus()
         self.__focus_out()
         value = self.__entry.get_text().lstrip().rstrip()
-        if value:
+        if value and webview is not None:
             webview.add_text_entry(value)
         self.__entry.delete_selection()
 
