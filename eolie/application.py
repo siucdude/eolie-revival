@@ -608,14 +608,26 @@ class Application(Gtk.Application, NightApplication):
             startup_uris = self.bookmarks.get_startup_uris()
             # Add saved webviews
             from eolie.window_state import WindowState, WindowStateStruct
-            # No saved session (first run): still open pinned/startup pages
+            # No saved session (first run): still open pinned/startup pages.
+            # The file is only written while Restore session is on, and it
+            # is left in place when the person turns that off. A later
+            # start must not bring those pages back.
             try:
-                with open(EOLIE_DATA_PATH + "/session_states.bin", "rb") as f:
-                    window_states = load(f)
+                if self.settings.get_boolean("remember-session"):
+                    with open(EOLIE_DATA_PATH + "/session_states.bin",
+                              "rb") as f:
+                        window_states = load(f)
+                else:
+                    window_states = []
             except FileNotFoundError:
                 window_states = []
             from eolie.spaces import DEFAULT_SPACE, resolve_space
             state = WindowStateStruct()
+            # A window is already open when this runs again (the setting
+            # was turned off, or the file was missing). Startup pages
+            # still need a window, and the name has to exist before the
+            # loop that fills it from the file.
+            window = self.active_window
             created = []
             for state in window_states:
                 # If webview to restore
@@ -657,7 +669,10 @@ class Application(Gtk.Application, NightApplication):
             # A pin already open in that space is left as it is.
             # Open it in a window that is already showing that space.
             self.open_pins(self.__window_for_pin)
-            # Add startup webpage
+            # Add startup webpage. Nothing to attach them to if no
+            # window was open and none was restored.
+            if window is None:
+                return
             for uri in startup_uris:
                 webview = window.container.add_webview_for_uri(
                                                      uri,
@@ -875,16 +890,30 @@ class Application(Gtk.Application, NightApplication):
             window.container.add_webview_for_uri(
                 self.start_page, LoadingType.FOREGROUND)
 
+    def __apply_content_filters(self):
+        """
+            Put exactly the enabled filters on every page. Adding the new
+            one and removing it later left an older copy in place, so
+            turning a blocker off did not stop it.
+        """
+        filters = []
+        for content_blocker in self.__content_blockers:
+            if content_blocker.enabled and content_blocker.filter is not None:
+                filters.append(content_blocker.filter)
+        for window in self.windows:
+            for webview in window.container.webviews:
+                content_manager = webview.get_user_content_manager()
+                content_manager.remove_all_filters()
+                for content_filter in filters:
+                    content_manager.add_filter(content_filter)
+
     def __on_content_blocker_set_filter(self, content_blocker, content_filter):
         """
             Add filter to content manager
             @param content_blocker as ContentBlocker
             @param content_filter as WebKit.UserContentFilter
         """
-        for window in self.windows:
-            for webview in window.container.webviews:
-                content_manager = webview.get_user_content_manager()
-                content_manager.add_filter(content_filter)
+        self.__apply_content_filters()
 
     def __on_content_blocker_unset_filter(self, content_blocker,
                                           content_filter):
@@ -893,7 +922,4 @@ class Application(Gtk.Application, NightApplication):
             @param content_blocker as ContentBlocker
             @param content_filter as WebKit.UserContentFilter
         """
-        for window in self.windows:
-            for webview in window.container.webviews:
-                content_manager = webview.get_user_content_manager()
-                content_manager.remove_filter(content_filter)
+        self.__apply_content_filters()

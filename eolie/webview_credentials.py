@@ -47,6 +47,10 @@ class WebViewCredentials:
             @param message as str
         """
         try:
+            # The page always reports a submit. Save passwords is the
+            # setting that decides whether Eolie offers to keep it.
+            if not App().settings.get_value("remember-passwords"):
+                return
             split = message.split("\n")
             if split[1] != "undefined":
                 self.__user_form_name = split[1]

@@ -87,10 +87,44 @@ class WebViewNightMode:
         self.__stylesheets.reset()
         self.__css_uri = None
         if self.__should_apply_night_mode():
+            # A page with no stylesheet never reaches "populated", so the
+            # dark background stayed off. Apply it now. A later rewrite
+            # removes every sheet and adds this one back with the page's CSS.
+            content_manager = self.get_user_content_manager()
+            content_manager.remove_all_style_sheets()
+            content_manager.add_style_sheet(self.__default_stylesheet)
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/javascript/GetCSS.js", None, None)
+            # A user style added after the document loaded does not change
+            # the page already on screen. Load it again so the dark
+            # background applies.
+            self.__reload_http_page()
         else:
             self.get_user_content_manager().remove_all_style_sheets()
+            self.__reload_http_page()
+
+    def night_style_for_new_page(self, uri=None):
+        """
+            Put the dark background on the next page, or take it off.
+            A stylesheet added earlier is gone by the time the next
+            page is created, so this runs just before that page loads.
+            @param uri as str
+        """
+        manager = self.get_user_content_manager()
+        manager.remove_all_style_sheets()
+        check_uri = uri if uri is not None else self.uri
+        if self._night_mode_applies(check_uri):
+            manager.add_style_sheet(self.__default_stylesheet)
+
+    def _night_mode_applies(self, uri):
+        """
+            True if night mode should colour this address
+            @param uri as str
+            @return bool
+        """
+        night_mode = App().settings.get_value("night-mode")
+        per_site = App().websettings.get("night_mode", uri)
+        return night_mode and per_site in [1, None]
 
     def remove_night_mode_cache(self):
         """
@@ -133,14 +167,27 @@ class WebViewNightMode:
 #######################
 # PRIVATE             #
 #######################
+    def __reload_http_page(self):
+        """
+            Load the current http(s) page again
+        """
+        # The stopped page is still http, but it is our error document.
+        # Reloading it brings the hung page back, and that process then
+        # blocks website-data fetches (Clear data stays empty).
+        if self._showing_error_page:
+            return
+        uri = self.get_uri() or ""
+        if uri.startswith("http://") or uri.startswith("https://"):
+            # The page cache can restore the document from before this
+            # stylesheet was added, so the colours never change.
+            self.reload_bypass_cache()
+
     def __should_apply_night_mode(self):
         """
             True if night mode should be applied
             @return bool
         """
-        night_mode = App().settings.get_value("night-mode")
-        netloc_night_mode = App().websettings.get("night_mode", self.uri)
-        return night_mode and netloc_night_mode in [1, None]
+        return self._night_mode_applies(self.uri)
 
     def __on_stylesheets_not_cached(self, stylesheets):
         """

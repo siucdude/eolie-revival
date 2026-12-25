@@ -43,6 +43,10 @@ class Context:
             context.set_cache_model(WebKit.CacheModel.WEB_BROWSER)
         context.set_spell_checking_enabled(
             App().settings.get_value("enable-spell-check"))
+        # Settings writes the key and does not touch WebKit itself.
+        # The spell-check menu does both; this covers the Settings switch.
+        App().settings.connect("changed::enable-spell-check",
+                               self.__on_spell_check_changed)
         context.register_uri_scheme("populars", self.__on_populars_scheme)
         context.register_uri_scheme("internal", self.__on_internal_scheme)
         context.register_uri_scheme("accept", self.__on_accept_scheme)
@@ -61,6 +65,14 @@ class Context:
 #######################
 # PRIVATE             #
 #######################
+    def __on_spell_check_changed(self, settings, key):
+        """
+            Settings (or anything else) flipped spell checking
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        self.__context.set_spell_checking_enabled(settings.get_value(key))
+
     def __on_populars_scheme(self, request):
         """
             Show populars web pages

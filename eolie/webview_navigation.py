@@ -50,6 +50,7 @@ class WebViewNavigation:
             Load uri
             @param uri as str
         """
+        self._showing_error_page = False
         parsed = urlparse(uri)
         # If not an URI, start a search
         is_uri = parsed.scheme in ["about", "http",
@@ -81,10 +82,28 @@ class WebViewNavigation:
             if parsed.scheme != "accept":
                 self.reset_bad_tls()
                 self.__insecure_content_detected = False
+            if parsed.scheme in ("http", "https"):
+                # The next document only sees filters and the night-mode
+                # sheet that are already on the view when the previous
+                # load is stopped. A change made after stop_loading()
+                # is not the one that page uses.
+                self._apply_document_rules(uri)
             self.stop_loading()
             self.set_uri(uri)
             self.__loaded_uri = self.uri
             GLib.idle_add(WebKit.WebView.load_uri, self, uri)
+
+    def _apply_document_rules(self, uri):
+        """
+            Enabled content blockers, then the night-mode sheet
+            @param uri as str
+        """
+        manager = self.get_user_content_manager()
+        manager.remove_all_filters()
+        for content_filter in App().content_filters:
+            if content_filter is not None:
+                manager.add_filter(content_filter)
+        self.night_style_for_new_page(uri)
 
     @property
     def loaded_uri(self):
