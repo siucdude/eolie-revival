@@ -449,7 +449,8 @@ class Application(Gtk.Application, NightApplication):
         shortcut_action.connect('activate', self.__on_shortcut_action)
         self.add_action(shortcut_action)
         self.set_accels_for_action("win.shortcut::expose", ["<Alt>e"])
-        self.set_accels_for_action("win.shortcut::show_sidebar", ["F9"])
+        # F9 is handled on the window, before the focused page. An
+        # accelerator runs too late: the page takes the key.
         self.set_accels_for_action("win.shortcut::uri", ["<Control>l"])
         self.set_accels_for_action("win.shortcut::bookmarks", ["<Control>b"])
         self.set_accels_for_action("win.shortcut::new_page", ["<Control>t"])

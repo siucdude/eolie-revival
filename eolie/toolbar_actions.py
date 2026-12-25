@@ -12,6 +12,8 @@
 
 from gi.repository import Gtk, GLib
 
+from gettext import gettext as _
+
 from eolie.define import App, LoadingType
 from eolie.utils import get_resource_path, update_popover_internals
 from eolie.utils import widget_forall
@@ -37,6 +39,20 @@ class ToolbarActions(Gtk.Box):
 
         self.append(builder.get_object("actions"))
         self.set_hexpand(True)
+        # A window with a column, at the left of the header. It stays
+        # when the column is hidden, so the page can take that width
+        # and the control is still there to bring the column back.
+        self.__sidebar_button = Gtk.Button.new_from_icon_name(
+            "sidebar-show-symbolic")
+        self.__sidebar_button.add_css_class("flat")
+        self.__sidebar_button.set_valign(Gtk.Align.CENTER)
+        self.__sidebar_button.set_size_request(42, -1)
+        self.__sidebar_button.set_margin_end(6)
+        self.__sidebar_button.connect("clicked", self.__on_sidebar_clicked)
+        self.prepend(self.__sidebar_button)
+        self.__sync_sidebar_button()
+        App().settings.connect("changed::show-sidebar",
+                               self.__on_show_sidebar_changed)
         self.__backward_button = builder.get_object("back_button")
         self.__forward_button = builder.get_object("forward_button")
         self.__pages_button = None  # removed in GTK4 migration
@@ -98,6 +114,14 @@ class ToolbarActions(Gtk.Box):
             @return Gtk.Label
         """
         return self.__count
+
+    @property
+    def sidebar_button(self):
+        """
+            Hide or show the sites column
+            @return Gtk.Button
+        """
+        return self.__sidebar_button
 
     @property
     def view_button(self):
@@ -170,6 +194,30 @@ class ToolbarActions(Gtk.Box):
 #######################
 # PRIVATE             #
 #######################
+    def __sync_sidebar_button(self):
+        """
+            Tooltip follows whether the column is on screen
+        """
+        if App().settings.get_boolean("show-sidebar"):
+            self.__sidebar_button.set_tooltip_text(_("Hide sidebar"))
+        else:
+            self.__sidebar_button.set_tooltip_text(_("Show sidebar"))
+
+    def __on_show_sidebar_changed(self, settings, key):
+        """
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        self.__sync_sidebar_button()
+
+    def __on_sidebar_clicked(self, button):
+        """
+            Hide or show the sites column
+            @param button as Gtk.Button
+        """
+        shown = App().settings.get_boolean("show-sidebar")
+        App().settings.set_boolean("show-sidebar", not shown)
+
     def __show_menu(self, button):
         """
             Show back history

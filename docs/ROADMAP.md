@@ -383,13 +383,13 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 
 ## Next: hide the sites sidebar
 
-- [ ] **Hide the left sites column** so the page can use the width. Some people
-      need it gone. F9 and the application menu already toggle `show-sidebar`
-      (on by default). A drag cannot close the column. With it hidden, the tab
-      list goes with it. Give the page the full width, leave a visible way to
-      bring the column back, and keep switching tabs (the overview and
-      Ctrl+Tab) working while it is hidden. Confirm by hand whether F9 already
-      gives the page the width before adding a control.
+- [ ] **Hide the left sites column** so the page can use the width. The header
+      has a panel button at the far left (a window with a column). It stays
+      when the column is hidden, and the tooltip says Hide sidebar or Show
+      sidebar. F9 is the same switch. The page used to receive that key, so
+      it did nothing until the next start. With the column hidden, the tab
+      list goes with it. The overview and Ctrl+Tab still switch tabs
+      (`hide_sidebar`). Not tried by hand as the button yet.
 
 ## Later
 
