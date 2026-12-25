@@ -224,6 +224,7 @@ Eolie originally compiled UI, CSS, and JS files into a binary `.gresource` file.
 4. **Firefox Sync** — Removed in 0.10.0. Mozilla's login no longer works with it.
 5. **Passwords** — `stats_passwords` checks that the offer follows the setting. Clicking Save still writes the real keyring, so that part is a hand check.
 6. **Remaining `hasattr` guards** in `context.py` (sandbox, cookie fallback) should become direct WebKit 6 calls.
+7. **CodeQL, reviewed 2026-12-25 and left.** Alerts 1 and 2 are the same `ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)` in `s_accept_tls` (`tools/exercise.py`), used for two localhost sockets. The context does not set a minimum of TLS 1.2. OpenSSL security level 2 refuses TLS 1.0 and 1.1, the server is `127.0.0.1` only, and this file is not installed. Alert 3 is `_fixRelativeUris` in vendored `data/Readability.js`: it drops a link only when the address starts with `javascript:`. Current Mozilla Readability has the same check. `vbscript:` does nothing in WebKit. A `data:` link in reader mode is forwarded to the main tab, and that link came from the page already open. Do not fork Readability for this. If it is touched later, refuse `javascript:` and `data:` in the reader click handler.
 
 ## 6. Optional Dependencies (non-fatal)
 - Firefox Sync's Python libraries (`PyFxA`, `pycrypto`, `requests_hawk`) are not used. Sync was removed in 0.10.0.
