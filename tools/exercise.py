@@ -2465,13 +2465,23 @@ def s_page_not_responding():
                    page.get_title() == "Page stopped", 5),
           "Stop page did not stop it (title %r)" % page.get_title())
     check(wait_for(lambda: not bar(), 3), "the bar stayed after Stop page")
+    # The stopped document can still be loading after its title is set.
+    # A fixed pause is too short on the CI runner, so is_loading stayed
+    # true and looked like night mode had started another load.
+    check(wait_for(lambda: page.get_title() == "Page stopped" and
+                   not page.is_loading(), 10),
+          "the stopped page never finished loading (title %r, loading %s)" %
+          (page.get_title(), page.is_loading()))
     # Night mode reloads every http page. This one must stay stopped.
     # Reloading it runs the loop again, and a stuck process makes the
-    # Clear data list wait forever for website data.
+    # Clear data list wait forever for website data. Wait for a reload
+    # to show itself: the page is already settled, so the first sample
+    # would pass even if a load starts a moment later.
     page.night_mode()
-    wait_for(lambda: False, 1.5)
-    check(page.get_title() == "Page stopped" and
-          page.get_is_web_process_responsive() and not page.is_loading(),
+    reloaded = wait_for(
+        lambda: page.get_title() != "Page stopped" or page.is_loading() or
+        not page.get_is_web_process_responsive(), 4)
+    check(not reloaded,
           "night mode reloaded a stopped page (title %r, responsive %s, "
           "loading %s)" % (page.get_title(),
                            page.get_is_web_process_responsive(),
@@ -5565,15 +5575,23 @@ def s_stats_suggestions():
 def s_stats_spell():
     # Stats: Spell checking is on for every ping. The WebKit context
     # follows the setting, including when Settings writes the key and
-    # nothing else tells WebKit. A dictionary is selected while it is on.
+    # nothing else tells WebKit. A dictionary is selected while it is on,
+    # including when the process locale is not a Hunspell code (CI uses C).
+    from eolie.menu_languages import (
+        default_spell_languages, get_dictionary_codes)
+    installed = set(get_dictionary_codes())
+    chosen = default_spell_languages()
+    check(chosen and set(chosen) <= installed,
+          "default spell language is not an installed dictionary (%r)" %
+          (chosen,))
     check(load(BASE + "/index.html"), "page did not load")
     context = current().get_context()
     try:
         check(context.get_spell_checking_enabled(),
               "spell checking is off while the setting is on")
-        languages = context.get_spell_checking_languages()
-        check(languages, "spell checking is on with no language (%r)" %
-              (languages,))
+        languages = list(context.get_spell_checking_languages() or [])
+        check(languages and set(languages) <= installed,
+              "spell checking is on with no language (%r)" % (languages,))
         App().settings.set_value("enable-spell-check",
                                  GLib.Variant("b", False))
         check(not context.get_spell_checking_enabled(),

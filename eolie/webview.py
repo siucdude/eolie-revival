@@ -341,17 +341,18 @@ class WebView(WebKit.WebView):
     def update_spell_checking(self, uri):
         """
             Update spell checking
+            @param uri as str
         """
+        from eolie.menu_languages import default_spell_languages
         context = self.get_context()
         codes = App().websettings.get_languages(uri)
-        # If None, default user language
+        # None: the site has no saved languages. A locale that is not an
+        # installed dictionary would leave WebKit's list empty.
         if codes is None:
-            locales = GLib.get_language_names()
-            try:
-                codes = [locales[0].split(".")[0]]
-            except:
-                codes = None
-        if context.get_spell_checking_languages() != codes:
+            codes = default_spell_languages()
+        if codes is None:
+            return
+        if list(context.get_spell_checking_languages() or []) != list(codes):
             context.set_spell_checking_languages(codes)
 
     def add_text_entry(self, text):
