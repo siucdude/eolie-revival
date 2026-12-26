@@ -74,7 +74,7 @@ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 %{_datadir}/icons/hicolor/*/apps/org.gnome.Eolie*
 
 %changelog
-* Sun Dec 27 2026 ExColo <hello@eolie.io> - 0.13.1-1
+* Sat Dec 26 2026 ExColo <hello@eolie.io> - 0.13.1-1
 - Eolie asks to save a password again, on every kind of login form
 
 * Sat Dec 26 2026 ExColo <hello@eolie.io> - 0.13.0-1
