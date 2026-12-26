@@ -54,6 +54,17 @@ sudo snap install webkitgtk-6-gnome-2404
 sudo snap connect eolie:webkitgtk-6-gnome-2404 webkitgtk-6-gnome-2404:webkitgtk-6-gnome-2404
 ```
 
+If it dies at once with `segmentation fault` and no Python traceback, the
+GNOME content snap is too old. Revision 153 ships GTK 4.18, which crashes
+on a compositor that speaks linux-dmabuf v6. Stable revision 188 ships
+GTK 4.20. That snap is shared by every GNOME snap on the machine:
+
+```bash
+snap list gnome-46-2404
+sudo snap refresh gnome-46-2404
+snap run eolie
+```
+
 Open a page, play a sound, save a file, and save a password. Then remove
 the trial:
 
