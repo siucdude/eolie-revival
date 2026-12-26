@@ -135,9 +135,9 @@ class PasswordsHelper:
             Logger.debug("PasswordsHelper::get_by_uuid(): %s", e)
 
     def store(self, user_form_name, user_form_value, pass_form_name,
-              pass_form_value, hostname_uri, uri, uuid, callback, *args):
+              pass_form_value, hostname_uri, uri, uuid):
         """
-            Store password
+            Store password, in place of an older one of the same login
             @param user_form_name as str
             @param user_form_value as str
             @param pass_form_name as str
@@ -145,22 +145,12 @@ class PasswordsHelper:
             @param hostname_uri as str
             @param uri as str
             @param uuid as str
-            @param callback as function
         """
         # seems to happen, thanks firefox
         if uri is None:
             return
         try:
-            # Clear item if exists
-            SecretSchema = {
-                "type": Secret.SchemaAttributeType.STRING,
-                "login": Secret.SchemaAttributeType.STRING,
-                "hostname": Secret.SchemaAttributeType.STRING,
-                "formSubmitURL": Secret.SchemaAttributeType.STRING,
-                "userform": Secret.SchemaAttributeType.STRING,
-                "passform": Secret.SchemaAttributeType.STRING,
-            }
-            SecretAttributes = {
+            attributes = {
                 "type": "eolie web login",
                 "login": user_form_value,
                 "hostname": hostname_uri,
@@ -168,48 +158,18 @@ class PasswordsHelper:
                 "userform": user_form_name,
                 "passform": pass_form_name
             }
-            schema = Secret.Schema.new("org.gnome.Eolie",
-                                       Secret.SchemaFlags.NONE,
-                                       SecretSchema)
-            Secret.password_clear(schema,
-                                  SecretAttributes,
-                                  None,
-                                  self.__on_clear_search,
-                                  callback,
-                                  *args)
-
-            schema_string = "org.gnome.Eolie: %s > %s" % (user_form_value,
-                                                          hostname_uri)
-            SecretSchema = {
-                "type": Secret.SchemaAttributeType.STRING,
-                "uuid": Secret.SchemaAttributeType.STRING,
-                "login": Secret.SchemaAttributeType.STRING,
-                "hostname": Secret.SchemaAttributeType.STRING,
-                "formSubmitURL": Secret.SchemaAttributeType.STRING,
-                "userform": Secret.SchemaAttributeType.STRING,
-                "passform": Secret.SchemaAttributeType.STRING,
-            }
-            SecretAttributes = {
-                "type": "eolie web login",
-                "uuid": uuid,
-                "login": user_form_value,
-                "hostname": hostname_uri,
-                "formSubmitURL": uri,
-                "userform": user_form_name,
-                "passform": pass_form_name
-            }
-
-            schema = Secret.Schema.new("org.gnome.Eolie",
-                                       Secret.SchemaFlags.NONE,
-                                       SecretSchema)
-            Secret.password_store(schema, SecretAttributes,
-                                  Secret.COLLECTION_DEFAULT,
-                                  schema_string,
-                                  pass_form_value,
-                                  None,
-                                  callback)
+            schema = Secret.Schema.new(
+                "org.gnome.Eolie", Secret.SchemaFlags.NONE,
+                {key: Secret.SchemaAttributeType.STRING
+                 for key in attributes})
+            # Store when the old one is gone: both match these attributes,
+            # so at the same time the new one could be cleared too
+            Secret.password_clear(schema, attributes, None,
+                                  self.__on_clear_before_store,
+                                  dict(attributes, uuid=uuid),
+                                  pass_form_value)
         except Exception as e:
-            Logger.debug("PasswordsHelper::store(): %s", e)
+            Logger.error("PasswordsHelper::store(): %s", e)
 
     def clear(self, uuid, callback=None, *args):
         """
@@ -262,6 +222,43 @@ class PasswordsHelper:
 #######################
 # PRIVATE             #
 #######################
+    def __on_clear_before_store(self, source, result, attributes, password):
+        """
+            Store password
+            @param source as GObject.Object
+            @param result as Gio.AsyncResult
+            @param attributes as {}
+            @param password as str
+        """
+        try:
+            Secret.password_clear_finish(result)
+        except Exception as e:
+            Logger.warning("PasswordsHelper: old password not cleared: %s", e)
+        try:
+            schema = Secret.Schema.new(
+                "org.gnome.Eolie", Secret.SchemaFlags.NONE,
+                {key: Secret.SchemaAttributeType.STRING
+                 for key in attributes})
+            Secret.password_store(schema, attributes,
+                                  Secret.COLLECTION_DEFAULT,
+                                  "org.gnome.Eolie: %s > %s" % (
+                                      attributes["login"],
+                                      attributes["hostname"]),
+                                  password, None, self.__on_store)
+        except Exception as e:
+            Logger.error("PasswordsHelper::store(): %s", e)
+
+    def __on_store(self, source, result):
+        """
+            Tell when a password could not be saved
+            @param source as GObject.Object
+            @param result as Gio.AsyncResult
+        """
+        try:
+            Secret.password_store_finish(result)
+        except Exception as e:
+            Logger.error("Password not saved: %s", e)
+
     def __on_clear_search(self, source, result, callback=None, *args):
         """
             Clear passwords

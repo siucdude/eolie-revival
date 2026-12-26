@@ -86,7 +86,7 @@ A video call needs `sudo snap connect eolie:camera` and
 description, or ask for auto-connection in the forum's privileged
 interfaces category.
 
-Open a page, play a sound, and save a file. Then remove the trial:
+Open a page, play a YouTube video, and save a file. Then remove the trial:
 
 ```bash
 sudo snap remove eolie

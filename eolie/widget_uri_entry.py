@@ -14,7 +14,6 @@ from gi.repository import Gtk, Gdk, GLib, Pango, Gio
 
 from gettext import gettext as _
 from urllib.parse import urlparse
-from time import time
 
 from eolie.define import App
 from eolie.utils import get_resource_path, emit_signal
@@ -381,6 +380,16 @@ class UriEntry(Gtk.Overlay):
         self.__entry.set_icon_tooltip_text(
             Gtk.EntryIconPosition.PRIMARY, tooltip or "")
 
+    def offer_credentials(self):
+        """
+            Ask to save the login of the current page
+        """
+        self.__update_secure_content_indicator()
+        # The lock button is covered while the entry is used
+        self.__open_security_popover(
+            self.__lock_button if self.__lock_button.get_mapped()
+            else self.__entry)
+
     def __open_security_popover(self, parent):
         """
             TLS details, or the save-password prompt
@@ -389,7 +398,6 @@ class UriEntry(Gtk.Overlay):
         # The lock button keeps the icon while the entry is covered.
         if self.__lock_button.get_icon_name() == \
                 "dialog-password-symbolic":
-            self.__update_secure_content_indicator()
             from eolie.popover_credentials import CredentialsPopover
             popover = CredentialsPopover(self.__window)
         else:
@@ -409,7 +417,7 @@ class UriEntry(Gtk.Overlay):
         if webview is None:
             self.__set_primary_icon("system-search-symbolic", "")
             return
-        if time() - webview.ctime < 10:
+        if webview.credentials_offered:
             self.__set_primary_icon(
                 "dialog-password-symbolic",
                 _("Save password for: %s") % webview.credentials_uri)

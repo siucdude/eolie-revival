@@ -48,7 +48,8 @@ class FormMenu(Gio.Menu):
         action.connect('activate',
                        self.__on_action_clicked,
                        attributes["uuid"])
-        label = attributes["login"].replace("_", "__")
+        # A page that asks for a password only has no login name
+        label = (attributes["login"] or _("Password")).replace("_", "__")
         item = Gio.MenuItem.new(label, "app.%s" % encoded)
         self.__section.append_item(item)
 

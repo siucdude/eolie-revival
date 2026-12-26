@@ -12,6 +12,8 @@
 
 from gi.repository import Gio, WebKit
 
+import json
+import re
 from urllib.parse import urlparse
 
 from eolie.helper_passwords import PasswordsHelper
@@ -157,8 +159,11 @@ class WebViewHelpers:
         f = Gio.File.new_for_path(get_resource_path("/org/gnome/Eolie/javascript/SetForms.js"))
         (status, contents, tags) = f.load_contents(None)
         js = contents.decode("utf-8")
-        js = js.replace("@INPUT_NAME@", attributes["userform"])
-        js = js.replace("@INPUT_PASSWORD@", attributes["passform"])
-        js = js.replace("@USERNAME@", attributes["login"])
-        js = js.replace("@PASSWORD@", password)
+        # As JSON: a quote or backslash in a password broke the script
+        values = {"@INPUT_NAME@": attributes["userform"],
+                  "@INPUT_PASSWORD@": attributes["passform"],
+                  "@USERNAME@": attributes["login"],
+                  "@PASSWORD@": password}
+        js = re.sub("|".join(values),
+                    lambda match: json.dumps(values[match.group(0)]), js)
         self.run_javascript(js, None, None)

@@ -1,9 +1,17 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.13.0 (2026-12-26)**. When this file
+against the code and the releases as of **Eolie 0.13.1 (2026-12-27)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
+
+## Release 0.13.1 (2026-12-27)
+
+Publish it on https://eolie.io in place of 0.13.0, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.1
+Same file names as 0.13.0 below, with 0.13.1. Copy the SHA-256 checksums from those
+notes. The news is the 0.13.0 list plus: Eolie asks to save a password after a login,
+also on pages that ask for a password only.
 
 ## Release 0.13.0 (2026-12-26)
 
@@ -262,12 +270,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.13.0**. It also has `.rpm` and Arch files (limited testing).
+`eolie-<version>.flatpak`. The current version is **0.13.1**. It also has `.rpm` and Arch files (limited testing).
 
 **Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
 
 ```bash
-sudo apt install ./eolie_0.13.0_all.deb
+sudo apt install ./eolie_0.13.1_all.deb
 ```
 
 Tell people to use `apt`, not `dpkg -i`. `dpkg` does not download dependencies,
@@ -280,7 +288,7 @@ which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.13.0.flatpak
+flatpak install --user eolie-0.13.1.flatpak
 flatpak run io.eolie.Eolie
 ```
 
@@ -386,7 +394,7 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.13.0** (2026-12-26) is the current release. **0.12.6** (2026-12-24) was the Holiday Version. The user agent says Ubuntu only when WebKitGTK itself does. **0.12.5** (2026-12-24) was the Holiday Version before that. **0.12.4** (2026-12-23) was the Holiday Edition. **0.12.3** (2026-12-21) renamed the Flatpak to
+  **0.13.1** (2026-12-27) is the current release. **0.12.6** (2026-12-24) was the Holiday Version. The user agent says Ubuntu only when WebKitGTK itself does. **0.12.5** (2026-12-24) was the Holiday Version before that. **0.12.4** (2026-12-23) was the Holiday Edition. **0.12.3** (2026-12-21) renamed the Flatpak to
   `io.eolie.Eolie`. **0.12.2** (2026-12-21) kept a full bookmarks bar on the screen. **0.12.1** (2026-12-21) was a bugfix for bookmarks and the
   idle address bar. **0.12.0** (2026-12-20) added a bookmarks toolbar, a quieter
   address bar, tab mute and tear-off, optional restore-after-a-kill, opt-in
