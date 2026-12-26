@@ -9,7 +9,7 @@ description: |
   Keep your usual browser as the default, and report anything odd.
 
   Maintained by ExColo. https://eolie.io
-license: GPL-3.0
+license: GPL-3.0-or-later
 grade: devel
 confinement: strict
 base: core24

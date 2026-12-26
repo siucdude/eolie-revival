@@ -148,12 +148,14 @@ name does not.
 
 ## Store page
 
-After the edge build runs, fill the listing at
-https://snapcraft.io/eolie/listing :
+Filled in on 2026-12-26 at https://snapcraft.io/eolie/listing . The store no
+longer reads title, summary, description or license from `snapcraft.yaml`:
+change them on that page. What it holds:
 
 - Title: Eolie
 - Summary: The web, on a lighter breeze.
-- License: GPL-3.0
+- License: GPL-3.0-or-later
+- Banner: `docs/screenshots/store-banner.png`
 - Links: https://eolie.io , https://github.com/siucdude/eolie-revival/issues ,
   mailto:hello@eolie.io
 - Icon: the scalable icon already copied to `meta/gui` by the recipe
