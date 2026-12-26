@@ -39,6 +39,11 @@ ROOT_BY_TITLE = {
 }
 MOBILE_TITLE = "Mobile Bookmarks"
 
+# Characters XML 1.0 does not allow. One in a title makes a file that no
+# reader opens, Eolie included.
+ILLEGAL_XML = re.compile(
+    "[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
 
 class XbelItem:
     """
@@ -132,6 +137,15 @@ def free_lock(path):
         pass
 
 
+def _clean(text):
+    """
+        Text without the characters XML does not allow
+        @param text as str or None
+        @return str
+    """
+    return ILLEGAL_XML.sub("", text or "")
+
+
 def _local(tag):
     """
         Tag name without an XML namespace
@@ -211,20 +225,20 @@ def _render_item(item):
     """
     if item.kind == "bookmark":
         element = Element("bookmark", {
-            "href": item.href or "",
+            "href": _clean(item.href),
             "id": str(item.item_id),
         })
     else:
         element = Element("folder", {"id": str(item.item_id)})
     title = SubElement(element, "title")
-    title.text = item.title or ""
+    title.text = _clean(item.title)
     if item.kind == "bookmark" and item.tags:
         info = SubElement(element, "info")
         meta = SubElement(
             info, "metadata", {"owner": FLOCCUS_OWNER})
         for tag in item.tags:
             node = SubElement(meta, "tag")
-            node.text = tag
+            node.text = _clean(tag)
     if item.kind == "folder":
         for child in item.children:
             element.append(_render_item(child))

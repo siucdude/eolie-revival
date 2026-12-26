@@ -17,6 +17,7 @@ from gettext import gettext as _
 from eolie.utils import get_resource_path, get_current_monitor_model
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
+from eolie.download_manager import default_download_dir
 from eolie.define import App
 from eolie.telemetry import HELP_TEXT
 
@@ -67,8 +68,7 @@ class SettingsDialog:
         self.__download_chooser_button = builder.get_object("download_chooser")
         dir_uri = App().settings.get_value("download-uri").get_string()
         if not dir_uri:
-            directory = GLib.get_user_special_dir(
-                GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+            directory = default_download_dir()
             if directory is not None:
                 dir_uri = GLib.filename_to_uri(directory, None)
         if dir_uri:

@@ -15,6 +15,7 @@ from gi.repository import Gtk, GLib, Gio, Gdk
 from time import time
 from gettext import gettext as _
 
+from eolie.download_manager import default_download_dir
 from eolie.define import App
 from eolie.utils import get_resource_path
 from eolie.logger import Logger
@@ -325,8 +326,7 @@ class DownloadsPopover(Gtk.Popover):
         """
         directory_uri = App().settings.get_value("download-uri").get_string()
         if not directory_uri:
-            directory = GLib.get_user_special_dir(
-                GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+            directory = default_download_dir()
             directory_uri = GLib.filename_to_uri(directory, None)
         open_uri(self.__window, directory_uri)
         self.hide()

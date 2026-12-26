@@ -174,7 +174,6 @@ class WebView(WebKit.WebView):
         """
             Reload page, destroy night mode cache
         """
-        self._showing_error_page = False
         self.remove_night_mode_cache()
         WebKit.WebView.reload_bypass_cache(self)
 
@@ -585,9 +584,6 @@ class WebView(WebKit.WebView):
         self.__space = resolve_space(space)
         self.__atime = 0
         self._loading_state = LoadingState.NONE
-        # An error page (stopped, crashed, failed load) must not be
-        # reloaded just because night mode toggled.
-        self._showing_error_page = False
         self.__children = []
         self.__parent = None
         self._title = None

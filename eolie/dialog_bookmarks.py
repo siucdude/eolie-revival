@@ -1149,7 +1149,8 @@ class BookmarksDialog:
         try:
             chosen = dialog.save_finish(result)
         except GLib.Error as e:
-            if not e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED):
+            if not e.matches(Gtk.dialog_error_quark(),
+                             Gtk.DialogError.DISMISSED):
                 Logger.warning("BookmarksDialog::export: %s", e)
             return
         path = chosen.get_path() if chosen is not None else None
@@ -1173,7 +1174,8 @@ class BookmarksDialog:
         try:
             chosen = dialog.save_finish(result)
         except GLib.Error as e:
-            if not e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED):
+            if not e.matches(Gtk.dialog_error_quark(),
+                             Gtk.DialogError.DISMISSED):
                 Logger.warning("BookmarksDialog::export: %s", e)
             return
         path = chosen.get_path() if chosen is not None else None
