@@ -19,6 +19,20 @@ from eolie.utils import get_resource_path, emit_signal
 from eolie.utils import open_uri
 
 
+def default_download_dir():
+    """
+        The desktop's download folder, or ~/Downloads when the desktop has
+        none set (GLib then returns None)
+        @return str
+    """
+    directory = GLib.get_user_special_dir(
+        GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+    if directory is None:
+        directory = GLib.build_filenamev([GLib.get_home_dir(), "Downloads"])
+        GLib.mkdir_with_parents(directory, 0o755)
+    return directory
+
+
 class DownloadManager(GObject.GObject):
     """
         Downloads Manager
@@ -110,8 +124,7 @@ class DownloadManager(GObject.GObject):
             filename = wanted_filename + "." + extension
         directory_uri = App().settings.get_value('download-uri').get_string()
         if not directory_uri:
-            directory = GLib.get_user_special_dir(
-                GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+            directory = default_download_dir()
             directory_uri = GLib.filename_to_uri(directory, None)
         destination_uri = "%s/%s" % (directory_uri,
                                      GLib.uri_escape_string(filename,

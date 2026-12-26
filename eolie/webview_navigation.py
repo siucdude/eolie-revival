@@ -50,7 +50,6 @@ class WebViewNavigation:
             Load uri
             @param uri as str
         """
-        self._showing_error_page = False
         parsed = urlparse(uri)
         # If not an URI, start a search
         is_uri = parsed.scheme in ["about", "http",

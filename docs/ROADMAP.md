@@ -207,7 +207,7 @@ second rewrite.
 | Ad / phishing / popup blockers | 🤖 | `content_blockers` compiles the lists. `stats_ads`, `stats_popups`, `stats_phishing` turn each one on and off against a local page (an image, a third-party `window.open`, a listed page). JavaScript blocking is off by default: `stats_scripts` (a third-party script stops, a same-site script runs). Ads on a real site are still a hand check |
 | Password save / fill (libsecret) | ❓ | `stats_passwords`: while Save passwords is off, a login does not offer to save. On, the address-bar lock offers it. Save is not clicked. The real keyring is still a hand check |
 | Reader mode (Readability) | 🤖 | `reader_mode` |
-| Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background |
+| Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background. `night_mode_keeps_text`: the page on screen changes colour in place, and typed text stays. `night_mode_shared_css`: the next page keeps or drops the last one's stylesheet correctly |
 | Find in page | 🤖 | `find_in_page` |
 | Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
 | Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #61) |
