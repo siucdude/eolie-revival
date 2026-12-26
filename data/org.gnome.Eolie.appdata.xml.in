@@ -16,7 +16,7 @@
     <release version="0.13.1" date="2026-12-26">
       <description>
         <ul>
-          <li>With Save passwords on, Eolie asks to save a login. Before, it only changed an icon in the address bar for a few seconds.</li>
+          <li>With Remember passwords on, Eolie asks to save a login. Before, it only changed an icon in the address bar for a few seconds.</li>
           <li>This also works on pages that ask for a password only, and on pages that log in without opening a new page.</li>
           <li>A saved password with a quote or a backslash is filled in correctly.</li>
         </ul>
