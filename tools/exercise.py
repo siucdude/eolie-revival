@@ -1346,7 +1346,8 @@ def s_hide_sidebar():
     # when the column is hidden. The overview and Ctrl+Tab still switch.
     check(load(BASE + "/index.html"), "page did not load")
     other = BASE.replace("127.0.0.1", "localhost") + "/page2.html"
-    window().container.add_webview_for_uri(other, LoadingType.FOREGROUND)
+    extra = window().container.add_webview_for_uri(
+        other, LoadingType.FOREGROUND)
     check(wait_for(lambda: (current().get_uri() or "").endswith("page2.html")
                    and not current().is_loading(), 10),
           "second page did not load")
@@ -1409,6 +1410,37 @@ def s_hide_sidebar():
             GLib.Variant("s", "show_sidebar"))
         check(wait_for(lambda: not sidebar.get_visible(), 3),
               "could not hide before switching tabs")
+        keys_ctrl = window()._Window__sidebar_keys
+        keys_ctrl.emit("key-pressed", Gdk.KEY_F9, 0, 0)
+        keys_ctrl.emit("key-pressed", Gdk.KEY_F9, 0, 0)
+        check(not sidebar.get_visible(), "holding F9 brought the column back")
+        keys_ctrl.emit("key-released", Gdk.KEY_F9, 0, 0)
+        check(wait_for(lambda: sidebar.get_visible(), 3),
+              "releasing F9 did not bring the column back")
+        window().fullscreen()
+        check(wait_for(lambda: window().is_fullscreen and
+                       not sidebar.get_visible(), 5),
+              "fullscreen showed the sites column")
+        # Fullscreen hides the column and leaves the setting on. The
+        # press that turns the setting on is the one that used to put
+        # the column over the page. Turn it off, then on.
+        fs_button = window().toolbar.actions.sidebar_button
+        fs_button.emit("clicked")
+        check(not App().settings.get_boolean("show-sidebar") and
+              not sidebar.get_visible(),
+              "fullscreen forgot that the column was on")
+        fs_button.emit("clicked")
+        check(App().settings.get_boolean("show-sidebar") and
+              not sidebar.get_visible(),
+              "the header button showed the column over a fullscreen page")
+        window().unfullscreen()
+        check(wait_for(lambda: not window().is_fullscreen and
+                       sidebar.get_visible(), 5),
+              "leaving fullscreen did not bring the column back")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: not sidebar.get_visible(), 3),
+              "could not hide again before switching tabs")
         first = current()
         window().lookup_action("shortcut").activate(GLib.Variant("s", "next"))
         check(wait_for(lambda: window().container.in_expose or
@@ -1421,10 +1453,15 @@ def s_hide_sidebar():
         check(wait_for(lambda: not window().container.in_expose, 3),
               "the overview stayed open")
     finally:
+        if window().is_fullscreen:
+            window().unfullscreen()
+            wait_for(lambda: not window().is_fullscreen, 3)
         if window().container.in_expose:
             window().container.set_expose(False)
         App().settings.reset("show-sidebar")
         wait_for(lambda: sidebar.get_visible(), 3)
+        if extra in list(window().container.webviews):
+            window().container.close_webview(extra)
 
 
 def sidebar_rows():

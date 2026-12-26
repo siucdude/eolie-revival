@@ -60,6 +60,12 @@ class Toolbar:
         """Hide the header bar widget."""
         self.__headerbar.hide()
 
+    def release(self):
+        """
+            Drop handlers before the fullscreen toolbar is discarded
+        """
+        self.__toolbar_actions.release()
+
     @property
     def headerbar(self):
         """
