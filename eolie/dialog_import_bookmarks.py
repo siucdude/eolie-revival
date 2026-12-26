@@ -157,6 +157,23 @@ class ImportBookmarksDialog:
         """
         self.__dialog.connect("closed", callback)
 
+    def import_xbel_file(self, path):
+        """
+            Import an XBEL file, and say so when it can't be read
+            @param path as str
+            @return Adw.AlertDialog or None: the message shown
+        """
+        if App().bookmarks.import_xbel(path):
+            return None
+        alert = Adw.AlertDialog.new(
+            _("Could not import bookmarks"),
+            _("This is not an XBEL bookmark file, or it is encrypted. "
+              "Your bookmarks were not changed."))
+        alert.add_response("close", _("_Close"))
+        alert.set_close_response("close")
+        alert.present(self.__window)
+        return alert
+
 #######################
 # PRIVATE             #
 #######################
@@ -232,4 +249,4 @@ class ImportBookmarksDialog:
             return   # dismissed
         path = f.get_path() if f is not None else None
         if path is not None:
-            App().bookmarks.import_xbel(path)
+            self.import_xbel_file(path)

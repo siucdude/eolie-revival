@@ -22,6 +22,7 @@ import json
 import os
 from urllib.parse import urlparse
 import sys
+import re
 import tempfile
 
 # --headless: rerun inside a private session bus + headless mutter. Its
@@ -2642,7 +2643,7 @@ def s_page_not_responding():
                    page.get_title() == "Page stopped", 5),
           "Stop page did not stop it (title %r)" % page.get_title())
     check(wait_for(lambda: not bar(), 3), "the bar stayed after Stop page")
-    # Night mode reloads every http page. This one must stay stopped.
+    # Night mode must not reload the page. This one must stay stopped.
     # Reloading it runs the loop again, and a stuck process makes the
     # Clear data list wait forever for website data.
     # is_loading() is not the signal. On the Ubuntu 24.04 runner the
@@ -3506,6 +3507,67 @@ def s_bookmark_xbel():
                 if (row and db.is_folder(row) and
                         db.get_title(row) == title):
                     db.delete_folder(row)
+
+
+def s_bookmark_xbel_limits():
+    # A control character in a title is not legal XML: the file Eolie wrote
+    # could not be read back. A big export commits once, not once per
+    # bookmark. A file that is not XBEL says so instead of doing nothing.
+    from eolie.bookmark_xbel import parse_xbel, XbelItem, render_xbel
+    from eolie.dialog_import_bookmarks import ImportBookmarksDialog
+    text = render_xbel([XbelItem("bookmark", "bad\x0b\x00title\ud800", 1,
+                                 "https://ctl.example/\x01", ["t\x02ag"])])
+    item = parse_xbel(text)[0]
+    check((item.title, item.href, item.tags) ==
+          ("badtitle", "https://ctl.example/", ["tag"]),
+          "control characters: %r" % ((item.title, item.href, item.tags),))
+    db = App().bookmarks
+    source = os.path.join(TMP, "many.xbel")
+    with open(source, "w", encoding="utf-8") as handle:
+        handle.write('<xbel version="1.0">' + "".join(
+            '<bookmark href="https://many.example/%d"><title>%d</title>'
+            '</bookmark>' % (i, i) for i in range(300)) + "</xbel>")
+    commits = []
+    real = db.get_cursor
+
+    class Counting:
+        def __init__(self, cursor):
+            self.__cursor = cursor
+
+        def __getattr__(self, name):
+            return getattr(self.__cursor, name)
+
+        def commit(self):
+            commits.append(1)
+            self.__cursor.commit()
+    try:
+        check(db.import_xbel(source), "300 bookmarks were not imported")
+        from eolie.sqlcursor import SqlCursor
+        with SqlCursor(db, True) as sql:
+            sql.execute("UPDATE bookmarks SET sync_id=NULL")
+        db.get_cursor = lambda: Counting(real())
+        target = os.path.join(TMP, "many-out.xbel")
+        check(db.export_xbel(target), "300 bookmarks were not exported")
+        check(len(commits) <= 2, "the export made %d commits" % len(commits))
+        written = open(target, encoding="utf-8").read()
+        check(written.count("https://many.example/") == 300, "links lost")
+        del db.get_cursor
+        check(db.export_xbel(target), "second export failed")
+        check(open(target, encoding="utf-8").read() == written,
+              "the ids were not kept")
+    finally:
+        db.__dict__.pop("get_cursor", None)
+        with SqlCursor(db, True) as sql:
+            sql.execute("DELETE FROM bookmarks WHERE uri LIKE "
+                        "'https://many.example/%'")
+    junk = os.path.join(TMP, "junk.xbel")
+    with open(junk, "w", encoding="utf-8") as handle:
+        handle.write("hello")
+    importer = ImportBookmarksDialog(window())
+    alert = importer.import_xbel_file(junk)
+    check(alert is not None, "a bad file was refused without a message")
+    check(wait_for(alert.get_mapped, 5), "the message did not open")
+    close_dialog(alert)
 
 
 def s_bookmark_library():
@@ -4556,6 +4618,106 @@ def s_night_mode():
     App().settings.set_value("night-mode", GLib.Variant("b", False))
     for webview in webviews():
         webview.night_mode()
+
+
+def s_night_mode_keeps_text():
+    # Night mode can switch by itself at sunset. The page on screen changes
+    # colour in place: reloading it threw away whatever was typed.
+    uri = _write_page(
+        "night-form.html",
+        "<html><head><style>body { background: white; }</style></head>"
+        "<body><textarea id='t'></textarea></body></html>")
+
+    def dark():
+        # The page's own white is rewritten to a dark grey of its own, not
+        # exactly the default sheet's
+        found = [int(n) for n in re.findall(r"\d+", _page_color())[:3]]
+        return bool(found) and max(found) < 100
+    state = "window.mark + '|' + document.getElementById('t').value"
+    try:
+        App().settings.set_value("night-mode", GLib.Variant("b", False))
+        check(load(uri), "form page did not load")
+        _js("window.mark = 'same'; "
+            "document.getElementById('t').value = 'typed'; 1")
+        check(_js(state) == "same|typed", "could not fill the form")
+        for night in (True, False, True, False):
+            App().settings.set_value("night-mode", GLib.Variant("b", night))
+            check(wait_for(
+                lambda: _page_color() and dark() == night, 8),
+                "night mode %s left the open page %r" %
+                (night, _page_color()))
+            # Long enough for a reload, or a late stylesheet, to show
+            wait_for(lambda: False, 0.8)
+            check(_js(state) == "same|typed",
+                  "night mode %s reloaded the page (%r)" %
+                  (night, _js(state)))
+            check(dark() == night,
+                  "the colour did not stay after night mode %s" % night)
+        # A stylesheet the page adds later must not bring the dark one back
+        _js("var s = document.createElement('style'); "
+            "s.textContent = 'p { color: red; }'; "
+            "document.head.appendChild(s); 1")
+        wait_for(lambda: False, 1)
+        check(not dark(),
+              "a late stylesheet turned the page dark with night mode off")
+    finally:
+        App().settings.reset("night-mode")
+
+
+def s_night_mode_shared_css():
+    # Following a link to a page with the same stylesheet: both are dark.
+    # The next page without one does not get this one's colours.
+    with open(os.path.join(SITE, "shared.css"), "w") as handle:
+        handle.write("body { background: white; } "
+                     "#box { background: #ffffff; color: black; }")
+    head = "<html><head><link rel='stylesheet' href='/shared.css'></head>"
+    first = _write_page("night-a.html", head + "<body><div id='box'>a</div>"
+                        "<a id='go' href='night-b.html'>b</a></body></html>")
+    _write_page("night-b.html", head + "<body><div id='box'>b</div>"
+                "<a id='go' href='night-c.html'>c</a></body></html>")
+    _write_page("night-c.html", "<html><body><div id='box'>c</div>"
+                "</body></html>")
+
+    def box():
+        return _js("document.getElementById('box').textContent + ' ' + "
+                   "getComputedStyle(document.getElementById('box'))"
+                   ".backgroundColor") or ""
+
+    def dark_box(name):
+        value = box()
+        found = [int(n) for n in re.findall(r"\d+", value)[:3]]
+        return value.startswith(name) and found and max(found) < 100
+    try:
+        App().settings.set_value("night-mode", GLib.Variant("b", True))
+        check(load(first), "first page did not load")
+        check(wait_for(lambda: dark_box("a"), 8), "first page: %r" % box())
+        _js("document.getElementById('go').click(); 1")
+        check(wait_for(lambda: dark_box("b"), 8),
+              "same stylesheet on the next page: %r" % box())
+        _js("document.getElementById('go').click(); 1")
+        check(wait_for(lambda: box() == "c rgba(0, 0, 0, 0)", 8),
+              "a page with no stylesheet got the last one's: %r" % box())
+        check("53, 53, 53" in _page_color(), "page c: %r" % _page_color())
+    finally:
+        App().settings.reset("night-mode")
+
+
+def s_download_no_folder():
+    # No XDG download folder: GLib returns None, and the download failed
+    # with a TypeError. It goes to ~/Downloads instead.
+    from eolie import download_manager
+    home = os.path.join(TMP, "home-no-xdg")
+    real_dir = GLib.get_user_special_dir
+    real_home = GLib.get_home_dir
+    GLib.get_user_special_dir = lambda which: None
+    GLib.get_home_dir = lambda: home
+    try:
+        path = download_manager.default_download_dir()
+        check(path == os.path.join(home, "Downloads"), "folder %r" % path)
+        check(os.path.isdir(path), "the folder was not created")
+    finally:
+        GLib.get_user_special_dir = real_dir
+        GLib.get_home_dir = real_home
 
 
 def s_toolbar_menu():
@@ -6054,8 +6216,8 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
-             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_zoom, s_settings_dialog,
+             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 

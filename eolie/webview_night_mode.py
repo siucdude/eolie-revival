@@ -87,6 +87,8 @@ class WebViewNightMode:
         self.__stylesheets.reset()
         self.__css_uri = None
         if self.__should_apply_night_mode():
+            # WebKit restyles the page on screen, so it is not reloaded:
+            # that threw away typed text, and this can run at sunset.
             # A page with no stylesheet never reaches "populated", so the
             # dark background stayed off. Apply it now. A later rewrite
             # removes every sheet and adds this one back with the page's CSS.
@@ -95,13 +97,8 @@ class WebViewNightMode:
             content_manager.add_style_sheet(self.__default_stylesheet)
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/javascript/GetCSS.js", None, None)
-            # A user style added after the document loaded does not change
-            # the page already on screen. Load it again so the dark
-            # background applies.
-            self.__reload_http_page()
         else:
             self.get_user_content_manager().remove_all_style_sheets()
-            self.__reload_http_page()
 
     def night_style_for_new_page(self, uri=None):
         """
@@ -154,34 +151,31 @@ class WebViewNightMode:
             return
         if event == WebKit.LoadEvent.STARTED:
             self.__css_uri = None
-            self.__started_time = int(time())
+            self.__started_time = time()
             self.__cancellable.cancel()
             self.__cancellable = Gio.Cancellable.new()
             self.__stylesheets.set_cancellable(self.__cancellable)
         elif event == WebKit.LoadEvent.REDIRECTED:
             self.__css_uri = None
-        elif webview.uri != self.__css_uri:
+        else:
+            if event == WebKit.LoadEvent.COMMITTED:
+                # The previous page keeps reporting its stylesheets until
+                # this one replaces it. They are not this page's: a new
+                # time drops them, and the ones already added go too.
+                self.__css_uri = None
+                self.__started_time = time()
+                self.__stylesheets.reset()
+                content_manager = self.get_user_content_manager()
+                content_manager.remove_all_style_sheets()
+                content_manager.add_style_sheet(self.__default_stylesheet)
+            if webview.uri == self.__css_uri:
+                return
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/javascript/GetCSS.js", None, None)
 
 #######################
 # PRIVATE             #
 #######################
-    def __reload_http_page(self):
-        """
-            Load the current http(s) page again
-        """
-        # The stopped page is still http, but it is our error document.
-        # Reloading it brings the hung page back, and that process then
-        # blocks website-data fetches (Clear data stays empty).
-        if self._showing_error_page:
-            return
-        uri = self.get_uri() or ""
-        if uri.startswith("http://") or uri.startswith("https://"):
-            # The page cache can restore the document from before this
-            # stylesheet was added, so the colours never change.
-            self.reload_bypass_cache()
-
     def __should_apply_night_mode(self):
         """
             True if night mode should be applied
@@ -205,16 +199,19 @@ class WebViewNightMode:
             Apply stylesheets
             @param stylesheets as StyleSheets
         """
-        content_manager = self.get_user_content_manager()
-        content_manager.remove_all_style_sheets()
-        content_manager.add_style_sheet(self.__default_stylesheet)
-        user_style_sheet = WebKit.UserStyleSheet(
-                 stylesheets.get_css_text(self.__started_time),
-                 WebKit.UserContentInjectedFrames.ALL_FRAMES,
-                 WebKit.UserStyleLevel.USER,
-                 None,
-                 None)
-        content_manager.add_style_sheet(user_style_sheet)
+        # GetCSS.js keeps watching a page after night mode is turned off.
+        # A stylesheet it finds later must not bring the dark one back.
+        if self.__should_apply_night_mode():
+            content_manager = self.get_user_content_manager()
+            content_manager.remove_all_style_sheets()
+            content_manager.add_style_sheet(self.__default_stylesheet)
+            user_style_sheet = WebKit.UserStyleSheet(
+                     stylesheets.get_css_text(self.__started_time),
+                     WebKit.UserContentInjectedFrames.ALL_FRAMES,
+                     WebKit.UserStyleLevel.USER,
+                     None,
+                     None)
+            content_manager.add_style_sheet(user_style_sheet)
         GLib.timeout_add(250, self.run_javascript, """
             html = document.querySelector("html");
             if (html !== null) {

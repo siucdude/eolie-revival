@@ -1204,9 +1204,18 @@ class DatabaseBookmarks:
                 return False
         try:
             hold_lock(path)
+            # New ids are stored before the file is written, in one commit:
+            # one per bookmark froze the window for seconds
+            SqlCursor.add(self)
+            try:
+                items = self.__xbel_tree()
+            except Exception:
+                self.__abort_batch()
+                raise
+            SqlCursor.remove(self)
             temporary = path + ".temp"
             with open(temporary, "w", encoding="utf-8") as handle:
-                handle.write(render_xbel(self.__xbel_tree()))
+                handle.write(render_xbel(items))
             os.replace(temporary, path)
             return True
         except Exception as e:
