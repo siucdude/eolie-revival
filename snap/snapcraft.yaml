@@ -1,5 +1,5 @@
-# Draft for the Snap Store. Not built yet. Do not upload it until
-# `snapcraft` succeeds and the owner has opened a page from the result.
+# Draft for the Snap Store. It builds and installs. Do not upload it until
+# the owner has tried a build made from the release tag.
 # The steps are in packaging/snap/SUBMISSION.md. grade is devel so the
 # store refuses the stable channel.
 name: eolie

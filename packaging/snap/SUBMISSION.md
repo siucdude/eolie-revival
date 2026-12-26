@@ -71,8 +71,22 @@ there. Toolbar buttons with no icon were the Cosmic theme, which the snap
 does not ship; the snap uses Adwaita for icons. Both are fixed in the app.
 Install a snap built after that fix, then run it again.
 
-Open a page, play a sound, save a file, and save a password. Then remove
-the trial:
+These plugs do not connect by themselves: `password-manager-service`,
+`camera`, `audio-record` and `removable-media`. `snap connections eolie`
+shows a dash next to them. So first save a password exactly as installed,
+restart Eolie, and check it comes back. If it does not, connect the keyring
+and try again, and note which one worked:
+
+```bash
+sudo snap connect eolie:password-manager-service
+```
+
+A video call needs `sudo snap connect eolie:camera` and
+`sudo snap connect eolie:audio-record`. Put those lines in the store
+description, or ask for auto-connection in the forum's privileged
+interfaces category.
+
+Open a page, play a sound, and save a file. Then remove the trial:
 
 ```bash
 sudo snap remove eolie
@@ -89,6 +103,13 @@ Flatpak, and a password saved here does not show up in those.
 
 ## Register, then upload to edge
 
+Build the file you upload from the release tag. A build from a branch can
+carry the last release's version number and newer code.
+
+A new name is reviewed by hand before it is yours. The store said within 2
+working days when it started this (March 2024), so register it ahead of
+the day you want to upload.
+
 This needs your Ubuntu One account. The publisher name shown in the store
 should be ExColo.
 
@@ -99,7 +120,7 @@ snapcraft upload ./eolie_*.snap --release=edge
 ```
 
 `grade: devel` in `snapcraft.yaml` is deliberate. The store will not put
-that build on stable. Leave the first upload on `edge`.
+that build on stable or candidate, only on edge or beta. Leave the first upload on `edge`.
 
 People try it with:
 

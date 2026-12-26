@@ -13,7 +13,7 @@
 from gi.repository import Gio, GObject, GLib, WebKit
 
 import json
-import threading
+from threading import current_thread, main_thread
 
 from eolie.helper_task import TaskHelper
 from eolie.utils import get_resource_path, emit_signal
@@ -72,10 +72,13 @@ class ContentBlocker(GObject.Object):
         # WebKit validates css-display-none selectors on the thread that
         # calls save(). Off the main thread that check aborts the process
         # (WebKitGTK 2.55 in the snap). The worker may build the JSON.
-        if threading.current_thread() is not threading.main_thread():
-            GLib.idle_add(self.__save_on_main, bytes)
+        # The cancellable is this save's own: stop() swaps in a new one, and
+        # an old list must not be saved after it.
+        cancellable = self._cancellable
+        if current_thread() is not main_thread():
+            GLib.idle_add(self.__save_on_main, bytes, cancellable)
             return
-        self.__save_on_main(bytes)
+        self.__save_on_main(bytes, cancellable)
 
     def update(self):
         """
@@ -160,13 +163,14 @@ class ContentBlocker(GObject.Object):
 #######################
 # PRIVATE             #
 #######################
-    def __save_on_main(self, bytes):
+    def __save_on_main(self, bytes, cancellable):
         """
             Compile rules. WebKit runs this on the calling thread.
             @param bytes as bytes
+            @param cancellable as Gio.Cancellable
             @return False so an idle source does not repeat
         """
-        self.__store.save(self.__name, GLib.Bytes(bytes), self._cancellable,
+        self.__store.save(self.__name, GLib.Bytes(bytes), cancellable,
                           self.__on_store_save)
         return False
 
