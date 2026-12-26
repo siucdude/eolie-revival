@@ -21,7 +21,7 @@ decryption is a later step: writing over that file would wipe it.
 import os
 import re
 import time
-import xml.etree.ElementTree as ElementTree
+from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
 
 
 FLOCCUS_OWNER = "https://floccus.org"
@@ -76,7 +76,7 @@ def parse_xbel(text):
     cleaned = re.sub(r"<\?xml[^?]*\?>", "", cleaned, count=1)
     cleaned = re.sub(r"<!DOCTYPE[^>[]*(?:\[[^\]]*\])?>", "", cleaned,
                      count=1, flags=re.IGNORECASE | re.DOTALL)
-    root = ElementTree.fromstring(cleaned)
+    root = fromstring(cleaned)
     if _local(root.tag) != "xbel":
         raise ValueError("not an XBEL bookmark file")
     items = []
@@ -93,10 +93,10 @@ def render_xbel(items):
         @param items as [XbelItem]
         @return str
     """
-    root = ElementTree.Element("xbel", {"version": "1.0"})
+    root = Element("xbel", {"version": "1.0"})
     for item in items:
         root.append(_render_item(item))
-    body = ElementTree.tostring(root, encoding="unicode")
+    body = tostring(root, encoding="unicode")
     return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + body + "\n"
 
 
@@ -210,20 +210,20 @@ def _render_item(item):
         @return Element
     """
     if item.kind == "bookmark":
-        element = ElementTree.Element("bookmark", {
+        element = Element("bookmark", {
             "href": item.href or "",
             "id": str(item.item_id),
         })
     else:
-        element = ElementTree.Element("folder", {"id": str(item.item_id)})
-    title = ElementTree.SubElement(element, "title")
+        element = Element("folder", {"id": str(item.item_id)})
+    title = SubElement(element, "title")
     title.text = item.title or ""
     if item.kind == "bookmark" and item.tags:
-        info = ElementTree.SubElement(element, "info")
-        meta = ElementTree.SubElement(
+        info = SubElement(element, "info")
+        meta = SubElement(
             info, "metadata", {"owner": FLOCCUS_OWNER})
         for tag in item.tags:
-            node = ElementTree.SubElement(meta, "tag")
+            node = SubElement(meta, "tag")
             node.text = tag
     if item.kind == "folder":
         for child in item.children:
