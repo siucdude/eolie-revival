@@ -195,7 +195,7 @@ before testing, whatever tool you are.
 | Before a pull request that touches shared code | `python3 tools/qa.py full` (about 3 min) |
 | Pull request | CI runs the full suite on both Ubuntu versions. Read `tools/ci-report.sh` |
 | Every night | `flaky.yml`: 12 runs per version, and pictures against the last release |
-| Release | Full suite, `packages.yml` on the tag, `packaging/check-flatpak.sh dist/*.flatpak` |
+| Release | Full suite, `packages.yml` on the tag, `packaging/check-flatpak.sh dist/*.flatpak`, and `packaging/snap/check.sh` with the snap installed |
 
 A new `eolie/` file runs the full suite until it is in `AREAS` in `tools/qa.py`.
 

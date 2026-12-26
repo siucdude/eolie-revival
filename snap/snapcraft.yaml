@@ -63,10 +63,13 @@ apps:
       - home
       - network
       - network-status
-      - password-manager-service
       - removable-media
       - screen-inhibit-control
     environment:
+      # Settings in a file of the snap's own. With dconf they were lost on
+      # every start where DCONF_PROFILE names a profile the snap can't see
+      # (Pop!_OS COSMIC). The Flatpak keeps them this way too.
+      GSETTINGS_BACKEND: keyfile
       # Typelibs and libraries from the content snap only. Do not prepend
       # $SNAP/usr/lib: that directory used to hold Ubuntu's HarfBuzz.
       GI_TYPELIB_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
