@@ -469,7 +469,13 @@ class UriEntry(Gtk.Overlay):
         webview = self.__window.container.webview
         if webview is not None:
             webview.grab_focus()
+        else:
+            root = self.get_root()
+            if root is not None:
+                root.set_focus(None)
         self.__focus_out()
+        if webview is None:
+            self.set_default_placeholder()
         value = self.__entry.get_text().lstrip().rstrip()
         if value and webview is not None:
             webview.add_text_entry(value)
@@ -502,7 +508,8 @@ class UriEntry(Gtk.Overlay):
                 self.__popover.popup("bookmarks")
         else:
             webview = self.__window.container.webview
-            webview.clear_text_entry()
+            if webview is not None:
+                webview.clear_text_entry()
         if self.__entry_changed_id is not None:
             GLib.source_remove(self.__entry_changed_id)
         self.__entry_changed_id = GLib.timeout_add(
@@ -518,7 +525,9 @@ class UriEntry(Gtk.Overlay):
             @param do_completion as bool
         """
         self.__entry_changed_id = None
-        self.__window.container.webview.add_text_entry(self.__current_value)
+        webview = self.__window.container.webview
+        if webview is not None:
+            webview.add_text_entry(self.__current_value)
         if do_completion:
             self.__populate_completion(self.__current_value)
         parsed = urlparse(self.__current_value)
@@ -650,6 +659,15 @@ class UriEntry(Gtk.Overlay):
         """
         webview = self.__window.container.webview
         uri = self.__entry.get_text().lstrip().rstrip()
+        if webview is None:
+            if keyval == Gdk.KEY_Escape:
+                self.set_text_entry("")
+                GLib.idle_add(self.__window.close_popovers)
+                root = self.get_root()
+                if root is not None:
+                    root.set_focus(None)
+                return True
+            return False
 
         # Walk history if Ctrl + [zZ]
         if state & Gdk.ModifierType.CONTROL_MASK:

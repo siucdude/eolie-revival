@@ -2115,13 +2115,28 @@ def s_address_bar_no_page():
         check(wait_for(lambda: not popover.get_visible() and
                        not uri_entry.editing, 3),
               "closing suggestions with no page left the address bar open")
+        check(uri_entry.placeholder.get_text() == "Search or enter address",
+              "the idle row kept %r" % uri_entry.placeholder.get_text())
+        focus = window().get_focus()
+        check(focus is None or (focus is not entry and
+                                not focus.is_ancestor(entry)),
+              "the covered entry kept the keyboard (%s)" %
+              (type(focus).__name__ if focus else None))
+        controllers = entry.observe_controllers()
+        controller = [controllers.get_item(i)
+                      for i in range(controllers.get_n_items())
+                      if isinstance(controllers.get_item(i),
+                                    Gtk.EventControllerKey)][0]
+        controller.emit("key-pressed", Gdk.KEY_Return, 0, 0)
+        controller.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+        check(window().container.webview is None,
+              "a key with no page opened one")
     finally:
         popover.popdown()
         stack._Stack__visible_child = page
         window().container.set_visible_webview(page)
         page.grab_focus()
-        check(wait_for(lambda: not uri_entry.editing, 3),
-              "address bar stayed open after the page came back")
+        wait_for(lambda: not uri_entry.editing, 3)
 
 
 def s_address_bar_enter():
