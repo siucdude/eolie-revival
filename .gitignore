@@ -30,3 +30,4 @@ __pycache__/
 /_ci_build
 /_ci_shots
 _flaky/
+_qa/

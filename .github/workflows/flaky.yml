@@ -1,11 +1,11 @@
 # Runs every scenario many times and lists the ones that do not always
 # pass (tools/flaky.py). A normal CI run shows a flaky scenario once in a
-# while, as a red run that is green the next time. No AI involved: the
-# table is on the run's summary page.
+# while. It also compares pictures of Eolie's widgets with the last
+# release. No AI involved: the tables are on the run's summary page.
 #
 #   gh workflow run flaky.yml                            everything
 #   gh workflow run flaky.yml -f scenarios="spaces tls"  only these
-name: Flaky scenarios
+name: Nightly
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
         description: "Runs per job (4 jobs per Ubuntu version)"
         default: "3"
   schedule:
-    - cron: "17 3 * * 6"
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -72,6 +72,51 @@ jobs:
           path: _flaky/
           retention-days: 14
           if-no-files-found: error
+
+  # The same container draws the last release and this version, so a font or
+  # theme update in Ubuntu does not count as a change of ours
+  pictures:
+    name: Pictures
+    if: ${{ !inputs.scenarios }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ubuntu:24.04
+    steps:
+      - name: Install git
+        run: apt-get update -q && apt-get install -y -q git ca-certificates python3-pil
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install packages
+        run: sh tools/ci.sh deps
+      - name: Take the pictures
+        run: |
+          useradd --create-home ci
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          echo "Compared with $tag" >> "$GITHUB_STEP_SUMMARY"
+          git worktree add -q --detach /tmp/release "$tag"
+          # The same scenarios for both, or a better test looks like a change
+          cp tools/exercise.py tools/qa.py tools/flaky.py tools/ci.sh /tmp/release/tools/
+          mkdir -p shots/before/1 shots/before/2 shots/after/1 shots/after/2
+          chown -R ci "$GITHUB_WORKSPACE" /tmp/release
+          # A failed scenario is the other jobs' business: compare what is there
+          for side in before/1 after/1 before/2 after/2; do
+            dir=$GITHUB_WORKSPACE
+            case $side in before/*) dir=/tmp/release ;; esac
+            (cd "$dir" && runuser -u ci -- env -u GITHUB_STEP_SUMMARY \
+              EXERCISE_SHOTS="$GITHUB_WORKSPACE/shots/$side" EXERCISE_PORT=18080 \
+              sh tools/ci.sh suite >/dev/null 2>&1) || echo "$side: not all passed"
+          done
+      - name: Compare
+        run: python3 tools/compare_shots.py shots/before shots/after shots/diff
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures
+          path: shots/
+          retention-days: 14
 
   report:
     name: Report ${{ matrix.slug }}

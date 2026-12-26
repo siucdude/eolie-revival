@@ -58,6 +58,7 @@ says where the owner's task list is and how to update it.
 | `packaging/` | `.deb` and Flatpak build scripts, the Flatpak manifest, the RPM spec and the Arch `PKGBUILD` (see "Releases") |
 | `docs/PACKAGING.md` | RPM (Fedora, EL 10) and Arch packages: what exists, which distros, what is left |
 | `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
+| `.claude/skills/eolie-qa/SKILL.md` | How to test a change: the level, reading results, known traps |
 | `docs/superpowers/plans/2026-03-28-gtk4-migration.md` | The original GTK4 migration plan |
 | `docs/superpowers/specs/2026-12-14-spaces-design.md` | Spaces design. The site-facing summary is in `docs/WEBSITE_BRIEF.md` |
 | `CLAUDE.md`, `GEMINI.md` | Thin pointers to this file for tools that look for those names |
@@ -149,10 +150,9 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
 
-Testing the Flatpak: it is `io.eolie.Eolie` since 2026-12-21, so it no longer hands
-over to the owner's running `.deb` Eolie (`org.gnome.Eolie`). Install the bundle,
-`timeout 25 flatpak run io.eolie.Eolie`, then
-`flatpak uninstall --user --delete-data io.eolie.Eolie`. Inside the sandbox
+Testing the Flatpak: `packaging/check-flatpak.sh dist/eolie-X.Y.Z.flatpak` runs it
+from a throwaway place. Never use `flatpak uninstall --delete-data` on
+`io.eolie.Eolie`: the owner has it installed, with a real profile. Inside the sandbox
 `~/.var/app` shows only the app's own folder, and libsecret stores passwords in
 `data/keyrings` with a key the Secret portal keeps per app id: a renamed Flatpak
 can't move its own profile or read the old passwords (README "Upgrading" steps).
@@ -183,10 +183,26 @@ Eolie. Ubuntu shows up only when that WebKit was built with Ubuntu branding.
 Debian, Fedora, Arch and the Flatpak's runtime say `Linux`, and the CPU
 token is the one WebKit already reports. Opt-in telemetry is separate and stays off until the person turns it on.
 
-### Smoke test (do this after every change)
+### Testing: which level, when
+
+One command, no AI tokens, only failures printed. The skill
+`.claude/skills/eolie-qa/SKILL.md` has the steps and the known traps: read it
+before testing, whatever tool you are.
+
+| When | Run |
+|---|---|
+| After every change | `python3 tools/qa.py` (scenarios for the changed files, about 1 min) |
+| Before a pull request that touches shared code | `python3 tools/qa.py full` (about 3 min) |
+| Pull request | CI runs the full suite on both Ubuntu versions. Read `tools/ci-report.sh` |
+| Every night | `flaky.yml`: 12 runs per version, and pictures against the last release |
+| Release | Full suite, `packages.yml` on the tag, `packaging/check-flatpak.sh dist/*.flatpak` |
+
+A new `eolie/` file runs the full suite until it is in `AREAS` in `tools/qa.py`.
+
+### Smoke test (the app as a person starts it)
 
 ```bash
-python3 -m compileall -q eolie && timeout 20 python3 run_local.py; echo "exit $?"
+timeout 20 python3 run_local.py; echo "exit $?"
 ```
 
 `exit 124` means it ran for 20 s and was killed by timeout. That's **good**. Any
@@ -268,11 +284,13 @@ A hang dumps every thread's stack after `EXERCISE_TIMEOUT` seconds (default 180)
 
 ### CI: GitHub Actions and `tools/ci-docker.sh`
 
-Every push and pull request runs `.github/workflows/ci.yml` (also weekly, to
-catch Ubuntu updates of GTK/WebKitGTK): compile + `meson test`, the GTK4 audit,
-and every scenario with `--headless` (real keys and pointer, nothing skips), in
-clean `ubuntu:24.04` and `ubuntu:26.04` containers, as a normal user. 26.04 is
-marked experimental: it reports but does not fail the run yet. The run's
+Every pull request, and every push to `gtk4-migration`, runs
+`.github/workflows/ci.yml`: compile + `meson test`, the GTK4 audit, and every
+scenario with `--headless` (real keys and pointer, nothing skips), in clean
+`ubuntu:24.04` and `ubuntu:26.04` containers, as a normal user. Both must pass.
+A change to only text files skips it. A branch with no pull request has no CI. A
+scenario that fails and then passes is listed as FLAKY and does not fail the
+run. The run's
 summary page lists only what did not pass; widget screenshots are in its
 `screenshots-*` artifact. `tools/ci-report.sh [run-id]` prints only what did not
 pass in each job (latest run of the current branch by default): read that, not
@@ -286,9 +304,10 @@ CI_IMAGE=ubuntu:26.04 tools/ci-docker.sh # newer GTK/WebKit (Pop!_OS 26.04-like)
 docker rmi eolie-ci:ubuntu-24.04         # after changing the package list in tools/ci.sh
 ```
 
-**Flaky scenarios:** `.github/workflows/flaky.yml` runs every scenario 12 times
-on both Ubuntu versions each Saturday, and lists the ones that do not always
-pass on the run's summary page. By hand:
+**Nightly:** `.github/workflows/flaky.yml` runs every scenario 12 times on both
+Ubuntu versions and lists the ones that do not always pass on the run's summary
+page. It also compares pictures of Eolie's widgets with the last release: look
+at them before a release, they never fail the run. By hand:
 
 ```bash
 gh workflow run flaky.yml -f scenarios="spaces tls" -f runs=5

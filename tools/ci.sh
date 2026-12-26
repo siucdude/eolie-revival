@@ -6,7 +6,7 @@
 #   tools/ci.sh static  compile, meson validation (seconds)
 #   tools/ci.sh audit   tools/gtk4_audit.py (needs a display: headless mutter)
 #   tools/ci.sh suite [scenario...]
-#                       tools/exercise.py --headless (~2-3 min)
+#                       tools/qa.py --headless: every scenario, or these
 #   tools/ci.sh flaky [scenario...]
 #                       tools/flaky.py: repeat them FLAKY_RUNS times (3)
 #   tools/ci.sh         static, audit and suite; each runs even if an earlier one failed
@@ -75,8 +75,14 @@ suite() {
     pipewire >/dev/null 2>&1 &
     pw=$!
     trap 'kill $pw 2>/dev/null' EXIT
-    echo "== exercise.py"
-    python3 tools/exercise.py --headless "$@"
+    echo "== qa.py"
+    # Tries a failed scenario once more and reports it as FLAKY
+    [ $# -gt 0 ] || set -- full
+    python3 tools/qa.py --headless --no-static "$@" || {
+        # The log is the only trace of a failure in a container
+        cat _qa/last.log
+        return 1
+    }
 }
 
 flaky() {

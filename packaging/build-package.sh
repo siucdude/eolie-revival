@@ -1,8 +1,8 @@
 #!/bin/sh
-# Build the RPM or the Arch package from this checkout, install it, and start
+# Build the RPM, Arch or .deb package from this checkout, install it, and start
 # the installed browser once. Run it as root in a throwaway container:
 #
-#   packaging/build-package.sh          Fedora, EL 10 or Arch, by the system
+#   packaging/build-package.sh          Fedora, EL 10, Arch or Ubuntu, by the system
 #
 # .github/workflows/packages.yml runs it for each distribution. The package
 # is left in dist/.
@@ -60,6 +60,18 @@ build_arch() {
     pacman -S --noconfirm --needed mutter mesa
 }
 
+build_deb() {
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -y -q --no-install-recommends meson ninja-build \
+        python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 \
+        gir1.2-soup-3.0 gir1.2-secret-1 gir1.2-graphene-1.0 \
+        libglib2.0-bin desktop-file-utils appstream
+    packaging/build-deb.sh
+    apt-get install -y -q ./dist/eolie_*_all.deb
+    apt-get install -y -q --no-install-recommends mutter dbus libgl1-mesa-dri
+}
+
 # The installed browser, 20 seconds, as a normal user on a headless mutter
 start_installed() {
     useradd --create-home tester
@@ -89,6 +101,7 @@ start_installed() {
 case "$family" in
 *" fedora "*|*" rhel "*) build_rpm ;;
 *" arch "*) build_arch ;;
+*" debian "*|*" ubuntu "*) build_deb ;;
 *) echo "No recipe for $ID" >&2; exit 2 ;;
 esac
 start_installed
