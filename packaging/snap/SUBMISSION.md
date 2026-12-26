@@ -65,6 +65,12 @@ sudo snap refresh gnome-46-2404
 snap run eolie
 ```
 
+An `IOT instruction (core dumped)` just after "building block-ads filter"
+was the ad list being compiled off the main thread. WebKit 2.55 aborts
+there. Toolbar buttons with no icon were the Cosmic theme, which the snap
+does not ship; the snap uses Adwaita for icons. Both are fixed in the app.
+Install a snap built after that fix, then run it again.
+
 Open a page, play a sound, save a file, and save a password. Then remove
 the trial:
 
