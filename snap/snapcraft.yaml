@@ -1,0 +1,128 @@
+# Draft for the Snap Store. Not built yet. Do not upload it until
+# `snapcraft` succeeds and the owner has opened a page from the result.
+# The steps are in packaging/snap/SUBMISSION.md. grade is devel so the
+# store refuses the stable channel.
+name: eolie
+summary: The web, on a lighter breeze.
+description: |
+  Eolie is a small GNOME web browser. This build is still in testing.
+  Keep your usual browser as the default, and report anything odd.
+
+  Maintained by ExColo. https://eolie.io
+license: GPL-3.0
+grade: devel
+confinement: strict
+base: core24
+adopt-info: eolie
+platforms:
+  amd64:
+    build-on: [amd64]
+    build-for: [amd64]
+
+passthrough:
+  title: Eolie
+
+# Gtk.Application claims this name. The store reviews it by hand.
+# org.gnome. is not ours to claim; the Flatpak already uses this id.
+slots:
+  eolie:
+    interface: dbus
+    bus: session
+    name: io.eolie.Eolie
+
+# The interpreter looks at host paths. Point those at the files in
+# this snap. WebKit's processes live in the content snap below: Ubuntu's
+# libwebkit pulls an older HarfBuzz and librsvg, and those hide the
+# copies in gnome-46-2404 (missing hb_free, missing the SVG pixbuf symbol).
+layout:
+  /usr/lib/python3/dist-packages/eolie:
+    bind: $SNAP/usr/lib/python3/dist-packages/eolie
+  /usr/share/eolie-app:
+    bind: $SNAP/usr/share/eolie-app
+  /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0:
+    bind: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0
+
+plugs:
+  webkitgtk-6-gnome-2404:
+    interface: content
+    target: $SNAP/webkitgtk-platform
+    default-provider: webkitgtk-6-gnome-2404
+
+apps:
+  eolie:
+    command: bin/snapcraft-preload $SNAP/usr/bin/eolie
+    extensions: [gnome]
+    desktop: usr/share/applications/io.eolie.Eolie.desktop
+    plugs:
+      - webkitgtk-6-gnome-2404
+      - audio-playback
+      - audio-record
+      - browser-support
+      - camera
+      - cups
+      - home
+      - network
+      - network-status
+      - password-manager-service
+      - removable-media
+      - screen-inhibit-control
+    environment:
+      # Typelibs and libraries from the content snap only. Do not prepend
+      # $SNAP/usr/lib: that directory used to hold Ubuntu's HarfBuzz.
+      GI_TYPELIB_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
+      LD_LIBRARY_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+
+parts:
+  snapcraft-preload:
+    source: https://github.com/sergiusens/snapcraft-preload.git
+    source-depth: 1
+    plugin: cmake
+    cmake-parameters:
+      - -DCMAKE_INSTALL_PREFIX=
+    build-packages:
+      - on amd64:
+          - gcc-multilib
+          - g++-multilib
+
+  eolie:
+    after: [snapcraft-preload]
+    plugin: meson
+    source: .
+    meson-parameters:
+      - --prefix=/usr
+      - -Dapp-id=io.eolie.Eolie
+    parse-info: [usr/share/metainfo/io.eolie.Eolie.metainfo.xml]
+    build-packages:
+      - meson
+      - ninja-build
+      - python3-gi
+      - libglib2.0-dev
+      - gir1.2-gtk-4.0
+      - gir1.2-adw-1
+      - gir1.2-webkit-6.0
+      - gir1.2-soup-3.0
+      - gir1.2-secret-1
+      - gir1.2-graphene-1.0
+    # GTK, GI, cairo, Soup, Secret and GStreamer come from gnome-46-2404.
+    # WebKit 6 comes from the content plug. Staging Ubuntu's copies here
+    # is what made libgtk fail to load.
+    stage-packages:
+      - python3-bs4
+      - python3-sentry-sdk
+    stage:
+      - -usr/include
+      - -usr/lib/*/libgtk*
+      - -usr/lib/*/libadwaita*
+      - -usr/lib/*/libharfbuzz*
+      - -usr/lib/*/librsvg*
+      - -usr/lib/python3/dist-packages/gi
+      - -usr/lib/python3/dist-packages/cairo
+      - -usr/share/gtk-4.0
+    override-build: |
+      craftctl default
+      mkdir -p "$CRAFT_PART_INSTALL/meta/gui"
+      cp "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/scalable/apps/io.eolie.Eolie.svg" \
+        "$CRAFT_PART_INSTALL/meta/gui/eolie.svg"
+      if [ -d "$CRAFT_PART_INSTALL/usr/share/glib-2.0/schemas" ]; then
+        glib-compile-schemas "$CRAFT_PART_INSTALL/usr/share/glib-2.0/schemas"
+      fi
