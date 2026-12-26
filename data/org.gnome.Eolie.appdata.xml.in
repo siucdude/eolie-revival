@@ -23,6 +23,8 @@
           <li>Signing in to a site no longer hangs when Eolie looks at the login form.</li>
           <li>Clicking the address bar no longer crashes when no page is showing.</li>
           <li>A restored page, or one moved to another space, no longer gets an extra Back entry.</li>
+          <li>Saving a page as an image keeps the whole page on desktops that set no font DPI.</li>
+          <li>A failed download of the phishing list is tried again after a minute, not two hours.</li>
           <li>Downloads work on a desktop that has no download folder set.</li>
         </ul>
       </description>

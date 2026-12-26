@@ -1986,6 +1986,31 @@ def s_content_blockers():
     check(ok, "filters never compiled for: %s" % missing)
 
 
+def s_phishing_retry():
+    # The server once answered with a web page (found by tools/flaky.py):
+    # the next try was two hours later, with no list until then
+    blocker = App().get_content_blocker("block-phishing")
+    helper = blocker._task_helper
+    calls = []
+
+    def broken(uri, cancellable, callback, *args):
+        calls.append(uri)
+        callback(uri, True, b"\n<html>busy</html>")
+
+    helper.load_uri_content = broken
+    blocker.RETRY_DELAY = 0
+    try:
+        blocker._PhishingContentBlocker__download_task(False)
+        check(wait_for(lambda: len(calls) == 6, 10),
+              "%d downloads after bad answers, not 1 and 5 more" % len(calls))
+        wait_for(lambda: False, 1.2)
+        check(len(calls) == 6, "it never stops trying: %d" % len(calls))
+    finally:
+        del helper.load_uri_content
+        del blocker.RETRY_DELAY
+        blocker._PhishingContentBlocker__retries = 0
+
+
 def s_no_busy_loops():
     load(BASE + "/page3.html")
     # The bar keeps stepping on a 10 ms timeout after the load has finished.
@@ -6356,7 +6381,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 

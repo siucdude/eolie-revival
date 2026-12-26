@@ -31,12 +31,16 @@ class PhishingContentBlocker(ContentBlocker):
         A WebKit Content Blocker for phishing
     """
     DEFAULT = []
+    # Seconds before a failed download is tried again, doubled each time
+    RETRY_DELAY = 60
+    MAX_RETRIES = 5
 
     def __init__(self):
         """
             Init adblock helper
         """
         try:
+            self.__retries = 0
             ContentBlocker.__init__(self, "block-phishing")
             f = Gio.File.new_for_path(
                     "%s/block-phishing.json" % self._JSON_PATH)
@@ -66,6 +70,17 @@ class PhishingContentBlocker(ContentBlocker):
             self.__download_uri(PHISHING_URI)
         return loop
 
+    def __retry(self):
+        """
+            Download again soon. The next regular update is two hours away,
+            and a new profile has no list at all until then.
+        """
+        if self.__retries >= self.MAX_RETRIES:
+            return
+        delay = self.RETRY_DELAY * 2 ** self.__retries
+        self.__retries += 1
+        GLib.timeout_add_seconds(delay, self.__download_task, False)
+
     def __download_uri(self, uri):
         """
             Update database from the web
@@ -88,8 +103,17 @@ class PhishingContentBlocker(ContentBlocker):
         try:
             Logger.debug(
                 "PhishingContentBlocker::__on_load_uri_content(): %s", uri)
+            rules = None
             if status:
-                rules = json.loads(content.decode("utf-8"))
+                # A server in trouble can answer with a web page
+                try:
+                    rules = json.loads(content.decode("utf-8"))
+                except ValueError as e:
+                    Logger.warning("Phishing list is not JSON: %s", e)
+            if not isinstance(rules, list):
+                self.__retry()
+            else:
+                self.__retries = 0
                 # Save to sources
                 f = Gio.File.new_for_path(
                     "%s/block-phishing.json" % self._JSON_PATH)
