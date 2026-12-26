@@ -69,10 +69,9 @@ parts:
     cmake-parameters:
       - -DCMAKE_INSTALL_PREFIX=
     build-packages:
-      - gcc
-      - g++
-      - cmake
-      - make
+      - on amd64:
+          - gcc-multilib
+          - g++-multilib
 
   eolie:
     after: [snapcraft-preload]
