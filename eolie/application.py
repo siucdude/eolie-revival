@@ -405,12 +405,33 @@ class Application(Gtk.Application, NightApplication):
                     theme.get_theme_name())
         settings.set_property("gtk-icon-theme-name", "Adwaita")
 
+    def __on_font_dpi_changed(self, gtk_settings, *ignore):
+        """
+            A desktop that gives GTK no font DPI leaves it at 0 or -1.
+            WebKit divides the zoom level by it: the zoom is NaN from then
+            on, and a whole page can't be saved as an image. Use GTK's own
+            default, 96 DPI.
+            @param gtk_settings as Gtk.Settings
+        """
+        if gtk_settings.get_property("gtk-xft-dpi") > 0:
+            return
+        gtk_settings.set_property("gtk-xft-dpi", 96 * 1024)
+        # The NaN stays until the zoom is set again
+        for window in self.windows:
+            for webview in window.container.webviews:
+                webview.update_zoom_level()
+
     def __init(self):
         """
             Init main application
         """
         Adw.init()
         self.__use_snap_icon_theme()
+        gtk_settings = Gtk.Settings.get_default()
+        if gtk_settings is not None:
+            self.__on_font_dpi_changed(gtk_settings)
+            gtk_settings.connect("notify::gtk-xft-dpi",
+                                 self.__on_font_dpi_changed)
         self.settings = Settings.new()
         NightApplication.__init__(self)
 
@@ -679,7 +700,7 @@ class Application(Gtk.Application, NightApplication):
                         window.container.add_webview(webview, loading_type)
                         session = WebKit.WebViewSessionState(
                             GLib.Bytes.new(webview_state.session))
-                        webview.restore_session_state(session)
+                        webview.restore_history(session)
                     window.connect("close-request", self.__on_close_request)
                     window.show()
                     created.append(window)

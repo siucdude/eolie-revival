@@ -25,6 +25,7 @@ What changed:
 - Turning off a content blocker, spell checking, saved passwords or session restore takes effect.
 - Night mode colours pages with no stylesheet, and changes open pages in place.
 - Clicking the address bar no longer crashes when no page is showing.
+- A restored page, or one moved to another space, no longer gets an extra Back entry.
 - Not in the Snap Store. Don't say it is.
 
 ## Release 0.12.6 (2026-12-24)

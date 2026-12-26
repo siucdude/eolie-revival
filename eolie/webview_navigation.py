@@ -42,6 +42,7 @@ class WebViewNavigation:
         self.connect("decide-policy", self.__on_decide_policy)
         self.connect("insecure-content-detected",
                      self.__on_insecure_content_detected)
+        self.__session_restored = False
         self.connect("run-as-modal", self.__on_run_as_modal)
         self.connect("permission_request", self.__on_permission_request)
 
@@ -90,7 +91,16 @@ class WebViewNavigation:
             self.stop_loading()
             self.set_uri(uri)
             self.__loaded_uri = self.uri
-            GLib.idle_add(WebKit.WebView.load_uri, self, uri)
+            GLib.idle_add(self.__load, uri)
+
+    def restore_history(self, session):
+        """
+            Restore the Back/Forward list. WebKit does not load anything
+            then: the next load_uri() shows the restored page.
+            @param session as WebKit.WebViewSessionState
+        """
+        WebKit.WebView.restore_session_state(self, session)
+        self.__session_restored = True
 
     def _apply_document_rules(self, uri):
         """
@@ -140,6 +150,7 @@ class WebViewNavigation:
         if event == WebKit.LoadEvent.STARTED:
             self._loading_state = LoadingState.LOADING
         elif event == WebKit.LoadEvent.COMMITTED:
+            self.__session_restored = False
             if parsed.scheme in ["http", "https"]:
                 emit_signal(self, "title-changed", webview.uri)
                 self.update_zoom_level()
@@ -170,6 +181,23 @@ class WebViewNavigation:
 #######################
 # PRIVATE             #
 #######################
+    def __load(self, uri):
+        """
+            Load uri. The page a restored list is on is already in it:
+            loading it as a new page would add it a second time.
+            @param uri as str
+            @return False so an idle source does not repeat
+        """
+        # Showing a page can ask for it twice, so this holds until it commits
+        if self.__session_restored:
+            item = self.get_back_forward_list().get_current_item()
+            if item is not None and \
+                    (item.get_uri() or "").rstrip("/") == uri.rstrip("/"):
+                self.go_to_back_forward_list_item(item)
+                return False
+        WebKit.WebView.load_uri(self, uri)
+        return False
+
     def __update_bookmark_metadata(self, uri):
         """
             Update bookmark access time/popularity

@@ -7,7 +7,9 @@
 #   tools/ci.sh audit   tools/gtk4_audit.py (needs a display: headless mutter)
 #   tools/ci.sh suite [scenario...]
 #                       tools/exercise.py --headless (~2-3 min)
-#   tools/ci.sh         all three; each runs even if an earlier one failed
+#   tools/ci.sh flaky [scenario...]
+#                       tools/flaky.py: repeat them FLAKY_RUNS times (3)
+#   tools/ci.sh         static, audit and suite; each runs even if an earlier one failed
 #
 # Don't run "suite" on your own desktop session: exercise.py --headless
 # starts dbus-run-session, which has unmounted the document portal before
@@ -77,6 +79,19 @@ suite() {
     python3 tools/exercise.py --headless "$@"
 }
 
+flaky() {
+    session
+    export EXERCISE_TIMEOUT="${EXERCISE_TIMEOUT:-900}"
+    mkdir -p _flaky
+    pipewire >/dev/null 2>&1 &
+    pw=$!
+    trap 'kill $pw 2>/dev/null' EXIT
+    # Scenario names from the workflow's input are split on spaces here
+    # shellcheck disable=SC2086
+    python3 tools/flaky.py --headless --runs "${FLAKY_RUNS:-3}" \
+        --json _flaky/results.json -- ${FLAKY_SCENARIOS:-} "$@"
+}
+
 all() {
     # Run every check even when an earlier one fails; fail at the end
     failed=""
@@ -96,7 +111,8 @@ case "${1:-all}" in
     static) static ;;
     audit) audit ;;
     suite) shift; suite "$@" ;;
+    flaky) shift; flaky "$@" ;;
     all) all ;;
-    *) echo "usage: $0 [deps|static|audit|suite [scenario...]|all]" >&2
+    *) echo "usage: $0 [deps|static|audit|suite [scenario...]|flaky [scenario...]|all]" >&2
        exit 2 ;;
 esac

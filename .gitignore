@@ -29,3 +29,4 @@ __pycache__/
 /AGENTS.local.md
 /_ci_build
 /_ci_shots
+_flaky/

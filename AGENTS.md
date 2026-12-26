@@ -52,6 +52,7 @@ says where the owner's task list is and how to update it.
 | `AGENTS.md` (this) | How to work in the repo: setup, run, architecture, rules |
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
+| `.github/workflows/flaky.yml`, `tools/flaky.py` | Repeats the scenarios and lists the ones that do not always pass (see "CI") |
 | `.github/workflows/ci.yml`, `tools/ci*.sh` | CI on every push, the same run locally in Docker, a short failure report (see "CI") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
 | `packaging/` | `.deb` and Flatpak build scripts, the Flatpak manifest, the RPM spec and the Arch `PKGBUILD` (see "Releases") |
@@ -284,6 +285,19 @@ tools/ci-docker.sh static                # compile + meson validation only (seco
 CI_IMAGE=ubuntu:26.04 tools/ci-docker.sh # newer GTK/WebKit (Pop!_OS 26.04-like)
 docker rmi eolie-ci:ubuntu-24.04         # after changing the package list in tools/ci.sh
 ```
+
+**Flaky scenarios:** `.github/workflows/flaky.yml` runs every scenario 12 times
+on both Ubuntu versions each Saturday, and lists the ones that do not always
+pass on the run's summary page. By hand:
+
+```bash
+gh workflow run flaky.yml -f scenarios="spaces tls" -f runs=5
+python3 tools/flaky.py --runs 10 spaces   # on your desktop, one run at a time
+```
+
+Look for a bug before making a flaky scenario more patient: `spaces_move_pin`
+was one (note 80). Do not run several desktop runs at once: covered windows are
+not drawn, and dialogs then never open or close.
 
 `tools/ci.sh` holds the steps and the package list; both the workflow and
 `ci-docker.sh` call it, so they cannot drift apart. The containers have no GPU

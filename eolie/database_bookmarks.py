@@ -64,7 +64,8 @@ class DatabaseBookmarks:
                                                mtime REAL NOT NULL,
                                                position INT DEFAULT 0,
                                                startup INT DEFAULT 0,
-                                               sync_id INT
+                                               sync_id INT,
+                                               sync_href TEXT
                                                )'''
     # Floccus ids for the three roots. Those roots are not bookmark rows.
     __create_bookmark_sync = '''CREATE TABLE bookmark_sync (
@@ -1321,19 +1322,20 @@ class DatabaseBookmarks:
                 bookmark_id = self.add(title, uri, None, [], 0)
                 self.move_bookmark(bookmark_id, parent_guid, position)
 
-    def __existing_folder(self, parent_guid, title):
+    def __existing_folder(self, parent_guid, title, seen=()):
         """
             Folder with this title already under parent_guid.
             An empty title is not reused: two unnamed folders stay two.
             @param parent_guid as str
             @param title as str
+            @param seen as set, folders not to use again
             @return bookmark id as int or None
         """
         if not title:
             return None
         folders, unused_links = self.list_children(parent_guid)
         for bookmark_id, uri, child_title in folders:
-            if child_title == title:
+            if child_title == title and bookmark_id not in seen:
                 return bookmark_id
         return None
 
@@ -1503,6 +1505,50 @@ class DatabaseBookmarks:
         cursor = App().cursors.pop(name, None)
         if cursor is not None:
             cursor.close()
+
+    def __sync_href(self, bookmark_id):
+        """
+            Address to write in an XBEL file. Eolie keeps addresses without
+            their last slash. The one the file had is used while it is still
+            this bookmark's address.
+            @param bookmark_id as int
+            @return str
+        """
+        uri = self.get_uri(bookmark_id)
+        with SqlCursor(self) as sql:
+            v = sql.execute("SELECT sync_href FROM bookmarks\
+                             WHERE rowid=?", (bookmark_id,)).fetchone()
+        if v is not None and v[0] and v[0].rstrip("/") == uri:
+            return v[0]
+        return uri
+
+    def __set_sync_href(self, bookmark_id, href):
+        """
+            @param bookmark_id as int
+            @param href as str
+        """
+        with SqlCursor(self, True) as sql:
+            sql.execute("UPDATE bookmarks SET sync_href=?\
+                         WHERE rowid=?", (href, bookmark_id))
+
+    def __unseen_link(self, href, parent_guid, seen):
+        """
+            Bookmark with this address that the file has not named yet, the
+            one in this folder first
+            @param href as str
+            @param parent_guid as str
+            @param seen as set
+            @return int or None
+        """
+        with SqlCursor(self) as sql:
+            rows = [row[0] for row in sql.execute(
+                "SELECT rowid FROM bookmarks WHERE uri=? ORDER BY rowid",
+                (href,))]
+        rows = [row for row in rows if row not in seen]
+        for row in rows:
+            if self.get_parent_guid(row) == parent_guid:
+                return row
+        return rows[0] if rows else None
 
     def __set_sync_id(self, bookmark_id, sync_id):
         """
@@ -1701,7 +1747,7 @@ class DatabaseBookmarks:
                     self.get_guid(bookmark_id), used)
             else:
                 item = XbelItem("bookmark", title, sync_id,
-                                self.get_uri(bookmark_id),
+                                self.__sync_href(bookmark_id),
                                 self.get_tags(bookmark_id))
             children.append(item)
         return children
@@ -1727,6 +1773,9 @@ class DatabaseBookmarks:
             @param items as [XbelItem]
         """
         used = set()
+        # Rows this file has already named. The same address in two folders,
+        # or two folders with one title, are separate bookmarks.
+        self.__import_seen = set()
         for position, item in enumerate(items):
             if item.kind == "folder" and item.title in ROOT_BY_TITLE:
                 guid = ROOT_BY_TITLE[item.title]
@@ -1775,8 +1824,11 @@ class DatabaseBookmarks:
         """
         title = item.title or ""
         bookmark_id = self.__bookmark_for_sync_id(item.item_id, True)
+        if bookmark_id in self.__import_seen:
+            bookmark_id = None
         if bookmark_id is None:
-            bookmark_id = self.__existing_folder(parent_guid, title)
+            bookmark_id = self.__existing_folder(parent_guid, title,
+                                                 self.__import_seen)
         if bookmark_id is None:
             bookmark_id = self.add_folder(title, parent_guid)
         else:
@@ -1784,6 +1836,7 @@ class DatabaseBookmarks:
                 self.rename_folder(bookmark_id, title)
             if self.get_parent_guid(bookmark_id) != parent_guid:
                 self.move_bookmark(bookmark_id, parent_guid, position)
+        self.__import_seen.add(bookmark_id)
         self.set_position(bookmark_id, position)
         sync_id = self.__accept_sync_id(
             item.item_id, "bookmark", bookmark_id, used)
@@ -1802,8 +1855,11 @@ class DatabaseBookmarks:
         if not href:
             return
         bookmark_id = self.__bookmark_for_sync_id(item.item_id, False)
+        if bookmark_id in self.__import_seen:
+            bookmark_id = None
         if bookmark_id is None:
-            bookmark_id = self.get_exact_id(href)
+            bookmark_id = self.__unseen_link(href, parent_guid,
+                                             self.__import_seen)
         if bookmark_id is not None and self.is_folder(bookmark_id):
             bookmark_id = None
         title = item.title or ""
@@ -1822,6 +1878,8 @@ class DatabaseBookmarks:
             if self.get_parent_guid(bookmark_id) != parent_guid:
                 self.move_bookmark(bookmark_id, parent_guid, position)
             self.__replace_tags(bookmark_id, item.tags)
+        self.__import_seen.add(bookmark_id)
+        self.__set_sync_href(bookmark_id, item.href.strip())
         self.set_position(bookmark_id, position)
         sync_id = self.__accept_sync_id(
             item.item_id, "bookmark", bookmark_id, used)

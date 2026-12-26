@@ -1,0 +1,94 @@
+# Runs every scenario many times and lists the ones that do not always
+# pass (tools/flaky.py). A normal CI run shows a flaky scenario once in a
+# while, as a red run that is green the next time. No AI involved: the
+# table is on the run's summary page.
+#
+#   gh workflow run flaky.yml                            everything
+#   gh workflow run flaky.yml -f scenarios="spaces tls"  only these
+name: Flaky scenarios
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "Parts of scenario names, separated by spaces (empty: all)"
+        default: ""
+      runs:
+        description: "Runs per job (4 jobs per Ubuntu version)"
+        default: "3"
+  schedule:
+    - cron: "17 3 * * 6"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flaky-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repeat:
+    name: ${{ matrix.image }} (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "ubuntu:26.04"]
+        part: [1, 2, 3, 4]
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packages
+        run: sh tools/ci.sh deps
+
+      # Real users aren't root: run the checks as a normal user
+      - name: Create test user
+        run: |
+          useradd --create-home ci
+          chown -R ci "$GITHUB_WORKSPACE"
+
+      # The report job decides pass or fail, from all the runs together
+      - name: Repeat the scenarios
+        env:
+          FLAKY_RUNS: ${{ inputs.runs || '3' }}
+          FLAKY_SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          mkdir -p _flaky && chown ci _flaky
+          runuser -u ci -- env -u GITHUB_STEP_SUMMARY sh tools/ci.sh flaky || true
+          test -s _flaky/results.json
+
+      - name: Name the results
+        if: ${{ !cancelled() }}
+        id: slug
+        run: echo "slug=$(echo '${{ matrix.image }}' | tr ':' '-')-${{ matrix.part }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: flaky-${{ steps.slug.outputs.slug }}
+          path: _flaky/
+          retention-days: 14
+          if-no-files-found: error
+
+  report:
+    name: Report ${{ matrix.slug }}
+    needs: repeat
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        slug: [ubuntu-24.04, ubuntu-26.04]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: flaky-${{ matrix.slug }}-*
+          path: results
+      - name: One table from all jobs
+        run: |
+          echo "## ${{ matrix.slug }}" >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/flaky.py --merge results/*/results.json

@@ -1076,7 +1076,7 @@ def s_spaces_move_pin():
         check(first.space == new_id, "window did not follow the new space")
         check(wait_for(lambda: not any(
             isinstance(w, Adw.Dialog) and w.get_mapped()
-            for w in walk_widgets(first)), 2),
+            for w in walk_widgets(first)), 5),
               "new space dialog stayed open")
     finally:
         pages = [p for p in list(first.container.webviews)
@@ -1138,9 +1138,12 @@ def s_spaces_move_pin():
         check(not any((p.get_uri() or "").endswith("page2.html") and
                       p.space == DEFAULT_SPACE for p in pages()),
               "page2 still open in Default")
-        kept = wait_for(
-            lambda: moved[0].get_back_forward_list().get_length() == before,
-            5)
+        # After the load, not before: the list was right until the page
+        # loaded once more and added itself again
+        wait_for(lambda: moved[0].get_title() == "page2" and
+                 not moved[0].is_loading(), 10)
+        wait_for(lambda: False, 0.5)
+        kept = moved[0].get_back_forward_list().get_length() == before
         check(kept, "back/forward length changed (%s -> %s)" % (
             before, moved[0].get_back_forward_list().get_length()))
         check(wait_for(lambda: "logins" in _popover_text(first), 3),
@@ -1983,6 +1986,31 @@ def s_content_blockers():
     check(ok, "filters never compiled for: %s" % missing)
 
 
+def s_phishing_retry():
+    # The server once answered with a web page (found by tools/flaky.py):
+    # the next try was two hours later, with no list until then
+    blocker = App().get_content_blocker("block-phishing")
+    helper = blocker._task_helper
+    calls = []
+
+    def broken(uri, cancellable, callback, *args):
+        calls.append(uri)
+        callback(uri, True, b"\n<html>busy</html>")
+
+    helper.load_uri_content = broken
+    blocker.RETRY_DELAY = 0
+    try:
+        blocker._PhishingContentBlocker__download_task(False)
+        check(wait_for(lambda: len(calls) == 6, 10),
+              "%d downloads after bad answers, not 1 and 5 more" % len(calls))
+        wait_for(lambda: False, 1.2)
+        check(len(calls) == 6, "it never stops trying: %d" % len(calls))
+    finally:
+        del helper.load_uri_content
+        del blocker.RETRY_DELAY
+        blocker._PhishingContentBlocker__retries = 0
+
+
 def s_no_busy_loops():
     load(BASE + "/page3.html")
     # The bar keeps stepping on a 10 ms timeout after the load has finished.
@@ -2056,9 +2084,15 @@ def s_address_bar_click():
     buttons = [w for w in walk_widgets(icons)
                if isinstance(w, Gtk.Button) and w.get_mapped()]
     check(buttons, "no address bar icon shown")
-    ok, point = buttons[0].compute_point(window(), Graphene.Point().init(
-        buttons[0].get_width() / 2, buttons[0].get_height() / 2))
-    picked = window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+
+    def pick_icon():
+        ok, point = buttons[0].compute_point(window(), Graphene.Point().init(
+            buttons[0].get_width() / 2, buttons[0].get_height() / 2))
+        return window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+    # The icon is mapped a little before it has its place
+    wait_for(lambda: pick_icon() is buttons[0] or
+             pick_icon().is_ancestor(buttons[0]), 3)
+    picked = pick_icon()
     check(picked is buttons[0] or picked.is_ancestor(buttons[0]),
           "address bar icon not clickable (hits %s)" %
           (type(picked).__name__ if picked else None))
@@ -2510,7 +2544,9 @@ def s_context_menu():
 def s_save_as_image():
     # Context menu "Save page as image": WebKit 6 snapshots are Gdk.Texture;
     # the GTK3 code passed them to pixbuf_get_from_surface and failed.
-    load(BASE + "/index.html")
+    # Taller than the window: the picture is the whole page, not only what
+    # is on screen
+    load(_write_page("tall.html", "<body style='height: 3000px'>tall</body>"))
     FILE_LAUNCHED.clear()
     current()._WebViewMenuSignals__on_save_as_image_activate(None, None)
     shots = wait_for(lambda: [u for u in FILE_LAUNCHED
@@ -2519,7 +2555,31 @@ def s_save_as_image():
     path = GLib.filename_from_uri(shots[0])[0]
     with open(path, "rb") as f:
         check(f.read(8) == b"\x89PNG\r\n\x1a\n", "snapshot is not a PNG")
+        f.seek(20)
+        height = int.from_bytes(f.read(4), "big")
+    check(height >= 3000, "only %d px of a 3000 px page were saved" % height)
     os.unlink(path)
+
+
+def s_no_font_dpi():
+    # A desktop with no font DPI (0 or -1): WebKit's zoom became NaN and
+    # stayed so, which broke zooming and saving a whole page as an image
+    import math
+    settings = Gtk.Settings.get_default()
+    before = settings.get_property("gtk-xft-dpi")
+    check(before > 0, "started with font DPI %s" % before)
+    load(BASE + "/index.html")
+    try:
+        for dpi in (0, -1):
+            settings.set_property("gtk-xft-dpi", dpi)
+            wait_for(lambda: False, 0.3)
+            check(settings.get_property("gtk-xft-dpi") > 0,
+                  "font DPI stayed at %s" % dpi)
+            check(math.isfinite(current().get_zoom_level()),
+                  "zoom is %s after DPI %s" % (current().get_zoom_level(),
+                                               dpi))
+    finally:
+        settings.set_property("gtk-xft-dpi", before)
 
 
 def s_save_page():
@@ -3507,6 +3567,71 @@ def s_bookmark_xbel():
                 if (row and db.is_folder(row) and
                         db.get_title(row) == title):
                     db.delete_folder(row)
+
+
+def s_bookmark_xbel_same_address():
+    # Floccus files often hold one address in two folders, or two folders
+    # with one name. Each stays its own, or writing the file back would
+    # delete one everywhere. The address keeps its last slash.
+    from eolie.bookmark_xbel import parse_xbel
+    from eolie.sqlcursor import SqlCursor
+    db = App().bookmarks
+    path = os.path.join(TMP, "same.xbel")
+
+    def shape(items):
+        return [(i.kind, i.title, i.href, i.item_id, shape(i.children))
+                for i in items]
+
+    def ours(text):
+        other = [i for i in parse_xbel(text) if i.title == "Other Bookmarks"]
+        return shape([i for i in other[0].children
+                      if i.title.startswith("Same")])
+    link = '<bookmark href="https://same.example/dir/"%s><title>%s</title>' \
+           '</bookmark>'
+    folder = '<folder%s><title>Same %s</title>%s</folder>'
+    try:
+        for ids in (True, False):
+            def n(value):
+                return ' id="%d"' % value if ids else ""
+            source = (
+                '<xbel version="1.0"><folder%s><title>Other Bookmarks</title>'
+                '%s%s%s</folder></xbel>' % (
+                    n(9001),
+                    folder % (n(9002), "A", link % (n(9003), "one")),
+                    folder % (n(9004), "B", link % (n(9005), "two")),
+                    folder % (n(9006), "A", "")))
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(source)
+            for step in range(2):
+                check(db.import_xbel(path), "import failed")
+                check(db.export_xbel(path), "export failed")
+                back = ours(open(path, encoding="utf-8").read())
+                check([i[1] for i in back] == ["Same A", "Same B", "Same A"],
+                      "folders came back as %s" % back)
+                links = [c for i in back for c in i[4]]
+                check([(c[1], c[2]) for c in links] ==
+                      [("one", "https://same.example/dir/"),
+                       ("two", "https://same.example/dir/")],
+                      "links came back as %s" % links)
+                if ids:
+                    check([i[3] for i in back] == [9002, 9004, 9006] and
+                          [c[3] for c in links] == [9003, 9005],
+                          "ids changed: %s" % back)
+            row = db.get_exact_id("https://same.example/dir")
+            check(row, "the address is not found without its slash")
+            db.set_uri(row, "https://same.example/edited")
+            db.export_xbel(path)
+            check("https://same.example/edited" in
+                  open(path, encoding="utf-8").read(),
+                  "an edited address was exported as the old one")
+            for guid in list(db.get_children("unfiled")):
+                row = db.get_id_by_guid(guid)
+                if row and (db.get_title(row) or "").startswith("Same"):
+                    db.delete_folder(row)
+    finally:
+        with SqlCursor(db, True) as sql:
+            sql.execute("DELETE FROM bookmarks WHERE uri LIKE "
+                        "'https://same.example/%' OR title LIKE 'Same _'")
 
 
 def s_bookmark_xbel_limits():
@@ -6035,6 +6160,44 @@ def s_stats_session():
             os.remove(path)
 
 
+def s_session_history():
+    # A restored page keeps its Back list as it was. It was loaded once more
+    # as a new page, so every restart and every move added an entry.
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+    keep = window()
+    try:
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        load(BASE + "/index.html")
+        check(load(BASE + "/page2.html"), "page2 did not load")
+        length = current().get_back_forward_list().get_length()
+        App()._Application__save_state()
+        check(os.path.exists(path), "the session was not saved")
+        App()._Application__restore_state()
+
+        def restored():
+            return [view for extra in App().windows if extra is not keep
+                    for view in extra.container.webviews
+                    if (view.get_uri() or "").endswith("/page2.html") and
+                    view.get_title() == "page2" and not view.is_loading()]
+        check(wait_for(restored, 10), "page2 was not restored")
+        wait_for(lambda: False, 0.7)
+        page = restored()[0]
+        now = page.get_back_forward_list().get_length()
+        check(now == length, "Back list went from %s to %s" % (length, now))
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "index", 5),
+              "Back does not reach the page before (%r)" % page.get_title())
+    finally:
+        for extra in list(App().windows):
+            if extra is not keep:
+                extra.destroy()
+        wait_for(lambda: len(App().windows) == 1, 3)
+        keep.present()
+        App().settings.reset("remember-session")
+        if os.path.exists(path):
+            os.remove(path)
+
+
 def s_stats_passwords():
     # Stats: Save passwords. Off (the default), a login submit does not
     # offer to save. On, the address-bar lock offers it. Save itself is
@@ -6215,11 +6378,11 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
-             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
 # --- runner ------------------------------------------------------------------
