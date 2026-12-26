@@ -4,7 +4,7 @@
 # packaging/build-package.sh builds, installs and starts it in a container.
 
 Name:           eolie
-Version:        0.12.6
+Version:        0.13.0
 Release:        1%{?dist}
 Summary:        Web browser for GNOME
 
@@ -74,6 +74,9 @@ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 %{_datadir}/icons/hicolor/*/apps/org.gnome.Eolie*
 
 %changelog
+* Sat Dec 26 2026 ExColo <hello@eolie.io> - 0.13.0-1
+- Sidebar button, XBEL bookmark import and export, working feature switches
+
 * Thu Dec 24 2026 ExColo <hello@eolie.io> - 0.12.6-1
 - User agent follows the WebKitGTK this package is built against
 
