@@ -95,11 +95,27 @@ class SidebarContainer:
                                  GLib.Variant("i", position))
         self.__sites_manager.show_labels(position > 60)
 
-    def __apply_sidebar(self):
+    def apply_sidebar(self, fullscreen=None):
+        """
+            Show or hide the sites column for the saved setting.
+            Fullscreen keeps the column hidden until the window leaves it.
+            @param fullscreen as bool or None (None: the window's flag)
+        """
+        self.__apply_sidebar(fullscreen)
+
+    def __apply_sidebar(self, fullscreen=None):
         """
             Show the sites column at the saved width, or give that
             width to the page
+            @param fullscreen as bool or None
         """
+        if fullscreen is None:
+            fullscreen = self._window.is_fullscreen
+        # Fullscreen hides the column itself. A button press only
+        # remembers the choice for when the window leaves fullscreen.
+        if fullscreen:
+            self.__sites_manager.hide()
+            return
         if App().settings.get_boolean("show-sidebar"):
             self.__sites_manager.show()
             self.__apply_position()

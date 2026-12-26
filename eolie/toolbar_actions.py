@@ -51,8 +51,8 @@ class ToolbarActions(Gtk.Box):
         self.__sidebar_button.connect("clicked", self.__on_sidebar_clicked)
         self.prepend(self.__sidebar_button)
         self.__sync_sidebar_button()
-        App().settings.connect("changed::show-sidebar",
-                               self.__on_show_sidebar_changed)
+        self.__sidebar_setting = App().settings.connect(
+            "changed::show-sidebar", self.__on_show_sidebar_changed)
         self.__backward_button = builder.get_object("back_button")
         self.__forward_button = builder.get_object("forward_button")
         self.__pages_button = None  # removed in GTK4 migration
@@ -194,6 +194,15 @@ class ToolbarActions(Gtk.Box):
 #######################
 # PRIVATE             #
 #######################
+    def release(self):
+        """
+            Drop the sidebar setting handler. A fullscreen toolbar is
+            thrown away on the way out, and the handler would keep it.
+        """
+        if self.__sidebar_setting is not None:
+            App().settings.disconnect(self.__sidebar_setting)
+            self.__sidebar_setting = None
+
     def __sync_sidebar_button(self):
         """
             Tooltip follows whether the column is on screen
