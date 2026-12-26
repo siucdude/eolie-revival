@@ -30,15 +30,23 @@ slots:
     bus: session
     name: io.eolie.Eolie
 
-# The interpreter and WebKit look at host paths. Point those paths at
-# the files inside the snap.
+# The interpreter looks at host paths. Point those at the files in
+# this snap. WebKit's processes live in the content snap below: Ubuntu's
+# libwebkit pulls an older HarfBuzz and librsvg, and those hide the
+# copies in gnome-46-2404 (missing hb_free, missing the SVG pixbuf symbol).
 layout:
   /usr/lib/python3/dist-packages/eolie:
     bind: $SNAP/usr/lib/python3/dist-packages/eolie
   /usr/share/eolie-app:
     bind: $SNAP/usr/share/eolie-app
   /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0:
-    bind: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0
+    bind: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0
+
+plugs:
+  webkitgtk-6-gnome-2404:
+    interface: content
+    target: $SNAP/webkitgtk-platform
+    default-provider: webkitgtk-6-gnome-2404
 
 apps:
   eolie:
@@ -46,6 +54,7 @@ apps:
     extensions: [gnome]
     desktop: usr/share/applications/io.eolie.Eolie.desktop
     plugs:
+      - webkitgtk-6-gnome-2404
       - audio-playback
       - audio-record
       - browser-support
@@ -58,8 +67,10 @@ apps:
       - removable-media
       - screen-inhibit-control
     environment:
-      GI_TYPELIB_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
-      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+      # Typelibs and libraries from the content snap only. Do not prepend
+      # $SNAP/usr/lib: that directory used to hold Ubuntu's HarfBuzz.
+      GI_TYPELIB_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
+      LD_LIBRARY_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 
 parts:
   snapcraft-preload:
@@ -92,24 +103,20 @@ parts:
       - gir1.2-soup-3.0
       - gir1.2-secret-1
       - gir1.2-graphene-1.0
+    # GTK, GI, cairo, Soup, Secret and GStreamer come from gnome-46-2404.
+    # WebKit 6 comes from the content plug. Staging Ubuntu's copies here
+    # is what made libgtk fail to load.
     stage-packages:
-      - python3-gi
-      - python3-gi-cairo
-      - python3-cairo
       - python3-bs4
       - python3-sentry-sdk
-      - gir1.2-webkit-6.0
-      - gir1.2-soup-3.0
-      - gir1.2-secret-1
-      - gir1.2-graphene-1.0
-      - libwebkitgtk-6.0-4
-      - gstreamer1.0-plugins-base
-      - gstreamer1.0-plugins-good
-      - gstreamer1.0-libav
     stage:
       - -usr/include
       - -usr/lib/*/libgtk*
       - -usr/lib/*/libadwaita*
+      - -usr/lib/*/libharfbuzz*
+      - -usr/lib/*/librsvg*
+      - -usr/lib/python3/dist-packages/gi
+      - -usr/lib/python3/dist-packages/cairo
       - -usr/share/gtk-4.0
     override-build: |
       craftctl default

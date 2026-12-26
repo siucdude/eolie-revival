@@ -40,9 +40,18 @@ is `snap/snapcraft.yaml`, so run this at the top of the checkout:
 
 ```bash
 cd ~/code/eolie-revival-snap
-snapcraft pack
+sg lxd -c 'cd ~/code/eolie-revival-snap && snapcraft pack'
 sudo snap install --dangerous ./eolie_*.snap
 snap run eolie
+```
+
+The install also pulls `webkitgtk-6-gnome-2404`. That is WebKit built for
+the GNOME 46 snap. If the window never appears, check the plug:
+
+```bash
+snap connections eolie
+sudo snap install webkitgtk-6-gnome-2404
+sudo snap connect eolie:webkitgtk-6-gnome-2404 webkitgtk-6-gnome-2404:webkitgtk-6-gnome-2404
 ```
 
 Open a page, play a sound, save a file, and save a password. Then remove
