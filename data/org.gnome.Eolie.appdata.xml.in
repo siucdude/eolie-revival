@@ -13,6 +13,19 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.13.0" date="2026-12-26">
+      <description>
+        <ul>
+          <li>A button in the header, and F9, hide the sites sidebar and give its width to the page.</li>
+          <li>The bookmark library imports and exports XBEL files, the format the floccus add-on uses.</li>
+          <li>Night mode colours pages that have no stylesheet of their own, and changes open pages in place.</li>
+          <li>Turning off a content blocker, spell checking, saved passwords or session restore now takes effect.</li>
+          <li>Signing in to a site no longer hangs when Eolie looks at the login form.</li>
+          <li>Clicking the address bar no longer crashes when no page is showing.</li>
+          <li>Downloads work on a desktop that has no download folder set.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.6" date="2026-12-24">
       <description>
         <p>Holiday Version.</p>
