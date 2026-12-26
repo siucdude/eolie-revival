@@ -190,7 +190,7 @@ class WebViewMenuSignals:
                           WebKit.SnapshotOptions.NONE,
                           None,
                           self.__on_snapshot,
-                          True)
+                          0)
 
     def __on_reload_preview_activate(self, action, variant, uri):
         """
@@ -259,12 +259,27 @@ class WebViewMenuSignals:
             if window is not None:
                 window.destroy()
 
-    def __on_snapshot(self, webview, result, first_pass):
+    def __retry_snapshot(self, attempt):
+        """
+            Take the snapshot again
+            @param attempt as int
+            @return False so a timeout source does not repeat
+        """
+        # The 32767 limit on the width/height dimensions of an image
+        # surface is new in cairo 1.10: the last try is the visible part
+        region = WebKit.SnapshotRegion.FULL_DOCUMENT if attempt < 2\
+            else WebKit.SnapshotRegion.VISIBLE
+        self.get_snapshot(region, WebKit.SnapshotOptions.NONE, None,
+                          self.__on_snapshot, attempt)
+        return False
+
+    def __on_snapshot(self, webview, result, attempt):
         """
             Set snapshot on main image
             @param webview as WebView
             @param result as Gio.AsyncResult
-            @param first_pass as bool
+            @param attempt as int: 0 and 1 are the whole page, 2 is the
+                              visible part
         """
         try:
             # WebKit 6 gives a Gdk.Texture (GTK3: a cairo surface)
@@ -277,13 +292,11 @@ class WebViewMenuSignals:
                 raise IOError("could not write %s" % path)
             open_uri(self.window, path)
         except Exception as e:
-            Logger.error("WebView::__on_snapshot(): %s", e)
-            # The 32767 limit on the width/height dimensions
-            # of an image surface is new in cairo 1.10,
-            # try with WebKit.SnapshotRegion.VISIBLE
-            if first_pass:
-                self.get_snapshot(WebKit.SnapshotRegion.VISIBLE,
-                                  WebKit.SnapshotOptions.NONE,
-                                  None,
-                                  self.__on_snapshot,
-                                  False)
+            if attempt == 2:
+                Logger.error("WebView::__on_snapshot(): %s", e)
+                return
+            # A page that has just replaced another one can't always be
+            # drawn yet (seen on Ubuntu 26.04): wait a moment, once
+            Logger.warning("WebView::__on_snapshot() try %s: %s",
+                           attempt + 1, e)
+            GLib.timeout_add(250, self.__retry_snapshot, attempt + 1)

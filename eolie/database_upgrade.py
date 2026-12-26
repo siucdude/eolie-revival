@@ -31,6 +31,8 @@ class DatabaseUpgrade:
                 1: self.__upgrade_bookmarks_1,
                 2: "ALTER TABLE bookmarks ADD startup INT NOT NULL DEFAULT 0",
                 3: self.__upgrade_bookmarks_3,
+                # The address as an XBEL file writes it, last slash included
+                4: "ALTER TABLE bookmarks ADD sync_href TEXT",
             }
         elif t == Type.HISTORY:
             self.__UPGRADES = {

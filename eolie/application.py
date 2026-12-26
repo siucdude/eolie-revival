@@ -679,7 +679,7 @@ class Application(Gtk.Application, NightApplication):
                         window.container.add_webview(webview, loading_type)
                         session = WebKit.WebViewSessionState(
                             GLib.Bytes.new(webview_state.session))
-                        webview.restore_session_state(session)
+                        webview.restore_history(session)
                     window.connect("close-request", self.__on_close_request)
                     window.show()
                     created.append(window)
