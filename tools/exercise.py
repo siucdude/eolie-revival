@@ -153,7 +153,9 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 build_site()
-SERVER = Server(("127.0.0.1", 0), Handler)
+# A fixed port makes pictures of the address bar comparable
+PORT = int(os.environ.get("EXERCISE_PORT", "0"))
+SERVER = Server(("127.0.0.1", PORT), Handler)
 threading.Thread(target=SERVER.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:%d" % SERVER.server_address[1]
 
@@ -392,9 +394,15 @@ def shot(widget, name):
     if not folder or not widget.get_mapped():
         return None
     width, height = widget.get_width(), widget.get_height()
-    snapshot = Gtk.Snapshot.new()
-    Gtk.WidgetPaintable.new(widget).snapshot(snapshot, width, height)
-    node = snapshot.to_node()
+    paintable = Gtk.WidgetPaintable.new(widget)
+
+    def draw():
+        # Nothing to take until the widget's next frame is drawn
+        widget.queue_draw()
+        snapshot = Gtk.Snapshot.new()
+        paintable.snapshot(snapshot, width, height)
+        return snapshot.to_node()
+    node = wait_for(draw, 2)
     if node is None:
         return None
     texture = widget.get_native().get_renderer().render_texture(node, None)

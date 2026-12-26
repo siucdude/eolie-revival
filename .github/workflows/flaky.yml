@@ -97,6 +97,8 @@ jobs:
           tag=$(git describe --tags --abbrev=0 --match 'v*')
           echo "Compared with $tag" >> "$GITHUB_STEP_SUMMARY"
           git worktree add -q --detach /tmp/release "$tag"
+          # The same scenarios for both, or a better test looks like a change
+          cp tools/exercise.py tools/qa.py tools/flaky.py tools/ci.sh /tmp/release/tools/
           mkdir -p shots/before/1 shots/before/2 shots/after/1 shots/after/2
           chown -R ci "$GITHUB_WORKSPACE" /tmp/release
           # A failed scenario is the other jobs' business: compare what is there
@@ -104,7 +106,7 @@ jobs:
             dir=$GITHUB_WORKSPACE
             case $side in before/*) dir=/tmp/release ;; esac
             (cd "$dir" && runuser -u ci -- env -u GITHUB_STEP_SUMMARY \
-              EXERCISE_SHOTS="$GITHUB_WORKSPACE/shots/$side" \
+              EXERCISE_SHOTS="$GITHUB_WORKSPACE/shots/$side" EXERCISE_PORT=18080 \
               sh tools/ci.sh suite >/dev/null 2>&1) || echo "$side: not all passed"
           done
       - name: Compare
