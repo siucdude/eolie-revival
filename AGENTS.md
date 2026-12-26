@@ -438,6 +438,8 @@ webkitgtk.org/reference/webkitgtk/stable). Don't trust memories of GTK3 or WebKi
   Push often: GitHub is the backup.
 - After fixing a runtime bug, add a short entry to `MAINTAINER_NOTES.md` §4
   (symptom, root cause, file, fix). After finishing a roadmap item, tick it in `docs/ROADMAP.md`.
+- Merge pull requests locally (`git merge --no-ff`, then push). GitHub's merge button
+  and `gh pr merge` write the account's own address into the merge commit.
 - Commit email is **hello@eolie.io** (the history was rewritten to it on 2026-12-11
   before going public). Set it per clone: `git config user.email hello@eolie.io`.
   Never commit with a personal address.
