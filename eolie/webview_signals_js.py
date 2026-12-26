@@ -83,6 +83,10 @@ class WebViewJsSignals:
             webview.add_credentials(message)
             dialog.ref()
             GLib.idle_add(_release_script_dialog, dialog)
+        elif message.startswith("@EOLIE_LOGGED_IN@"):
+            webview.confirm_credentials()
+            dialog.ref()
+            GLib.idle_add(_release_script_dialog, dialog)
         elif message.startswith("@EOLIE_FORM_MENU_MESSAGE@"):
             webview.show_form_menu(message)
             dialog.ref()

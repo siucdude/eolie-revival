@@ -4,7 +4,7 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.13.0** (2026-12-26): the sidebar button, floccus XBEL files, feature switches that take effect, night mode without a reload. Before that, **0.12.6** (2026-12-24), the Holiday Version. The user agent follows WebKitGTK (`user_agent`): Ubuntu only when that library says Ubuntu. Before that, **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
+Released: **0.13.1** (2026-12-26): the save-password question. **0.13.0** (2026-12-26): the sidebar button, floccus XBEL files, feature switches that take effect, night mode without a reload. Before that, **0.12.6** (2026-12-24), the Holiday Version. The user agent follows WebKitGTK (`user_agent`): Ubuntu only when that library says Ubuntu. Before that, **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
 (`translations`), an English dictionary (`bundled_dictionary`), start on Python
 3.15 (Fedora 45), the NaN zoom fallback (`zoom`), and the first RPM and Arch
 packages, with limited testing. Hand-try the first two on Monday 2026-12-28. Do
@@ -205,7 +205,7 @@ second rewrite.
 | Favicons | 🤖 | `favicon` |
 | Cookies (store + persistent DB) | 🤖 | `cookies`. Cookie *policy* setting ❓ |
 | Ad / phishing / popup blockers | 🤖 | `content_blockers` compiles the lists. `stats_ads`, `stats_popups`, `stats_phishing` turn each one on and off against a local page (an image, a third-party `window.open`, a listed page). JavaScript blocking is off by default: `stats_scripts` (a third-party script stops, a same-site script runs). Ads on a real site are still a hand check |
-| Password save / fill (libsecret) | ❓ | `stats_passwords`: while Save passwords is off, a login does not offer to save. On, the address-bar lock offers it. Save is not clicked. The real keyring is still a hand check |
+| Password save / fill (libsecret) | ❓ | `stats_passwords`, `passwords_offer`, `passwords_fill`: asks to save after a login, also with a password only or without a new page. Not when the login failed or is already saved. The real keyring is still a hand check. Not done: filling a form that the page adds later |
 | Reader mode (Readability) | 🤖 | `reader_mode` |
 | Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background. `night_mode_keeps_text`: the page on screen changes colour in place, and typed text stays. `night_mode_shared_css`: the next page keeps or drops the last one's stylesheet correctly |
 | Find in page | 🤖 | `find_in_page` |

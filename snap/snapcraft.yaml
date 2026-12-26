@@ -63,14 +63,17 @@ apps:
       - home
       - network
       - network-status
-      - password-manager-service
       - removable-media
       - screen-inhibit-control
     environment:
+      # Settings in a file of the snap's own. With dconf they were lost on
+      # every start where DCONF_PROFILE names a profile the snap can't see
+      # (Pop!_OS COSMIC). The Flatpak keeps them this way too.
+      GSETTINGS_BACKEND: keyfile
       # Typelibs and libraries from the content snap only. Do not prepend
       # $SNAP/usr/lib: that directory used to hold Ubuntu's HarfBuzz.
       GI_TYPELIB_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/girepository-1.0${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
-      LD_LIBRARY_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+      LD_LIBRARY_PATH: $SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/webkitgtk-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/webkitgtk-6.0:$SNAP/codecs/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 
 parts:
   snapcraft-preload:
@@ -83,6 +86,19 @@ parts:
       - on amd64:
           - gcc-multilib
           - g++-multilib
+
+  # gnome-46-2404 has no H.264 or AAC decoder. The script keeps the plugins a
+  # browser needs and drops every library the platform snaps already have.
+  codecs:
+    plugin: nil
+    source: packaging/snap
+    build-snaps: [gnome-46-2404, mesa-2404, webkitgtk-6-gnome-2404, core24]
+    stage-packages:
+      - gstreamer1.0-libav
+      - gstreamer1.0-plugins-bad
+    override-build: |
+      craftctl default
+      "$CRAFT_PART_SRC/codecs.sh" "$CRAFT_PART_INSTALL"
 
   eolie:
     after: [snapcraft-preload]

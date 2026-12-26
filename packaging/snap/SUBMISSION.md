@@ -71,22 +71,24 @@ there. Toolbar buttons with no icon were the Cosmic theme, which the snap
 does not ship; the snap uses Adwaita for icons. Both are fixed in the app.
 Install a snap built after that fix, then run it again.
 
-These plugs do not connect by themselves: `password-manager-service`,
-`camera`, `audio-record` and `removable-media`. `snap connections eolie`
-shows a dash next to them. So first save a password exactly as installed,
-restart Eolie, and check it comes back. If it does not, connect the keyring
-and try again, and note which one worked:
+Then run the automatic check. It restarts inside the snap and tests that
+settings and passwords are kept and that the video decoders are there:
 
 ```bash
-sudo snap connect eolie:password-manager-service
+packaging/snap/check.sh
 ```
+
+These plugs do not connect by themselves: `camera`, `audio-record` and
+`removable-media`. `snap connections eolie` shows a dash next to them. Passwords
+need no plug: libsecret keeps them in a file of the snap, locked with a key from
+the desktop portal.
 
 A video call needs `sudo snap connect eolie:camera` and
 `sudo snap connect eolie:audio-record`. Put those lines in the store
 description, or ask for auto-connection in the forum's privileged
 interfaces category.
 
-Open a page, play a sound, and save a file. Then remove the trial:
+Open a page, play a YouTube video, and save a file. Then remove the trial:
 
 ```bash
 sudo snap remove eolie

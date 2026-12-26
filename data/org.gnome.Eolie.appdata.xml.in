@@ -13,6 +13,15 @@
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
   <releases>
+    <release version="0.13.1" date="2026-12-26">
+      <description>
+        <ul>
+          <li>With Save passwords on, Eolie asks to save a login. Before, it only changed an icon in the address bar for a few seconds.</li>
+          <li>This also works on pages that ask for a password only, and on pages that log in without opening a new page.</li>
+          <li>A saved password with a quote or a backslash is filled in correctly.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-12-26">
       <description>
         <ul>

@@ -51,6 +51,7 @@ class CredentialsPopover(Gtk.Popover):
             Close popover
             @param button as Gtk.Button
         """
+        self.__webview.forget_credentials()
         self.popdown()
 
     def _on_save_button_clicked(self, button):
@@ -59,4 +60,4 @@ class CredentialsPopover(Gtk.Popover):
             @param button as Gtk.Button
         """
         self.__webview.save_credentials()
-        self.unparent()
+        self.popdown()

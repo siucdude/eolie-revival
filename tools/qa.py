@@ -59,7 +59,8 @@ AREAS = [
      ["settings", "search", "user_agent", "stats"]),
     (r"eolie/(database_history|menu_history|dialog_clear)",
      ["history", "clear_data", "populars"]),
-    (r"eolie/(.*credentials|helper_passwords|menu_form)",
+    (r"eolie/(.*[Cc]redentials|helper_passwords|menu_form)|"
+     r"data/(PopoverCredentials|javascript/(Submit|SetForms|FormMenu))",
      ["passwords", "typing"]),
     (r"eolie/(popover_tls|webview_errors)", ["tls", "security_icon"]),
     (r"eolie/webview_signals_menu", ["context_menu", "save_", "new_tab"]),

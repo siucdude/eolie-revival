@@ -6209,12 +6209,40 @@ def s_session_history():
             os.remove(path)
 
 
+def _login_page(name, body):
+    """
+        A login page, with a keyring that is empty and never asked
+        @return function(js): load the page, run js in it
+    """
+    uri = _write_page(name, body)
+    view = current()
+    view._WebViewCredentials__helper.get = \
+        lambda uri, user, password, callback, *args: \
+        callback(None, None, uri, 0, 0, *args)
+
+    def run(js):
+        view.forget_credentials()
+        check(load(uri), "%s did not load" % name)
+        view.run_javascript(js, None, None)
+    return run
+
+
+def _offered():
+    """The save-password popover that is on screen, or None"""
+    from eolie.popover_credentials import CredentialsPopover
+    for popover in window()._Window__popovers:
+        if isinstance(popover, CredentialsPopover) and popover.get_visible():
+            return popover
+    return None
+
+
 def s_stats_passwords():
     # Stats: Save passwords. Off (the default), a login submit does not
-    # offer to save. On, the address-bar lock offers it. Save itself is
-    # not clicked: that would write to the real keyring.
+    # offer to save. On, a popover asks. Save itself is not clicked here:
+    # that would write to the real keyring.
     _write_page("logged-in.html", "<title>logged-in</title><p>in</p>")
-    form = _write_page(
+    submit = "document.getElementById('go').click()"
+    login = _login_page(
         "login.html",
         "<form action='logged-in.html'>"
         "<input name='login' type='text' value='ada'>"
@@ -6226,38 +6254,119 @@ def s_stats_passwords():
         # The form is GET, so the address is logged-in.html?login=...
         path = (current().get_uri() or "").split("?")[0]
         return path.endswith("logged-in.html")
-
-    def submit():
-        # password_search asks with UNLOCK, which can open the real
-        # keyring. The offer is the lock icon. Save is not clicked.
-        current()._WebViewCredentials__helper.get = lambda *a, **k: None
-        # WebKitGTK 2.52 has no HTMLFormElement.requestSubmit. A click
-        # on the submit button fires the listener, as a real press does.
-        current().run_javascript(
-            "document.getElementById('go').click()", None, None)
     try:
         check(not App().settings.get_value("remember-passwords"),
               "Save passwords is on by default")
-        check(load(form), "login page did not load")
-        submit()
+        login(submit)
         check(wait_for(logged_in, 8),
               "login form did not submit (at %s)" %
               (current().get_uri() or "").split("?")[0])
         wait_for(lambda: False, 0.4)
-        check(current().ctime == 0 and
-              lock.get_icon_name() != "dialog-password-symbolic",
+        check(not current().credentials_offered and _offered() is None,
               "a save-password prompt appeared while Save passwords is off")
         App().settings.set_value("remember-passwords",
                                  GLib.Variant("b", True))
-        check(load(form), "login page did not load again")
-        submit()
-        check(wait_for(
-            lambda: logged_in() and
-            lock.get_icon_name() == "dialog-password-symbolic", 8),
-              "Save passwords did not offer to save "
-              "(icon %s)" % lock.get_icon_name())
+        login(submit)
+        check(wait_for(lambda: logged_in() and _offered(), 8),
+              "Save passwords did not ask to save (icon %s)" %
+              lock.get_icon_name())
+        check(lock.get_icon_name() == "dialog-password-symbolic",
+              "no key icon in the address bar (%s)" % lock.get_icon_name())
+        _offered()._on_cancel_button_clicked(None)
+        check(not current().credentials_offered, "Cancel did not stop it")
     finally:
         App().settings.reset("remember-passwords")
+        window().close_popovers()
+
+
+def s_passwords_offer():
+    # stats.eolie.io asks for a password only, and Eolie never offered to
+    # save it (0.13.0, owner). Many sites also log in from a script, with no
+    # submit, or add the form after the page has loaded.
+    _write_page("logged-in.html", "<title>logged-in</title><p>in</p>")
+    view = current()
+    helper = view._WebViewCredentials__helper
+    stored = []
+    helper.store = lambda *args: stored.append(args)
+    App().settings.set_value("remember-passwords", GLib.Variant("b", True))
+    click_go = "document.getElementById('go').click()"
+
+    def asked(what, js, body, user, password):
+        _login_page("offer.html", body)(js)
+        popover = wait_for(_offered, 8)
+        check(popover, "%s: did not ask to save" % what)
+        popover._on_save_button_clicked(None)
+        check(stored and stored[-1][1] == user and
+              stored[-1][3] == password, "%s: would save %r as %r" % (
+                  what, stored and stored[-1][3], stored and stored[-1][1]))
+        wait_for(lambda: _offered() is None, 3)
+
+    def not_asked(what, js, body):
+        _login_page("offer.html", body)(js)
+        wait_for(lambda: False, 1.5)
+        check(_offered() is None, "%s: asked to save" % what)
+    try:
+        asked("password only", click_go,
+              "<form action='logged-in.html'>"
+              "<input id='password' name='password' type='password' "
+              "value='only'><button id='go'>Go</button></form>", "", "only")
+        asked("form added later, no submit",
+              "document.body.innerHTML = \"<div><input name='q' value='x'>"
+              "</div><div id='box'><input type='email' id='mail' "
+              "value='a@b.c'><input type='password' id='pw' value='late'>"
+              "<button id='go' type='button'>Go</button></div>\";"
+              "document.getElementById('go').onclick = () => setTimeout(() => "
+              "document.getElementById('box').remove(), 300);" + click_go,
+              "<p>wait</p>", "a@b.c", "late")
+        not_asked("wrong password", click_go,
+                  "<form action='offer.html'><input name='user' value='a'>"
+                  "<input name='pw' type='password' value='bad'>"
+                  "<button id='go'>Go</button></form>")
+        not_asked("button that shows the password",
+                  "document.getElementById('go').onclick = () => "
+                  "document.getElementById('pw').type = 'text';" + click_go,
+                  "<form><input name='user' value='a'><input id='pw' "
+                  "type='password' value='peek'>"
+                  "<button id='go' type='button'>Show</button></form>")
+        login = _login_page(
+            "offer.html", "<form action='logged-in.html'>"
+            "<input name='user' value='ada'><input name='pw' "
+            "type='password' value='known'><button id='go'>Go</button></form>")
+        helper.get = lambda uri, user, password, callback, *args: \
+            callback({"login": "ada"}, "known", uri, 0, 1, *args)
+        login(click_go)
+        wait_for(lambda: False, 1.5)
+        check(_offered() is None, "asked to save a login it already has")
+    finally:
+        del helper.store
+        del helper.get
+        App().settings.reset("remember-passwords")
+        window().close_popovers()
+
+
+def s_passwords_fill():
+    # A quote in a password broke the script that fills it in
+    view = current()
+    password = "a\"b\\c</script>'@USERNAME@"
+    for user, body in (
+            ("ada", "<form><input name='user'>"
+             "<input name='pw' type='password'></form>"),
+            ("", "<form><input name='pw' type='password'></form>")):
+        check(load(_write_page("fill.html", body)), "page did not load")
+        view._WebViewHelpers__on_get_password_by(
+            {"userform": "user" if user else "", "passform": "pw",
+             "login": user}, password, None, 0, 1)
+        got = []
+
+        def done(source, result):
+            data = source.run_javascript_finish(result)
+            got.append(json.loads(data.get_js_value().to_string()))
+        view.run_javascript(
+            "JSON.stringify(Array.from(document.querySelectorAll('input'))"
+            ".map(i => i.value))", None, done)
+        check(wait_for(lambda: got, 5), "no answer from the page")
+        check(got[0] == ([user] if user else []) + [password],
+              "filled in %r" % got[0])
 
 
 def s_stats_suggestions():
@@ -6393,7 +6502,7 @@ SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
-             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_stats_suggestions, s_stats_spell, s_stats_spaces]
+             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
 # --- runner ------------------------------------------------------------------
