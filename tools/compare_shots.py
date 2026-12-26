@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """
-Compare two folders of pictures from tools/exercise.py ($EXERCISE_SHOTS).
+Compare pictures from tools/exercise.py ($EXERCISE_SHOTS) of two versions.
 
     python3 tools/compare_shots.py BEFORE AFTER [DIFF]
 
+Each folder holds one folder per run (1, 2, ...). A picture counts as
+different only when no run of one side matches a run of the other.
 Prints a table and writes before | after | difference side by side into
 DIFF. A report for a person to look at: exit code 0 whatever it finds, 2
 when there is nothing to compare. Needs python3-pil.
@@ -31,27 +33,54 @@ def compare(before, after):
     return changed / (mask.width * mask.height), mask
 
 
+def pictures(folder):
+    """
+        A side is a folder of runs: folder/1/*.png, folder/2/*.png
+        @return {name: [Image]}
+    """
+    found = {}
+    for run in sorted(os.listdir(folder)):
+        for name in sorted(os.listdir(os.path.join(folder, run))):
+            if name.endswith(".png"):
+                image = Image.open(os.path.join(folder, run, name))
+                # Widgets are partly see-through: put them on grey, or
+                # dark text is black on black
+                image = image.convert("RGBA")
+                back = Image.new("RGBA", image.size, (200, 200, 200, 255))
+                back.alpha_composite(image)
+                found.setdefault(name, []).append(back.convert("RGB"))
+    return found
+
+
+def closest(olds, news):
+    """
+        The two runs of each side that look most alike. Lists fill and focus
+        moves while a picture is taken, so one run alone differs by chance.
+        @return (float, Image, Image, Image or None)
+    """
+    best = None
+    for old in olds:
+        for new in news:
+            share, mask = (1.0, None) if old.size != new.size else \
+                compare(old, new)
+            if best is None or share < best[0]:
+                best = (share, old, new, mask)
+    return best
+
+
 def main():
     if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
-    before, after = sys.argv[1:3]
+    before, after = pictures(sys.argv[1]), pictures(sys.argv[2])
     out = sys.argv[3] if len(sys.argv) == 4 else None
-    names = [{n for n in os.listdir(folder) if n.endswith(".png")}
-             for folder in (before, after)]
-    both = sorted(names[0] & names[1])
+    both = sorted(set(before) & set(after))
     rows = []
     for name in both:
-        old, new = [Image.open(os.path.join(folder, name)).convert("RGB")
-                    for folder in (before, after)]
-        if old.size != new.size:
-            rows.append((name, "size %dx%d, was %dx%d" % (new.size +
-                                                         old.size)))
-            mask = None
-        else:
-            share, mask = compare(old, new)
-            if share <= NOISE:
-                continue
-            rows.append((name, "%.1f %% of it" % (share * 100)))
+        share, old, new, mask = closest(before[name], after[name])
+        if share <= NOISE:
+            continue
+        rows.append((name, "%.1f %% of it" % (share * 100) if mask else
+                     "size %dx%d, was %dx%d" % (new.size + old.size)))
         if out:
             os.makedirs(out, exist_ok=True)
             parts = [old, new] + ([mask.convert("RGB")] if mask else [])
@@ -62,8 +91,8 @@ def main():
                 sheet.paste(part, (left, 0))
                 left += part.width
             sheet.save(os.path.join(out, name))
-    rows += [(name, "new") for name in sorted(names[1] - names[0])]
-    rows += [(name, "gone") for name in sorted(names[0] - names[1])]
+    rows += [(name, "new") for name in sorted(set(after) - set(before))]
+    rows += [(name, "gone") for name in sorted(set(before) - set(after))]
     lines = ["### Pictures: %d compared, %d look different" % (
         len(both), len(rows)), ""]
     if rows:
