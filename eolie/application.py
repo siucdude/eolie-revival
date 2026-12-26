@@ -379,11 +379,38 @@ class Application(Gtk.Application, NightApplication):
 #######################
 # PRIVATE             #
 #######################
+    def __use_snap_icon_theme(self):
+        """
+            Toolbar icons follow the desktop theme. Pop!_OS asks for
+            Cosmic, and that theme is not in the snap, so buttons whose
+            icons exist only in Adwaita draw blank. Adwaita ships with
+            the GNOME content snap. A settings file does not win: the
+            desktop portal applies Cosmic after it. The desktop itself
+            is unchanged.
+        """
+        if not os.environ.get("SNAP"):
+            return
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        theme = Gtk.IconTheme.get_for_display(display)
+        needed = ("document-new-symbolic", "channel-secure-symbolic",
+                  "view-paged-symbolic")
+        if all(theme.has_icon(name) for name in needed):
+            return
+        settings = Gtk.Settings.get_default()
+        if settings is None:
+            return
+        Logger.info("Snap icon theme: Adwaita (%s is not in the snap)",
+                    theme.get_theme_name())
+        settings.set_property("gtk-icon-theme-name", "Adwaita")
+
     def __init(self):
         """
             Init main application
         """
         Adw.init()
+        self.__use_snap_icon_theme()
         self.settings = Settings.new()
         NightApplication.__init__(self)
 
