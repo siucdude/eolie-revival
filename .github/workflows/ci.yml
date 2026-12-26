@@ -5,14 +5,19 @@
 # scenarios' widgets in the "screenshots-…" artifact.
 name: CI
 
+# Once per change: a push to a branch with an open pull request used to run
+# everything twice. Before there is a pull request, use tools/qa.py.
+# Ubuntu updates that break Eolie show up in the nightly flaky.yml.
 on:
   push:
+    branches: [gtk4-migration]
+    paths-ignore: &text
+      - "**.md"
+      - "docs/**"
+      - ".claude/**"
   pull_request:
+    paths-ignore: *text
   workflow_dispatch:
-  # Weekly, to catch Ubuntu updates (GTK, WebKitGTK) breaking Eolie with
-  # no commit of ours
-  schedule:
-    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
@@ -33,13 +38,9 @@ jobs:
           # Owner's Zorin OS 18 base
           - image: ubuntu:24.04
             slug: ubuntu-24.04
-            experimental: false
-          # Newer GTK 4.22 / libadwaita / mutter, close to Pop!_OS 26.04.
-          # Doesn't fail the run until it has been reliable for a while.
+          # Newer GTK 4.22 / libadwaita / mutter, close to Pop!_OS 26.04
           - image: ubuntu:26.04
             slug: ubuntu-26.04
-            experimental: true
-    continue-on-error: ${{ matrix.experimental }}
     container:
       image: ${{ matrix.image }}
     steps:
