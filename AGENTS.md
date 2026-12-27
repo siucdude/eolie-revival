@@ -53,6 +53,7 @@ says where the owner's task list is and how to update it.
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
 | `.github/workflows/flaky.yml`, `tools/flaky.py` | Repeats the scenarios and lists the ones that do not always pass (see "CI") |
+| `.github/workflows/sandboxed.yml`, `tools/package_pages.py` | The Flatpak and the snap: build, install, open pages (see "CI") |
 | `.github/workflows/ci.yml`, `tools/ci*.sh` | CI on every push, the same run locally in Docker, a short failure report (see "CI") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
 | `packaging/` | `.deb` and Flatpak build scripts, the Flatpak manifest, the RPM spec and the Arch `PKGBUILD` (see "Releases") |
@@ -324,6 +325,14 @@ not drawn, and dialogs then never open or close.
 runs unsandboxed (Docker blocks bubblewrap's namespaces; only the local test
 site is loaded). They are slower than a desktop: wait with `wait_for()`, never
 fixed sleeps.
+
+`.github/workflows/sandboxed.yml` builds the Flatpak and the snap, installs them
+and opens pages in the real app (`tools/package_pages.py`), because both bring a
+WebKitGTK that the Ubuntu runs never see. 10 pages when the packaging changes and
+on a release tag, 100 every night. The snap's WebKitGTK and GNOME come from other
+snaps that update by themselves, so a nightly run can fail without a change here:
+the run's summary lists their versions. It also runs `packaging/snap/check.sh`
+(settings, passwords, video decoders). Nothing is uploaded to a store.
 
 Workflow for a bug: **add or extend a scenario that fails first**, then fix,
 then rerun the whole suite. The scenarios call code, not real mouse clicks, so
