@@ -28,7 +28,7 @@ class SettingsDialog:
     """
 
     __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
-                 "remember-session", "open-downloads",
+                 "remember-session", "confirm-quit", "open-downloads",
                  "developer-extras", "do-not-track", "autoplay-videos",
                  "remember-passwords", "enable-suggestions", "telemetry"]
 

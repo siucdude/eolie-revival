@@ -106,6 +106,11 @@
          <summary>Web search engine</summary>
          <description />
       </key>
+      <key type="b" name="confirm-quit">
+         <default>true</default>
+         <summary>Ask before closing pages with typed text</summary>
+         <description />
+      </key>
       <key type="b" name="remember-session">
          <default>false</default>
          <summary>Remember sessions</summary>

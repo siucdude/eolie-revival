@@ -75,12 +75,24 @@ class Stack(Gtk.Overlay):
             Set visible child
             @param webview as WebView
         """
-        if self.__visible_child is not None and \
-                self.__visible_child != webview and \
-                self.__visible_child.is_snapshot_valid:
-            self.__visible_child.hide()
+        previous = self.__visible_child
+        if previous is not None and previous != webview and \
+                previous.is_snapshot_valid:
+            previous.hide()
         webview.show()
         self.__visible_child = webview
+        # A page without a picture yet stays drawn until it has one, which
+        # may be never. Newer pages lie on top, so it covered this one.
+        if webview.get_next_sibling() is not None:
+            webview.insert_before(self, None)
+        # It must not go on getting the keys either
+        if previous is not None and previous != webview and \
+                previous.get_visible():
+            root = self.get_root()
+            focus = None if root is None else root.get_focus()
+            if focus is not None and (focus == previous or
+                                      focus.is_ancestor(previous)):
+                webview.grab_focus()
 
     def get_visible_child(self):
         """

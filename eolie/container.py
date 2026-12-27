@@ -87,7 +87,7 @@ class Container(Gtk.Paned,
             @param webview as WebView
         """
         webview.set_shown(True)
-        webview.set_atime(int(time()))
+        webview.set_atime(time())
         self.sites_manager.update_shown_state(webview)
         self.pages_manager.update_shown_state(webview)
         StackContainer.set_visible_webview(self, webview)
