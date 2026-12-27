@@ -19,6 +19,8 @@ clean() {
 trap clean EXIT
 ok() { echo "ok      $*"; }
 bad() { echo "FAILED  $*" >&2; exit 1; }
+# Quiet, unless it fails
+quiet() { "$@" >"$work/log" 2>&1 || { cat "$work/log" >&2; bad "$*"; }; }
 
 version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
 deb=$PWD/dist/eolie_${version}_all.deb
@@ -43,14 +45,14 @@ publish() {
 # An older release: this package under a lower number
 dpkg-deb -R "$deb" "$work/old"
 sed -i 's/^Version: .*/Version: 0.0.1/' "$work/old/DEBIAN/control"
-dpkg-deb --root-owner-group --build "$work/old" "$work/eolie_0.0.1_all.deb" >/dev/null
+quiet dpkg-deb --root-owner-group --build "$work/old" "$work/eolie_0.0.1_all.deb"
 cp -r .flatpak-builder/build "$work/build"
 echo old >"$work/build/files/share/eolie-old"
-ostree init --repo="$work/built" --mode=archive-z2
-ostree --repo="$work/built" pull-local .flatpak-builder/repo \
-    runtime/io.eolie.Eolie.Locale/x86_64/master >/dev/null
-flatpak build-export --timestamp=2026-01-01T00:00:00Z "$work/built" "$work/build" \
-    master >/dev/null 2>&1
+quiet ostree init --repo="$work/built" --mode=archive-z2
+quiet ostree --repo="$work/built" pull-local .flatpak-builder/repo \
+    runtime/io.eolie.Eolie.Locale/x86_64/master
+quiet flatpak build-export --timestamp=2026-01-01T00:00:00Z "$work/built" \
+    "$work/build" master
 EOLIE_FLATPAK_REPO=$work/built EOLIE_DEB=$work/eolie_0.0.1_all.deb publish
 ok "publish"
 
@@ -107,7 +109,7 @@ my_apt update
 (cd "$work" && my_apt download "eolie=$version")
 cmp "$work/eolie_${version}_all.deb" "$deb" || bad "apt: another file"
 ok "apt: sees $version and downloads it"
-flatpak update --user --noninteractive --no-deps --no-related io.eolie.Eolie >/dev/null
+quiet flatpak update --user --noninteractive --no-deps --no-related io.eolie.Eolie
 [ "$(commit)" != "$first" ] || bad "Flatpak: no update"
 ok "Flatpak: updates"
 for image in "$@"; do
