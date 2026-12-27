@@ -256,7 +256,8 @@ class BookmarksDialog:
         self._window = window
         self.dialog = Adw.Dialog.new()
         self.dialog.set_title(_("Bookmarks"))
-        self.dialog.set_content_width(720)
+        # Room for the title between the buttons
+        self.dialog.set_content_width(860)
         self.dialog.set_content_height(560)
         self.sidebar = Gtk.ListBox.new()
         self.sidebar.add_css_class("navigation-sidebar")
@@ -471,7 +472,7 @@ class BookmarksDialog:
 
     def _fill_sidebar(self):
         """
-            All bookmarks, the folder tree, a separator, then every tag.
+            All bookmarks, the folder tree, then a separator and every tag.
             The three roots are sidebar rows only: no bookmark is created
             just to show them.
         """
@@ -479,14 +480,19 @@ class BookmarksDialog:
         seen = set()
         for guid, unused_title in FOLDER_ROOTS:
             self._append_folder(guid, self._root_title(guid), 0, seen)
-        separator = Gtk.ListBoxRow()
-        separator.set_selectable(False)
-        separator.set_activatable(False)
-        # Every sidebar row is read as .key, including this one.
-        separator.key = None
-        separator.set_child(Gtk.Separator.new(Gtk.Orientation.HORIZONTAL))
-        self.sidebar.append(separator)
-        for (tag_id, title) in App().bookmarks.get_all_tags():
+        tags = App().bookmarks.get_all_tags()
+        if tags:
+            separator = Gtk.ListBoxRow()
+            separator.set_selectable(False)
+            separator.set_activatable(False)
+            # Every sidebar row is read as .key, including this one.
+            separator.key = None
+            line = Gtk.Separator.new(Gtk.Orientation.HORIZONTAL)
+            # Filling the row, the line is a grey box
+            line.set_valign(Gtk.Align.CENTER)
+            separator.set_child(line)
+            self.sidebar.append(separator)
+        for (tag_id, title) in tags:
             self.sidebar.append(SidebarRow(("tag", tag_id), title))
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
 

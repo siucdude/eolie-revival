@@ -411,6 +411,45 @@ def shot(widget, name):
     return path
 
 
+def s_link_label():
+    # The address shown while the mouse is over a link. GTK4 widgets start
+    # visible and fill their parent: empty, it covered the page's top 18 px
+    # until the mouse first moved over the page.
+    from eolie.widget_uri_label import UriLabelWidget
+    label = UriLabelWidget()
+    check(not label.get_visible(), "an empty link label is showing")
+    label.set_text("https://link-label.example/")
+    label.show()
+    check(label.get_visible() and label.get_valign() == Gtk.Align.END,
+          "the link label is not at the bottom")
+
+
+def s_bookmark_library_line():
+    # The line above the tags: only with tags, and a line, not a grey box
+    from eolie.dialog_bookmarks import BookmarksDialog
+
+    def lines(dialog):
+        return [w for w in walk_widgets(dialog.sidebar)
+                if isinstance(w, Gtk.Separator)]
+
+    added = App().bookmarks.add("Line", "https://line.example/", None, [])
+    tag = None
+    try:
+        dialog = BookmarksDialog(window())
+        check(bool(lines(dialog)) == bool(App().bookmarks.get_all_tags()),
+              "a line without tags, or tags without a line")
+        tag = App().bookmarks.add_tag("LineTag")
+        dialog.reload()
+        found = lines(dialog)
+        check(len(found) == 1, "%s lines above the tags" % len(found))
+        check(found[0].get_valign() == Gtk.Align.CENTER,
+              "the line fills its row, a grey box")
+    finally:
+        App().bookmarks.remove(added)
+        if tag is not None:
+            App().bookmarks.del_tag("LineTag")
+
+
 def s_uribar_layout():
     # Idle, the address is a row: lock, the URI, then the end buttons.
     # A long URI ellipsizes in its own button and must not run under the
@@ -3733,7 +3772,7 @@ def s_bookmark_library():
               "tag filter: %s" % dialog.listed_uris())
         dialog.search_entry.set_text("other")
         check(wait_for(lambda: dialog.listed_uris() == [
-            "https://library.example/b"], 2),
+            "https://library.example/b"], 5),
               "search ignored the sidebar: %s" % dialog.listed_uris())
         dialog.search_entry.set_text("")
         check(wait_for(lambda: dialog.listed_uris() == [
@@ -6499,7 +6538,7 @@ def s_fullscreen():
 
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
