@@ -17,6 +17,14 @@
     <color type="primary" scheme_preference="dark">#1c3d66</color>
   </branding>
   <releases>
+    <release version="0.13.3" date="2026-12-27">
+      <description>
+        <ul>
+          <li>The Flatpak no longer closes by itself when the process for a new page fails to start. It tries again.</li>
+          <li>The front page of www.wikipedia.org opens in a few seconds instead of ten or more.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.2" date="2026-12-27">
       <description>
         <ul>

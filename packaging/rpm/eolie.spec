@@ -4,7 +4,7 @@
 # packaging/build-package.sh builds, installs and starts it in a container.
 
 Name:           eolie
-Version:        0.13.2
+Version:        0.13.3
 Release:        1%{?dist}
 Summary:        Web browser for GNOME
 
@@ -74,6 +74,9 @@ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 %{_datadir}/icons/hicolor/*/apps/org.gnome.Eolie*
 
 %changelog
+* Sun Dec 27 2026 ExColo <hello@eolie.io> - 0.13.3-1
+- www.wikipedia.org opens without a long wait; crash fix for the Flatpak
+
 * Sun Dec 27 2026 ExColo <hello@eolie.io> - 0.13.2-1
 - No empty strip over the page, tidier bookmark library, new store pictures
 
