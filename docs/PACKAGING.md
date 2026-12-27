@@ -84,5 +84,5 @@ Fedora version.
 5. Skip apk, xbps, ebuild, nix, and BSD ports. Their packagers can take the
    Meson project. FreeBSD's packaged WebKitGTK 6.0 is below 2.50.
 
-Flathub stays owner-only and not before about 2027-01-21. See `AGENTS.md`.
+Flathub stays owner-only: the owner submits it by hand. See `AGENTS.md`.
 This note is about GitHub release artifacts and COPR, not the Flathub listing.

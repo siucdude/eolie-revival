@@ -174,8 +174,7 @@ snapcraft upload ./eolie_*.snap --release=stable
 ## What this does not do
 
 - It does not replace the `.deb`, the RPM, the Arch package or the Flatpak.
-- It does not go to Flathub. That submission stays yours, by hand, and not
-  before about 21 January 2027.
+- It does not go to Flathub. That submission stays yours, by hand.
 - arm64 is a second build, after amd64 has opened a page.
 - Pop!_OS can install it with `snap install` once snapd is installed. The
   graphical store people see first is Ubuntu App Center.

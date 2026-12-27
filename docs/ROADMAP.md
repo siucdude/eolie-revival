@@ -4,7 +4,7 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.13.1** (2026-12-26): the save-password question. **0.13.0** (2026-12-26): the sidebar button, floccus XBEL files, feature switches that take effect, night mode without a reload. Before that, **0.12.6** (2026-12-24), the Holiday Version. The user agent follows WebKitGTK (`user_agent`): Ubuntu only when that library says Ubuntu. Before that, **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
+Released: **0.13.2** (2026-12-27): the strip over a page, the bookmark library, store pictures. **0.13.1** (2026-12-26): the save-password question. **0.13.0** (2026-12-26): the sidebar button, floccus XBEL files, feature switches that take effect, night mode without a reload. Before that, **0.12.6** (2026-12-24), the Holiday Version. The user agent follows WebKitGTK (`user_agent`): Ubuntu only when that library says Ubuntu. Before that, **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
 (`translations`), an English dictionary (`bundled_dictionary`), start on Python
 3.15 (Fedora 45), the NaN zoom fallback (`zoom`), and the first RPM and Arch
 packages, with limited testing. Hand-try the first two on Monday 2026-12-28. Do
@@ -122,7 +122,7 @@ being what "Eolie" means in the software store.
    Privacy pages, Enter / Ctrl+F / Alt+E on COSMIC, zoom after changing
    site, and whether sidebar thumbnails show on Pop!_OS 26.04. A failure
    jumps the queue. No new feature while that list is open.
-2. Flathub, by the owner, by hand, not before about 21 January 2027. The
+2. Flathub, by the owner, by hand, now being prepared. The
    articles all say the new browser is a GitHub file and the store still
    has 0.9.101. That is the distribution bug. Agents do not write the
    Flathub manifest or the submission text.
@@ -359,7 +359,7 @@ bookmark `add()` with tags could deadlock.
 - [x] 🤖 Flatpak renamed `io.eolie.Eolie` (2026-12-21): meson `-Dapp-id`, the `.deb`
       stays `org.gnome.Eolie`. Old bundle → new bundle profile copy tested by hand
       on the real Flatpaks (README "Upgrading")
-- [ ] Flathub (owner, by hand, not before ~2027-01-21): see Flathub's AI policy in
+- [ ] Flathub (owner, by hand, being prepared since 2026-12-27): see Flathub's AI policy in
       `AGENTS.md`. Agents may prepare app code, metainfo and docs only
 - [ ] Website eolie.io (owner): install instructions; the About dialog, metainfo and
       GitHub link to it
