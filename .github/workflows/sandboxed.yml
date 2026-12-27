@@ -12,7 +12,10 @@ on:
       - "packaging/flatpak/**"
       - "packaging/snap/**"
       - "packaging/build-flatpak.sh"
+      - "packaging/build-deb.sh"
       - "packaging/ci-desktop.sh"
+      - "packaging/publish-repos.sh"
+      - "packaging/test-repos.sh"
       - "snap/**"
       - "data/flatpak/**"
       - "tools/package_pages.py"
@@ -86,6 +89,16 @@ jobs:
           [ "$code" = 1 ]
           grep -q 'Eolie ended' broken.txt
           grep -q 'flatpak-spawn failed (try 3 of 3)' broken.txt
+      # The repositories on packages.eolie.io, with a throwaway key and a local
+      # server. The real key is never on GitHub.
+      - name: Install and update from the repositories
+        run: |
+          sudo apt-get install -y -q --no-install-recommends meson ninja-build \
+            apt-utils ostree librsvg2-common python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            gir1.2-webkit-6.0 gir1.2-soup-3.0 gir1.2-secret-1 \
+            gir1.2-graphene-1.0 libglib2.0-bin desktop-file-utils appstream
+          packaging/build-deb.sh
+          packaging/test-repos.sh ubuntu:24.04 ubuntu:26.04 debian:13
 
   snap:
     name: Snap

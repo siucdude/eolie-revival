@@ -150,6 +150,14 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    `.deb`, `.flatpak`, `.rpm` and `.pkg.tar.zst` files and
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
+7. `packaging/publish-repos.sh add`, then `packaging/publish-repos.sh upload`: the
+   signed apt and Flatpak repositories on https://packages.eolie.io, from the same
+   `.deb` and Flatpak build as the GitHub release. **Owner only**: it asks for the
+   passphrase of the signing key, which is on the owner's computer and an offline
+   backup, never on the server or GitHub. Settings: `~/.config/eolie/repos.conf`
+   (the script's header lists them). The public key is
+   `packaging/eolie-packages.asc`. Never replace it: every installed copy trusts
+   that key. `packaging/test-repos.sh` tests it all with a throwaway key.
 
 Testing the Flatpak: `packaging/check-flatpak.sh dist/eolie-X.Y.Z.flatpak` runs it
 from a throwaway place. Never use `flatpak uninstall --delete-data` on
