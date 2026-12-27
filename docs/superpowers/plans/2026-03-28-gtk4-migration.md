@@ -8,11 +8,11 @@
 
 **Tech Stack:** Python 3.12, GTK4, libadwaita, WebKit2 4.1, LibSoup 3.0, GObject Introspection, GSettings, GResource
 
-**GitHub Repo:** https://github.com/siucdude/eolie-revival (private)
+**GitHub Repo:** https://github.com/siucdude/eolie-revival
 
 **How to run at any point:**
 ```bash
-cd /home/siucdude/Documents/my_browser/eolie-master
+cd ~/eolie-revival
 python3 run_local.py 2>&1 | head -60
 ```
 
@@ -58,7 +58,7 @@ python3 run_local.py 2>&1 | head -60
 
 - [ ] **Step 1: Launch the browser**
 ```bash
-cd /home/siucdude/Documents/my_browser/eolie-master
+cd ~/eolie-revival
 python3 run_local.py 2>&1 | head -80
 ```
 Expected: Browser window opens. Some warnings in terminal are OK.
@@ -82,7 +82,7 @@ Copy any Python tracebacks and save them — these are pre-existing bugs, not re
 
 - [ ] **Step 1: Check current git status**
 ```bash
-cd /home/siucdude/Documents/my_browser/eolie-master
+cd ~/eolie-revival
 git status
 git log --oneline -3
 ```
@@ -777,12 +777,12 @@ git commit -m "feat: update UI files from libhandy to libadwaita"
 
 - [ ] **Step 1: Find all UI files**
 ```bash
-find /home/siucdude/Documents/my_browser/eolie-master/data -name "*.ui" | sort
+find ~/eolie-revival/data -name "*.ui" | sort
 ```
 
 - [ ] **Step 2: Update version requirement in all files at once**
 ```bash
-cd /home/siucdude/Documents/my_browser/eolie-master
+cd ~/eolie-revival
 sed -i 's/<requires lib="gtk+" version="3\.[0-9]*"\/>/<requires lib="gtk+" version="4.0"\/>/g' data/**/*.ui data/*.ui 2>/dev/null || true
 # Verify
 grep -r 'requires lib="gtk+"' data/ --include="*.ui"

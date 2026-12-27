@@ -602,9 +602,6 @@ class WebView(WebKit.WebView):
         if related is None:
             # Set settings
             settings = self.get_settings()
-            # WebKit6: enable-java and enable-plugins removed
-            # settings.set_property("enable-java", ...)
-            # settings.set_property("enable-plugins", ...)
             settings.set_property("minimum-font-size",
                                   App().settings.get_value(
                                       "min-font-size").get_int32())

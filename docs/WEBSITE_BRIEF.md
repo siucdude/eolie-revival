@@ -295,9 +295,8 @@ sudo apt install ./eolie_0.13.3_all.deb
 ```
 
 Tell people to use `apt`, not `dpkg -i`. `dpkg` does not download dependencies,
-so the install stops on `python3-sentry-sdk` and leaves Eolie unpacked. The
-recovery is `sudo apt install -f`. The package is in Ubuntu's universe archive,
-which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
+so the install can stop half-way and leave Eolie unpacked. The recovery is
+`sudo apt install -f`. To update, install the newer
 .deb the same way. To remove Eolie: `sudo apt remove eolie`.
 
 **Any distribution (Flatpak):** Flathub must be set up first

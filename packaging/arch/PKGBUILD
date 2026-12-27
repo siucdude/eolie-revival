@@ -6,7 +6,7 @@ pkgrel=1
 pkgdesc="Web browser for GNOME (GTK 4, libadwaita, WebKitGTK)"
 arch=('any')
 url="https://eolie.io"
-license=('GPL-3.0-or-later')
+license=('GPL-3.0-or-later' 'LicenseRef-SCOWL')
 depends=('python' 'python-gobject' 'python-cairo' 'python-beautifulsoup4'
          'gtk4' 'libadwaita' 'webkitgtk-6.0' 'libsoup3' 'libsecret'
          'graphene' 'hicolor-icon-theme')
@@ -31,4 +31,7 @@ check() {
 
 package() {
   meson install -C build --destdir "$pkgdir"
+  # The English dictionary (data/hunspell)
+  install -Dm644 "eolie-revival-$pkgver/data/hunspell/COPYING" \
+    "$pkgdir/usr/share/licenses/$pkgname/SCOWL"
 }
