@@ -1,0 +1,111 @@
+# Builds the Flatpak and the snap, installs them and opens pages in them. They
+# bring their own WebKitGTK, which the Ubuntu runs in ci.yml never see, and the
+# snap's updates by itself: a nightly run can fail without a change of ours.
+# Nothing is uploaded to a store. The packages are kept as artifacts.
+#
+#   gh workflow run sandboxed.yml --ref BRANCH -f pages=100
+name: Flatpak and snap
+
+on:
+  pull_request:
+    paths:
+      - "packaging/flatpak/**"
+      - "packaging/snap/**"
+      - "packaging/build-flatpak.sh"
+      - "packaging/ci-desktop.sh"
+      - "snap/**"
+      - "data/flatpak/**"
+      - "tools/package_pages.py"
+      - ".github/workflows/sandboxed.yml"
+      - "meson.build"
+      - "**/meson.build"
+      - "eolie.in"
+  push:
+    tags: ["v*"]
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: "Pages to open in each package (1 to 250)"
+        default: "100"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sandboxed-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PAGES: ${{ inputs.pages || (github.event_name == 'schedule' && '100') || '10' }}
+
+jobs:
+  flatpak:
+    name: Flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install Flatpak and the SDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak
+          # Ubuntu 24.04 stops the sandboxes that Flatpak and WebKit make
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub \
+            org.flatpak.Builder org.gnome.Sdk//51 org.gnome.Platform//51
+      - name: Build
+        run: packaging/build-flatpak.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eolie-flatpak
+          path: dist/*.flatpak
+          retention-days: 14
+      - name: Install
+        run: |
+          flatpak install --user --noninteractive dist/*.flatpak
+          flatpak run --command=eolie io.eolie.Eolie --version || true
+      - name: Open pages
+        run: >
+          packaging/ci-desktop.sh python3 tools/package_pages.py
+          --pages "$PAGES" -- flatpak run io.eolie.Eolie
+
+  snap:
+    name: Snap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # core24 is Ubuntu 24.04, so this throwaway machine can build it directly
+      - name: Build
+        run: |
+          sudo snap install snapcraft --classic
+          sudo snapcraft pack --destructive-mode
+          mkdir -p dist && sudo mv ./*.snap dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eolie-snap
+          path: dist/*.snap
+          retention-days: 14
+      - name: Install
+        run: |
+          sudo snap install --dangerous dist/*.snap
+          sudo snap connect eolie:webkitgtk-6-gnome-2404 \
+            webkitgtk-6-gnome-2404:webkitgtk-6-gnome-2404
+          snap list | tee -a snaps.txt
+          { echo '```'; grep -E 'eolie|gnome-46|webkitgtk' snaps.txt; echo '```'; } \
+            >> "$GITHUB_STEP_SUMMARY"
+      - name: Open pages
+        run: >
+          packaging/ci-desktop.sh python3 tools/package_pages.py
+          --pages "$PAGES" -- snap run eolie
+      - name: Settings, passwords, video
+        if: ${{ !cancelled() }}
+        run: packaging/ci-desktop.sh packaging/snap/check.sh
