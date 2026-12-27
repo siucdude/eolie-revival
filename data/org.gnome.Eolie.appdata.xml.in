@@ -12,7 +12,20 @@
   <description>
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#d6e6f8</color>
+    <color type="primary" scheme_preference="dark">#1c3d66</color>
+  </branding>
   <releases>
+    <release version="0.13.2" date="2026-12-27">
+      <description>
+        <ul>
+          <li>The top of a page is no longer covered by an empty strip until the mouse moves over it.</li>
+          <li>The bookmark library shows its whole title, and no grey box under the folders.</li>
+          <li>The app's store page has new pictures.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.1" date="2026-12-26">
       <description>
         <ul>
@@ -168,11 +181,20 @@
   </releases>
   <screenshots>
     <screenshot type="default">
-      <image>https://gitlab.gnome.org/gnumdk/screenshots/raw/master/eolie.jpg</image>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8070163b2f6fce994f8f92bae5828de4288883c7/docs/screenshots/store/1-browsing.png</image>
+      <caption>A page with the sites sidebar and the bookmarks bar</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8070163b2f6fce994f8f92bae5828de4288883c7/docs/screenshots/store/2-spaces.png</image>
+      <caption>A space for work, with its own sites and logins</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8070163b2f6fce994f8f92bae5828de4288883c7/docs/screenshots/store/3-bookmarks.png</image>
+      <caption>The bookmark library, with folders and search</caption>
     </screenshot>
   </screenshots>
   <translation type="gettext">eolie</translation>
-  <content_rating type="oars-1.0" />
+  <content_rating type="oars-1.1" />
   <url type="homepage">https://eolie.io</url>
   <url type="bugtracker">https://github.com/siucdude/eolie-revival/issues</url>
   <url type="vcs-browser">https://github.com/siucdude/eolie-revival</url>
