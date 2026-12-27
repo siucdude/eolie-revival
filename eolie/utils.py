@@ -364,6 +364,21 @@ def get_resource_path(resource_path):
     return os.path.join(_DATA_DIR, path)
 
 
+def retry_flatpak_spawn(environ):
+    """
+        Put Eolie's flatpak-spawn wrapper first in PATH. WebKit starts page
+        processes with the first flatpak-spawn it finds, and WebKit 2.54
+        aborts the browser when that fails: the wrapper tries again.
+        @param environ as mapping (os.environ inside a Flatpak)
+    """
+    directory = get_resource_path("flatpak")
+    if not os.access(os.path.join(directory, "flatpak-spawn"), os.X_OK):
+        Logger.warning("No flatpak-spawn wrapper in %s", directory)
+        return
+    environ["PATH"] = "%s:%s" % (directory,
+                                 environ.get("PATH", "/app/bin:/usr/bin"))
+
+
 def open_uri(window, uri):
     """
         Open uri (or an absolute file path) with the desktop's default
