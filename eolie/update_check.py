@@ -11,6 +11,7 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import json
+import os
 import re
 import threading
 from datetime import datetime, timezone
@@ -27,6 +28,9 @@ from eolie.logger import Logger
 # this URL. A failure is not shown. Nothing is downloaded or installed.
 API_URL = ("https://api.github.com/repos/siucdude/eolie-revival/"
            "releases/latest")
+
+# What the sidebar notice depends on
+NOTICE_KEYS = ("update-check-version", "update-notice-closed")
 
 _attempted = None
 
@@ -59,6 +63,8 @@ def notice(current=None):
         @param current as str
         @return (str, str) or None
     """
+    if store_updates():
+        return None
     if current is None:
         app = App()
         current = "" if app is None else (app.version or "")
@@ -71,6 +77,46 @@ def notice(current=None):
     version = "%d.%d.%d" % latest
     return (_("Version %s is available") % version,
             "%s/releases/tag/v%s" % (REVIVAL_URL, version))
+
+
+def store_updates(environ=os.environ, info="/.flatpak-info"):
+    """
+        The Snap Store and Flathub update Eolie by themselves, and can get a
+        version later than GitHub: say nothing about one people can't get yet.
+        Flathub's builds are on the branch "stable". The Flatpak from GitHub
+        and from packages.eolie.io is on "master".
+        @param environ as {str: str}
+        @param info as str
+        @return bool
+    """
+    if environ.get("SNAP_NAME") == "eolie":
+        return True
+    try:
+        with open(info) as f:
+            return re.search(r"^branch=stable$", f.read(), re.M) is not None
+    except OSError:
+        return False
+
+
+def sidebar_notice():
+    """
+        The notice, unless it was closed for this release
+        @return (str, str) or None
+    """
+    settings = App().settings
+    if (settings.get_string("update-notice-closed") ==
+            settings.get_string("update-check-version")):
+        return None
+    return notice()
+
+
+def close_sidebar_notice():
+    """
+        No notice in the sidebar until the next release
+    """
+    settings = App().settings
+    settings.set_string("update-notice-closed",
+                        settings.get_string("update-check-version"))
 
 
 def check(get=None, today=None):

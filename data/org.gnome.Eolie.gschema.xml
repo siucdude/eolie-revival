@@ -241,6 +241,11 @@
          <summary>Newest release version the update check has seen</summary>
          <description />
       </key>
+      <key type="s" name="update-notice-closed">
+         <default>""</default>
+         <summary>Release whose notice in the sidebar was closed</summary>
+         <description />
+      </key>
    </schema>
 </schemalist>
 

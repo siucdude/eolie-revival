@@ -14,6 +14,7 @@ from gi.repository import Gtk, GLib
 
 from gettext import gettext as _
 
+from eolie import update_check
 from eolie.define import App, LoadingType
 from eolie.utils import get_resource_path, update_popover_internals
 from eolie.utils import widget_forall
@@ -53,6 +54,10 @@ class ToolbarActions(Gtk.Box):
         self.__sync_sidebar_button()
         self.__sidebar_setting = App().settings.connect(
             "changed::show-sidebar", self.__on_show_sidebar_changed)
+        self.__update_signals = [
+            App().settings.connect("changed::" + key,
+                                   self.__on_show_sidebar_changed)
+            for key in update_check.NOTICE_KEYS]
         self.__backward_button = builder.get_object("back_button")
         self.__forward_button = builder.get_object("forward_button")
         self.__pages_button = None  # removed in GTK4 migration
@@ -202,15 +207,27 @@ class ToolbarActions(Gtk.Box):
         if self.__sidebar_setting is not None:
             App().settings.disconnect(self.__sidebar_setting)
             self.__sidebar_setting = None
+        for signal in self.__update_signals:
+            App().settings.disconnect(signal)
+        self.__update_signals = []
 
     def __sync_sidebar_button(self):
         """
-            Tooltip follows whether the column is on screen
+            Tooltip follows whether the column is on screen. The notice of
+            a newer Eolie is in that column: a dot stands for it when hidden
         """
         if App().settings.get_boolean("show-sidebar"):
+            self.__sidebar_button.remove_css_class("update-dot")
             self.__sidebar_button.set_tooltip_text(_("Hide sidebar"))
-        else:
+            return
+        found = update_check.sidebar_notice()
+        if found is None:
+            self.__sidebar_button.remove_css_class("update-dot")
             self.__sidebar_button.set_tooltip_text(_("Show sidebar"))
+        else:
+            self.__sidebar_button.add_css_class("update-dot")
+            self.__sidebar_button.set_tooltip_text(
+                _("Show sidebar") + "\n" + found[0])
 
     def __on_show_sidebar_changed(self, settings, key):
         """
