@@ -58,10 +58,26 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 
 ## 📦 Installation
 
-Download the package for your system from the
+Ubuntu, Debian and Flatpak have a repository, so new versions come with your
+system's normal updates. For the other systems, download the package from the
 [latest release](https://github.com/siucdude/eolie-revival/releases/latest).
 
-### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
+### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `apt`
+
+```bash
+sudo curl -fsSo /etc/apt/sources.list.d/eolie.sources https://packages.eolie.io/eolie.sources
+sudo apt update
+sudo apt install eolie
+```
+
+If `curl` is missing: `sudo apt install curl`. If you installed the `.deb` file
+before, run the same three commands once. Your tabs, bookmarks and settings stay.
+
+To remove Eolie: `sudo apt remove eolie`, and the repository:
+`sudo rm /etc/apt/sources.list.d/eolie.sources`.
+
+**Without the repository**, download the `.deb` file from the release. It does not
+update by itself:
 
 ```bash
 sudo apt install ./eolie_0.13.4_all.deb
@@ -69,7 +85,7 @@ sudo apt install ./eolie_0.13.4_all.deb
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
 can stop half-way and leave Eolie unpacked. If that already happened, finish it
-with `sudo apt install -f`. To remove Eolie: `sudo apt remove eolie`.
+with `sudo apt install -f`.
 
 ### Fedora and Enterprise Linux 10: `.rpm` (new, limited testing)
 
@@ -93,13 +109,28 @@ what doesn't with these new packages.
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.13.4.flatpak
+flatpak install --user https://packages.eolie.io/eolie.flatpakref
 flatpak run io.eolie.Eolie
 ```
 
-The GNOME runtime comes from Flathub, which must be set up
+New versions come with `flatpak update`, or with your desktop's app store. This
+Flatpak is for 64-bit Intel and AMD computers (x86_64). The GNOME runtime comes from Flathub, which must be set up
 ([flathub.org/setup](https://flathub.org/setup)). Spell checking comes with
 English and also uses the dictionaries installed on your system.
+
+The Flatpak sees your download folder and the files you pick, not the rest of your
+home folder.
+
+**If you installed the `.flatpak` file from a release**, it does not update by
+itself. Quit Eolie and switch to the repository once:
+
+```bash
+flatpak uninstall --user io.eolie.Eolie
+flatpak install --user https://packages.eolie.io/eolie.flatpakref
+```
+
+Your tabs, bookmarks, settings and passwords stay. Don't add `--delete-data`, and
+answer No if you are asked to delete the app's data.
 
 **Upgrading from the 0.12.2 Flatpak or older.** The Flatpak was renamed from
 `org.gnome.Eolie` to `io.eolie.Eolie`, so the new one installs as a second app
@@ -125,6 +156,12 @@ Flatpak don't come across: the desktop locks them to the old name. Save them
 again as you sign in. When everything is there, remove the old app with
 `flatpak uninstall --user --delete-data org.gnome.Eolie`. The `.deb` keeps the
 name `org.gnome.Eolie` and is not affected.
+
+### Signatures
+
+The packages in both repositories are signed, and your system refuses one that was
+changed. The key is [`eolie-packages.asc`](packaging/eolie-packages.asc), with the
+fingerprint `0F2B B397 BD77 8F8E BE17  3AEC 8EC5 C966 DC25 E5BA`.
 
 ### From source
 

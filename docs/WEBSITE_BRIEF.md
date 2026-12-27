@@ -296,7 +296,12 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
 `eolie-<version>.flatpak`. The current version is **0.13.4**. It also has `.rpm` and Arch files (limited testing).
 
-**Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
+**The repositories (since 0.13.4) are the main way to install.** Copy the commands
+for apt and Flatpak, and the switch for people who installed a file, from the
+README. New versions then come with the system's updates: Eolie does not update
+itself. https://packages.eolie.io has no home page, so don't link to it.
+
+**Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb file, does not update by itself):**
 
 ```bash
 sudo apt install ./eolie_0.13.4_all.deb
@@ -307,7 +312,7 @@ so the install can stop half-way and leave Eolie unpacked. The recovery is
 `sudo apt install -f`. To update, install the newer
 .deb the same way. To remove Eolie: `sudo apt remove eolie`.
 
-**Any distribution (Flatpak):** Flathub must be set up first
+**Any distribution (Flatpak file, does not update by itself):** Flathub must be set up first
 (https://flathub.org/setup).
 
 ```bash
