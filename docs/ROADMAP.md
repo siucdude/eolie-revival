@@ -391,6 +391,23 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
       list goes with it. The overview and Ctrl+Tab still switch tabs
       (`hide_sidebar`). Tried by hand 2026-12-25.
 
+## Next: show a new version in the sidebar
+
+Asked for by the owner on 2026-12-27, after Anytype's notice in its sidebar.
+Today `update_check` already knows about a newer release, but only the About
+window says so, and few people open it.
+
+- [ ] A small "Version X.Y.Z is available" button at the top of the sites
+  sidebar, above the space name. It uses the daily check we have, so there is no
+  extra request.
+- [ ] A click opens the release notes in a new page. Nothing is downloaded or
+  installed by Eolie.
+- [ ] It can be closed, and stays closed until the next version.
+- [ ] With the sidebar hidden, a dot on the sidebar button instead.
+- [ ] Flathub and Snap copies: the store updates those, and may get a version
+  later than GitHub. Decide whether to show the notice there at all, so nobody
+  is told about a version they cannot get yet.
+
 ## Later
 
 - [ ] **Copy a link without the tracking**. Strip the known tracking parameters when copying the page address.
