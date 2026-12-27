@@ -17,7 +17,7 @@ from gettext import gettext as _
 from eolie.utils import get_resource_path, get_current_monitor_model
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
-from eolie.download_manager import default_download_dir
+from eolie.download_manager import download_dir_uri
 from eolie.define import App
 from eolie.telemetry import HELP_TEXT
 
@@ -66,14 +66,8 @@ class SettingsDialog:
                     self.__locked.append(widget)
         self.__set_default_zoom_level(builder.get_object("default_zoom_level"))
         self.__download_chooser_button = builder.get_object("download_chooser")
-        dir_uri = App().settings.get_value("download-uri").get_string()
-        if not dir_uri:
-            directory = default_download_dir()
-            if directory is not None:
-                dir_uri = GLib.filename_to_uri(directory, None)
-        if dir_uri:
-            self.__show_chosen_file(self.__download_chooser_button, dir_uri,
-                                    "folder-symbolic")
+        self.__show_chosen_file(self.__download_chooser_button,
+                                download_dir_uri(), "folder-symbolic")
         self.__user_script_chooser_button = builder.get_object(
             "user_script_chooser")
         script_uri = App().settings.get_value("user-script-uri").get_string()
