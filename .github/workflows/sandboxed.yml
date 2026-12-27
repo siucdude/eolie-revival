@@ -76,6 +76,18 @@ jobs:
         run: >
           packaging/ci-desktop.sh python3 tools/package_pages.py
           --pages "$PAGES" -- flatpak run io.eolie.Eolie
+      # With the Flatpak's own permissions: it sees the download folder, not
+      # the rest of the home folder. The tests bring their own app name.
+      - name: Downloads, uploads, passwords and dictionaries in the sandbox
+        run: |
+          env -u GITHUB_STEP_SUMMARY packaging/ci-desktop.sh timeout 300 \
+            flatpak run --filesystem="$PWD" \
+            --own-name=org.gnome.Eolie.Exercise --command=python3 \
+            io.eolie.Eolie "$PWD/tools/exercise.py" download upload \
+            passwords_ spell dictionary import_bookmarks settings_choosers \
+            >sandbox.txt 2>&1 && code=0 || code=$?
+          grep -E '^(PASS|FAIL|ERROR|SKIP) ' sandbox.txt || true
+          [ "$code" = 0 ] || { tail -n 60 sandbox.txt; exit 1; }
       # Without this, a check that sees nothing would look like a good Eolie
       - name: The same with page processes that can't start
         run: |

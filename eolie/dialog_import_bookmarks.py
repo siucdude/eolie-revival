@@ -110,6 +110,10 @@ class ImportBookmarksDialog:
         group = Adw.PreferencesGroup.new()
         group.set_title(_("Import bookmarks from"))
         sources = bookmark_sources()
+        if not sources and os.path.exists("/.flatpak-info"):
+            group.set_description(_(
+                "The Flatpak can't read other browsers. Export your "
+                "bookmarks there to an HTML file, and choose it here."))
         try:
             from bs4 import BeautifulSoup
             BeautifulSoup
