@@ -4917,13 +4917,16 @@ def s_night_mode_shared_css():
 
 def s_download_no_folder():
     # No XDG download folder: GLib returns None, and the download failed
-    # with a TypeError. It goes to ~/Downloads instead.
+    # with a TypeError. It goes to ~/Downloads instead. (Not in the Flatpak:
+    # see download_flatpak_folder.)
     from eolie import download_manager
     home = os.path.join(TMP, "home-no-xdg")
     real_dir = GLib.get_user_special_dir
     real_home = GLib.get_home_dir
     GLib.get_user_special_dir = lambda which: None
     GLib.get_home_dir = lambda: home
+    real_lost = download_manager.lost_in_flatpak
+    download_manager.lost_in_flatpak = lambda path: False
     try:
         path = download_manager.default_download_dir()
         check(path == os.path.join(home, "Downloads"), "folder %r" % path)
@@ -4931,6 +4934,7 @@ def s_download_no_folder():
     finally:
         GLib.get_user_special_dir = real_dir
         GLib.get_home_dir = real_home
+        download_manager.lost_in_flatpak = real_lost
 
 
 def s_download_flatpak_folder():

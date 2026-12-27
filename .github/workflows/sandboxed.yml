@@ -80,7 +80,7 @@ jobs:
       # the rest of the home folder. The tests bring their own app name.
       - name: Downloads, uploads, passwords and dictionaries in the sandbox
         run: |
-          packaging/ci-desktop.sh timeout 300 \
+          env -u GITHUB_STEP_SUMMARY packaging/ci-desktop.sh timeout 300 \
             flatpak run --filesystem="$PWD" \
             --own-name=org.gnome.Eolie.Exercise --command=python3 \
             io.eolie.Eolie "$PWD/tools/exercise.py" download upload \
