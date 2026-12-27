@@ -14,6 +14,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from gettext import gettext as _
@@ -54,6 +55,9 @@ _FLAGS = (
     ("suggestions", "enable-suggestions"),
     ("spell_check", "enable-spell-check"),
 )
+# Marks the one event a person agreed to send
+_SUBMITTED = "eolie_submitted"
+_SEND_TIMEOUT = 10
 _VERSION = re.compile(
     r"^\d{1,3}\.\d{1,3}\.\d{1,3}(?:\+[0-9A-Za-z.\-]{1,40})?$")
 _HOME = re.compile(r"/(?:var/)?home/[^/\s'\"]+|/root(?=/)")
@@ -61,7 +65,7 @@ _URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*:(?://|[^\s'\"]*@)[^\s'\"]*")
 
 _reports = False
 _sentry_ready = False
-_submitting = False
+_send_lock = threading.Lock()
 _dialog = None
 _report_dialog = None
 _sending_paths = set()
@@ -124,6 +128,8 @@ def crash_options(version, sdk_major):
         "max_breadcrumbs": 0,
         "before_breadcrumb": lambda crumb, hint: None,
         "before_send": _before_send,
+        # Its own count of events it dropped, sent without asking
+        "send_client_reports": False,
     }
     # 3.x removed send_default_pii. Both still need before_send: the SDK's
     # defaults stored the computer name, home paths, URLs and page titles.
@@ -584,11 +590,11 @@ def _mark_report(path, status):
 
 def _send_saved_event(event):
     """
-        Upload one saved event through sentry-sdk
+        Upload one saved event through sentry-sdk. Its flush() waits but does
+        not say how it went, so ask the part that talks to the server
         @param event as dict
-        @return bool
+        @return bool, True when the server took it
     """
-    global _submitting
     if _is_exercise():
         return False
     if not _sentry_ready:
@@ -596,12 +602,29 @@ def _send_saved_event(event):
     if not _sentry_ready:
         return False
     import sentry_sdk
-    _submitting = True
-    try:
-        sentry_sdk.capture_event(event)
-        return bool(sentry_sdk.flush(timeout=10))
-    finally:
-        _submitting = False
+    # 1.x (Ubuntu 24.04) has no get_client()
+    if hasattr(sentry_sdk, "get_client"):
+        client = sentry_sdk.get_client()
+    else:
+        client = sentry_sdk.Hub.current.client
+    transport = getattr(client, "transport", None)
+    if transport is None:
+        return False
+    with _send_lock:
+        dropped = []
+        # No connection, or an answer other than "OK"
+        transport.on_dropped_event = dropped.append
+        try:
+            started = time.monotonic()
+            if sentry_sdk.capture_event(event, {_SUBMITTED: True}) is None:
+                return False
+            sentry_sdk.flush(timeout=_SEND_TIMEOUT)
+            waited = time.monotonic() - started
+        finally:
+            del transport.on_dropped_event
+    if dropped:
+        Logger.info("Telemetry: report not sent: %s", dropped[0])
+    return not dropped and waited < _SEND_TIMEOUT
 
 
 def _on_report_response(dialog, response, path, send):
@@ -663,14 +686,14 @@ def _on_report_response(dialog, response, path, send):
 def _before_send(event, hint):
     """
         sentry-sdk hook. A report is saved and not uploaded. None drops
-        the upload. While a person is submitting a saved report, the
-        scrubbed event is returned so the SDK can send that one
+        the upload. Only the report a person is submitting is returned,
+        so the SDK can send that one
         @return dict or None
     """
     if not _reports:
         return None
     scrubbed = scrub_event(event, hint)
-    if _submitting:
+    if (hint or {}).get(_SUBMITTED):
         return scrubbed
     try:
         _save_pending(scrubbed)

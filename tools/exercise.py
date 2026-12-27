@@ -5682,6 +5682,90 @@ def s_crash_report():
                 os.remove(os.path.join(directory, name))
 
 
+def s_crash_report_delivery():
+    # The other crash report scenario uses a stand-in for the sending, which
+    # hid two bugs: the library's flush() returns nothing, so a report that
+    # arrived was never marked as sent and was asked about at every start; and
+    # a crash during the sending was uploaded without asking. This one sends
+    # with the real library, to a server of its own.
+    import http.server
+    import threading
+    try:
+        import sentry_sdk
+    except ImportError:
+        raise Skip("python3-sentry-sdk is not installed")
+    import eolie.telemetry as telemetry
+    directory = os.path.join(EOLIE_DATA_PATH, "crash-reports")
+    arrived = []
+    during = []
+
+    class Bugsink(http.server.BaseHTTPRequestHandler):
+        status = 200
+
+        def do_POST(self):
+            arrived.append(self.rfile.read(
+                int(self.headers.get("Content-Length") or 0)))
+            # Something else crashes just now
+            during.append(telemetry._before_send(
+                {"event_id": "crashduring%d" % len(arrived),
+                 "message": "other"}, {}))
+            self.send_response(self.status)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Bugsink)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    dsn, is_exercise = telemetry.DSN, telemetry._is_exercise
+
+    def connect(port):
+        telemetry.DSN = "http://key@127.0.0.1:%d/1" % port
+        sentry_sdk.init(default_integrations=False, **telemetry.crash_options(
+            "0.13.3", sentry_sdk.VERSION.split(".")[0]))
+
+    def send(number):
+        # The main loop does not run in here: nothing else goes live
+        telemetry._is_exercise = lambda: False
+        try:
+            return telemetry._send_saved_event(
+                {"event_id": "%032x" % number, "message": "crash"})
+        finally:
+            telemetry._is_exercise = is_exercise
+
+    telemetry._reports = telemetry._sentry_ready = True
+    try:
+        connect(server.server_port)
+        check(send(1) is True and len(arrived) == 1,
+              "a report that arrived counts as not sent (%d arrived)" %
+              len(arrived))
+        check(during == [None] and os.path.isfile(
+              os.path.join(directory, "crashduring1.json")),
+              "a crash during the sending was uploaded without asking")
+        Bugsink.status = 500
+        check(send(2) is False and len(arrived) == 2,
+              "a report the server refused counts as sent")
+        # A crash waits for an answer, and leaving Eolie sends nothing either
+        check(sentry_sdk.capture_event({"message": "new crash"}) is None,
+              "a new crash was uploaded")
+        sentry_sdk.flush(timeout=5)
+        check(len(arrived) == 2, "sent without asking: %s" % arrived[2:])
+        server.shutdown()
+        server.server_close()
+        connect(server.server_port)
+        check(send(3) is False, "a report without a connection counts as sent")
+        telemetry._reports = False
+        check(send(4) is False, "sent with crash reports switched off")
+    finally:
+        telemetry.DSN = dsn
+        telemetry._reports = telemetry._sentry_ready = False
+        sentry_sdk.init()
+        server.server_close()
+        if os.path.isdir(directory):
+            for name in os.listdir(directory):
+                os.remove(os.path.join(directory, name))
+
+
 def s_settings_page():
     # Every section and row is labelled (the GTK4 .ui lost all titles) and
     # every switch shows its setting: GTK4 switches have "active" (knob)
@@ -6768,7 +6852,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
