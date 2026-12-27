@@ -312,7 +312,7 @@ so the install can stop half-way and leave Eolie unpacked. The recovery is
 `sudo apt install -f`. To update, install the newer
 .deb the same way. To remove Eolie: `sudo apt remove eolie`.
 
-**Any distribution (Flatpak file, does not update by itself):** Flathub must be set up first
+**Any distribution (Flatpak file; updates by itself from 0.13.5 on, not before):** Flathub must be set up first
 (https://flathub.org/setup).
 
 ```bash

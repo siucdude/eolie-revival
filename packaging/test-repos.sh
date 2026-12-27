@@ -33,6 +33,7 @@ port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.
 export EOLIE_REPOS_KEY EOLIE_REPOS_TEST=1
 export EOLIE_REPOS_DIR=$work/local EOLIE_REPOS_URL=http://127.0.0.1:$port
 export EOLIE_REPOS_TARGET=$work/www/ EOLIE_REPOS_SSH=ssh
+export EOLIE_BUNDLE=$work/eolie.flatpak
 mkdir "$work/www"
 python3 -m http.server "$port" --directory "$work/www" >/dev/null 2>&1 &
 server=$!
@@ -88,6 +89,16 @@ flatpak remote-ls --user --all eolie --columns=ref | grep -q Eolie.Locale ||
     bad "Flatpak: no translations in the repository"
 ok "Flatpak: installs from eolie.flatpakref, translations are there"
 
+# --- the single file from GitHub, in another folder ---
+bundle_flatpak() { FLATPAK_USER_DIR=$work/bundle-apps flatpak "$@"; }
+bundle_commit() { bundle_flatpak info --user --show-commit io.eolie.Eolie; }
+mkdir "$work/bundle-apps"
+cp "$EOLIE_BUNDLE" "$work/old.flatpak"
+quiet bundle_flatpak install --user --noninteractive --no-deps --no-related \
+    "$work/old.flatpak"
+[ "$(bundle_commit)" = "$first" ] || bad "Flatpak file: not the same release"
+ok "Flatpak file: installs"
+
 # --- the new release ---
 for image in "$@"; do
     name=eolie-repo-$(echo "$image" | tr -c 'a-z0-9\n' -)
@@ -112,6 +123,9 @@ ok "apt: sees $version and downloads it"
 quiet flatpak update --user --noninteractive --no-deps --no-related io.eolie.Eolie
 [ "$(commit)" != "$first" ] || bad "Flatpak: no update"
 ok "Flatpak: updates"
+quiet bundle_flatpak update --user --noninteractive --no-deps io.eolie.Eolie
+[ "$(bundle_commit)" = "$(commit)" ] || bad "Flatpak file: no update"
+ok "Flatpak file: updates from the repository"
 for image in "$@"; do
     name=eolie-repo-$(echo "$image" | tr -c 'a-z0-9\n' -)
     docker exec -e DEBIAN_FRONTEND=noninteractive "$name" sh -ec "
@@ -162,16 +176,22 @@ flatpak_release() {
 flatpak_update() {
     flatpak update --user --noninteractive --no-deps --no-related \
         io.eolie.Eolie >"$work/log" 2>&1 || true
+    bundle_flatpak update --user --noninteractive --no-deps --no-related \
+        io.eolie.Eolie >>"$work/log" 2>&1 || true
 }
 otherkey=$(GNUPGHOME=$other gpg --list-keys --with-colons | sed -n 's/^fpr:*\([^:]*\):$/\1/p')
 second=$(commit)
 flatpak_release "$other" "$otherkey" other
 flatpak_update
 [ "$(commit)" = "$second" ] || bad "Flatpak took a release signed with another key"
+[ "$(bundle_commit)" = "$second" ] ||
+    bad "Flatpak file: took a release signed with another key"
 restore
 flatpak_release "$GNUPGHOME" "$EOLIE_REPOS_KEY" ours
 flatpak_update
 [ "$(commit)" != "$second" ] ||
     { cat "$work/log" >&2; bad "Flatpak: refused our own key too, so this proves nothing"; }
-ok "Flatpak: refuses a release signed with another key, takes ours"
+[ "$(bundle_commit)" = "$(commit)" ] ||
+    { cat "$work/log" >&2; bad "Flatpak file: refused our own key too"; }
+ok "Flatpak: refuses a release signed with another key, takes ours (both ways)"
 echo "All good"
