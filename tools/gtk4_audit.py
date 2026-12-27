@@ -78,7 +78,7 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
             hashlib.sha256(), urllib.parse.ParseResult, datetime.datetime,
             datetime.date, datetime.timedelta, collections.Counter,
             collections.OrderedDict, collections.deque, io.TextIOWrapper,
-            io.BytesIO, logging.Logger, socket.socket, queue.Queue,
+            io.BytesIO, logging.Logger, socket.socket, queue.Queue, threading,
             random.Random, json, os, os.path, time, shutil, base64, _re,
             pickle, itertools, functools, urllib.parse, math):
     known.update(dir(obj))
@@ -89,7 +89,7 @@ for obj in (sqlite3.Connection, sqlite3.Cursor, threading.Thread,
 known.update({
     "load_certificate", "get_subject", "get_notAfter", "get_notBefore",
     "get_serial_number", "fromstring", "iter", "findAll", "find_all",
-    "find_parent", "capture_event", "setFormatter",
+    "find_parent", "capture_event", "get_client", "setFormatter",
     "set_debug", "collect", "get_for_desktop_id", "raise_for_status", "json",
     "HTTPError", "check_session_status", "fetch_keys", "totp_verify",
     "get_identity_assertion", "encrypt", "decrypt"})
