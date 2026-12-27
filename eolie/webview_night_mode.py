@@ -17,6 +17,19 @@ from time import time
 from eolie.define import App
 from eolie.css_stylesheets import StyleSheets
 
+# www.wikipedia.org links to hundreds of languages, each with its own lang.
+# WebKitGTK 2.54 searches every font again for each one, so the page took 10
+# seconds or more (https://bugs.webkit.org/show_bug.cgi?id=315135). There,
+# fonts are chosen without the language, except where one character is
+# drawn differently in each (Chinese, Japanese, Korean). The page's lang
+# attributes do not change, so a screen reader still gets them.
+FONT_LANGUAGE_CSS = """
+    [lang]:not(html):not(:lang(zh, ja, ko, yue, wuu, gan, hak, nan, lzh,
+                               cdo)) {
+        -webkit-locale: auto !important;
+    }"""
+FONT_LANGUAGE_PAGES = ["https://www.wikipedia.org/*"]
+
 
 class WebViewNightMode:
     """
@@ -62,6 +75,16 @@ class WebViewNightMode:
                      None,
                      None)
 
+        self.__night_sheets = []
+        # Not a night mode sheet: it stays when those are removed
+        self.get_user_content_manager().add_style_sheet(
+            WebKit.UserStyleSheet(
+                FONT_LANGUAGE_CSS,
+                WebKit.UserContentInjectedFrames.TOP_FRAME,
+                WebKit.UserStyleLevel.USER,
+                FONT_LANGUAGE_PAGES,
+                None))
+
     def load_css_uri(self, message):
         """
             Load CSS URI as user style
@@ -92,13 +115,11 @@ class WebViewNightMode:
             # A page with no stylesheet never reaches "populated", so the
             # dark background stayed off. Apply it now. A later rewrite
             # removes every sheet and adds this one back with the page's CSS.
-            content_manager = self.get_user_content_manager()
-            content_manager.remove_all_style_sheets()
-            content_manager.add_style_sheet(self.__default_stylesheet)
+            self.__set_night_sheets(self.__default_stylesheet)
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/javascript/GetCSS.js", None, None)
         else:
-            self.get_user_content_manager().remove_all_style_sheets()
+            self.__set_night_sheets()
 
     def night_style_for_new_page(self, uri=None):
         """
@@ -107,11 +128,10 @@ class WebViewNightMode:
             page is created, so this runs just before that page loads.
             @param uri as str
         """
-        manager = self.get_user_content_manager()
-        manager.remove_all_style_sheets()
+        self.__set_night_sheets()
         check_uri = uri if uri is not None else self.uri
         if self._night_mode_applies(check_uri):
-            manager.add_style_sheet(self.__default_stylesheet)
+            self.__set_night_sheets(self.__default_stylesheet)
 
     def _night_mode_applies(self, uri):
         """
@@ -147,7 +167,7 @@ class WebViewNightMode:
             @param event as WebKit.LoadEvent
         """
         if not self.__should_apply_night_mode():
-            self.get_user_content_manager().remove_all_style_sheets()
+            self.__set_night_sheets()
             return
         if event == WebKit.LoadEvent.STARTED:
             self.__css_uri = None
@@ -165,9 +185,7 @@ class WebViewNightMode:
                 self.__css_uri = None
                 self.__started_time = time()
                 self.__stylesheets.reset()
-                content_manager = self.get_user_content_manager()
-                content_manager.remove_all_style_sheets()
-                content_manager.add_style_sheet(self.__default_stylesheet)
+                self.__set_night_sheets(self.__default_stylesheet)
             if webview.uri == self.__css_uri:
                 return
             self.run_javascript_from_gresource(
@@ -176,6 +194,18 @@ class WebViewNightMode:
 #######################
 # PRIVATE             #
 #######################
+    def __set_night_sheets(self, *sheets):
+        """
+            Replace the night mode sheets on the view. Other sheets stay.
+            @param sheets as WebKit.UserStyleSheet, none to remove them
+        """
+        manager = self.get_user_content_manager()
+        for sheet in self.__night_sheets:
+            manager.remove_style_sheet(sheet)
+        self.__night_sheets = list(sheets)
+        for sheet in sheets:
+            manager.add_style_sheet(sheet)
+
     def __should_apply_night_mode(self):
         """
             True if night mode should be applied
@@ -202,16 +232,14 @@ class WebViewNightMode:
         # GetCSS.js keeps watching a page after night mode is turned off.
         # A stylesheet it finds later must not bring the dark one back.
         if self.__should_apply_night_mode():
-            content_manager = self.get_user_content_manager()
-            content_manager.remove_all_style_sheets()
-            content_manager.add_style_sheet(self.__default_stylesheet)
             user_style_sheet = WebKit.UserStyleSheet(
                      stylesheets.get_css_text(self.__started_time),
                      WebKit.UserContentInjectedFrames.ALL_FRAMES,
                      WebKit.UserStyleLevel.USER,
                      None,
                      None)
-            content_manager.add_style_sheet(user_style_sheet)
+            self.__set_night_sheets(self.__default_stylesheet,
+                                    user_style_sheet)
         GLib.timeout_add(250, self.run_javascript, """
             html = document.querySelector("html");
             if (html !== null) {
