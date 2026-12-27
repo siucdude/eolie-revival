@@ -14,6 +14,7 @@ from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.sites_manager_child import SitesManagerChild
 from eolie.widget_space_switcher import SpaceSwitcher
+from eolie.widget_update_notice import UpdateNotice
 from eolie.define import App, LoadingType, MARGIN_SMALL
 from eolie.spaces import PALETTE, DEFAULT_SPACE
 from eolie.utils import get_resource_path, get_safe_netloc, update_popover_internals, widget_forall
@@ -93,6 +94,8 @@ class SitesManager(Gtk.Box):
         self.__switcher.show()
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         column.set_hexpand(True)
+        self.__update_notice = UpdateNotice(window)
+        column.append(self.__update_notice)
         column.append(self.__switcher)
         column.append(self.__scrolled)
         column.append(menu_button)
@@ -254,6 +257,15 @@ class SitesManager(Gtk.Box):
         for child in _get_listbox_rows(self.__box):
             child.show_label(show)
         self.__switcher.set_compact(not show)
+        self.__update_notice.set_compact(not show)
+
+    @property
+    def update_notice(self):
+        """
+            A newer Eolie is available
+            @return UpdateNotice
+        """
+        return self.__update_notice
 
     def update_space(self):
         """

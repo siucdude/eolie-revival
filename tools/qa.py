@@ -69,7 +69,7 @@ AREAS = [
     (r"eolie/(container_expose)", ["overview"]),
     (r"eolie/(popover_javascript)", ["js_dialogs"]),
     (r"eolie/(telemetry)", ["telemetry", "crash_report"]),
-    (r"eolie/(update_check)", ["update_check", "about"]),
+    (r"eolie/(update_check|widget_update_notice)", ["update_", "about"]),
     (r"eolie/(menu_languages)", ["spell", "dictionary"]),
     (r"eolie/translations|po/", ["translations"]),
     (r"eolie/(menu_toolbar|toolbar_)", ["toolbar", "zoom", "fullscreen",

@@ -394,19 +394,17 @@ Spec: `docs/superpowers/specs/2026-12-17-bookmark-manager-design.md`
 ## Next: show a new version in the sidebar
 
 Asked for by the owner on 2026-12-27, after Anytype's notice in its sidebar.
-Today `update_check` already knows about a newer release, but only the About
-window says so, and few people open it.
+Before, only the About window told of a newer release, and few people open it.
 
-- [ ] A small "Version X.Y.Z is available" button at the top of the sites
-  sidebar, above the space name. It uses the daily check we have, so there is no
-  extra request.
-- [ ] A click opens the release notes in a new page. Nothing is downloaded or
-  installed by Eolie.
-- [ ] It can be closed, and stays closed until the next version.
-- [ ] With the sidebar hidden, a dot on the sidebar button instead.
-- [ ] Flathub and Snap copies: the store updates those, and may get a version
-  later than GitHub. Decide whether to show the notice there at all, so nobody
-  is told about a version they cannot get yet.
+- [x] "Version X.Y.Z is available" at the top of the sites sidebar, above the
+  space name. It uses the daily check we had, so there is no extra request. ✅
+- [x] A click opens the release notes in a new page. Nothing is downloaded or
+  installed by Eolie. ✅
+- [x] It can be closed, and stays closed until the next version. The narrow
+  sidebar has no room for a close button: there the click closes it too. ✅
+- [x] With the sidebar hidden, a dot on the sidebar button instead. ✅
+- [x] No notice in Snap Store and Flathub copies, in About neither: the store
+  updates those, and may get a version later than GitHub. ✅
 
 ## Later
 

@@ -5823,6 +5823,104 @@ def s_update_check():
             settings.reset(key)
 
 
+def s_update_notice():
+    # Few people open About, the only place that told of a newer release. The
+    # sidebar says it at the top, and the sidebar button has a dot while the
+    # sidebar is hidden. Closed, it stays away until the next release.
+    import tempfile
+    import eolie.update_check as update_check
+    settings = App().settings
+    button = window().toolbar.actions.sidebar_button
+    sidebar = window().container.sites_manager
+    bar = sidebar.update_notice
+    real_notice = update_check.notice
+
+    def pretend(current=None):
+        # This app is a development build, which gets no notice
+        return real_notice(current="0.13.3")
+
+    check(load(BASE + "/index.html"), "page did not load")
+    check(not bar.get_visible() and not button.has_css_class("update-dot"),
+          "a notice without a newer release")
+    update_check.notice = pretend
+    try:
+        settings.set_string("update-check-version", "0.13.3")
+        check(not bar.get_visible(), "a notice for the running release")
+        settings.set_value("sidebar-position", GLib.Variant("i", 220))
+        window().container.set_position(220)
+        settings.set_string("update-check-version", "9.9.8")
+        check(wait_for(lambda: bar.get_mapped() and
+                       bar.close_button.get_mapped() and
+                       sidebar.get_width() >= 200, 3),
+              "no notice in the wide sidebar (width %s)" % sidebar.get_width())
+        check(any(w.get_label() == "Version 9.9.8 is available"
+                  for w in walk_widgets(bar) if isinstance(w, Gtk.Label)),
+              "the notice does not name the release")
+        shot(sidebar, "update-notice")
+        check(not button.has_css_class("update-dot"),
+              "a dot although the notice is on screen")
+
+        settings.set_boolean("show-sidebar", False)
+        check(button.has_css_class("update-dot") and
+              "9.9.8" in button.get_tooltip_text(),
+              "no dot with the sidebar hidden (%r)" % button.get_tooltip_text())
+        shot(window(), "update-dot")
+        settings.set_boolean("show-sidebar", True)
+        check(not button.has_css_class("update-dot"), "the dot stayed")
+
+        bar.close_button.emit("clicked")
+        check(not bar.get_visible(), "closing the notice did nothing")
+        settings.set_boolean("show-sidebar", False)
+        check(not button.has_css_class("update-dot"), "a dot after closing")
+        settings.set_boolean("show-sidebar", True)
+        settings.set_string("update-check-version", "9.9.9")
+        check(wait_for(bar.get_mapped, 3), "no notice for the next release")
+
+        # The narrow column: an icon, and a click is all it needs
+        opened = []
+        container = window().container
+        container.add_webview_for_uri = lambda uri, kind: opened.append(uri)
+        try:
+            bar.button.emit("clicked")
+            check(opened and opened[0].endswith("/releases/tag/v9.9.9") and
+                  bar.get_visible(), "wide: opened %s" % opened)
+            window().container.set_position(50)
+            check(wait_for(lambda: not bar.close_button.get_visible(), 3),
+                  "the close button is in the narrow column")
+            wait_for(lambda: False, 0.3)
+            check(sidebar.get_width() <= 60,
+                  "the notice widened the narrow column to %s" %
+                  sidebar.get_width())
+            shot(sidebar, "update-notice-narrow")
+            bar.button.emit("clicked")
+            check(len(opened) == 2 and not bar.get_visible(),
+                  "narrow: opened %s, still there: %s" % (
+                      opened, bar.get_visible()))
+        finally:
+            del container.add_webview_for_uri
+
+        # The stores update by themselves, and can be later than GitHub
+        with tempfile.NamedTemporaryFile("w+") as info:
+            for text, wanted in (("branch=stable", True),
+                                 ("branch=master", False)):
+                info.seek(0)
+                info.truncate()
+                info.write("[Instance]\n%s\narch=x86_64\n" % text)
+                info.flush()
+                check(update_check.store_updates({}, info.name) is wanted,
+                      "Flatpak %s" % text)
+        check(update_check.store_updates({"SNAP_NAME": "eolie"}, "/none") and
+              not update_check.store_updates({"SNAP_NAME": "code"}, "/none") and
+              not update_check.store_updates({}, "/none"),
+              "snap or .deb taken for the other")
+    finally:
+        update_check.notice = real_notice
+        for key in ("update-check-version", "update-notice-closed",
+                    "show-sidebar", "sidebar-position"):
+            settings.reset(key)
+        window().container.set_position(50)
+
+
 def s_about():
     # Menu > About: Adw.AboutDialog with the revival's links and a
     # Troubleshooting page (GTK3 GtkAboutDialog .ui did not load in GTK4)
@@ -6629,7 +6727,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
