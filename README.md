@@ -68,9 +68,8 @@ sudo apt install ./eolie_0.13.3_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
-stops on `python3-sentry-sdk` and leaves Eolie unpacked. If that already
-happened, finish it with `sudo apt install -f`. `apt` installs that package
-from Ubuntu's universe archive. To remove Eolie: `sudo apt remove eolie`.
+can stop half-way and leave Eolie unpacked. If that already happened, finish it
+with `sudo apt install -f`. To remove Eolie: `sudo apt remove eolie`.
 
 ### Fedora and Enterprise Linux 10: `.rpm` (new, limited testing)
 

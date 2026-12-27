@@ -39,8 +39,8 @@ something else (the build downloads the GNOME content snap). The recipe
 is `snap/snapcraft.yaml`, so run this at the top of the checkout:
 
 ```bash
-cd ~/code/eolie-revival-snap
-sg lxd -c 'cd ~/code/eolie-revival-snap && snapcraft pack'
+cd ~/eolie-revival
+sg lxd -c 'cd ~/eolie-revival && snapcraft pack'
 sudo snap install --dangerous ./eolie_*.snap
 snap run eolie
 ```

@@ -121,11 +121,6 @@
          <summary>Enable developer tools</summary>
          <description />
       </key>
-      <key type="b" name="enable-plugins">
-         <default>false</default>
-         <summary>Enable plugins</summary>
-         <description />
-      </key>
       <key type="b" name="use-system-fonts">
          <default>false</default>
          <summary>Use system fonts</summary>

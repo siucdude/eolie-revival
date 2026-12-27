@@ -352,21 +352,6 @@
             </child>
             <child>
               <object class="AdwActionRow">
-                <property name="title" translatable="yes">Enable plugins</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">enable-plugins_boolean</property>
-                <child>
-                  <object class="GtkSwitch" id="enable-plugins_boolean">
-                    <property name="name">enable-plugins</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
                 <property name="title" translatable="yes">Enable developer tools</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">developer-extras_boolean</property>

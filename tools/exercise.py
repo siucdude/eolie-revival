@@ -5384,7 +5384,7 @@ def s_telemetry():
               "0.11.2+abc-dirty" and
               telemetry.normalize_version("nope") is None,
               "version")
-        check(telemetry.scrub("/home/siucdude/code x") == "~/code x" and
+        check(telemetry.scrub("/home/someone/code x") == "~/code x" and
               "<url>" in telemetry.scrub("see https://example.com/a?q=1") and
               "example.com" not in telemetry.scrub(
                   "see https://example.com/a?q=1"),
@@ -5398,14 +5398,14 @@ def s_telemetry():
             "breadcrumbs": [{"message": "https://example.com"}],
             "modules": {"eolie": "0"},
             "extra": {"sys.argv": ["eolie", "https://example.com"]},
-            "message": "fail /home/siucdude/x https://example.com/a",
+            "message": "fail /home/someone/x https://example.com/a",
             "exception": {"values": [{
-                "value": "/home/siucdude https://example.com/q",
+                "value": "/home/someone https://example.com/q",
                 "stacktrace": {"frames": [{
                     "vars": {"uri": "https://secret.example/a"},
-                    "abs_path": "/home/siucdude/code/eolie/webview.py",
+                    "abs_path": "/home/someone/code/eolie/webview.py",
                     "context_line": "load('https://example.com/a')",
-                    "pre_context": ["/home/siucdude/a"],
+                    "pre_context": ["/home/someone/a"],
                 }]},
             }]},
         }
@@ -5594,9 +5594,9 @@ def s_crash_report():
         "message": "see https://secret.example/a",
         "exception": {"values": [{
             "type": "AttributeError",
-            "value": "missing /home/siucdude/x https://secret.example/a",
+            "value": "missing /home/someone/x https://secret.example/a",
             "stacktrace": {"frames": [{
-                "filename": "/home/siucdude/code/eolie/context.py",
+                "filename": "/home/someone/code/eolie/context.py",
                 "lineno": 186,
                 "function": "__on_accept_scheme",
                 "in_app": True,

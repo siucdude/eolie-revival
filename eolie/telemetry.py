@@ -1,4 +1,4 @@
-# Copyright (c) 2017-2021 Cedric Bellegarde <cedric.bellegarde@adishatz.org>
+# Copyright (c) 2026 ExColo <hello@eolie.io>
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
 # the Free Software Foundation, either version 3 of the License, or
@@ -26,7 +26,7 @@ from eolie.define import App, EOLIE_DATA_PATH
 from eolie.logger import Logger
 
 
-# Contract: ~/code/builer/eolie/docs/TELEMETRY-CONTRACT.md (2026-12-20).
+# Contract: TELEMETRY-CONTRACT.md, kept with the server (2026-12-20).
 # Nothing is sent until the person turns statistics on. A crash report is
 # saved in the profile and shown on the next start. It is uploaded only
 # when the person submits it. The exercise app never asks and never sends.
