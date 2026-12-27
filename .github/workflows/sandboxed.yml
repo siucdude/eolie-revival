@@ -73,6 +73,15 @@ jobs:
         run: >
           packaging/ci-desktop.sh python3 tools/package_pages.py
           --pages "$PAGES" -- flatpak run io.eolie.Eolie
+      # Without this, a check that sees nothing would look like a good Eolie
+      - name: The same with page processes that can't start
+        run: |
+          env -u GITHUB_STEP_SUMMARY packaging/ci-desktop.sh \
+            python3 tools/package_pages.py --pages 3 -- \
+            flatpak run --env=EOLIE_FLATPAK_SPAWN=/bin/false io.eolie.Eolie \
+            >broken.txt 2>&1 && code=0 || code=$?
+          cat broken.txt
+          [ "$code" = 1 ] && grep -q 'Eolie ended' broken.txt
 
   snap:
     name: Snap
