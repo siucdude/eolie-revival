@@ -78,10 +78,14 @@ jobs:
         run: |
           env -u GITHUB_STEP_SUMMARY packaging/ci-desktop.sh \
             python3 tools/package_pages.py --pages 3 -- \
-            flatpak run --env=EOLIE_FLATPAK_SPAWN=/bin/false io.eolie.Eolie \
+            flatpak run --filesystem="$PWD/packaging/flatpak:ro" \
+            --env=EOLIE_FLATPAK_SPAWN="$PWD/packaging/flatpak/broken-spawn.sh" \
+            io.eolie.Eolie \
             >broken.txt 2>&1 && code=0 || code=$?
           cat broken.txt
-          [ "$code" = 1 ] && grep -q 'Eolie ended' broken.txt
+          [ "$code" = 1 ]
+          grep -q 'Eolie ended' broken.txt
+          grep -q 'flatpak-spawn failed (try 3 of 3)' broken.txt
 
   snap:
     name: Snap

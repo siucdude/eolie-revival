@@ -21,7 +21,9 @@ import tempfile
 import threading
 import time
 
-BAD = r"Traceback|AttributeError|Gtk-CRITICAL|core dumped|failed to receive"
+BAD = (r"Traceback|AttributeError|Gtk-CRITICAL|core dumped|failed to receive|"
+       # A Flatpak whose page processes start without WebKit's sandbox
+       r"spawned without a sandbox")
 PAGE = """<!doctype html><html lang="en"><head><title>Page %(n)d</title></head>
 <body><h1>Page %(n)d</h1>%(body)s<script>
 addEventListener("load", function() {
