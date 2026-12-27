@@ -397,14 +397,14 @@ Asked for by the owner on 2026-12-27, after Anytype's notice in its sidebar.
 Before, only the About window told of a newer release, and few people open it.
 
 - [x] "Version X.Y.Z is available" at the top of the sites sidebar, above the
-  space name. It uses the daily check we had, so there is no extra request. 🤖
+  space name. It uses the daily check we had, so there is no extra request. ✅
 - [x] A click opens the release notes in a new page. Nothing is downloaded or
-  installed by Eolie. 🤖
+  installed by Eolie. ✅
 - [x] It can be closed, and stays closed until the next version. The narrow
-  sidebar has no room for a close button: there the click closes it too. 🤖
-- [x] With the sidebar hidden, a dot on the sidebar button instead. 🤖
+  sidebar has no room for a close button: there the click closes it too. ✅
+- [x] With the sidebar hidden, a dot on the sidebar button instead. ✅
 - [x] No notice in Snap Store and Flathub copies, in About neither: the store
-  updates those, and may get a version later than GitHub. 🤖
+  updates those, and may get a version later than GitHub. ✅
 
 ## Later
 
