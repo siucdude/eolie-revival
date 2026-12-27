@@ -37,8 +37,12 @@ def languages():
         Text in 340 languages, like the front page of www.wikipedia.org
     """
     codes = [a + b for a in "abcdefghijklmnopqrst" for b in "abcdefghijklmnopq"]
-    return "".join("<a lang='%s' href='#'>Text %s</a> " % (code, code)
-                   for code in codes)
+    fonts = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Lato, "
+             "Helvetica, Arial, sans-serif")
+    return "<style>body { font-family: %s; }</style>" % fonts + "".join(
+        "<p lang='%s'><b>Text</b> <i>\u0442\u0435\u043a\u0441\u0442</i> "
+        "\u6587\u5b57 \u0646\u0635 \u0e02\u0e49\u0e2d</p>" % code
+        for code in codes)
 
 
 class Site:

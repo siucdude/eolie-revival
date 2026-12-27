@@ -59,17 +59,16 @@ jobs:
             https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive flathub \
             org.flatpak.Builder org.gnome.Sdk//51 org.gnome.Platform//51
+      # The builder asks the system's Flatpak for the SDK over the session bus
       - name: Build
-        run: packaging/build-flatpak.sh
+        run: packaging/ci-desktop.sh packaging/build-flatpak.sh
       - uses: actions/upload-artifact@v7
         with:
           name: eolie-flatpak
           path: dist/*.flatpak
           retention-days: 14
       - name: Install
-        run: |
-          flatpak install --user --noninteractive dist/*.flatpak
-          flatpak run --command=eolie io.eolie.Eolie --version || true
+        run: flatpak install --user --noninteractive dist/*.flatpak
       - name: Open pages
         run: >
           packaging/ci-desktop.sh python3 tools/package_pages.py
