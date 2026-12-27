@@ -17,7 +17,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-PACKAGES="python3 python3-gi python3-gi-cairo python3-cairo python3-bs4
+PACKAGES="python3 python3-gi python3-gi-cairo python3-cairo python3-bs4 python3-sentry-sdk
   gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-soup-3.0
   gir1.2-secret-1 gir1.2-graphene-1.0 libglib2.0-bin
   meson ninja-build desktop-file-utils appstream
