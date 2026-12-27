@@ -17,6 +17,16 @@
     <color type="primary" scheme_preference="dark">#1c3d66</color>
   </branding>
   <releases>
+    <release version="0.13.4" date="2026-12-27">
+      <description>
+        <ul>
+          <li>The top of the sidebar says when a new version is out. With the sidebar hidden, its button has a dot. Copies from an app store leave this to the store.</li>
+          <li>The Flatpak sees your download folder and the files you pick, not your whole home folder. If you had chosen another download folder or a user script, choose it again in Settings. To bring bookmarks from another browser, import an HTML file.</li>
+          <li>A crash report you sent is no longer asked about again at every start, and nothing else is sent with it.</li>
+          <li>The Enable plugins switch is gone from Settings. It did nothing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.3" date="2026-12-27">
       <description>
         <ul>

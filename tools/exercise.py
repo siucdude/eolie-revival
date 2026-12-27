@@ -2807,9 +2807,18 @@ def s_page_not_responding():
 
 def _js(script):
     out = []
-    current().evaluate_javascript(
-        script, -1, None, None, None,
-        lambda w, r: out.append(w.evaluate_javascript_finish(r).to_string()))
+
+    def finish(webview, result):
+        try:
+            out.append(webview.evaluate_javascript_finish(result).to_string())
+        except GLib.Error as e:
+            # The page went away under the question (a new one is loading):
+            # no answer. An error in the script itself still counts.
+            if not e.matches(WebKit.JavascriptError.quark(),
+                             WebKit.JavascriptError.INVALID_RESULT):
+                raise
+            out.append(None)
+    current().evaluate_javascript(script, -1, None, None, None, finish)
     wait_for(lambda: out, 3)
     return out[0] if out else None
 

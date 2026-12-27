@@ -64,7 +64,7 @@ Download the package for your system from the
 ### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
 
 ```bash
-sudo apt install ./eolie_0.13.3_all.deb
+sudo apt install ./eolie_0.13.4_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
@@ -78,13 +78,13 @@ another. Enterprise Linux needs [EPEL](https://docs.fedoraproject.org/en-US/epel
 and the CRB repository.
 
 ```bash
-sudo dnf install ./eolie-0.13.3-1.fc45.noarch.rpm
+sudo dnf install ./eolie-0.13.4-1.fc45.noarch.rpm
 ```
 
 ### Arch Linux, Manjaro, EndeavourOS, CachyOS (new, limited testing)
 
 ```bash
-sudo pacman -U ./eolie-0.13.3-1-any.pkg.tar.zst
+sudo pacman -U ./eolie-0.13.4-1-any.pkg.tar.zst
 ```
 
 Please [report](https://github.com/siucdude/eolie-revival/issues) what works and
@@ -93,7 +93,7 @@ what doesn't with these new packages.
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.13.3.flatpak
+flatpak install --user eolie-0.13.4.flatpak
 flatpak run io.eolie.Eolie
 ```
 
