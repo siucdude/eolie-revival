@@ -24,6 +24,8 @@ import os
 from urllib.parse import urlparse
 import sys
 import re
+import shutil
+import subprocess
 import tempfile
 
 # --headless: rerun inside a private session bus + headless mutter. Its
@@ -5453,6 +5455,57 @@ def s_telemetry():
             App().settings.reset(key)
 
 
+def s_flatpak_spawn_retry():
+    # In the Flatpak, WebKit starts each page process with flatpak-spawn.
+    # WebKit 2.54 aborts the browser when that fails, so Eolie puts a
+    # wrapper before it in PATH that tries again.
+    from eolie.utils import retry_flatpak_spawn
+    with tempfile.TemporaryDirectory() as tmp:
+        fake = os.path.join(tmp, "fake-spawn")
+        calls = os.path.join(tmp, "calls")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\n"
+                    "echo \"$*\" >> '%s'\n"
+                    "sleep ${FAKE_SLEEP:-0}\n"
+                    "[ $(wc -l < '%s') -gt $FAKE_FAILURES ] || exit 1\n"
+                    "echo started >&$1\n"
+                    "exit ${FAKE_EXIT:-0}\n" % (calls, calls))
+        os.chmod(fake, 0o755)
+
+        def run(failures, sleep="0", code="0"):
+            if os.path.exists(calls):
+                os.unlink(calls)
+            env = dict(os.environ, EOLIE_FLATPAK_SPAWN=fake,
+                       FAKE_FAILURES=str(failures), FAKE_SLEEP=sleep,
+                       FAKE_EXIT=code)
+            retry_flatpak_spawn(env)
+            reader, writer = os.pipe()
+            result = subprocess.run(["flatpak-spawn", str(writer), "a b"],
+                                    env=env, pass_fds=[writer], timeout=20,
+                                    stderr=subprocess.DEVNULL,
+                                    executable=shutil.which(
+                                        "flatpak-spawn", path=env["PATH"]))
+            os.close(writer)
+            with os.fdopen(reader) as f:
+                output = f.read()
+            with open(calls) as f:
+                lines = f.read().splitlines()
+            check(all(line == "%s a b" % writer for line in lines),
+                  "arguments changed on the way: %s" % lines)
+            return result.returncode, len(lines), output
+
+        check(run(0) == (0, 1, "started\n"), "a good start ran twice")
+        check(run(2) == (0, 3, "started\n"), "a failed start was not retried")
+        code, count, output = run(99)
+        check((code, count) == (1, 3), "did not give up after three tries: "
+              "%s, %s" % (code, count))
+        code, count, output = run(99, sleep="1.2")
+        check(count == 1, "a process that had been running was started again")
+        code, count, output = run(0, code="134")
+        check((code, count) == (134, 1), "a crashed page process was retried: "
+              "%s, %s" % (code, count))
+
+
 def s_crash_report():
     # A crash is scrubbed and saved in the profile. It is not uploaded
     # because reporting is on. The next start shows it. Send submits it.
@@ -6540,7 +6593,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 

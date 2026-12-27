@@ -43,6 +43,13 @@ install_data(
 install_subdir('javascript', install_dir: DATA_DIR)
 install_subdir('hunspell', install_dir: DATA_DIR)
 
+# Used only inside a Flatpak (eolie/utils.py: retry_flatpak_spawn)
+install_data(
+  'flatpak/flatpak-spawn',
+  install_dir: join_paths(DATA_DIR, 'flatpak'),
+  install_mode: 'rwxr-xr-x',
+)
+
 install_data(
   project_id + '.gschema.xml',
   install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),

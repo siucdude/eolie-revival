@@ -51,6 +51,7 @@ from eolie.define import EOLIE_DATA_PATH, TimeSpan, TimeSpanValues, LoadingType
 from eolie.define import StartPage, default_user_agent
 from eolie.utils import get_resource_path, set_data_dir, is_unity
 from eolie.utils import wanted_loading_type, ask_confirmation
+from eolie.utils import retry_flatpak_spawn
 from eolie.logger import Logger
 from eolie.spaces import SpacesManager
 from eolie.webview_state import WebViewState
@@ -80,6 +81,8 @@ class Application(Gtk.Application, NightApplication):
         self.__quitting = False
         self.__data_dir = data_dir
         set_data_dir(data_dir)
+        if os.path.exists("/.flatpak-info"):
+            retry_flatpak_spawn(os.environ)
         # Enchant only sees its own directories. Ship en_US, and inside
         # Flatpak the host's dictionaries, by linking anything it misses.
         try:
