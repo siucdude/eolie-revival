@@ -94,7 +94,7 @@ jobs:
       - name: Install and update from the repositories
         run: |
           sudo apt-get install -y -q --no-install-recommends meson ninja-build \
-            apt-utils ostree python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            apt-utils ostree librsvg2-common python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
             gir1.2-webkit-6.0 gir1.2-soup-3.0 gir1.2-secret-1 \
             gir1.2-graphene-1.0 libglib2.0-bin desktop-file-utils appstream
           packaging/build-deb.sh
