@@ -451,12 +451,18 @@ Before, only the About window told of a newer release, and few people open it.
 
 ## Extensions
 
-- [ ] **User scripts manager**: several scripts and styles, each with `@match` site rules
-      (Greasemonkey-style headers), enable/disable per script. Match with
-      `WebKit.WebExtensionMatchPattern` (WebKitGTK 2.52+), inject with
-      `WebKit.UserScript` / `UserStyleSheet`. Replaces today's single "user script" file
-- [ ] **Watch WebKitGTK for real WebExtensions**: 2.52 has `WebKit.WebExtension` (reads an
-      extension package: manifest V2/V3, icon, permissions) but no context/controller to
+- [x] 🤖 **User scripts** (2026-12-28): several scripts and styles, each with its own sites and
+      switch, from a link, a file or written in Eolie. Settings → User scripts, and "Scripts on
+      this page" in the page menu. Design:
+      `docs/superpowers/specs/2026-12-28-user-scripts-design.md`. Scenarios `user_script_header`
+      and `user_scripts_*`. Not `WebKit.WebExtensionMatchPattern`: it refuses every pattern on
+      2.52.6 and 2.54.4. By hand: open
+- [ ] **User scripts, step 2**: contact with other sites (`GM_xmlhttpRequest`), only those the
+      script lists with `@connect`, shown before adding, without the person's logins. 38 of the
+      92 popular scripts surveyed ask for it. Needs its own approval
+- [ ] **Watch WebKitGTK for real WebExtensions**: 2.52 and 2.54 have `WebKit.WebExtension`, but
+      its constructor returns NULL for a valid package (checked 2026-12-28; the feature is
+      off in normal builds). 2.56 adds a context, still no controller to
       run one yet (Igalia is porting Safari's engine). Check each release (March,
       September); when it lands, build the install/list/permissions UI around it. Don't
       write our own WebExtensions runtime: GNOME Web's partial one stalled

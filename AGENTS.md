@@ -365,6 +365,7 @@ it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 | Update check | `update_check.py` | Once a day, a release build asks GitHub for the latest release. About links a newer tag. Exercise and `+commit` versions do not ask. Nothing is downloaded |
 | Storage | `database_*.py`, `sqlcursor.py`, `helper_passwords.py` | SQLite (bookmarks/history/settings), libsecret for passwords |
 | UI | `toolbar*.py`, `popover_*.py`, `dialog_*.py`, `menu_*.py`, `widget_*.py`, `pages_manager_*.py`, `sites_manager*.py` | Many load GtkBuilder `.ui` files from `data/` |
+| User scripts | `user_script.py` (header, site rules), `user_scripts.py` (list, `user_scripts.db`), `webview_user_scripts.py` + `data/javascript/UserScript.js` (on the page), `user_script_install.py` (the question, downloads), `dialog_user_scripts.py`, `menu_user_scripts.py` | A page gets the scripts in `decide-policy`, before it is loaded. Python answers only what a script's `@grant` names. Never call them extensions. Notes 96, 97 |
 | Night mode CSS | `css_*.py`, `webview_night_mode.py` | A small CSS parser that rewrites page colours |
 | Assets | `data/*.ui`, `data/*.css`, `data/javascript/*.js`, `data/Readability*.js` | Loaded **from disk**, not GResource (see below) |
 

@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 
 from eolie.menu_languages import LanguagesMenu
 from eolie.menu_scripts import ScriptsMenu
+from eolie.menu_user_scripts import UserScriptsMenu
 from eolie.define import App
 from eolie.utils import get_resource_path, get_safe_netloc
 
@@ -116,6 +117,14 @@ class ToolbarMenu(Gtk.PopoverMenu):
                 scripts.append_item(self.__custom_item("scripts"))
                 section.append_submenu(_("Scripts"), scripts)
                 customs["scripts"] = ScriptsMenu(uri, self.__window)
+            # User scripts
+            user_scripts = UserScriptsMenu.scripts_for(webview)
+            if user_scripts:
+                on_page = Gio.Menu.new()
+                on_page.append_item(self.__custom_item("user_scripts"))
+                section.append_submenu(_("Scripts on this page"), on_page)
+                customs["user_scripts"] = UserScriptsMenu(user_scripts,
+                                                          webview)
             # Audio policy
             netloc_audio = App().websettings.get("audio", uri)
             action = Gio.SimpleAction.new_stateful(

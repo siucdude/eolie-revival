@@ -42,6 +42,7 @@ from eolie.content_blocker_phishing import PhishingContentBlocker
 from eolie.database_history import DatabaseHistory
 from eolie.database_bookmarks import DatabaseBookmarks
 from eolie.database_settings import DatabaseSettings
+from eolie.user_scripts import UserScripts
 from eolie.sqlcursor import SqlCursor
 from eolie.search import Search
 from eolie.download_manager import DownloadManager
@@ -283,6 +284,7 @@ class Application(Gtk.Application, NightApplication):
         self.download_manager.cancel()
         for content_blocker in self.__content_blockers:
             content_blocker.stop()
+        self.user_scripts.flush()
         # Clear history
         clear_to = self.history_clear_time()
         if clear_to is not None:
@@ -458,6 +460,7 @@ class Application(Gtk.Application, NightApplication):
         self.history = DatabaseHistory()
         self.bookmarks = DatabaseBookmarks()
         self.websettings = DatabaseSettings()
+        self.user_scripts = UserScripts()
         for cls in [AdContentBlocker,
                     PopupsContentBlocker,
                     ImagesContentBlocker,

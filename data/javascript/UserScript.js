@@ -1,0 +1,317 @@
+// Runs one user script (eolie/webview_user_scripts.py fills the @...@ in).
+//
+// A script can run next to the page's own code, so nothing here may be in the
+// page's reach: this function starts before the page does, keeps its own
+// copies of what it calls later, and the script's code is not inside it (from
+// inside, a page could read this function's text, and the token, with
+// "caller"). It is strict for the same reason.
+(function (text, token, run) {
+    "use strict";
+    const {parse, stringify} = JSON;
+    const {keys, create} = Object;
+    const {apply, defineProperty} = Reflect;
+    const Object_has = Object.prototype.hasOwnProperty;
+    // Not "object[key] = value": the key can be "__proto__"
+    const define = (object, key, value) => defineProperty(object, key, {
+        __proto__: null, value, writable: true, enumerable: true,
+        configurable: true});
+    const then = Promise.prototype.then;
+    const resolved = Promise.resolve.bind(Promise);
+    const data = parse(text);
+    const later = window.setTimeout.bind(window);
+    const log = console.log.bind(console);
+
+    const top = window === window.top;
+    if (data.noframes && !top)
+        return;
+    const address = location.href;
+    const plain = address.split("#")[0];
+    const fits = rules => rules.some(([rule, own]) => {
+        try {
+            return new RegExp(rule, "i").test(own ? address : plain);
+        } catch (e) {
+            return false;
+        }
+    });
+    if (!fits(data.includes) || fits(data.excludes))
+        return;
+
+    const handler = window.webkit.messageHandlers[data.handler];
+    const post = handler.postMessage.bind(handler);
+    // Text by text: a page can give lists and objects a "toJSON" of its own,
+    // and would then be handed what is in them. Plain text has none.
+    const say = (what, ...parts) => {
+        let message = token + "[" + stringify(what);
+        for (let i = 0; i < parts.length; i++)
+            message += "," + stringify(parts[i]);
+        return post(message + "]");
+    };
+
+    // --- errors: the first one is told. One in a promise reaches the window
+    // together with the page's own, and WebKit's name for this script, as in
+    // "user-script:3", tells them apart. For a timer or a listener WebKit
+    // says only "Script error.", so those cannot be told.
+    let failed = false;
+    const find = String.prototype.indexOf;
+    const mine = (/user-script:\d+/.exec(new Error().stack) || [""])[0] + ":";
+    const fail = error => {
+        if (failed)
+            return;
+        failed = true;
+        say("error", "" + error);
+    };
+    window.addEventListener("unhandledrejection", event => {
+        const stack = event.reason?.stack;
+        if (mine !== ":" && typeof stack === "string" &&
+                apply(find, stack, [mine]) !== -1)
+            fail(event.reason);
+    });
+
+    // --- saved settings: key -> JSON text
+    const values = data.values;
+    let revision = data.revision;
+    const listeners = create(null);
+    let listener_id = 0;
+    const read = json => json === undefined || json === null ?
+        undefined : parse(json);
+    const tell = (key, old, now, remote) => {
+        const ids = keys(listeners);
+        for (let i = 0; i < ids.length; i++) {
+            const listener = listeners[ids[i]];
+            if (listener && listener.key === key)
+                listener.call(key, read(old), read(now), remote);
+        }
+    };
+    const has = key => apply(Object_has, values, [key]);
+    const get = (key, fallback) => has(key) ? parse(values[key]) : fallback;
+    // Changes of our own that Python has not read yet: older news of these
+    // keys must not undo them
+    const pending = create(null);
+    const sent = (key, answer) => {
+        pending[key] = (pending[key] || 0) + 1;
+        apply(then, answer, [() => {
+            pending[key]--;
+        }]);
+    };
+    const set = (key, value) => {
+        key = "" + key;
+        const json = stringify(value);
+        if (json === undefined)
+            return remove(key);
+        const old = has(key) ? values[key] : undefined;
+        if (old === json)
+            return;
+        define(values, key, json);
+        sent(key, say("set", key, json));
+        tell(key, old, json, false);
+    };
+    const remove = key => {
+        key = "" + key;
+        if (!has(key))
+            return;
+        const old = values[key];
+        delete values[key];
+        sent(key, say("delete", key));
+        tell(key, old, undefined, false);
+    };
+    // Python answers when another page saved something
+    const watch = () => apply(then, say("watch", revision), [answer => {
+        if (typeof answer !== "string")
+            return;
+        const news = parse(answer);
+        const changes = news[1];
+        revision = news[0];
+        for (let i = 0; i < changes.length; i++) {
+            const key = changes[i][0];
+            const json = changes[i][1];
+            if (pending[key])
+                continue;
+            const old = has(key) ? values[key] : undefined;
+            if (json === null)
+                delete values[key];
+            else
+                define(values, key, json);
+            if ((json === null ? undefined : json) !== old)
+                tell(key, old, json, true);
+        }
+        watch();
+    }]);
+
+    // --- menu commands
+    const commands = create(null);
+    const page = "" + Math.random();
+    const offer = id => apply(then, say("command",
+        page + id, commands[id].name), [answer => {
+        if (answer !== "run" || !commands[id])
+            return;
+        // Before the command: it can take the page away
+        const {call} = commands[id];
+        offer(id);
+        call(new MouseEvent("click"));
+    }]);
+    let command_id = 0;
+
+    const style = css => {
+        const element = document.createElement("style");
+        element.textContent = css;
+        const parent = document.head || document.documentElement;
+        if (parent)
+            parent.appendChild(element);
+        // A strict page refuses the element, but not this
+        if (!element.sheet) {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(css);
+            document.adoptedStyleSheets =
+                [...document.adoptedStyleSheets, sheet];
+        }
+        return element;
+    };
+
+    const api = {
+        GM_getValue: get,
+        GM_setValue: set,
+        GM_deleteValue: remove,
+        GM_listValues: () => keys(values),
+        GM_addValueChangeListener: (key, call) => {
+            listeners[++listener_id] = {key: "" + key, call};
+            return listener_id;
+        },
+        GM_removeValueChangeListener: id => {
+            delete listeners[id];
+        },
+        GM_addStyle: css => style("" + css),
+        GM_addElement: (...args) => {
+            const parent = typeof args[0] === "string" ?
+                document.head || document.body || document.documentElement :
+                args.shift();
+            const element = document.createElement(args[0]);
+            const attributes = args[1] || {};
+            for (const name of keys(attributes)) {
+                if (name === "textContent")
+                    element.textContent = attributes[name];
+                else
+                    element.setAttribute(name, attributes[name]);
+            }
+            parent.appendChild(element);
+            return element;
+        },
+        GM_openInTab: (url, options) => {
+            const active = typeof options === "object" && options ?
+                options.active !== false : options !== true;
+            say("open", new URL(url, location.href).href, active);
+            return {close() {}, closed: false, onclose: null};
+        },
+        GM_setClipboard: text => {
+            say("clipboard", "" + text);
+        },
+        GM_log: (...args) => log(...args),
+        GM_registerMenuCommand: (name, call) => {
+            const id = ++command_id;
+            commands[id] = {name: "" + name, call};
+            offer(id);
+            return id;
+        },
+        GM_unregisterMenuCommand: id => {
+            if (commands[id]) {
+                delete commands[id];
+                say("uncommand", page + id);
+            }
+        },
+        GM_notification: (text, title) => {
+            if (typeof text === "object" && text)
+                ({text, title} = text);
+            say("notify", "" + (title || data.info.script.name),
+                "" + (text || ""));
+        },
+        GM_getResourceText: name => data.resources[name]?.text,
+        GM_getResourceURL: name => data.resources[name]?.url,
+        GM_info: data.info,
+        unsafeWindow: window,
+    };
+    const GM = {info: data.info};
+    for (const name of data.grants) {
+        const call = api[name];
+        if (!name.startsWith("GM_") || typeof call !== "function")
+            continue;
+        const modern = name.slice(3);
+        GM[modern] = (...args) => resolved(call(...args));
+        if (modern === "getResourceURL")
+            GM.getResourceUrl = GM[modern];
+    }
+    if (!data.page_world) {
+        // Its own window object: the page keeps the real functions
+        if (data.grants.includes("window.close"))
+            window.close = () => say("close");
+        if (data.grants.includes("window.focus"))
+            window.focus = () => say("focus");
+    }
+
+    const watching = data.watch;
+    const url_changes = data.grants.includes("window.onurlchange");
+    const given = data.names.map(name => name === "GM" ? GM : api[name]);
+    const start = () => {
+        if (url_changes) {
+            let last = location.href;
+            window.onurlchange = null;
+            window.setInterval(() => {
+                if (location.href === last)
+                    return;
+                last = location.href;
+                const event = new Event("urlchange");
+                event.url = last;
+                window.dispatchEvent(event);
+                if (typeof window.onurlchange === "function")
+                    window.onurlchange(event);
+            }, 500);
+        }
+        try {
+            apply(run, window, given);
+        } catch (e) {
+            fail(e);
+            throw e;
+        }
+    };
+    say("running");
+    if (watching)
+        watch();
+    window.addEventListener("pageshow", event => {
+        // Back to a page that was kept: Python forgot what it had asked
+        if (!event.persisted)
+            return;
+        say("running");
+        if (watching)
+            watch();
+        const ids = keys(commands);
+        for (let i = 0; i < ids.length; i++)
+            offer(ids[i]);
+    });
+
+    const loading = document.readyState === "loading";
+    if (data.run_at === "document-start" || (!loading &&
+                                             data.run_at !== "document-idle")) {
+        start();
+    } else if (data.run_at === "document-body") {
+        if (document.body) {
+            start();
+        } else {
+            const observer = new MutationObserver(() => {
+                if (document.body) {
+                    observer.disconnect();
+                    start();
+                }
+            });
+            observer.observe(document, {childList: true, subtree: true});
+        }
+    } else {
+        const idle = data.run_at !== "document-end";
+        const ready = () => idle ? later(start, 0) : start();
+        if (loading)
+            document.addEventListener("DOMContentLoaded", ready, {once: true});
+        else
+            ready();
+    }
+})(@DATA@, @TOKEN@, function (@NAMES@) {
+return (function () {
+@CODE@
+}).call(this);
+});
