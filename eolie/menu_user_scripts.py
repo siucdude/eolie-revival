@@ -11,6 +11,8 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 
+from gettext import gettext as _
+
 from gi.repository import Gtk, Pango
 
 from eolie.define import App
@@ -56,6 +58,14 @@ class UserScriptsMenu(Gtk.Box):
             check.set_active(stored.enabled)
             check.connect("toggled", self.__on_toggled, stored.id)
             box.append(check)
+            error = webview.user_script_error(stored)
+            if error:
+                label = self.__label(_("Had an error on this page"))
+                label.add_css_class("dim-label")
+                label.add_css_class("caption")
+                label.set_margin_start(28)
+                label.set_tooltip_text(clean(error, 200))
+                box.append(label)
             for (script_id, command_id, name) in commands:
                 if script_id != stored.id:
                     continue

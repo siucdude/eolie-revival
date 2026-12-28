@@ -16,7 +16,7 @@ import json
 from secrets import compare_digest, token_hex
 from urllib.parse import urlparse
 
-from gi.repository import Gdk, Gio, WebKit
+from gi.repository import Gdk, Gio, GLib, WebKit
 
 from eolie.define import App, LoadingType
 from eolie.logger import Logger
@@ -69,6 +69,8 @@ class WebViewUserScripts:
         self.__watching = {}
         self.__commands = {}
         self.__running = set()
+        # script id -> its first error on the page
+        self.__errors = {}
         self.__values_id = App().user_scripts.connect(
             "values-changed", self.__on_values_changed)
         self.connect("destroy", self.__on_destroy)
@@ -97,6 +99,14 @@ class WebViewUserScripts:
         command = self.__commands.pop(command_id, None)
         if command is not None:
             self.__answer(command["reply"], "run")
+
+    def user_script_error(self, stored):
+        """
+            What went wrong with a script on the page
+            @param stored as StoredScript
+            @return str, empty if nothing did
+        """
+        return self.__errors.get(stored.id, "") if stored.enabled else ""
 
     @property
     def user_script_commands(self):
@@ -129,10 +139,48 @@ class WebViewUserScripts:
             self.__watching.clear()
             self.__commands.clear()
             self.__running.clear()
+            self.__errors.clear()
+        elif event == WebKit.LoadEvent.FINISHED:
+            self.__check_silent_scripts()
 
 #######################
 # PRIVATE             #
 #######################
+    def __check_silent_scripts(self):
+        """
+            Find the scripts that are not JavaScript: they never start, and
+            cannot say so. The page reads them without running them. Not
+            JavaScriptCore.Context.check_syntax(): a context made here before
+            the first page stops all pages from loading.
+        """
+        for (script_id, applied) in self.__applied.items():
+            stored = App().user_scripts.get(script_id)
+            if stored is None or applied["handler"] is None or \
+                    script_id in self.__running or \
+                    not stored.script.matches(self.uri or ""):
+                continue
+            self.evaluate_javascript(
+                "if (false) {%s\n}" % self.__source(stored, "", ""), -1,
+                applied["world"], None, None, self.__on_checked, script_id)
+
+    def __on_checked(self, webview, result, script_id):
+        """
+            Keep the error of a script that is not JavaScript
+            @param webview as WebView
+            @param result as Gio.AsyncResult
+            @param script_id as str
+        """
+        try:
+            webview.evaluate_javascript_finish(result)
+        except GLib.Error as e:
+            if e.matches(WebKit.JavascriptError.quark(),
+                         WebKit.JavascriptError.SCRIPT_FAILED):
+                self.__errors[script_id] = e.message[:500]
+                stored = App().user_scripts.get(script_id)
+                if stored is not None:
+                    Logger.warning("User script %s: %s", stored.script.name,
+                                   e.message[:500])
+
     def __put_on(self, stored):
         """
             Add a script to the content manager
@@ -349,8 +397,9 @@ class WebViewUserScripts:
         if what == "running":
             self.__running.add(script_id)
         elif what == "error":
+            self.__errors[script_id] = str(args[0])[:500]
             Logger.warning("User script %s: %s", stored.script.name,
-                           str(args[0])[:500])
+                           self.__errors[script_id])
         elif what == "watch":
             changes = App().user_scripts.changes_since(script_id, args[0])
             if changes is not None:

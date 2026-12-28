@@ -47,6 +47,26 @@
         return post(message + "]");
     };
 
+    // --- errors: the first one is told. One in a promise reaches the window
+    // together with the page's own, and WebKit's name for this script, as in
+    // "user-script:3", tells them apart. For a timer or a listener WebKit
+    // says only "Script error.", so those cannot be told.
+    let failed = false;
+    const find = String.prototype.indexOf;
+    const mine = (/user-script:\d+/.exec(new Error().stack) || [""])[0] + ":";
+    const fail = error => {
+        if (failed)
+            return;
+        failed = true;
+        say("error", "" + error);
+    };
+    window.addEventListener("unhandledrejection", event => {
+        const stack = event.reason?.stack;
+        if (mine !== ":" && typeof stack === "string" &&
+                apply(find, stack, [mine]) !== -1)
+            fail(event.reason);
+    });
+
     // --- saved settings: key -> JSON text
     const values = data.values;
     let revision = data.revision;
@@ -247,7 +267,7 @@
         try {
             apply(run, window, given);
         } catch (e) {
-            say("error", "" + e);
+            fail(e);
             throw e;
         }
     };

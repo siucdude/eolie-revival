@@ -5860,6 +5860,56 @@ def s_user_scripts_menu():
         _clear_user_scripts()
 
 
+def s_user_scripts_errors():
+    # The page menu says which script failed, and blames none for what is not
+    # its own. WebKit does not say whose an error in a timer or a listener is.
+    from eolie.menu_user_scripts import UserScriptsMenu
+    page = _site_page("us8.html", "text", """
+        window.addEventListener('load', () => {
+            setTimeout(() => { throw new Error('of the page') }, 10);
+            Promise.reject(new Error('of the page'));
+            document.dispatchEvent(new Event('go'));
+        });""")
+    ways = {
+        "at once": "throw new Error('mine');",
+        "in a promise": "(async () => { await 0; null.x })();",
+        "later": "setTimeout(() => { null.x }, 10);",
+        "in a listener": "document.addEventListener('go', () => null.x);",
+        "not a script": "this is not (( a script",
+        "fine": "document.documentElement.dataset.fine = 1;"}
+    try:
+        names = {}
+        for (way, code) in ways.items():
+            for (world, line) in (("page", "@grant none"),
+                                  ("own", "@grant GM_getValue")):
+                name = "%s, %s" % (way, world)
+                names[_user_script(name, code, line,
+                                   "@run-at document-start").id] = name
+        load(page)
+        wait_for(lambda: False, 1)
+        failed = {names[stored.id] for stored in App().user_scripts.scripts
+                  if current().user_script_error(stored)}
+        wanted = {n for n in names.values()
+                  if not n.startswith(("fine", "later", "in a listener"))}
+        check(failed == wanted, "missed: %s, blamed: %s" % (
+            sorted(wanted - failed), sorted(failed - wanted)))
+        shown = UserScriptsMenu(UserScriptsMenu.scripts_for(current()),
+                                current())
+        texts = [w.get_text() for w in walk_widgets(shown)
+                 if isinstance(w, Gtk.Label)]
+        check(texts.count("Had an error on this page") == len(wanted),
+              "the menu shows %s" % texts)
+        # A page without them starts afresh
+        for stored in App().user_scripts.scripts:
+            App().user_scripts.set_enabled(stored.id, False)
+        load(BASE + "/index.html")
+        check(not [stored for stored in App().user_scripts.scripts
+                   if current().user_script_error(stored)],
+              "an error outlived its page")
+    finally:
+        _clear_user_scripts()
+
+
 def s_search_engines():
     # Settings > search engines: a bang is saved when leaving the page
     # (GTK3 saved on "destroy", which GTK4 does not emit on removal), and a
@@ -7548,7 +7598,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
