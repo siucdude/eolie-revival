@@ -27,32 +27,32 @@ that runs one script. The dialogs and the menu only talk to the store.
 
 ## Task 1: read a script (`eolie/user_script.py`, scenario `user_script_header`)
 
-- [ ] `UserScript(text, is_style)`: `name`, `namespace`, `version`, `author`, `grants`, `requires`,
+- [x] `UserScript(text, is_style)`: `name`, `namespace`, `version`, `author`, `grants`, `requires`,
       `resources`, `run_at`, `noframes`, `includes`, `excludes`, `page_world`, `unsupported`,
       `sites()`, `every_site`, `matches(uri)`, `allow_list()`; `with_header(text, name, is_style)`
-- [ ] `sections()` for a style: its `@-moz-document` blocks with their rules
-- [ ] Test: match rules, globs, regular expressions, excludes, ports, bad headers
+- [x] `sections()` for a style: its `@-moz-document` blocks with their rules
+- [x] Test: match rules, globs, regular expressions, excludes, ports, bad headers
 
 ## Task 2: store and run (`user_scripts.py`, `webview_user_scripts.py`, `UserScript.js`)
 
-- [ ] `UserScripts`: `add(text, is_style, files)`, `remove(id)`, `set_text`, `set_enabled`,
+- [x] `UserScripts`: `add(text, is_style, files)`, `remove(id)`, `set_text`, `set_enabled`,
       `set_private`, `get(id)`, `find(script)`, `version`, `flush()`, signal `changed`
-- [ ] `WebViewUserScripts.apply_user_scripts()`, called before a page is loaded
-- [ ] The old `user-script-uri` becomes a script at start
-- [ ] Tests: `user_scripts_run`, `user_scripts_private`, `user_scripts_old_setting`
+- [x] `WebViewUserScripts.apply_user_scripts()`, called before a page is loaded
+- [x] The old `user-script-uri` becomes a script at start
+- [x] Tests: `user_scripts_run`, `user_scripts_private`, `user_scripts_old_setting`
 
 ## Task 3: settings pages (`dialog_user_scripts.py`)
 
-- [ ] List with switches, Add… menu, edit page; test `user_scripts_settings`
+- [x] List with switches, Add… menu, edit page; test `user_scripts_settings`
 
 ## Task 4: adding (`user_script_install.py`)
 
-- [ ] `install(window, text, is_style, uri)`: question, extra files, replace
-- [ ] Links: a click only, GET only, a web page opens as a page; test `user_scripts_link`
+- [x] `install(window, text, is_style, uri)`: question, extra files, replace
+- [x] Links: a click only, GET only, a web page opens as a page; test `user_scripts_link`
 
 ## Task 5: functions and menu
 
-- [ ] The granted functions; `menu_user_scripts.py`; tests `user_scripts_values`,
+- [x] The granted functions; `menu_user_scripts.py`; tests `user_scripts_values`,
       `user_scripts_page_world`, `user_scripts_menu`
 
 ## Task 6: documents, whole suite, pull request

@@ -5,6 +5,19 @@ against the code and the releases as of **Eolie 0.13.4 (2026-12-27)**. When this
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
 
+## Next release: not published yet
+
+Don't put this on the site before the release exists. The news so far:
+
+- User scripts and styles, from a link or a file. Eolie shows the sites first. Many
+  scripts for Tampermonkey or Greasemonkey work, not all. **Don't call them
+  extensions**, and don't say that Chrome or Firefox extensions run.
+- The one "custom script" of older versions moves into the new list. It no longer runs
+  in private pages, unless the person allows it there.
+- After a switch of space the right page shows. Quitting asks once, and only about typed
+  text.
+- The `.flatpak` file from GitHub updates itself.
+
 ## Release 0.13.4 (2026-12-27)
 
 Publish it on https://eolie.io in place of 0.13.3, once the GitHub release exists:

@@ -105,30 +105,26 @@ def include_rule(pattern):
     """
     if len(pattern) > 2 and pattern[0] == "/" and pattern[-1] == "/":
         return pattern[1:-1]
-    return "^" + _glob(pattern).replace(r"\.tld", r"\.[a-z.]{2,}") + "$"
+    # Most name a site as @match does. A plain * would also fit the name
+    # anywhere in the address of another site.
+    return match_rule(pattern) or \
+        "^" + _glob(pattern).replace(r"\.tld", r"\.[a-z.]{2,}") + "$"
 
 
 def _every_site(pattern):
     """
-        True if pattern leaves the site open
+        True unless pattern says exactly which site it is for. An open
+        one can fit any address: www.a.org* also is www.a.org.evil.com,
+        and a regular expression cannot be judged by looking at it.
         @param pattern as str
         @return bool
     """
-    if pattern == "<all_urls>":
+    if pattern == "<all_urls>" or match_rule(pattern) is None:
         return True
-    if len(pattern) > 2 and pattern[0] == "/" and pattern[-1] == "/":
-        # What a regular expression covers cannot be told by looking at it.
-        # One that names no site is taken as all of them.
-        return re.search(r"[a-z0-9-]{2,}\\?\.[a-z(\[]{2,}",
-                         pattern, re.I) is None
-    rest = pattern.partition("://")[2] if "://" in pattern else pattern
-    host = rest.split("/")[0].partition(":")[0]
-    # *, *.com and http* say nothing about the site
-    labels = [label for label in host.split(".") if label.strip("*")]
-    if "://" not in pattern:
-        return not labels or host.strip("*") in ("", "http", "https", "http:",
-                                                 "https:")
-    return len(labels) < 1 or (len(labels) == 1 and "*" in host)
+    host = pattern.partition("://")[2].split("/")[0].partition(":")[0]
+    labels = [label for label in host.split(".") if label != "*"]
+    # *, *.com and nothing (a file) are no site
+    return not host or not labels or (len(labels) == 1 and "*" in host)
 
 
 def with_header(text, name, is_style):
@@ -251,12 +247,9 @@ class UserScript:
             return ["*"]
         sites = []
         for pattern in self.patterns:
-            if pattern[0] == "/" or "://" not in pattern:
-                site = pattern
-            else:
-                site = pattern.partition("://")[2].split("/")[0] or pattern
-                if site.startswith("*."):
-                    site = site[2:]
+            site = pattern.partition("://")[2].split("/")[0]
+            if site.startswith("*."):
+                site = site[2:]
             sites.append(clean(site))
         return list(dict.fromkeys(sites))
 
@@ -424,7 +417,8 @@ class UserScript:
             else:
                 rules.append(("^" + re.escape(value).replace("/", r"\/") +
                               ("" if kind == "url-prefix" else "$"), False))
-                self.patterns.append(value or "*")
+                self.patterns.append(
+                    value + ("*" if kind == "url-prefix" else ""))
                 # WebKit compares hosts without a port, and needs a path
                 if not re.fullmatch(r"https?://[^/*:]+/[^*?#]*", value):
                     allow_list = None

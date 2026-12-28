@@ -35,6 +35,7 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 - **Sites sidebar and page overview.** Keep pages grouped by site; see all open pages at a glance (<kbd>Alt</kbd>+<kbd>E</kbd>).
 - **Ad and popup blocking.** Built-in content blocking, adjustable per site.
 - **Per-site control.** Choose per site whether to allow scripts, images, media and popups, or set a custom user agent.
+- **User scripts and styles** (from the release after 0.13.4). Change how a site looks or works. Add one from a link or a file: Eolie first shows which sites it can read and change. Many scripts written for Tampermonkey or Greasemonkey work. Those that need to contact other sites do not yet. Chrome and Firefox extensions do not run.
 - **Reader mode and night mode.** Comfortable reading, day or night.
 - **Private browsing.** Private pages keep no history, cookies or cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
 - **Bookmarks.** Open the library from the app menu or with Ctrl+B. Folders, tags, and import from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file (in the Flatpak: an HTML file, since it can't read other browsers). The toolbar folder also sits on a bar under the header. Right-click a bookmark to edit or delete it.

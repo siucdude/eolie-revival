@@ -1,6 +1,6 @@
 # User scripts: small programs for the sites you choose
 
-Status: design, 2026-12-28. Waiting for the owner's approval. Nothing is built.
+Status: approved by the owner and built, 2026-12-28.
 
 ## Why
 
@@ -71,7 +71,8 @@ Clicking a link that ends in `.user.js` or `.user.css`, or choosing a file, asks
     Won't work in Eolie: contacting other sites
                                        [ Cancel ]  [ Add ]
 
-A script for all sites says "every site you visit, including your bank and mail".
+A rule that does not say exactly which site it means (`*.pdf`, a regular
+expression) counts as all sites. A script for all sites says "every site you visit, including your bank and mail".
 Only a real click on a link opens this question; a page cannot open it by itself.
 
 The main menu gets "Scripts on this page": those that match, their switches, and
@@ -80,7 +81,8 @@ the commands they add.
 ## Behaviour
 
 - Same scripts in every space. Saved settings are shared between spaces too.
-- Not in private pages unless allowed for that script.
+- Not in private pages unless allowed for that script. There it can read its
+  saved settings, but what it saves is dropped.
 - Changes take effect when a page is next loaded.
 - Adding a script with the same name and namespace replaces it, after the same
   question, and keeps its settings and its switch.
@@ -92,8 +94,7 @@ the commands they add.
 ## How it works
 
 - `eolie/user_scripts.py`: the list, the header parser and the site rules.
-  Script text and extra files are kept in `EOLIE_DATA_PATH/scripts/`, details and
-  saved settings in one SQLite file. Written to a temporary name, then renamed.
+  Everything is in one SQLite file, `user_scripts.db`.
 - Injected with `WebKit.UserScript` and `WebKit.UserStyleSheet` on each view's
   content manager. It removes only its own sheets: night mode has others there.
 - Site rules: `@match`, `@include`, `@exclude`, `@exclude-match`, `@noframes`.
@@ -104,7 +105,8 @@ the commands they add.
 - Scripts with `@grant none` or `unsafeWindow` need the page's own world (about
   half of the 92). Their functions stay inside a closure, taken before the page's code runs,
   and each load has a secret token. The page can see that a message channel
-  exists, but a message without the token is dropped.
+  exists, but a message without the token is dropped. One gap: a page can read
+  an object (not a text or a number) that such a script saves. See note 96.
 - `GM_getValue` answers at once, so values are part of the injected text and are
   refreshed when they change. The `GM.` forms return promises.
 - `GM_addStyle` uses `adoptedStyleSheets`. A `<style>` element is blocked on

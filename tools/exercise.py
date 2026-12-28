@@ -5328,6 +5328,9 @@ def s_user_script_header():
     check(match_rule("nonsense") is None, "nonsense is a pattern")
     check(re.match(include_rule("http*://a.b/*"), "https://a.b/x"),
           "@include with *")
+    check(not re.match(include_rule("http*://a.b/*"),
+                       "https://evil.org/?://a.b/"),
+          "@include fits another site that has the name in its address")
 
     def script(*lines):
         return UserScript("// ==UserScript==\n%s\n// ==/UserScript==\nx" %
@@ -5336,7 +5339,9 @@ def s_user_script_header():
     check(both.matches("https://a.b/yes") and not both.matches("https://a.b/no"),
           "@exclude does not exclude")
     for pattern in ("@match *://*/*", "@match <all_urls>", "@include *",
-                    "@include http*", "@include /.*/", "@match *://*.com/*"):
+                    "@include http*", "@include /.*/", "@match *://*.com/*",
+                    "@include *.pdf", "@include https://a.b*",
+                    "@include /^https:..a.b/|./"):
         check(script(pattern).every_site, "%s is not every site" % pattern)
     check(both.sites() == ["a.b"] and not both.every_site,
           "sites are %s" % both.sites())
@@ -5645,7 +5650,7 @@ def s_user_scripts_link():
         for text in ("Jane", "version 1", "127.0.0.1", "lib.js",
                      "words.txt", "GM_xmlhttpRequest"):
             check(text in body, "%s is not in the question: %s" % (text, body))
-        shot(window(), "user_script_question")
+        shot(asked[0], "user_script_question")
         check(asked[0].get_default_response() == "cancel", "Enter adds it")
         _answer(asked[0], "cancel")
         check(not App().user_scripts.scripts, "added after Cancel")
