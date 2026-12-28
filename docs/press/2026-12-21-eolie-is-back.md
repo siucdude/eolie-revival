@@ -2,56 +2,71 @@
 
 **The web, on a lighter breeze.**
 
-In the summer of 2017, Cédric Bellegarde sat down and wrote a web browser.
-He already kept a music player alive for the GNOME desktop, Lollypop, and
-people who used it knew the shape of his work: one person, a calm interface,
-and a name that sounded like a sweet. Three months later there was Eolie.
+*Written 21 December 2026. Updated 28 December 2026 for version 0.13.4.*
 
-The name belongs to the Aeolian Islands, the Isole Eolie, seven volcanic
-islands north of Sicily. In the Odyssey they are the home of Aeolus, the
-keeper of the winds, who hands Odysseus a leather bag and tells him the winds
-are in it. LinuxUser, writing about the browser in April 2018, pointed at
-those islands and called the piece "Browser-Eruption". The browser was never
-as fiery as Stromboli. It was the opposite idea: a small GNOME window, the
-address bar in the title, a thin rail of the sites you actually visit, and
-the ads already switched off. When you docked a laptop to a larger screen,
-Eolie remembered a zoom for each one.
+Cédric Bellegarde wrote the first version of Eolie in the summer of 2017. He
+was already the author of Lollypop, the GNOME music player, and he wanted a web
+browser that looked and felt like the rest of his desktop.
 
-It shipped in the places GNOME software lived. The code sat in GNOME World.
-Flathub carried `org.gnome.Eolie`. Arch, FreeBSD, openSUSE, Void and Nix
-packaged it. Translators worked on it in Weblate. The last release from
-Cédric was 0.9.101, in January 2021. GTK 3 and the old WebKitGTK bindings
-aged out from under it. In January 2025 someone asked, kindly, whether it
-was time to archive the GNOME project. Cédric answered that he could not
-find the button. The repository stayed. Flathub went on offering 0.9.101.
-The browser people installed from there is that 2021 release.
+He named it after the Isole Eolie, the volcanic islands north of Sicily. In
+the Odyssey, Aeolus lives there and gives Odysseus the winds tied up in a bag.
+When LinuxUser reviewed the browser in April 2018, they went with the volcanoes
+and called the piece "Browser-Eruption".
 
-This year the same program is being carried on, under the name ExColo, as
-Eolie Revival. Cédric stays the original author, on the copyright line he
-wrote. The licence is still GPL-3.0. The version numbers start at 0.10,
-because 0.9.101 is already taken and a package manager would treat 0.9.0 as
-older. The port is GTK 4, libadwaita and WebKitGTK 6, which is what a GNOME
-desktop speaks now. Firefox Sync, which the original used and which Mozilla
-has since closed to this kind of client, is gone. Passwords stay in the
-system keyring.
+It was a small GNOME window with the address bar in the title and a narrow
+column of the sites you had open. Ads were blocked from the start. If you
+plugged your laptop into a bigger screen, Eolie remembered a separate zoom
+level for it.
 
-What you get in 0.12.2 is the browser Cédric sketched, brought up to date,
-plus a few things the daily use asked for. Spaces keep two logins to the
-same site apart, each with its own cookies. A bookmark library opens with
-Ctrl+B. The bookmarks bar sits under the header, and a full bar no longer
-pushes the window off the screen: what does not fit waits on a chevron at
-the end. A tab can be muted on its own. Pages can be restored after a crash,
-if you turn that on. Nothing about which pages you open is sent anywhere
-unless you opt in, and even then the report has no addresses, titles or
-searches.
+People packaged it for Arch, FreeBSD, openSUSE, Void and Nix, and translated it
+on Weblate. Cédric's last release was 0.9.101, in January 2021. After that, GTK
+and WebKitGTK moved on and Eolie did not. In January 2025 somebody asked him
+whether the GNOME project should be archived. He answered that he couldn't find
+the button. That April he closed the Flathub listing. His commit message was
+"bye bye".
 
-It is not on Flathub yet. The install today is a `.deb` for Ubuntu, Debian,
-Zorin OS, Linux Mint and Pop!_OS, or a Flatpak file from the GitHub release,
-for any distribution that already has Flathub's GNOME runtime.
+We started the revival in March 2026, under the name ExColo. Most of the work
+was moving Eolie to GTK 4, libadwaita and WebKitGTK 6, which current GNOME apps
+use. It is still GPL-3.0, and Cédric is still credited as the original author.
+Firefox Sync had to go, because Mozilla's login kept changing and the libraries
+Eolie used for it were abandoned.
 
-https://eolie.io
-https://github.com/siucdude/eolie-revival/releases/tag/v0.12.2
-hello@eolie.io
+## What it does today
 
-Eolie was a one-person browser that treated the desktop as a place to be
-quiet. The wind in the name was never a storm. It still isn't.
+Spaces are the biggest addition. A space has its own cookies, so you can be
+signed in to the same site with your work account in one and your own account in
+the other. History and bookmarks are shared between them.
+
+Bookmarks have a proper library now (Ctrl+B) and a bar under the header. You can
+bring them in from another browser, or save them as an XBEL file, the format the
+floccus add-on uses. F9 hides the sidebar when you want the whole width for the
+page. You can mute a single tab. If you turn it on, Eolie reopens your pages
+after a crash.
+
+Passwords go in your system keyring. That part taught us something: while
+testing 0.13.0, we signed in to a site and Eolie never offered to save the
+password. It had only changed a small icon in the address bar for a few seconds,
+and we had missed it. Since 0.13.1 it asks.
+
+Eolie doesn't send us your history, the addresses you visit or what you search
+for. There are usage statistics and crash reports, and both are off unless you
+turn them on. Once a day, Eolie asks GitHub whether there is a newer version.
+
+## Getting it
+
+Since 0.13.4 Eolie has its own package repositories, for `apt` and for Flatpak.
+You add one once, and new versions arrive with your other updates. The `apt` one
+is for Ubuntu 24.04 or newer, Debian 13, Zorin OS 18, Linux Mint 22 and Pop!_OS.
+The Flatpak runs on other distributions too, on 64-bit Intel and AMD computers.
+There are also packages for Fedora, Enterprise Linux 10 and Arch, but those have
+had little testing. Eolie is not on Flathub or in the Snap Store.
+
+We still call it a testing version. It is fine for everyday browsing, but we are
+finding and fixing bugs every week, so keep your usual browser as the default for
+now. If something breaks, please tell us.
+
+- Website: https://eolie.io
+- How to install: https://github.com/siucdude/eolie-revival#-installation
+- This release: https://github.com/siucdude/eolie-revival/releases/tag/v0.13.4
+- Report a bug: https://github.com/siucdude/eolie-revival/issues
+- Contact: hello@eolie.io
