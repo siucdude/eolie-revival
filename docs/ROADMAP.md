@@ -452,11 +452,13 @@ Before, only the About window told of a newer release, and few people open it.
 ## Extensions
 
 - [ ] **User scripts manager**: several scripts and styles, each with `@match` site rules
-      (Greasemonkey-style headers), enable/disable per script. Match with
-      `WebKit.WebExtensionMatchPattern` (WebKitGTK 2.52+), inject with
-      `WebKit.UserScript` / `UserStyleSheet`. Replaces today's single "user script" file
-- [ ] **Watch WebKitGTK for real WebExtensions**: 2.52 has `WebKit.WebExtension` (reads an
-      extension package: manifest V2/V3, icon, permissions) but no context/controller to
+      (Greasemonkey-style headers), enable/disable per script. Design:
+      `docs/superpowers/specs/2026-12-28-user-scripts-design.md`. Inject with
+      `WebKit.UserScript` / `UserStyleSheet`. Not `WebKit.WebExtensionMatchPattern`: it
+      refuses every pattern on 2.52.6 and 2.54.4. Replaces today's single "user script" file
+- [ ] **Watch WebKitGTK for real WebExtensions**: 2.52 and 2.54 have `WebKit.WebExtension`, but
+      its constructor returns NULL for a valid package (checked 2026-12-28; the feature is
+      off in normal builds). 2.56 adds a context, still no controller to
       run one yet (Igalia is porting Safari's engine). Check each release (March,
       September); when it lands, build the install/list/permissions UI around it. Don't
       write our own WebExtensions runtime: GNOME Web's partial one stalled
