@@ -122,7 +122,7 @@ English and also uses the dictionaries installed on your system.
 The Flatpak sees your download folder and the files you pick, not the rest of your
 home folder.
 
-The `.flatpak` file on the release page updates the same way, from 0.13.5 on.
+The `.flatpak` file on the release page updates the same way, from the release after 0.13.4 on.
 
 **If you installed the `.flatpak` file of 0.13.4 or older**, it does not update by
 itself. Quit Eolie and switch to the repository once:

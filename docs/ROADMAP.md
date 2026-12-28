@@ -56,6 +56,21 @@ Keep this file current: tick items when they're done, and add what you find.
 Status values: ✅ verified by hand · 🤖 passes its `tools/exercise.py` scenario,
 not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ untested · ➖ removed
 
+## Next, in this order (2026-12-28)
+
+Merged since 0.13.4 and not released: user scripts, the Spaces page and the single
+quit question, the `.flatpak` file that updates itself, and a replaced address that is
+no longer sent to WebKit. The owner wants several changes in one release, not one each.
+
+1. Three small features from "Later": copy a link without the tracking, open a pasted
+   list of links, Escape closes an empty new tab. Not started.
+2. Release 0.14.0 with those and the list above.
+3. Bookmark sync over WebDAV, then the texts added since 0.9.101 in more languages.
+4. March 2027: read what the new WebKitGTK does for extensions.
+
+A crash in a version people are running goes before all of it. Flathub waits for its
+reviewer (see Tier 2).
+
 ## 2027 proposal (for review, not decided)
 
 Written 2026-12-24, after the Holiday Version (0.12.6) and the first wave of
@@ -116,7 +131,7 @@ Make it a browser a person can install and keep, and stop the 2021 Flatpak
 being what "Eolie" means in the software store.
 
 1. Review this proposal, then do the hand pass that is already booked.
-   Dictionary and translations on Monday 28 December. After that, the rest
+   Dictionary and translations on Monday 28 December (done). After that, the rest
    of the 🤖 list: passwords on the real keyring, ads on a real site,
    YouTube and a podcast, the address-bar suggestions under Wayland, the
    Privacy pages, Enter / Ctrl+F / Alt+E on COSMIC, zoom after changing
@@ -205,7 +220,7 @@ second rewrite.
 | Favicons | 🤖 | `favicon` |
 | Cookies (store + persistent DB) | 🤖 | `cookies`. Cookie *policy* setting ❓ |
 | Ad / phishing / popup blockers | 🤖 | `content_blockers` compiles the lists. `stats_ads`, `stats_popups`, `stats_phishing` turn each one on and off against a local page (an image, a third-party `window.open`, a listed page). JavaScript blocking is off by default: `stats_scripts` (a third-party script stops, a same-site script runs). Ads on a real site are still a hand check |
-| Password save / fill (libsecret) | ❓ | `stats_passwords`, `passwords_offer`, `passwords_fill`: asks to save after a login, also with a password only or without a new page. Not when the login failed or is already saved. The real keyring is still a hand check. Not done: filling a form that the page adds later |
+| Password save / fill (libsecret) | ✅ | `stats_passwords`, `passwords_offer`, `passwords_fill`: asks to save after a login, also with a password only or without a new page. Not when the login failed or is already saved. The real keyring is still a hand check. Not done: filling a form that the page adds later |
 | Reader mode (Readability) | 🤖 | `reader_mode` |
 | Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background. `night_mode_keeps_text`: the page on screen changes colour in place, and typed text stays. `night_mode_shared_css`: the next page keeps or drops the last one's stylesheet correctly |
 | Find in page | 🤖 | `find_in_page` |
@@ -241,13 +256,14 @@ Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
 
 Still to do:
 
-- [x] 🤖 **Language dictionary**: Eolie ships `en_US` (SCOWL, see `data/hunspell/COPYING`). Enchant already sees a system dictionary of the same code. Otherwise the pair is linked into Enchant's user directory. The Flatpak has `host-os`, so host dictionaries under `/run/host/usr/share` are linked the same way. Hand-try Monday 2026-12-28
-- [x] 🤖 **Translations**: upstream catalogs (27 languages) are in `po/` and installed. A string still in the app translates. Strings added since 0.9.101 stay English. Hand-try Monday 2026-12-28
-- [ ] **Click through every 🤖 row by hand** with `python3 run_local.py` and mark ✅
-- [ ] Passwords: save and fill a login by hand (real keyring)
+- [x] ✅ **Language dictionary**: Eolie ships `en_US` (SCOWL, see `data/hunspell/COPYING`). Enchant already sees a system dictionary of the same code. Otherwise the pair is linked into Enchant's user directory. The Flatpak has `host-os`, so host dictionaries under `/run/host/usr/share` are linked the same way. Tried by hand 2026-12-28
+- [x] ✅ **Translations**: upstream catalogs (27 languages) are in `po/` and installed. A string still in the app translates. Strings added since 0.9.101 stay English. Tried by hand 2026-12-28
+- [x] **Hand checks**: the owner reported them all passing on 2026-12-28. A row that still
+      says 🤖 was not named one by one
+- [x] ✅ Passwords: save and fill a login by hand (real keyring)
 - [x] Profile idle CPU: steady state 0.1%; the earlier 6–10% reading was first-start content-blocker work (2026-12-11)
-- [ ] Check ad blocking on a real ad-heavy site
-- [ ] Audio/video: YouTube, a podcast page; look at the GStreamer warnings
+- [x] ✅ Check ad blocking on a real ad-heavy site
+- [x] ✅ Audio/video: YouTube, a podcast page; look at the GStreamer warnings
 - [ ] Popover "non-top most parent" warnings
 - [x] Remaining `hasattr(...)` guards in `context.py` replaced with direct WebKit 6 calls (2026-12-11)
 
@@ -265,6 +281,8 @@ Open from CI (2026-12-15):
       test site
 - [x] Segfault (exit 139) after all scenarios passed: mutter's, not Eolie's
       (2026-12-28, `MAINTAINER_NOTES.md` #100)
+- [ ] The start page can replace an address opened just as the start page arrives. Seen on
+      a few GitHub machines only, cause unknown (`MAINTAINER_NOTES.md` #99)
 
 Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
 
@@ -278,8 +296,8 @@ Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
 - [x] **Settings → General → Downloads**: "Folder" squeezed to one letter per line by a
       long folder path on the button (owner's screenshot). Button now shows the folder
       name, the row subtitle the full path
-- [ ] Settings → Privacy → Passwords / Navigation data: fixed layout, click through by hand
-- [ ] Keyboard scenarios on COSMIC by hand (they skip there): Enter in the address bar,
+- [x] ✅ Settings → Privacy → Passwords / Navigation data: fixed layout, clicked through by hand
+- [x] ✅ Keyboard scenarios on COSMIC by hand (they skip there): Enter in the address bar,
       Ctrl+F then F3, Alt+E
 - [ ] `tools/gtk4_audit.py` on GTK 4.22: section 4 now lists `GtkShortcutsWindow` &
       co. (deprecated in newer GTK; `AdwShortcutsDialog` replaces it, present in
@@ -354,15 +372,16 @@ bookmark `add()` with tags could deadlock.
 - [ ] Current-distro packages beyond the `.deb`: 🤖 RPM spec (Fedora, EL 10) and
       Arch `PKGBUILD`, built, installed and started by CI (2026-12-24). Left:
       a try by hand, then COPR and AUR. See `docs/PACKAGING.md`
-- [x] 🤖 Language dictionary: see "Still to do" (Hunspell, including the Flatpak). Hand-try Monday 2026-12-28
+- [x] ✅ Language dictionary: see "Still to do" (Hunspell, including the Flatpak). Tried by hand 2026-12-28
 - [x] 🤖 Flatpak renamed `io.eolie.Eolie` (2026-12-21): meson `-Dapp-id`, the `.deb`
       stays `org.gnome.Eolie`. Old bundle → new bundle profile copy tested by hand
       on the real Flatpaks (README "Upgrading")
-- [ ] Flathub (owner, by hand, being prepared since 2026-12-27): see Flathub's AI policy in
+- [ ] Flathub (owner, by hand): submitted 2026-12-27, reopened by a reviewer 2026-12-28, their
+      test build succeeded, waiting for the review. See Flathub's AI policy in
       `AGENTS.md`. Agents may prepare app code, metainfo and docs only
-- [ ] Website eolie.io (owner): install instructions; the About dialog, metainfo and
+- [x] Website eolie.io (owner): install instructions; the About dialog, metainfo and
       GitHub link to it
-- [x] 🤖 Translations: see "Still to do". Hand-try Monday 2026-12-28
+- [x] ✅ Translations: see "Still to do". Tried by hand 2026-12-28
 - [ ] GNOME Shell search provider (`search-provider/eolie-sp`) still GTK3: port or drop
 
 ## Bookmarks
@@ -450,12 +469,12 @@ Before, only the About window told of a newer release, and few people open it.
 
 ## Extensions
 
-- [x] 🤖 **User scripts** (2026-12-28): several scripts and styles, each with its own sites and
+- [x] ✅ **User scripts** (2026-12-28): several scripts and styles, each with its own sites and
       switch, from a link, a file or written in Eolie. Settings → User scripts, and "Scripts on
       this page" in the page menu. Design:
       `docs/superpowers/specs/2026-12-28-user-scripts-design.md`. Scenarios `user_script_header`
       and `user_scripts_*`. Not `WebKit.WebExtensionMatchPattern`: it refuses every pattern on
-      2.52.6 and 2.54.4. By hand: open
+      2.52.6 and 2.54.4. Tried by hand 2026-12-28
 - [ ] **User scripts, step 2**: contact with other sites (`GM_xmlhttpRequest`), only those the
       script lists with `@connect`, shown before adding, without the person's logins. 38 of the
       92 popular scripts surveyed ask for it. Needs its own approval

@@ -296,6 +296,9 @@ A hang dumps every thread's stack after `EXERCISE_TIMEOUT` seconds (default 180)
 
 ### CI: GitHub Actions and `tools/ci-docker.sh`
 
+Exit code 139 after every scenario passed is mutter's crash, not Eolie's (note 100): a crash
+of Eolie gives exit 1 and "Mutter terminated with a failure".
+
 Every pull request, and every push to `gtk4-migration`, runs
 `.github/workflows/ci.yml`: compile + `meson test`, the GTK4 audit, and every
 scenario with `--headless` (real keys and pointer, nothing skips), in clean

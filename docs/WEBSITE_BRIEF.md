@@ -17,6 +17,8 @@ Don't put this on the site before the release exists. The news so far:
 - After a switch of space the right page shows. Quitting asks once, and only about typed
   text.
 - The `.flatpak` file from GitHub updates itself.
+- The page menu says when a user script had an error on the page.
+- Not worth a line on the site: a replaced address is no longer asked for.
 
 ## Release 0.13.4 (2026-12-27)
 
@@ -325,7 +327,7 @@ so the install can stop half-way and leave Eolie unpacked. The recovery is
 `sudo apt install -f`. To update, install the newer
 .deb the same way. To remove Eolie: `sudo apt remove eolie`.
 
-**Any distribution (Flatpak file; updates by itself from 0.13.5 on, not before):** Flathub must be set up first
+**Any distribution (Flatpak file; updates by itself from the release after 0.13.4 on, not before):** Flathub must be set up first
 (https://flathub.org/setup).
 
 ```bash
