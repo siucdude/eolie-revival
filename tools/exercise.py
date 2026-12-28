@@ -139,6 +139,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.endswith(".bin"):
             self.send_header("Content-Disposition",
                              "attachment; filename=file.bin")
+        if self.path.startswith("/strict"):
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; script-src 'unsafe-inline'")
         self.send_header("Set-Cookie", "exercise=1; Path=/; Max-Age=3600")
         super().end_headers()
 
@@ -5297,6 +5300,320 @@ def s_settings_choosers():
         wait_for(lambda: False, 0.5)
 
 
+def _clear_user_scripts():
+    for stored in App().user_scripts.scripts:
+        App().user_scripts.remove(stored.id)
+
+
+def _user_script(name, code, *lines):
+    """Add a script for the test site"""
+    header = ["@name " + name, "@namespace exercise"] + list(lines)
+    if not any(line.startswith(("@match", "@include")) for line in lines):
+        header.append("@match *://127.0.0.1/*")
+    return App().user_scripts.add("// ==UserScript==\n%s\n// ==/UserScript==\n%s" % (
+        "\n".join("// " + line for line in header), code))
+
+
+def _site_page(name, body, script=""):
+    with open(os.path.join(SITE, name), "w") as f:
+        f.write("<html><head><title>%s</title><script>%s</script></head>"
+                "<body>%s</body></html>" % (name, script, body))
+    return "%s/%s" % (BASE, name)
+
+
+def _data(name):
+    """data-name of the page: the page's own code and scripts share it"""
+    return _js("document.documentElement.dataset.%s || ''" % name)
+
+
+def s_user_script_header():
+    from eolie.user_script import (UserScript, clean, include_rule,
+                                   match_rule, with_header)
+    for pattern, uri, expected in (
+            ("*://*.wikipedia.org/*", "https://en.wikipedia.org/wiki/A", True),
+            ("*://*.wikipedia.org/*", "https://wikipedia.org/", True),
+            ("*://*.wikipedia.org/*", "https://notwikipedia.org/", False),
+            ("*://*.wikipedia.org/*", "https://a.b/?.wikipedia.org/", False),
+            ("*://*.wikipedia.org/*", "https://a.b:1@wikipedia.org/", False),
+            ("https://a.b/c", "https://a.b/cd", False),
+            ("https://a.b/c", "http://a.b/c", False),
+            ("*://a.b/*", "http://a.b:8080/x", True),
+            ("*://*/*", "file:///etc/passwd", False),
+            ("*://www.google.*/s*", "https://www.google.co.uk/s?q=1", True)):
+        found = re.match(match_rule(pattern), uri) is not None
+        check(found == expected, "%s on %s: %s" % (pattern, uri, found))
+    check(match_rule("nonsense") is None, "nonsense is a pattern")
+    check(re.match(include_rule("http*://a.b/*"), "https://a.b/x"),
+          "@include with *")
+
+    def script(*lines):
+        return UserScript("// ==UserScript==\n%s\n// ==/UserScript==\nx" %
+                          "\n".join("// " + line for line in lines))
+    both = script("@name A", "@match *://a.b/*", "@exclude *://a.b/no*")
+    check(both.matches("https://a.b/yes") and not both.matches("https://a.b/no"),
+          "@exclude does not exclude")
+    for pattern in ("@match *://*/*", "@match <all_urls>", "@include *",
+                    "@include http*", "@include /.*/", "@match *://*.com/*"):
+        check(script(pattern).every_site, "%s is not every site" % pattern)
+    check(both.sites() == ["a.b"] and not both.every_site,
+          "sites are %s" % both.sites())
+    check(script("@match *://a.b/*").allow_list() == ["*://a.b/*"] and
+          script("@match *://a.b:80/*").allow_list() is None,
+          "allow list")
+    check(script("@grant GM.xmlHttpRequest", "@grant GM_getValue").unsupported ==
+          ["GM_xmlhttpRequest"], "unsupported functions")
+    name = clean("Good\nBad\u202e" + "x" * 10000)
+    check("\n" not in name and "\u202e" not in name and len(name) <= 80,
+          "the name is not clean")
+    check(UserScript("alert(1)").sites() == [], "no header, but sites")
+    check(UserScript(with_header("alert(1)", "a.js", False)).every_site,
+          "a file without a header is not for every site")
+    style = UserScript('''/* ==UserStyle==
+@name S
+@var color c "C" red
+==/UserStyle== */
+@-moz-document domain("a.b"), url-prefix("https://c.d/e") {
+    p::after { content: "}"; } /* } */
+    b { color: red }
+}''', True)
+    check(style.sites() == ["a.b", "c.d"] and len(style.sections()) == 1 and
+          "color: red" in style.sections()[0][1] and
+          style.sections()[0][2] == ["*://*.a.b/*", "https://c.d/e*"] and
+          style.unsupported == ["@var"], "style read as %s" % style.sections())
+
+
+def s_user_scripts_run():
+    # Only on their sites, at their time, one bad script stops no other
+    page = _site_page("us1.html", "<p id=p>text</p><iframe src='/index.html'>"
+                      "</iframe>", "document.documentElement.dataset.page = "
+                      "document.documentElement.dataset.early || 'late'")
+    strict = _site_page("strict1.html", "<p id=p>text</p><p id=q>text</p>")
+    mark = "document.documentElement.dataset.%s = %s"
+    try:
+        _user_script("Broken", "this is not (( a script")
+        _user_script("Throws", "throw new Error('on purpose')")
+        early = _user_script("Early", mark % ("early", "'early'"),
+                             "@run-at document-start", "@noframes")
+        _user_script("End", mark % ("end", "document.querySelector('#p').id"),
+                     "@run-at document-end")
+        _user_script("Elsewhere", mark % ("else", "'ran'"),
+                     "@match *://example.org/*")
+        _user_script("Excluded", mark % ("excluded", "'ran'"),
+                     "@exclude */us1*")
+        _user_script("Expression", mark % ("own", "'ran'"),
+                     r"@include /^http:\/\/127\.0\.0\.1:\d+\/us1/")
+        App().user_scripts.add('''/* ==UserStyle==
+@name Style
+==/UserStyle== */
+@-moz-document domain("127.0.0.1") { #p { color: rgb(1, 2, 3) } }
+@-moz-document regexp("http://.*strict.*") { #q { color: rgb(4, 5, 6) } }
+@-moz-document domain("example.org") { #p { color: red !important } }''', True)
+        load(page)
+        wait_for(lambda: _data("own"), 5)
+        got = {k: _data(k) for k in ("page", "end", "else", "excluded", "own")}
+        check(got == {"page": "early", "end": "p", "else": "",
+                      "excluded": "", "own": "ran"}, "scripts ran: %s" % got)
+        check(_js("getComputedStyle(p).color") == "rgb(1, 2, 3)",
+              "the style is not on the page")
+        check(_js("document.querySelector('iframe').contentDocument"
+                  ".documentElement.dataset.early || 'no'") == "no",
+              "@noframes ran in a frame")
+        load(strict)
+        check(_data("excluded") == "ran" or
+              wait_for(lambda: _data("excluded"), 3), "not on another page")
+        check(_js("getComputedStyle(q).color") == "rgb(4, 5, 6)",
+              "a style by expression, on a strict page")
+        App().user_scripts.set_enabled(early.id, False)
+        load(page)
+        check(_data("page") == "late", "a script that is off still runs")
+        _clear_user_scripts()
+        load(page)
+        check(_data("end") == "" and
+              _js("getComputedStyle(p).color") != "rgb(1, 2, 3)",
+              "removed scripts still run")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_values():
+    # Saved, told to other pages, kept through a restart
+    from eolie.user_scripts import UserScripts
+    page = _site_page("us2.html", "text")
+    code = """
+        const root = document.documentElement.dataset;
+        root.first = JSON.stringify(GM_getValue('v', 'none'));
+        root.sandbox = typeof window.pageThing;
+        GM_addValueChangeListener('v', (key, old, now, remote) => {
+            root.news = JSON.stringify([key, now, remote]);
+        });
+        document.addEventListener('save', async () => {
+            for (let i = 0; i < 300; i++)
+                GM_setValue('v', {n: i});
+            GM_setValue('__proto__', 1);
+            GM_setValue('gone', 1);
+            GM_deleteValue('gone');
+            root.saved = JSON.stringify([GM_getValue('v'),
+                await GM.getValue('v'), GM_listValues()]);
+        });
+        GM_addStyle('body { color: rgb(7, 8, 9) }');"""
+    grants = ["@grant " + g for g in (
+        "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues",
+        "GM_addValueChangeListener", "GM.getValue", "GM_addStyle")]
+    first = current()
+    try:
+        stored = _user_script("Values", code, *grants)
+        load(page)
+        check(wait_for(lambda: _data("first"), 5) == '"none"',
+              "first value is %s" % _data("first"))
+        window().container.add_webview_for_uri(page, LoadingType.FOREGROUND)
+        check(wait_for(lambda: current() is not first and _data("first"), 10),
+              "no script on the second page")
+        _js("document.dispatchEvent(new Event('save'))")
+        check(wait_for(lambda: _data("saved"), 5) ==
+              '[{"n":299},{"n":299},["v","__proto__"]]',
+              "saved: %s" % _data("saved"))
+        check(wait_for(lambda: stored.values.get("v") == '{"n":299}', 5) and
+              "gone" not in stored.values, "stored: %s" % stored.values)
+        second = current()
+        window().container.set_visible_webview(first)
+        check(wait_for(lambda: _data("news") == '["v",{"n":299},true]', 5),
+              "the other page heard %s" % _data("news"))
+        App().user_scripts.flush()
+        again = UserScripts()
+        check(again.get(stored.id).values == stored.values,
+              "after a restart: %s" % again.get(stored.id).values)
+        load(page)
+        check(wait_for(lambda: _data("first"), 5) == '{"n":299}',
+              "next page starts with %s" % _data("first"))
+        check(_js("getComputedStyle(document.body).color") ==
+              "rgb(7, 8, 9)", "GM_addStyle")
+        window().container.close_webview(second)
+        # Another version keeps what was saved, and its switch
+        App().user_scripts.set_enabled(stored.id, False)
+        newer = _user_script("Values", "1", "@version 2")
+        check(newer.id == stored.id and not newer.enabled and
+              newer.values, "a new version lost something")
+        App().user_scripts.remove(stored.id)
+        check(not UserScripts().scripts, "removed, but still on disk")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_page_world():
+    # A script next to the page's code: the page tries to read what it saved
+    # and to speak in its name
+    page = _site_page("us3.html", "text", """
+        var pageThing = 41, seen = [];
+        const spy = v => { try { seen.push(String(v)) } catch (e) {} };
+        const post = v => { for (const h of names) try {
+            webkit.messageHandlers[h].postMessage(v) } catch (e) {} };
+        const names = [HANDLERS];
+        const real = JSON.stringify;
+        JSON.stringify = v => { spy(real(v)); return real(v) };
+        const parse = JSON.parse;
+        JSON.parse = v => { spy(v); return parse(v) };
+        Array.prototype.toJSON = function () { spy(this.join()); return 1 };
+        String.prototype.toJSON = function () { spy(this); return 1 };
+        Promise.prototype.then = function (a, b) { spy(a); return this };
+        function hook() {
+            let f = hook;
+            for (let i = 0; i < 9 && f; i++) {
+                try { f = f.caller } catch (e) { f = null }
+                spy(f);
+            }
+        }
+        post('["set","v","666"]');
+        post(5); post(null); post({});""")
+    try:
+        stored = _user_script("Next to the page", """
+            unsafeWindow.pageThing++;
+            unsafeWindow.hook();
+            const old = GM_getValue('v');
+            GM_setValue('v', 'secret-two');
+            document.documentElement.dataset.done = typeof GM_openInTab;""",
+                              "@grant unsafeWindow", "@grant GM_getValue",
+                              "@grant GM_setValue")
+        App().user_scripts.set_value(stored.id, "v", '"secret-one"')
+        path = os.path.join(SITE, "us3.html")
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(text.replace("HANDLERS", '"eolie_%s"' % stored.id))
+        load(page)
+        check(wait_for(lambda: _data("done"), 5) == "undefined",
+              "ran: %r" % _data("done"))
+        check(_js("String(pageThing)") == "42", "unsafeWindow")
+        check(wait_for(lambda: stored.values["v"] == '"secret-two"', 5),
+              "stored: %s" % stored.values)
+        seen = _js("seen.join('|')")
+        check("GM_getValue" in seen, "the spy did not work: %s" % seen)
+        # What the script's own text says is no secret
+        seen = seen.replace("GM_setValue('v', 'secret-two')", "")
+        check("secret" not in seen and "postMessage" not in seen,
+              "the page saw: %s" % seen)
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_private():
+    page = _site_page("us4.html", "text")
+    code = "document.documentElement.dataset.ran = GM_getValue('v', 'new');" \
+           "GM_setValue('v', 'from private');"
+    private = None
+    try:
+        stored = _user_script("Private", code, "@grant GM_getValue",
+                              "@grant GM_setValue")
+        window().container.add_webview_for_uri(
+            page, LoadingType.FOREGROUND, True)
+        private = wait_for(lambda: current().is_ephemeral and current(), 10)
+        check(wait_for(lambda: _js("document.readyState") == "complete" and
+                       current().get_uri() == page, 10), "page not loaded")
+        wait_for(lambda: False, 0.5)
+        check(_data("ran") == "", "runs in a private page without being asked")
+        App().user_scripts.set_private(stored.id, True)
+        load(page)
+        check(wait_for(lambda: _data("ran"), 5) == "new", "does not run")
+        wait_for(lambda: False, 0.5)
+        check(stored.values == {}, "a private page saved %s" % stored.values)
+    finally:
+        _clear_user_scripts()
+        if private:
+            window().container.close_webview(private)
+
+
+def s_user_scripts_old_setting():
+    # The one script of 0.13.4 moves into the list
+    from eolie.user_scripts import UserScripts
+    path = os.path.join(TMP, "user.js")
+    with open(path, "w") as f:
+        f.write("document.title = 'user script ran';")
+    try:
+        App().settings.set_value("user-script-uri", GLib.Variant(
+            "s", GLib.filename_to_uri(path, None)))
+        moved = UserScripts().scripts
+        check(len(moved) == 1 and moved[0].script.name == "user.js" and
+              moved[0].script.every_site and moved[0].enabled and
+              not moved[0].private, "not moved")
+        check(App().settings.get_value("user-script-uri").get_string() == "",
+              "it would be moved again")
+        App().user_scripts.add(moved[0].script.text)
+        load(BASE + "/index.html")
+        check(wait_for(lambda: current().get_title() == "user script ran", 5),
+              "it does not run (title %r)" % current().get_title())
+        # A file that is gone stops nothing
+        os.remove(path)
+        App().settings.set_value("user-script-uri", GLib.Variant(
+            "s", GLib.filename_to_uri(path, None)))
+        UserScripts()
+        check(App().settings.get_value("user-script-uri").get_string() == "",
+              "a missing file is asked for at every start")
+    finally:
+        App().settings.reset("user-script-uri")
+        _clear_user_scripts()
+        for stored in UserScripts().scripts:
+            App().user_scripts.remove(stored.id)
+
+
 def s_search_engines():
     # Settings > search engines: a bang is saved when leaving the page
     # (GTK3 saved on "destroy", which GTK4 does not emit on removal), and a
@@ -6985,7 +7302,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 

@@ -72,15 +72,6 @@ class WebViewHelpers:
             @param event as WebKit.LoadEvent
         """
         if event == WebKit.LoadEvent.FINISHED:
-            user_script = App().settings.get_value(
-                "user-script-uri").get_string()
-            f = Gio.File.new_for_uri(user_script)
-            if f.query_exists():
-                try:
-                    (status, contents, tags) = f.load_contents(None)
-                    self.run_javascript(contents.decode("utf-8"), None, None)
-                except Exception as e:
-                    Logger.warning("User script %s: %s", user_script, e)
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/Extensions.js", None, None)
             self.run_javascript_from_gresource(

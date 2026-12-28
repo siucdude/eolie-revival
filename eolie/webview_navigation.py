@@ -288,6 +288,8 @@ class WebViewNavigation:
                 decision.download()
                 return True
 
+        # Before the page is asked for: it is given the scripts as they are
+        self.apply_user_scripts()
         navigation_action = decision.get_navigation_action()
         navigation_uri = navigation_action.get_request().get_uri()
         mouse_button = navigation_action.get_mouse_button()
