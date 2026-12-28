@@ -145,19 +145,22 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
    runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data
    dir and reports the SDK "not installed") and `--no-documents-portal`.
-6. Push the tag. `packages.yml` builds the RPMs and the Arch package from it:
+6. `packaging/publish-repos.sh add` signs the apt and Flatpak repositories on this
+   computer, and replaces `dist/eolie-X.Y.Z.flatpak` with one made from the signed
+   release: it carries the repository's address and key, so it updates itself.
+   `packaging/check-flatpak.sh` must then say `Updates: https://packages.eolie.io/…`.
+   **Owner only**: it asks for the passphrase of the signing key, which is on the
+   owner's computer and an offline backup, never on the server or GitHub. Settings:
+   `~/.config/eolie/repos.conf` (the script's header lists them). The public key is
+   `packaging/eolie-packages.asc`. Never replace it: every installed copy trusts
+   that key. `packaging/test-repos.sh` tests it all with a throwaway key.
+7. Push the tag. `packages.yml` builds the RPMs and the Arch package from it:
    `gh run download` them into `dist/`. Then `gh release create vX.Y.Z` with the
    `.deb`, `.flatpak`, `.rpm` and `.pkg.tar.zst` files and
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
-7. `packaging/publish-repos.sh add`, then `packaging/publish-repos.sh upload`: the
-   signed apt and Flatpak repositories on https://packages.eolie.io, from the same
-   `.deb` and Flatpak build as the GitHub release. **Owner only**: it asks for the
-   passphrase of the signing key, which is on the owner's computer and an offline
-   backup, never on the server or GitHub. Settings: `~/.config/eolie/repos.conf`
-   (the script's header lists them). The public key is
-   `packaging/eolie-packages.asc`. Never replace it: every installed copy trusts
-   that key. `packaging/test-repos.sh` tests it all with a throwaway key.
+8. `packaging/publish-repos.sh upload` (owner only) sends the repositories to
+   https://packages.eolie.io.
 
 Testing the Flatpak: `packaging/check-flatpak.sh dist/eolie-X.Y.Z.flatpak` runs it
 from a throwaway place. Never use `flatpak uninstall --delete-data` on

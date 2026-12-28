@@ -25,3 +25,5 @@ then
     exit 1
 fi
 echo "The Flatpak starts and keeps running"
+from=$(flatpak remotes --user --columns=url | grep '^http' | grep -v flathub || true)
+echo "Updates: ${from:-none (a release needs publish-repos.sh add first)}"

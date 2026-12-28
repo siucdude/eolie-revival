@@ -1,7 +1,8 @@
 #!/bin/bash
 # The signed apt and Flatpak repositories on https://packages.eolie.io.
 #
-#   packaging/publish-repos.sh add      put this release in the local copy, sign
+#   packaging/publish-repos.sh add      put this release in the local copy, sign,
+#                                       and make the .flatpak file for GitHub
 #   packaging/publish-repos.sh upload   send the local copy to the web server
 #
 # Run "add" after packaging/build-deb.sh and packaging/build-flatpak.sh. The
@@ -17,6 +18,7 @@
 #   EOLIE_REPOS_DIR     local copy (default: ~/.local/share/eolie-repos)
 #   EOLIE_REPOS_URL     public address (default: https://packages.eolie.io)
 #   EOLIE_FLATPAK_REPO  what build-flatpak.sh made (default: .flatpak-builder/repo)
+#   EOLIE_BUNDLE        the .flatpak file (default: dist/eolie-VERSION.flatpak)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "publish-repos.sh: $*" >&2; exit 1; }
@@ -99,6 +101,20 @@ add_flatpak() {
         --gpg-sign="$EOLIE_REPOS_KEY" --gpg-homedir="$home" "$flatpak"
 }
 
+# The single file from the signed release, with the address and the key inside:
+# who installs it gets updates like everybody else. build-flatpak.sh can't do
+# this: Flatpak refuses a file that carries a key and an unsigned release.
+make_bundle() {
+    local bundle=$1 key
+    key=$(mktemp)
+    gpg --batch --export "$EOLIE_REPOS_KEY" >"$key"
+    flatpak build-bundle --repo-url="$url/flatpak" --gpg-keys="$key" \
+        --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+        "$flatpak" "$bundle.new" "$app" master
+    mv "$bundle.new" "$bundle"
+    rm -f "$key"
+}
+
 add_descriptions() {
     local key
     key=$(gpg --batch --export "$EOLIE_REPOS_KEY" | base64 --wrap=0)
@@ -122,9 +138,10 @@ REF
 }
 
 add() {
-    local version deb found
+    local version deb bundle found
     version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
     deb=${EOLIE_DEB:-dist/eolie_${version}_all.deb}
+    bundle=${EOLIE_BUNDLE:-dist/eolie-${version}.flatpak}
     [ -f "$deb" ] || fail "no $deb: run packaging/build-deb.sh"
     [ -d "$built" ] || fail "no $built: run packaging/build-flatpak.sh"
     # Both have to be the release, not a build of some other day
@@ -145,6 +162,8 @@ add() {
     add_deb "$deb"
     add_flatpak
     add_descriptions
+    make_bundle "$bundle"
+    echo "$bundle now gets updates from $url"
     echo "Eolie $version is in $dir, signed. Next: $0 upload"
 }
 
@@ -182,5 +201,5 @@ upload() {
 case "${1:-}" in
 add) add ;;
 upload) upload ;;
-*) sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+*) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
