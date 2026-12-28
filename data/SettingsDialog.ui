@@ -402,17 +402,19 @@
             </child>
             <child>
               <object class="AdwActionRow">
-                <property name="title" translatable="yes">JavaScript</property>
+                <property name="title" translatable="yes">User scripts</property>
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">user_script_chooser</property>
-                <property name="subtitle" translatable="yes">Custom script</property>
+                <property name="can-focus">True</property>
+                <property name="activatable-widget">user_scripts_button</property>
+                <property name="subtitle" translatable="yes">Small programs and styles for the sites you choose</property>
                 <child>
-                  <object class="GtkButton" id="user_script_chooser">
+                  <object class="GtkButton" id="user_scripts_button">
+                    <property name="name">open-downloads</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
-                    <property name="halign">end</property>
+                    <property name="receives-default">False</property>
                     <property name="valign">center</property>
-                    <property name="label" translatable="yes">Select script…</property>
+                    <property name="icon-name">emblem-system-symbolic</property>
                   </object>
                 </child>
               </object>

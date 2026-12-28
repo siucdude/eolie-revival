@@ -5253,17 +5253,13 @@ def s_settings_fonts():
 
 
 def s_settings_choosers():
-    # Download folder and user script choosers (GTK3 FileChooserDialog ->
-    # Gtk.FileDialog). The dialog is a desktop portal, so stubs pick for the
-    # user; then the chosen user script must run on page load.
+    # Download folder chooser (GTK3 FileChooserDialog -> Gtk.FileDialog). The
+    # dialog is a desktop portal, so a stub picks for the user.
     from eolie.dialog_settings import SettingsDialog
     folder = os.path.join(TMP, "dl-choice")
     os.makedirs(folder, exist_ok=True)
-    script = os.path.join(TMP, "user.js")
-    with open(script, "w") as f:
-        f.write("document.title = 'user script ran';")
     stubs = {}
-    for name, path in (("select_folder", folder), ("open", script)):
+    for name, path in (("select_folder", folder),):
         stubs[name] = getattr(Gtk.FileDialog, name)
         stubs[name + "_finish"] = getattr(Gtk.FileDialog, name + "_finish")
 
@@ -5276,25 +5272,12 @@ def s_settings_choosers():
     root = settings._SettingsDialog__settings_dialog
     try:
         settings._on_download_chooser_clicked(None)
-        settings._on_user_script_chooser_clicked(None)
         check(wait_for(lambda: App().settings.get_value(
             "download-uri").get_string().endswith("/dl-choice"), 5),
               "download folder not saved")
-        check(wait_for(lambda: App().settings.get_value(
-            "user-script-uri").get_string().endswith("/user.js"), 5),
-              "user script not saved")
-        script_row = settings._SettingsDialog__user_script_chooser_button\
-            .get_ancestor(Adw.ActionRow)
-        check(script_row.get_subtitle() == script,
-              "user script row does not show the path")
-        load(BASE + "/index.html")
-        check(wait_for(lambda: current().get_title() == "user script ran",
-                       5), "user script did not run (title %r)" %
-              current().get_title())
     finally:
         for name, func in stubs.items():
             setattr(Gtk.FileDialog, name, func)
-        App().settings.reset("user-script-uri")
         App().settings.reset("download-uri")
         root.close()
         wait_for(lambda: False, 0.5)
@@ -5612,6 +5595,251 @@ def s_user_scripts_old_setting():
         _clear_user_scripts()
         for stored in UserScripts().scripts:
             App().user_scripts.remove(stored.id)
+
+
+def _question(heading):
+    """The question with that heading, once it is on screen"""
+    return wait_for(lambda: [
+        w for w in walk_widgets(window()) if isinstance(w, Adw.AlertDialog) and
+        w.get_heading() == heading and w.get_mapped()], 5)
+
+
+def s_user_scripts_link():
+    # A click on a link asks first; a page cannot ask; other files it needs
+    # come with it; a web page that ends in .user.js opens as a page
+    def script(name, *lines):
+        with open(os.path.join(SITE, name), "w") as f:
+            f.write("// ==UserScript==\n%s\n// ==/UserScript==\n"
+                    "document.documentElement.dataset.lib = libValue;"
+                    "document.documentElement.dataset.text ="
+                    "    GM_getResourceText('words');" %
+                    "\n".join("// " + line for line in lines))
+    with open(os.path.join(SITE, "lib.js"), "w") as f:
+        f.write("var libValue = 'from the file' // no line break after this")
+    with open(os.path.join(SITE, "words.txt"), "w") as f:
+        f.write("żółw")
+    common = ("@name Linked", "@namespace n", "@match *://127.0.0.1/*",
+              "@author Jane", "@require lib.js", "@resource words words.txt",
+              "@grant GM_getResourceText", "@grant GM_xmlhttpRequest")
+    script("good.user.js", "@version 1", *common)
+    script("newer.user.js", "@version 2", *common)
+    script("missing.user.js", "@name Missing", "@match *://*/*",
+           "@require nothing-here.js")
+    with open(os.path.join(SITE, "about.user.js"), "w") as f:
+        f.write("<html>a page about a script</html>")
+    links = "".join("<a id=%s href='/%s.user.js'>x</a>" % (n, n)
+                    for n in ("good", "newer", "missing", "about"))
+    page = _site_page("us5.html", links)
+    alone = _site_page("us6.html", links, "setTimeout(() => {"
+                       "location.href = '/good.user.js' }, 50)")
+
+    def click_link(name):
+        current().run_javascript("document.getElementById('%s').click()" %
+                                 name, None, None)
+    try:
+        load(page)
+        click_link("good")
+        asked = _question("Add “Linked”?")
+        check(asked, "a click on a link asks nothing")
+        body = asked[0].get_body()
+        for text in ("Jane", "version 1", "127.0.0.1", "lib.js",
+                     "words.txt", "GM_xmlhttpRequest"):
+            check(text in body, "%s is not in the question: %s" % (text, body))
+        shot(window(), "user_script_question")
+        check(asked[0].get_default_response() == "cancel", "Enter adds it")
+        _answer(asked[0], "cancel")
+        check(not App().user_scripts.scripts, "added after Cancel")
+        click_link("good")
+        _answer(_question("Add “Linked”?")[0], "add")
+        check(wait_for(lambda: App().user_scripts.scripts, 5), "not added")
+        stored = App().user_scripts.scripts[0]
+        check(current().get_uri() == page, "the page was left")
+        load(page)
+        check(wait_for(lambda: _data("lib"), 5) == "from the file" and
+              _data("text") == "żółw", "its files: %r %r" % (
+                  _data("lib"), _data("text")))
+        from eolie.user_scripts import UserScripts
+        check(not UserScripts().get(stored.id).missing_files,
+              "its files are gone after a restart")
+        click_link("newer")
+        asked = _question("Replace “Linked”?")
+        check(asked and "version 2, now 1" in asked[0].get_body(),
+              "no question about the newer version")
+        _answer(asked[0], "add")
+        check(wait_for(lambda: stored.script.version == "2", 5) and
+              len(App().user_scripts.scripts) == 1, "not replaced")
+        click_link("missing")
+        asked = _question("Add “Missing”?")
+        check(asked and "including your bank" in asked[0].get_body(),
+              "every site is not said")
+        _answer(asked[0], "add")
+        failed = _question("“Missing” was not added")
+        check(failed and len(App().user_scripts.scripts) == 1,
+              "added without a file it needs")
+        _answer(failed[0], "close")
+        load(alone)
+        check(wait_for(lambda: current().get_uri().endswith("good.user.js"),
+                       5), "a page's own move was stopped")
+        check(not [w for w in walk_widgets(window())
+                   if isinstance(w, Adw.AlertDialog)], "a page can ask")
+        load(page)
+        click_link("about")
+        check(wait_for(lambda: current().get_uri().endswith("about.user.js"),
+                       5), "a page about a script does not open")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_settings():
+    from eolie.dialog_settings import SettingsDialog
+    from eolie.dialog_user_scripts import UserScriptPage, UserScriptsPage
+    settings = SettingsDialog(window())
+    settings.show()
+    root = settings._SettingsDialog__settings_dialog
+
+    def on_page(kind):
+        return wait_for(lambda: [w for w in walk_widgets(root)
+                                 if isinstance(w, kind) and w.get_mapped()], 5)
+
+    def rows():
+        return [w for w in walk_widgets(on_page(UserScriptsPage)[0])
+                if isinstance(w, Adw.ActionRow) and w.get_mapped()]
+    try:
+        wait_for(lambda: False, 0.3)
+        settings._on_user_scripts_clicked(None)
+        page = on_page(UserScriptsPage)
+        check(page, "the page did not open")
+        shot(root, "user_scripts_empty")
+        page = page[0]
+        # A file without a header, as the old setting took them
+        path = os.path.join(TMP, "plain.js")
+        with open(path, "w") as f:
+            f.write("document.title = 'plain';")
+        page.add_file(Gio.File.new_for_path(path))
+
+        def alerts():
+            return [w for w in walk_widgets(root)
+                    if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+        asked = wait_for(alerts, 5)
+        check(asked and asked[0].get_heading() == "Add “plain.js”?",
+              "a file asks nothing")
+        _answer(asked[0], "add")
+        check(wait_for(lambda: [r.get_title() for r in rows()] ==
+                       ["plain.js"], 5), "the list does not show it")
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfe\x00\x01")
+        page.add_file(Gio.File.new_for_path(path))
+        _answer(wait_for(alerts, 5)[0], "close")
+        _user_script("Wider <b>pages</b> & more", "1",
+                     "@match *://*.wikipedia.org/*")
+        App().user_scripts.add("/* ==UserStyle==\n@name My dark forum\n"
+                               "==/UserStyle== */\n@-moz-document "
+                               "domain('a.org'), domain('b.org') { p {} }",
+                               True)
+        check(wait_for(lambda: [r.get_subtitle() for r in rows()] == [
+            "Every site", "wikipedia.org", "a.org, b.org, style"], 5),
+              "rows: %s" % [r.get_subtitle() for r in rows()])
+        shot(root, "user_scripts_list")
+        first = App().user_scripts.scripts[0]
+        switch = [w for w in walk_widgets(rows()[0])
+                  if isinstance(w, Gtk.Switch)][0]
+        switch.set_active(False)
+        check(not first.enabled and switch.get_mapped(),
+              "the switch does nothing, or the row was rebuilt")
+        # The page of a script saves on the way out
+        rows()[1].emit("activated")
+        editor = on_page(UserScriptPage)
+        check(editor, "the script did not open")
+        wait_for(lambda: False, 0.3)
+        shot(root, "user_script_page")
+        view = [w for w in walk_widgets(editor[0])
+                if isinstance(w, Gtk.TextView)][0]
+        text = first.script.text.replace("plain.js", "x")
+        text = text.replace("*://*/*", "https://changed.org/*")
+        view.get_buffer().set_text(text)
+        root.pop_subpage()
+        second = App().user_scripts.scripts[1]
+        check(wait_for(lambda: second.script.sites() == ["changed.org"], 5),
+              "not saved: %s" % second.script.sites())
+        page.activate_action("scripts.script", None)
+        check(wait_for(lambda: len(App().user_scripts.scripts) == 4, 5),
+              "New script does nothing")
+        editor = on_page(UserScriptPage)
+        check(editor and editor[0].get_title() == "My script",
+              "a new script does not open")
+        remove = [w for w in walk_widgets(editor[0])
+                  if isinstance(w, Gtk.Button) and
+                  w.get_label() == "_Remove"][0]
+        remove.emit("clicked")
+        _answer(wait_for(alerts, 5)[0], "confirm")
+        check(wait_for(lambda: len(App().user_scripts.scripts) == 3 and
+                       len(rows()) == 3, 5), "not removed")
+    finally:
+        root.close()
+        _clear_user_scripts()
+        wait_for(lambda: False, 0.5)
+
+
+def s_user_scripts_menu():
+    from eolie.menu_toolbar import ToolbarMenu
+    from eolie.menu_user_scripts import UserScriptsMenu
+    page = _site_page("us7.html", "text")
+    code = """let n = 0;
+        GM_registerMenuCommand('Count', () => {
+            document.documentElement.dataset.count = ++n;
+        });
+        GM_unregisterMenuCommand(GM_registerMenuCommand('Gone', () => {}));"""
+    grants = ("@grant GM_registerMenuCommand",
+              "@grant GM_unregisterMenuCommand")
+    menu = None
+    try:
+        script = _user_script("Counter", code, *grants)
+        off = _user_script("Off", "1")
+        App().user_scripts.set_enabled(off.id, False)
+        _user_script("Elsewhere", "1", "@match *://example.org/*")
+        load(page)
+        check(wait_for(lambda: [c[2] for c in
+                                current().user_script_commands] == ["Count"],
+                       5), "commands: %s" % current().user_script_commands)
+        menu = ToolbarMenu(current().get_uri(), window())
+        menu.set_parent(window().toolbar.title.entry.widget)
+        menu.set_autohide(False)
+        menu.popup()
+        check(wait_for(menu.get_mapped, 5), "menu did not open")
+        item = [w for w in walk_widgets(menu)
+                if w.__gtype__.name == "GtkModelButton" and
+                w.get_property("text") == "Scripts on this page"]
+        check(item, "no Scripts on this page")
+        item[0].emit("clicked")
+        shown = wait_for(lambda: [w for w in walk_widgets(menu)
+                                  if isinstance(w, UserScriptsMenu) and
+                                  w.get_mapped()], 5)
+        check(shown, "the list did not open")
+        wait_for(lambda: False, 0.3)
+        shot(menu, "user_scripts_menu")
+        names = [w.get_text() for w in walk_widgets(shown[0])
+                 if isinstance(w, Gtk.Label)]
+        check(names == ["Counter", "Count", "Off"], "it shows %s" % names)
+        [w for w in walk_widgets(shown[0]) if isinstance(w, Gtk.Button)
+         ][0].emit("clicked")
+        check(wait_for(lambda: _data("count") == "1", 5), "command not run")
+        # Again: a command can be used more than once
+        check(wait_for(lambda: current().user_script_commands, 5),
+              "the command is gone")
+        current().run_user_script_command(
+            current().user_script_commands[0][1])
+        check(wait_for(lambda: _data("count") == "2", 5), "only once")
+        checks = [w for w in walk_widgets(shown[0])
+                  if isinstance(w, Gtk.CheckButton)]
+        checks[0].set_active(False)
+        check(not script.enabled, "the check does nothing")
+        load(BASE + "/index.html")
+        check(not current().user_script_commands, "a command outlived a page")
+    finally:
+        if menu is not None:
+            menu.popdown()
+            menu.unparent()
+        _clear_user_scripts()
 
 
 def s_search_engines():
@@ -7302,7 +7530,7 @@ def s_fullscreen():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
              s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 

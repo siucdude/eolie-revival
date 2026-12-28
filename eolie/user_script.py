@@ -167,6 +167,7 @@ class UserScript:
         """
         self.text = text
         self.is_style = is_style
+        self.uri = uri or ""
         found = (STYLE_HEADER if is_style else SCRIPT_HEADER).search(text)
         self.has_header = found is not None
         self.header = found.group(0) if found else ""

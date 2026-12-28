@@ -19,6 +19,8 @@ from time import time
 from eolie.define import App, LoadingType, LoadingState, default_user_agent
 from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
+from eolie.user_script import UserScript, is_script_uri
+from eolie.user_script_install import Downloader, install, is_safe
 from eolie.utils import open_uri
 
 
@@ -207,6 +209,38 @@ class WebViewNavigation:
             App().bookmarks.set_access_time(uri, round(time(), 2))
             App().bookmarks.set_more_popular(uri)
 
+    def __is_script_link(self, action):
+        """
+            True if the person clicked a link to a user script. A page
+            cannot ask by itself.
+            @param action as WebKit.NavigationAction
+            @return bool
+        """
+        request = action.get_request()
+        return action.is_user_gesture() and not action.is_redirect() and \
+            request.get_http_method() in ("GET", None) and \
+            is_script_uri(request.get_uri()) is not None and \
+            is_safe(request.get_uri())
+
+    def __install_script(self, uri, new_window):
+        """
+            Get a user script and offer to add it
+            @param uri as str
+            @param new_window as bool, the link opens a new page
+        """
+        def on_files(files, failed):
+            is_style = is_script_uri(uri) == "style"
+            text = files[uri][1].decode("utf-8", "replace") \
+                if failed is None else ""
+            if UserScript(text, is_style).has_header:
+                install(self.window, text, is_style, uri)
+            # Not a script: GitHub's page about one has the same ending
+            elif new_window:
+                self.new_page(uri, LoadingType.FOREGROUND)
+            else:
+                self.load_uri(uri)
+        Downloader([uri], on_files)
+
     def __on_run_as_modal(self, webview):
         Logger.info("WebView::__on_run_as_modal(): TODO")
 
@@ -295,6 +329,12 @@ class WebViewNavigation:
         mouse_button = navigation_action.get_mouse_button()
         parsed_navigation = urlparse(navigation_uri)
         self.clear_text_entry()
+        if self.__is_script_link(navigation_action):
+            self.__install_script(
+                navigation_uri,
+                decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION)
+            decision.ignore()
+            return True
         if parsed_navigation.scheme not in ["http", "https", "file", "about",
                                             "populars", "accept"]:
             try:

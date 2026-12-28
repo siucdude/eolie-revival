@@ -81,6 +81,7 @@ class UserScripts(GObject.Object):
                is_style INT NOT NULL,
                enabled INT NOT NULL,
                private INT NOT NULL,
+               uri TEXT NOT NULL,
                text TEXT NOT NULL)""",
         """CREATE TABLE IF NOT EXISTS files (
                script TEXT NOT NULL,
@@ -111,16 +112,17 @@ class UserScripts(GObject.Object):
         self.__load()
         self.__import_old_setting()
 
-    def add(self, text, is_style=False, files=None):
+    def add(self, text, is_style=False, files=None, uri=None):
         """
             Add a script. One with the same name and namespace is replaced:
             it keeps its switches and what it saved.
             @param text as str
             @param is_style as bool
             @param files as {address: (mime type, bytes)}
+            @param uri as str, where it came from
             @return StoredScript
         """
-        script = UserScript(text, is_style)
+        script = UserScript(text, is_style, uri)
         stored = self.find(script)
         if stored is None:
             stored = StoredScript(GLib.uuid_string_random().replace("-", ""),
@@ -137,8 +139,8 @@ class UserScripts(GObject.Object):
             @param files as {address: (mime type, bytes)}
         """
         stored = self.__scripts[script_id]
-        self.__update(stored, UserScript(text, stored.script.is_style),
-                      files or {})
+        self.__update(stored, UserScript(text, stored.script.is_style,
+                                         stored.script.uri), files or {})
 
     def set_enabled(self, script_id, enabled):
         """
@@ -275,11 +277,12 @@ class UserScripts(GObject.Object):
         """
             Read the list
         """
-        for (script_id, is_style, enabled, private, text) in \
+        for (script_id, is_style, enabled, private, uri, text) in \
                 self.__sql.execute("SELECT id, is_style, enabled, private, "
-                                   "text FROM scripts ORDER BY position"):
+                                   "uri, text FROM scripts "
+                                   "ORDER BY position"):
             self.__scripts[script_id] = StoredScript(
-                script_id, UserScript(text, bool(is_style)),
+                script_id, UserScript(text, bool(is_style), uri),
                 bool(enabled), bool(private))
         for (script_id, uri, mime, content) in self.__sql.execute(
                 "SELECT script, uri, mime, content FROM files"):
@@ -322,10 +325,11 @@ class UserScripts(GObject.Object):
         stored.revision += 1
         with self.__sql:
             self.__sql.execute(
-                "INSERT INTO scripts VALUES (?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(id) DO UPDATE SET text=excluded.text",
+                "INSERT INTO scripts VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET text=excluded.text, "
+                "uri=excluded.uri",
                 (stored.id, time.time(), script.is_style, stored.enabled,
-                 stored.private, script.text))
+                 stored.private, script.uri, script.text))
             self.__sql.execute("DELETE FROM files WHERE script=?",
                                (stored.id,))
             self.__sql.executemany(

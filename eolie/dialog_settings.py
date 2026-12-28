@@ -68,25 +68,17 @@ class SettingsDialog:
         self.__download_chooser_button = builder.get_object("download_chooser")
         self.__show_chosen_file(self.__download_chooser_button,
                                 download_dir_uri(), "folder-symbolic")
-        self.__user_script_chooser_button = builder.get_object(
-            "user_script_chooser")
-        script_uri = App().settings.get_value("user-script-uri").get_string()
-        if script_uri:
-            self.__show_chosen_file(self.__user_script_chooser_button,
-                                    script_uri, "text-x-generic-symbolic")
         # Connect action button signals manually (GTK4: builder.connect_signals removed)
         if self.__download_chooser_button:
             self.__download_chooser_button.connect("clicked",
                                                    self._on_download_chooser_clicked)
-        if self.__user_script_chooser_button:
-            self.__user_script_chooser_button.connect("clicked",
-                                                      self._on_user_script_chooser_clicked)
         # Ids as in SettingsDialog.ui (the GTK3 file connected these there;
         # a lookup with guessed ids left four of them doing nothing)
         for btn_id, handler in (
                 ("search_engines_button", self._on_configure_engines_clicked),
                 ("notifications_button",
                  self._on_configure_notifications_clicked),
+                ("user_scripts_button", self._on_user_scripts_clicked),
                 ("open-downloads_button3", self._on_manage_passwords_clicked),
                 ("open-downloads_button4",
                  self._on_clear_personnal_data_clicked)):
@@ -199,20 +191,6 @@ class SettingsDialog:
                              self.__on_file_chosen, "download-uri",
                              self.__download_chooser_button)
 
-    def _on_user_script_chooser_clicked(self, button):
-        """
-            Open file chooser dialog for user script
-            @param button as Gtk.Button
-        """
-        dialog = Gtk.FileDialog.new()
-        dialog.set_title(_("Select user script"))
-        script_uri = App().settings.get_value("user-script-uri").get_string()
-        if script_uri:
-            dialog.set_initial_file(Gio.File.new_for_uri(script_uri))
-        dialog.open(self.__settings_dialog, None,
-                    self.__on_file_chosen, "user-script-uri",
-                    self.__user_script_chooser_button)
-
     def _on_configure_engines_clicked(self, button):
         """
             Show Web engines configurator
@@ -220,6 +198,15 @@ class SettingsDialog:
         """
         from eolie.dialog_search_engine import SearchEngineDialog
         self.__push_subpage(SearchEngineDialog(), _("Search engines"))
+
+    def _on_user_scripts_clicked(self, button):
+        """
+            Show user scripts
+            @param button as Gtk.Button
+        """
+        from eolie.dialog_user_scripts import UserScriptsPage
+        self.__settings_dialog.push_subpage(
+            UserScriptsPage(self.__settings_dialog))
 
     def _on_configure_notifications_clicked(self, button):
         """
@@ -335,9 +322,7 @@ class SettingsDialog:
             return
         uri = f.get_uri()
         App().settings.set_value(key, GLib.Variant("s", uri))
-        self.__show_chosen_file(button, uri, "folder-symbolic"
-                                if key == "download-uri"
-                                else "text-x-generic-symbolic")
+        self.__show_chosen_file(button, uri, "folder-symbolic")
 
     def __show_chosen_file(self, button, uri, icon_name):
         """
