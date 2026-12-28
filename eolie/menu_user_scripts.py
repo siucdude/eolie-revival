@@ -78,6 +78,7 @@ class UserScriptsMenu(Gtk.Box):
         scrolled = Gtk.ScrolledWindow.new()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scrolled.set_propagate_natural_height(True)
+        scrolled.set_propagate_natural_width(True)
         scrolled.set_max_content_height(400)
         scrolled.set_child(box)
         self.append(scrolled)

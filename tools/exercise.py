@@ -5811,7 +5811,7 @@ def s_user_scripts_menu():
               "@grant GM_unregisterMenuCommand")
     menu = None
     try:
-        script = _user_script("Counter", code, *grants)
+        script = _user_script("Counter with a longer name", code, *grants)
         off = _user_script("Off", "1")
         App().user_scripts.set_enabled(off.id, False)
         _user_script("Elsewhere", "1", "@match *://example.org/*")
@@ -5837,7 +5837,11 @@ def s_user_scripts_menu():
         shot(menu, "user_scripts_menu")
         names = [w.get_text() for w in walk_widgets(shown[0])
                  if isinstance(w, Gtk.Label)]
-        check(names == ["Counter", "Count", "Off"], "it shows %s" % names)
+        check(names == ["Counter with a longer name", "Count", "Off"],
+              "it shows %s" % names)
+        check(not [w for w in walk_widgets(shown[0])
+                   if isinstance(w, Gtk.Label) and
+                   w.get_layout().is_ellipsized()], "a name is cut")
         [w for w in walk_widgets(shown[0]) if isinstance(w, Gtk.Button)
          ][0].emit("clicked")
         check(wait_for(lambda: _data("count") == "1", 5), "command not run")
