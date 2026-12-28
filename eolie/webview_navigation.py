@@ -40,6 +40,7 @@ class WebViewNavigation:
             Init navigation
         """
         self.__loaded_uri = None
+        self.__load_id = None
         self.__insecure_content_detected = False
         self.connect("decide-policy", self.__on_decide_policy)
         self.connect("insecure-content-detected",
@@ -93,7 +94,11 @@ class WebViewNavigation:
             self.stop_loading()
             self.set_uri(uri)
             self.__loaded_uri = self.uri
-            GLib.idle_add(self.__load, uri)
+            # Only the newest address: while Eolie starts, an older one can
+            # still be waiting, and WebKit could end up on that
+            if self.__load_id is not None:
+                GLib.source_remove(self.__load_id)
+            self.__load_id = GLib.idle_add(self.__load, uri)
 
     def restore_history(self, session):
         """
@@ -190,6 +195,7 @@ class WebViewNavigation:
             @param uri as str
             @return False so an idle source does not repeat
         """
+        self.__load_id = None
         # Showing a page can ask for it twice, so this holds until it commits
         if self.__session_restored:
             item = self.get_back_forward_list().get_current_item()
