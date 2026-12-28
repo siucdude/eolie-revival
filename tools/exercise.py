@@ -5476,6 +5476,19 @@ def s_user_scripts_values():
         check(_js("getComputedStyle(document.body).color") ==
               "rgb(7, 8, 9)", "GM_addStyle")
         window().container.close_webview(second)
+        # A frame that loads after something was saved must not cut the
+        # script off: the next page's copy is made then
+        App().user_scripts.set_value(stored.id, "v", '"before"')
+        _js("document.body.appendChild(Object.assign(document.createElement("
+            "'iframe'), {src: '/index.html', onload() {"
+            "document.documentElement.dataset.frame = 'loaded' }})); 1")
+        check(wait_for(lambda: _data("frame"), 5), "no frame")
+        App().user_scripts.set_value(stored.id, "v", '"other"')
+        check(wait_for(lambda: _data("news") == '["v","other",true]', 5),
+              "deaf after a frame loaded: %s" % _data("news"))
+        _js("document.dispatchEvent(new Event('save'))")
+        check(wait_for(lambda: stored.values.get("v") == '{"n":299}', 5),
+              "cannot save after a frame loaded: %s" % stored.values)
         # Another version keeps what was saved, and its switch
         App().user_scripts.set_enabled(stored.id, False)
         newer = _user_script("Values", "1", "@version 2")

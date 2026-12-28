@@ -104,7 +104,7 @@ the commands they add.
 - Scripts run in a world of their own, one each, which the page cannot reach.
 - Scripts with `@grant none` or `unsafeWindow` need the page's own world (about
   half of the 92). Their functions stay inside a closure, taken before the page's code runs,
-  and each load has a secret token. The page can see that a message channel
+  and each page view has a secret token. The page can see that a message channel
   exists, but a message without the token is dropped. One gap: a page can read
   an object (not a text or a number) that such a script saves. See note 96.
 - `GM_getValue` answers at once, so values are part of the injected text and are

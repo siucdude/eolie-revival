@@ -13,7 +13,7 @@
 
 import base64
 import json
-import secrets
+from secrets import compare_digest, token_hex
 from urllib.parse import urlparse
 
 from gi.repository import Gdk, Gio, WebKit
@@ -82,12 +82,11 @@ class WebViewUserScripts:
                   not stored.missing_files and
                   (stored.private or not self.is_ephemeral)}
         for script_id in list(self.__applied):
-            stored = wanted.get(script_id)
-            if stored is None or \
-                    self.__applied[script_id]["revision"] != stored.revision:
+            if script_id not in wanted:
                 self.__take_off(script_id)
         for script_id, stored in wanted.items():
-            if script_id not in self.__applied:
+            applied = self.__applied.get(script_id)
+            if applied is None or applied["revision"] != stored.revision:
                 self.__put_on(stored)
 
     def run_user_script_command(self, command_id):
@@ -139,10 +138,12 @@ class WebViewUserScripts:
             Add a script to the content manager
             @param stored as StoredScript
         """
-        applied = {"revision": stored.revision, "scripts": [], "sheets": [],
-                   "world": None, "handler": None, "signal": None}
-        self.__applied[stored.id] = applied
+        applied = self.__applied.setdefault(
+            stored.id, {"scripts": [], "sheets": [], "world": None,
+                        "handler": None, "signal": None, "token": None})
+        applied["revision"] = stored.revision
         manager = self.get_user_content_manager()
+        self.__remove_code(applied, manager)
         try:
             if stored.script.is_style:
                 self.__put_style_on(stored, applied, manager)
@@ -185,15 +186,20 @@ class WebViewUserScripts:
         """
         script = stored.script
         world = None if script.page_world else "eolie-" + stored.id
-        handler = "eolie_" + stored.id
-        token = secrets.token_hex(16)
-        applied["world"] = world
-        applied["handler"] = handler
-        applied["signal"] = manager.connect(
-            "script-message-with-reply-received::" + handler,
-            self.__on_message, stored.id, token)
-        manager.register_script_message_handler_with_reply(handler, world)
-        source = self.__source(stored, handler, token)
+        # This is also called when only a frame loads: the script that runs
+        # on the page keeps its handler and its token
+        if applied["handler"] is not None and applied["world"] != world:
+            self.__remove_handler(applied, manager)
+        if applied["handler"] is None:
+            applied["world"] = world
+            applied["handler"] = "eolie_" + stored.id
+            applied["token"] = token_hex(16)
+            applied["signal"] = manager.connect(
+                "script-message-with-reply-received::" + applied["handler"],
+                self.__on_message, stored.id, applied["token"])
+            manager.register_script_message_handler_with_reply(
+                applied["handler"], world)
+        source = self.__source(stored, applied["handler"], applied["token"])
         frames = WebKit.UserContentInjectedFrames.TOP_FRAME \
             if script.noframes else WebKit.UserContentInjectedFrames.ALL_FRAMES
         args = (source, frames, WebKit.UserScriptInjectionTime.START)
@@ -213,14 +219,36 @@ class WebViewUserScripts:
         """
         applied = self.__applied.pop(script_id)
         manager = self.get_user_content_manager()
+        self.__remove_code(applied, manager)
+        self.__remove_handler(applied, manager)
+
+    @staticmethod
+    def __remove_code(applied, manager):
+        """
+            Remove what the next page would be given
+            @param applied as {}
+            @param manager as WebKit.UserContentManager
+        """
         for script in applied["scripts"]:
             manager.remove_script(script)
         for sheet in applied["sheets"]:
             manager.remove_style_sheet(sheet)
-        if applied["handler"] is not None:
-            manager.disconnect(applied["signal"])
-            manager.unregister_script_message_handler(applied["handler"],
-                                                      applied["world"])
+        applied["scripts"] = []
+        applied["sheets"] = []
+
+    @staticmethod
+    def __remove_handler(applied, manager):
+        """
+            Stop listening to a script
+            @param applied as {}
+            @param manager as WebKit.UserContentManager
+        """
+        if applied["handler"] is None:
+            return
+        manager.disconnect(applied["signal"])
+        manager.unregister_script_message_handler(applied["handler"],
+                                                  applied["world"])
+        applied["handler"] = None
 
     @classmethod
     def __source(cls, stored, handler, token):
@@ -311,8 +339,8 @@ class WebViewUserScripts:
         text = value.to_string() if value.is_string() else ""
         # The page can write here too, when the script runs next to its code
         if stored is None or \
-                not secrets.compare_digest(text[:len(token)].encode(),
-                                           token.encode()):
+                not compare_digest(text[:len(token)].encode(),
+                                   token.encode()):
             return False
         (what, *args) = json.loads(text[len(token):])
         if what in GRANTS and not GRANTS[what] & stored.script.grants:
