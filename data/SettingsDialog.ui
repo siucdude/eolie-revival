@@ -182,6 +182,23 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Ask before quitting</property>
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="activatable-widget">confirm-quit_boolean</property>
+                <property name="subtitle" translatable="yes">When text you typed on a page would be lost</property>
+                <child>
+                  <object class="GtkSwitch" id="confirm-quit_boolean">
+                    <property name="name">confirm-quit</property>
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwActionRow">
                 <property name="title" translatable="yes">Start page</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <child>

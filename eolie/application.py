@@ -79,6 +79,8 @@ class Application(Gtk.Application, NightApplication):
         self.__state_cache = []
         self.__save_state_id = None
         self.__quitting = False
+        # Windows whose pages are being asked before closing
+        self.__closing_windows = []
         self.__data_dir = data_dir
         set_data_dir(data_dir)
         if os.path.exists("/.flatpak-info"):
@@ -827,11 +829,24 @@ class Application(Gtk.Application, NightApplication):
         else:
             self.quit(True)
 
-    def __try_closing(self, window, webviews):
+    def __start_closing(self, window):
         """
-            Try closing all webviews
+            Close window, after one question about all its pages if text
+            typed on them would be lost
             @param window as Window
-            @param webviews as [WebView]
+        """
+        # Closed again while the pages or the person are still being asked
+        if window in self.__closing_windows:
+            return
+        self.__closing_windows.append(window)
+        self.__try_closing(window, window.container.webviews, [])
+
+    def __try_closing(self, window, webviews, typing):
+        """
+            Ask each page if somebody is typing on it, then close
+            @param window as Window
+            @param webviews as [WebView], pages left to ask
+            @param typing as [WebView], pages with typed text
         """
         # A stuck page never answers: stop its process (it would outlive
         # the window) and skip it
@@ -841,64 +856,100 @@ class Application(Gtk.Application, NightApplication):
             webview = webviews.pop(0)
             # One answer per question: the reply or, if it hangs, the timeout
             asked = []
-            webview.run_javascript("document.activeElement.tagName;", None,
-                                   self.__on_get_active_element,
-                                   webviews, window, asked)
-            GLib.timeout_add(1000, self.__on_active_element_timeout,
-                             webview, webviews, window, asked)
+            # Only a box with text: many pages (web searches) put the
+            # cursor in an empty one by themselves
+            webview.run_javascript(
+                "(e => e !== null && e.tagName === 'TEXTAREA' &&"
+                " e.value.trim() !== '')(document.activeElement);", None,
+                self.__on_get_typing, webviews, window, asked, typing)
+            GLib.timeout_add(1000, self.__on_typing_timeout,
+                             webview, webviews, window, asked, typing)
+        elif typing and self.settings.get_boolean("confirm-quit"):
+            self.__ask_closing(window, typing)
         else:
-            self.__close_window(window)
+            self.__finish_closing(window)
 
-    def __on_active_element_timeout(self, webview, webviews, window, asked):
+    def __finish_closing(self, window):
+        """
+            Close window, nothing left to ask
+            @param window as Window
+        """
+        self.__closing_windows.remove(window)
+        self.__close_window(window)
+
+    def __ask_closing(self, window, typing):
+        """
+            One question for the whole window, all its spaces together
+            @param window as Window
+            @param typing as [WebView]
+        """
+        lines = []
+        for webview in typing[:5]:
+            title = webview.title or webview.uri or ""
+            if len(title) > 60:
+                title = title[:60] + "…"
+            space = self.spaces.get(webview.space)
+            if len(self.spaces.spaces) > 1 and space is not None:
+                title = "%s (%s)" % (title, space.name)
+            lines.append("• " + title)
+        if len(typing) > 5:
+            lines.append("…")
+        check = Gtk.CheckButton.new_with_mnemonic(_("_Don't ask again"))
+        check.set_halign(Gtk.Align.CENTER)
+
+        def close():
+            if check.get_active():
+                self.settings.set_boolean("confirm-quit", False)
+            self.__finish_closing(window)
+
+        last = len(self.get_windows()) == 1
+        ask_confirmation(
+            window,
+            _("Do you really want to quit Eolie?") if last
+            else _("Close this window?"),
+            _("_Quit") if last else _("_Close"), close,
+            body=_("Text you typed on these pages will be lost:") +
+            "\n\n" + "\n".join(lines),
+            extra_child=check,
+            on_cancel=lambda: self.__closing_windows.remove(window))
+
+    def __on_typing_timeout(self, webview, webviews, window, asked, typing):
         """
             The page did not answer in time: stop it, go on closing
             @param webview as WebView (the page asked)
             @param webviews as [WebView]
             @param window as Window
             @param asked as [bool]
+            @param typing as [WebView]
         """
         if not asked:
             asked.append(True)
             webview.terminate_web_process()
-            self.__try_closing(window, webviews)
+            self.__try_closing(window, webviews, typing)
         return False
 
-    def __on_get_active_element(self, source, result, webviews, window,
-                                asked):
+    def __on_get_typing(self, source, result, webviews, window, asked,
+                        typing):
         """
-            Ask user to close view, if ok, close view
+            Remember the page if it has typed text, ask the next one
             @param source as GObject.Object
             @param result as Gio.AsyncResult
             @param webviews as [WebView]
             @param window as Window
             @param asked as [bool]
+            @param typing as [WebView]
         """
         if asked:
             return
         asked.append(True)
-
-        def close():
-            if webviews:
-                self.__try_closing(window, webviews)
-            else:
-                self.__close_window(window)
-
         try:
             data = source.run_javascript_finish(result)
-            name = data.get_js_value().to_string()
-            if name == "TEXTAREA":
-                # The user may be typing something
-                ask_confirmation(window,
-                                 _("Do you really want to quit Eolie?"),
-                                 _("_Quit"), close)
-            else:
-                if webviews:
-                    self.__try_closing(window, webviews)
-                else:
-                    self.__close_window(window)
+            if data.get_js_value().to_boolean():
+                typing.append(source)
         except Exception as e:
-            self.__close_window(window)
-            Logger.error("Application::__on_forms_filled(): %s", e)
+            # One page that can't answer must not hide the others
+            Logger.warning("Application::__on_get_typing(): %s", e)
+        self.__try_closing(window, webviews, typing)
 
     def __on_close_request(self, window):
         """
@@ -911,10 +962,9 @@ class Application(Gtk.Application, NightApplication):
                              _("Downloads running,"
                                " are you sure you want quit?"),
                              _("_Quit"),
-                             lambda: self.__try_closing(
-                                 window, window.container.webviews))
+                             lambda: self.__start_closing(window))
         else:
-            self.__try_closing(window, window.container.webviews)
+            self.__start_closing(window)
         return True
 
     def __on_activate(self, application):

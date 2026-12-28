@@ -888,6 +888,130 @@ def s_spaces_switch():
             App().spaces.remove(work.id)
 
 
+def _page_on_screen(container):
+    # The page a person sees: topmost in the middle, whatever the app thinks
+    widget = container._stack.pick(container._stack.get_width() / 2,
+                                   container._stack.get_height() / 2,
+                                   Gtk.PickFlags.DEFAULT)
+    pages = container.webviews
+    while widget is not None and widget not in pages:
+        widget = widget.get_parent()
+    return widget
+
+
+def s_spaces_last_page():
+    # A page that has no picture yet for the overview stayed in front after
+    # switching space, and pages opened within one second were mixed up
+    from eolie.spaces import DEFAULT_SPACE
+    from eolie.utils import emit_signal
+    container = window().container
+    load(BASE + "/index.html")
+    home = current()
+    work = App().spaces.add("Work", "#2ec27e")
+    try:
+        window().set_space(work.id)
+        for name in ("page2", "page3"):
+            last = container.add_webview_for_uri(
+                "%s/%s.html" % (BASE, name), LoadingType.FOREGROUND)
+        check(wait_for(lambda: _page_on_screen(container) == last, 5),
+              "the new page is not on screen")
+        for unused in range(3):
+            # As if its picture never comes (a page that keeps loading)
+            last._WebViewArtwork__is_snapshot_valid = False
+            window().set_space(DEFAULT_SPACE)
+            check(current() == home, "Default did not come back to its page")
+            check(wait_for(lambda: _page_on_screen(container) == home, 1),
+                  "a Work page still covers Default")
+            window().set_space(work.id)
+            check(current() == last, "Work did not come back to its last page")
+            check(wait_for(lambda: _page_on_screen(container) == last, 1),
+                  "a Default page still covers Work")
+        # Its picture arrives late: put away then, not before
+        last._WebViewArtwork__is_snapshot_valid = False
+        window().set_space(DEFAULT_SPACE)
+        check(last.get_visible(), "hidden before it had a picture")
+        emit_signal(last, "snapshot-changed", None)
+        check(not last.get_visible(), "still drawn after its picture came")
+    finally:
+        window().set_space(DEFAULT_SPACE)
+        for page in list(container.webviews):
+            if page.space == work.id:
+                container.close_webview(page)
+        App().spaces.remove(work.id)
+
+
+def s_quit_question():
+    # Quitting asked once for every page with a text box in use, empty or not.
+    # Now once for the window, all its spaces together.
+    from eolie.spaces import DEFAULT_SPACE
+    with open(os.path.join(SITE, "typed.html"), "w") as f:
+        f.write("<title>typed</title><textarea id='t'></textarea>")
+    main = window()
+    work = App().spaces.add("Work", "#2ec27e")
+    opened = []
+
+    def new_window(text, spaces):
+        win = App().get_new_window()
+        opened.append(win)
+        for space in spaces:
+            page = win.container.add_webview_for_uri(
+                BASE + "/typed.html", LoadingType.FOREGROUND, space=space)
+            check(wait_for(lambda: page.get_title() == "typed" and
+                           not page.is_loading(), 10), "page not loaded")
+            done = []
+            page.evaluate_javascript(
+                "const t = document.getElementById('t'); t.focus();"
+                "t.value = '%s'; 1" % text, -1, None, None, None,
+                lambda w, r: done.append(w.evaluate_javascript_finish(r)))
+            check(wait_for(lambda: done, 5), "could not type")
+        return win
+
+    def alerts(win):
+        return [w for w in walk_widgets(win)
+                if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+
+    def gone(win):
+        return win not in App().windows
+    try:
+        win = new_window("", [DEFAULT_SPACE, work.id])
+        win.close()
+        check(wait_for(lambda: gone(win), 6), "asked about empty text boxes")
+
+        win = new_window("hello", [DEFAULT_SPACE, work.id])
+        win.close()
+        win.close()
+        found = wait_for(lambda: alerts(win), 6)
+        check(found, "typed text and no question")
+        wait_for(lambda: False, 1)
+        check(len(alerts(win)) == 1, "%d questions" % len(alerts(win)))
+        body = found[0].get_body()
+        check(body.count("typed (") == 2 and "(Work)" in body,
+              "the question does not name both pages: %r" % body)
+        shot(win, "quit_question")
+        _answer(found[0], "cancel")
+        check(not gone(win), "Cancel closed the window")
+
+        win.close()
+        found = wait_for(lambda: alerts(win), 6)
+        check(found, "no question the second time")
+        found[0].get_extra_child().set_active(True)
+        _answer(found[0], "confirm")
+        check(wait_for(lambda: gone(win), 6), "asked again for the next space")
+        check(not App().settings.get_boolean("confirm-quit"),
+              "Don't ask again was not kept")
+
+        win = new_window("hello", [DEFAULT_SPACE])
+        win.close()
+        check(wait_for(lambda: gone(win), 6), "asked after Don't ask again")
+        check(main in App().windows, "the other window closed too")
+    finally:
+        App().settings.reset("confirm-quit")
+        for win in opened:
+            if not gone(win):
+                win.destroy()
+        App().spaces.remove(work.id)
+
+
 def _menu_labels(model):
     labels = []
     for i in range(model.get_n_items()):
@@ -6858,7 +6982,7 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
