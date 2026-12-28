@@ -4,7 +4,7 @@ Status: design, 2026-12-28. Waiting for the owner's approval. Nothing is built.
 
 ## Why
 
-People ask for extensions. WebKitGTK cannot run them yet: `WebKit.WebExtension`
+Articles about Eolie name missing extensions as a gap. WebKitGTK cannot run them yet: `WebKit.WebExtension`
 refuses every package on 2.52.6 and 2.54.4 (checked 2026-12-28), and the next
 piece is marked for 2.56 without the part that runs one. User scripts work today
 on every system Eolie supports, and people can use the many that others have
@@ -101,8 +101,8 @@ the commands they add.
   A check in the wrapper decides the rest. `WebKit.WebExtensionMatchPattern`
   cannot be used: it refuses every pattern in release builds.
 - Scripts run in a world of their own, one each, which the page cannot reach.
-- Scripts with `@grant none` or `unsafeWindow` need the page's own world (46 of
-  92). Their functions stay inside a closure, taken before the page's code runs,
+- Scripts with `@grant none` or `unsafeWindow` need the page's own world (about
+  half of the 92). Their functions stay inside a closure, taken before the page's code runs,
   and each load has a secret token. The page can see that a message channel
   exists, but a message without the token is dropped.
 - `GM_getValue` answers at once, so values are part of the injected text and are
