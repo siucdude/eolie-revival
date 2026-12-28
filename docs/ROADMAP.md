@@ -263,9 +263,8 @@ Open from CI (2026-12-15):
 - [ ] The test profile's start page is https://search.brave.com (from the default settings),
       so scenarios touch the internet. Point the test profile's home page at the local
       test site
-- [ ] Three Docker runs (24.04) in a row ended with a segfault after all scenarios passed
-      (exit 139), none in the ~15 runs since. CI now prints Python stacks on a crash
-      (`PYTHONFAULTHANDLER`): look there if it comes back
+- [x] Segfault (exit 139) after all scenarios passed: mutter's, not Eolie's
+      (2026-12-28, `MAINTAINER_NOTES.md` #100)
 
 Open from the 2026-12-11 session (Pop!_OS 26.04, COSMIC):
 
