@@ -7966,11 +7966,50 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
+def s_totp_codes():
+    # RFC 6238, appendix B
+    from eolie.totp import (
+        TotpKey, TotpError, parse_key, to_uri, get_code, seconds_left)
+    ascii_key = b"1234567890" * 7
+    for algorithm, size, now, code in (
+            ("SHA1", 20, 59, "94287082"),
+            ("SHA1", 20, 1111111109, "07081804"),
+            ("SHA1", 20, 1234567890, "89005924"),
+            ("SHA256", 32, 59, "46119246"),
+            ("SHA512", 64, 59, "90693936")):
+        key = TotpKey(ascii_key[:size], algorithm, 8)
+        check(get_code(key, now) == code, "%s at %d" % (algorithm, now))
+    plain = parse_key("JBSWY3DPEHPK3PXP")
+    check(plain == TotpKey(b"Hello!\xde\xad\xbe\xef"), "plain key")
+    for text in ("jbsw y3dp ehpk 3pxp", " JBSW-Y3DP-EHPK-3PXP\n"):
+        check(parse_key(text) == plain, "a key as sites show it")
+    # 26 letters: sites leave the padding out
+    check(parse_key("GEZDGNBVGY3TQOJQGEZDGNBVGY").secret ==
+          b"1234567890123456", "key without padding")
+    key = parse_key("otpauth://totp/Big%20Bank:ada%40b.c?secret=JBSWY3DPEHPK3PXP"
+                    "&issuer=Big%20Bank&algorithm=SHA256&digits=8&period=60")
+    check(key[1:] == ("SHA256", 8, 60, "Big Bank", "ada@b.c"), "address")
+    check(parse_key(to_uri(key)) == key, "there and back")
+    check((seconds_left(plain, 0), seconds_left(plain, 59)) == (30, 1),
+          "seconds left")
+    for bad in ("", "hello world 1", "JBSW", "otpauth://totp/a?digits=6",
+                "otpauth://hotp/a?secret=JBSWY3DPEHPK3PXP&counter=1",
+                "otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&digits=99",
+                "otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&period=0",
+                "otpauth://totp/a?secret=JBSWY3DPEHPK3PXP&algorithm=MD5",
+                "https://example.com/"):
+        try:
+            parse_key(bad)
+            check(False, "accepted %r" % bad)
+        except TotpError as e:
+            check("JBSW" not in str(e), "the key is in the error text")
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes]
 
 
 # --- runner ------------------------------------------------------------------
