@@ -1762,6 +1762,45 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
+def s_download_stays_closed():
+    # A page can start a download by itself, and Eolie opened the file with
+    # another app when it was done. The setting has a new name: Settings
+    # used to save "on" for everyone who only looked at it.
+    from eolie.dialog_settings import SettingsDialog
+    settings = App().settings
+    settings.reset("open-finished-downloads")
+    dialog = SettingsDialog(window())
+    dialog.show()
+    wait_for(lambda: False, 0.5)
+    dialog._SettingsDialog__settings_dialog.close()
+    for key in ("open-finished-downloads", "enable-suggestions"):
+        check(settings.get_user_value(key) is None,
+              "opening Settings saved %s" % key)
+    settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+
+    def download(name):
+        done = []
+        before = len(FILE_LAUNCHED)
+        manager = App().download_manager
+        signal = manager.connect("download-finish", lambda *a: done.append(1))
+        page = _write_page(
+            name + ".html", "<title>dl</title><a id='a' download='%s.bin' "
+            "href='file.bin'>x</a><script>setTimeout(() => "
+            "document.getElementById('a').click(), 300)</script>" % name)
+        load(page)
+        check(wait_for(lambda: done, 15), "%s was not downloaded" % name)
+        manager.disconnect(signal)
+        wait_for(lambda: False, 0.5)
+        return FILE_LAUNCHED[before:]
+    check(not download("closed"), "a page's download was opened")
+    settings.set_value("open-finished-downloads", GLib.Variant("b", True))
+    try:
+        check(download("opened"), "the setting does not open downloads")
+    finally:
+        settings.reset("open-finished-downloads")
+
+
 def walk_widgets(widget, _seen=None):
     # Presenting an Adw.AlertDialog parents it on the window's dialog
     # host, next to the Adw.Dialog, not under it. A walk that starts at
@@ -2028,7 +2067,7 @@ def s_clear_data():
 
 
 def s_content_blockers():
-    names = ["block-ads", "block-phishing"]
+    names = ["block-ads"]
     blockers = [App().get_content_blocker(n) for n in names]
     enabled = [b for b in blockers if b is not None and b.enabled]
     check(enabled, "no enabled content blockers found")
@@ -2038,29 +2077,38 @@ def s_content_blockers():
     check(ok, "filters never compiled for: %s" % missing)
 
 
-def s_phishing_retry():
-    # The server once answered with a web page (found by tools/flaky.py):
-    # the next try was two hours later, with no list until then
-    blocker = App().get_content_blocker("block-phishing")
-    helper = blocker._task_helper
-    calls = []
+def s_old_phishing_list():
+    # The list Eolie downloaded was last updated in March 2021. Nothing asks
+    # for it any more, and what it left on the disk goes.
+    from eolie.content_blocker import ContentBlocker, remove_old_filter
+    check(App().get_content_blocker("block-phishing") is None,
+          "the old phishing list is still in use")
+    folder = os.path.join(EOLIE_DATA_PATH, "content_blocker_json")
+    left = [os.path.join(folder, name) for name in
+            ("block-phishing.json", "exceptions_block-phishing.json")]
+    for path in left:
+        with open(path, "w") as f:
+            f.write("[]")
+    store = WebKit.UserContentFilterStore.new(ContentBlocker._DB_PATH)
+    stored = []
 
-    def broken(uri, cancellable, callback, *args):
-        calls.append(uri)
-        callback(uri, True, b"\n<html>busy</html>")
-
-    helper.load_uri_content = broken
-    blocker.RETRY_DELAY = 0
-    try:
-        blocker._PhishingContentBlocker__download_task(False)
-        check(wait_for(lambda: len(calls) == 6, 10),
-              "%d downloads after bad answers, not 1 and 5 more" % len(calls))
-        wait_for(lambda: False, 1.2)
-        check(len(calls) == 6, "it never stops trying: %d" % len(calls))
-    finally:
-        del helper.load_uri_content
-        del blocker.RETRY_DELAY
-        blocker._PhishingContentBlocker__retries = 0
+    def ids():
+        got = []
+        store.fetch_identifiers(None, lambda source, result: got.append(
+            source.fetch_identifiers_finish(result)))
+        wait_for(lambda: got, 5)
+        return got[0]
+    rule = [{"trigger": {"url-filter": "x"}, "action": {"type": "block"}}]
+    store.save("block-phishing", GLib.Bytes(json.dumps(rule).encode()), None,
+               lambda source, result: stored.append(
+                   source.save_finish(result)))
+    check(wait_for(lambda: stored, 10) and "block-phishing" in ids(),
+          "the test could not store a filter")
+    remove_old_filter("block-phishing")
+    check(wait_for(lambda: "block-phishing" not in ids(), 5),
+          "the compiled list stayed on the disk")
+    check(not any(os.path.exists(path) for path in left),
+          "the downloaded list stayed on the disk")
 
 
 def s_no_busy_loops():
@@ -2353,7 +2401,11 @@ def _input_name():
 
 
 def s_inline_completion():
+    from eolie.sqlcursor import SqlCursor
     host = BASE.split("://")[1]
+    # Servers of other scenarios have the same address and another port
+    with SqlCursor(App().history, True) as sql:
+        sql.execute("DELETE FROM history WHERE uri LIKE '%127.0.0.1:%'")
     load(BASE + "/page2.html")
     check(wait_for(lambda: App().history.get_match("127.0.0"), 10),
           "visited page not in history")
@@ -2394,6 +2446,59 @@ def s_external_link():
     check(wait_for(lambda: "mailto:someone@example.com" in LAUNCHED, 10),
           "mailto: link was not handed to the desktop (launched: %s)" %
           LAUNCHED)
+
+
+def s_external_app():
+    # A page opened any other app by itself. Now the person is asked, once
+    # at a time, and a page that was refused cannot go on asking.
+    def alerts():
+        return [w for w in walk_widgets(window())
+                if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+
+    def go(uri):
+        page.run_javascript("location = %s" % json.dumps(uri), None, None)
+    LAUNCHED.clear()
+    check(load(_write_page(
+        "app.html", "<title>app</title><script>setTimeout(() => "
+        "{ location = 'qa-app:from-timer' }, 300)</script>")),
+        "page did not load")
+    page = current()
+    asked = wait_for(alerts, 5)
+    check(not LAUNCHED, "a page opened another app: %s" % LAUNCHED)
+    check(asked, "no question before another app")
+    check("127.0.0.1" in asked[0].get_body() and
+          "qa-app:from-timer" in asked[0].get_body(),
+          "the question says %r" % asked[0].get_body())
+    check(asked[0].get_default_response() == "cancel", "Enter would open it")
+    page.run_javascript(
+        "var f = document.createElement('iframe'); f.src = 'qa-app:frame';"
+        "document.body.append(f)", None, None)
+    wait_for(lambda: False, 0.7)
+    check(len(alerts()) == 1, "%d questions at once" % len(alerts()))
+    _answer(asked[0], "cancel")
+    check(not LAUNCHED, "Cancel opened %s" % LAUNCHED)
+    # Again by itself, also after a reload
+    page.reload()
+    wait_for(lambda: False, 1.5)
+    check(not alerts() and not LAUNCHED, "a refused page asked again")
+    # A press on a link asks again. WebKit takes this script for a press.
+    go("qa-app:pressed")
+    asked = wait_for(alerts, 5)
+    check(asked, "no question after a press")
+    _answer(asked[0], "open")
+    check(wait_for(lambda: LAUNCHED == ["qa-app:pressed"], 3),
+          "Open launched %s" % LAUNCHED)
+    # Not addresses of apps
+    for uri in ("data:text/plain,x", "blob:x"):
+        page.run_javascript(
+            "var f = document.createElement('iframe'); f.src = '%s';"
+            "document.body.append(f)" % uri, None, None)
+    wait_for(lambda: False, 0.7)
+    check(not alerts() and len(LAUNCHED) == 1, "asked for a data: address")
+    # Mail is what a person expects from a mail link
+    go("mailto:a@example.com")
+    check(wait_for(lambda: "mailto:a@example.com" in LAUNCHED, 5),
+          "a mail link asks first")
 
 
 def s_back_forward():
@@ -5947,7 +6052,7 @@ def s_settings_page():
     # every switch shows its setting: GTK4 switches have "active" (knob)
     # and "state" (lit track); setting only state lit "off" switches
     from eolie.dialog_settings import SettingsDialog
-    settings_on = ("open-downloads", "enable-suggestions", "remember-passwords")
+    settings_on = ("open-finished-downloads", "enable-suggestions", "remember-passwords")
     for key in settings_on:
         App().settings.set_value(key, GLib.Variant("b", True))
     App().settings.set_value("autoplay-videos", GLib.Variant("b", False))
@@ -5988,9 +6093,9 @@ def s_settings_page():
                   (key, switch.get_active(), switch.get_state(), value))
         # Flipping a switch saves the setting
         switch = [w for w in walk_widgets(root) if isinstance(w, Gtk.Switch)
-                  and w.get_name() == "open-downloads"][0]
+                  and w.get_name() == "open-finished-downloads"][0]
         switch.set_active(False)
-        check(not App().settings.get_value("open-downloads").get_boolean(),
+        check(not App().settings.get_value("open-finished-downloads").get_boolean(),
               "switching off did not save")
     finally:
         root.close()
@@ -6520,62 +6625,6 @@ def _compile_filter(name, rules):
 _compile_filter.stores = []
 
 
-def s_stats_phishing():
-    # Stats: Phishing protection is on for every ping. A page on the list
-    # does not load its contents. Turning the setting off loads them.
-    # The downloaded list is one rule: block every request whose top
-    # page is a listed address.
-    with open(ICON, "rb") as src, open(os.path.join(SITE, "phish-pixel.png"),
-                                       "wb") as dst:
-        dst.write(src.read())
-    _write_page(
-        "phish-me.html",
-        "<title>phish</title><img id='pixel' src='phish-pixel.png'>")
-    rule = [{
-        "trigger": {"url-filter": ".*",
-                    "if-top-url": [".*phish-me\\.html.*"]},
-        "action": {"type": "block"},
-    }]
-    blocker = _silence_list_download("block-phishing")
-    content_filter = _compile_filter("qa-phishing", rule)
-    # The next load drops every filter and puts the blocker's current
-    # one back. A filter added beside that is gone before the document
-    # is created, so the listed page has to be the blocker's filter.
-    previous_filter = blocker._ContentBlocker__filter
-    paused = _pause_filter_rebuilds()
-    blocker._ContentBlocker__filter = content_filter
-
-    def pixel():
-        raw = _js("(function(){var img=document.getElementById('pixel');"
-                  "return img?String(img.naturalWidth):'missing';})()")
-        return raw
-
-    try:
-        check(load(BASE + "/phish-me.html?on=1"),
-              "phishing page did not settle while protection is on")
-        blocked = wait_for(lambda: pixel() in ("0", "missing"), 8)
-        check(blocked, "a listed phishing page loaded its image "
-              "(pixel %s)" % pixel())
-        App().settings.set_value("block-phishing", GLib.Variant("b", False))
-        check(load(BASE + "/phish-me.html?off=1"),
-              "phishing page did not load with protection off")
-
-        def opened_pixel():
-            raw = pixel()
-            if raw and raw.isdigit() and int(raw) > 0:
-                return raw
-            return None
-        opened = wait_for(opened_pixel, 8)
-        check(opened, "the phishing image stayed blocked after turning "
-              "protection off (pixel %s)" % pixel())
-    finally:
-        blocker._ContentBlocker__filter = previous_filter
-        if paused:
-            _resume_filter_rebuilds(paused)
-        App().settings.reset("block-phishing")
-        load(BASE + "/index.html")
-
-
 def s_stats_scripts():
     # Stats: JavaScript blocking is off for every ping (the default).
     # On, a third-party script does not run. A same-site script does.
@@ -6871,6 +6920,67 @@ def s_passwords_offer():
         window().close_popovers()
 
 
+def s_passwords_right_site():
+    # Eolie looks a saved login up after a page has loaded, and fills it in
+    # when the keyring answers. A page that went on to another site in
+    # between was given the login of that site.
+    class Slow(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            # The other site takes its time, so the page is still there
+            time.sleep(4)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    bank = "http://localhost:%d" % server.server_address[1]
+    page = current()
+    helper = page._WebViewHelpers__passwords_helper
+    asked = []
+
+    def keyring(uri, user, password, callback, *args):
+        # Answers later, as the real one does
+        asked.append(uri)
+        found = {"userform": "user", "passform": "pw", "login": "ada",
+                 "hostname": uri}
+        GLib.timeout_add(200, lambda: callback(
+            found, "secret", uri, 0, 1, *args) and False)
+
+    def value():
+        return _js("document.getElementsByName('pw')[0].value")
+    form = "<form><input name='user'><input name='pw' type='password'></form>"
+    try:
+        helper.get = keyring
+        check(load(_write_page("own-login.html", form)), "page did not load")
+        check(wait_for(lambda: value() == "secret", 5),
+              "the login was not filled in on its own site")
+        # Leaves for the bank at every moment around the lookup
+        for delay in (0, 5, 20, 60, 150):
+            asked.clear()
+            load(_write_page("thief%d.html" % delay, form +
+                 "<script>addEventListener('load', () => setTimeout(() => "
+                 "{ location = '%s/' }, %d))</script>" % (bank, delay)))
+            wait_for(lambda: False, 1.2)
+            got = value()
+            check(got in ("", "secret") and not (
+                got == "secret" and asked and asked[-1] == bank),
+                "after %d ms the page got the login of %s" % (delay, asked))
+        # The answer for one site must not reach the next page
+        page._WebViewHelpers__on_get_password_by(
+            {"userform": "user", "passform": "pw", "login": "ada",
+             "hostname": "https://bank.example"}, "secret-of-bank",
+            None, 0, 1)
+        wait_for(lambda: False, 0.5)
+        check(value() != "secret-of-bank",
+              "a late answer was filled in on another site")
+    finally:
+        helper.__dict__.pop("get", None)
+        server.shutdown()
+
+
 def s_passwords_fill():
     # A quote in a password broke the script that fills it in
     view = current()
@@ -6881,7 +6991,7 @@ def s_passwords_fill():
             ("", "<form><input name='pw' type='password'></form>")):
         check(load(_write_page("fill.html", body)), "page did not load")
         view._WebViewHelpers__on_get_password_by(
-            {"userform": "user" if user else "", "passform": "pw",
+            {"hostname": BASE, "userform": "user" if user else "", "passform": "pw",
              "login": user}, password, None, 0, 1)
         got = []
 
@@ -7025,11 +7135,11 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
-             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
 # --- runner ------------------------------------------------------------------

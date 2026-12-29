@@ -193,8 +193,10 @@ second rewrite.
 | Bookmarks: add / edit / remove | ✅ | `bookmarks` (DB + edit widget), `bookmark_star`, `bookmark_star_toolbar`, `bookmark_library_edit`. Star, folder choice, library and bar edit/delete tried by hand 2026-12-21. Import ❓ |
 | Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar. A full bar used to set the window's minimum width; 0.12.2 keeps that width small and moves the rest onto the chevron |
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
-| Clipboard kept from pages | 🤖 | `page_clipboard`. Copy buttons and Ctrl+V work, a page cannot read it |
-| Certificate exceptions | 🤖 | `accept_tls`, `accept_tls_one_certificate`, `accept_tls_not_by_page`. One certificate, one site and port |
+| Clipboard kept from pages | ✅ | `page_clipboard`. Copy buttons and Ctrl+V work, a page cannot read it |
+| Certificate exceptions | ✅ | `accept_tls`, `accept_tls_one_certificate`, `accept_tls_not_by_page`. One certificate, one site and port |
+| Downloads stay closed | 🤖 | `download_stays_closed`. Opening them is a switch in Settings, off |
+| Question before another app | 🤖 | `external_app`, `external_link` |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
 | Restore after a kill | 🤖 | `session_crash`, `stats_session`. Settings → Startup, off by default. Off, a saved file is not opened. On, the saved page loads |
 | Page not responding | ✅ | `page_not_responding`, tried by hand 2026-12-21. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |
@@ -206,8 +208,8 @@ second rewrite.
 | Spaces | 🤖 | `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`. One space per window; separate cookies; move a page; pin per space. A restored window shows the space it was saved on. Create one from the arrow button at the top of the sidebar, or right-click a site → Move to space → New space… (that also moves the site). Creating a space that way was tried by hand on 2026-12-14. The colour picker marks the selected colour with a check; that was tried by hand the same day. The rest of this row is scenario-only. Spaces shipped in 0.11.0, the colour mark in 0.11.1. The stats flag is on only when more than one space exists (`stats_spaces`); the Default space cannot be deleted |
 | Favicons | 🤖 | `favicon` |
 | Cookies (store + persistent DB) | 🤖 | `cookies`. Cookie *policy* setting ❓ |
-| Ad / phishing / popup blockers | 🤖 | `content_blockers` compiles the lists. `stats_ads`, `stats_popups`, `stats_phishing` turn each one on and off against a local page (an image, a third-party `window.open`, a listed page). JavaScript blocking is off by default: `stats_scripts` (a third-party script stops, a same-site script runs). Ads on a real site are still a hand check |
-| Password save / fill (libsecret) | ❓ | `stats_passwords`, `passwords_offer`, `passwords_fill`: asks to save after a login, also with a password only or without a new page. Not when the login failed or is already saved. The real keyring is still a hand check. Not done: filling a form that the page adds later |
+| Ad / popup blockers | 🤖 | `content_blockers` compiles the lists. `stats_ads`, `stats_popups` turn each one on and off against a local page (an image, a third-party `window.open`, a listed page). JavaScript blocking is off by default: `stats_scripts` (a third-party script stops, a same-site script runs). Ads on a real site are still a hand check |
+| Password save / fill (libsecret) | ✅ | `stats_passwords`, `passwords_offer`, `passwords_fill`: asks to save after a login, also with a password only or without a new page. Not when the login failed or is already saved. The real keyring is still a hand check. Not done: filling a form that the page adds later |
 | Reader mode (Readability) | 🤖 | `reader_mode` |
 | Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background. `night_mode_keeps_text`: the page on screen changes colour in place, and typed text stays. `night_mode_shared_css`: the next page keeps or drops the last one's stylesheet correctly |
 | Find in page | 🤖 | `find_in_page` |
