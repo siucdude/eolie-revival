@@ -16,6 +16,9 @@ on:
       - "packaging/ci-desktop.sh"
       - "packaging/publish-repos.sh"
       - "packaging/test-repos.sh"
+      - "packaging/*more*"
+      - "packaging/repos-index.html"
+      - "packaging/same-files.py"
       - "snap/**"
       - "data/flatpak/**"
       - "tools/package_pages.py"
@@ -45,9 +48,13 @@ env:
 
 jobs:
   flatpak:
-    name: Flatpak
-    runs-on: ubuntu-24.04
+    name: Flatpak${{ matrix.arm && ' on ARM' || '' }}
+    runs-on: ${{ matrix.arm && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [false, true]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,8 +74,16 @@ jobs:
         run: packaging/ci-desktop.sh packaging/build-flatpak.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: eolie-flatpak
+          name: eolie-flatpak${{ matrix.arm && '-aarch64' || '' }}
           path: dist/*.flatpak
+          retention-days: 14
+      # A single file has no translations: publish-repos.sh needs all of it
+      - name: Pack the build for the repository
+        run: tar -C .flatpak-builder -cf "eolie-$(uname -m)-repo.tar" repo
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eolie-${{ matrix.arm && 'aarch64' || 'x86_64' }}-repo
+          path: eolie-*-repo.tar
           retention-days: 14
       - name: Install
         run: flatpak install --user --noninteractive dist/*.flatpak
@@ -104,6 +119,7 @@ jobs:
       # The repositories on packages.eolie.io, with a throwaway key and a local
       # server. The real key is never on GitHub.
       - name: Install and update from the repositories
+        if: ${{ !matrix.arm }}
         run: |
           sudo apt-get install -y -q --no-install-recommends meson ninja-build \
             apt-utils ostree librsvg2-common python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
@@ -111,6 +127,54 @@ jobs:
             gir1.2-graphene-1.0 libglib2.0-bin desktop-file-utils appstream
           packaging/build-deb.sh
           packaging/test-repos.sh ubuntu:24.04 ubuntu:26.04 debian:13
+
+  # The same for RPM, Arch and ARM, which are not published yet
+  repositories:
+    name: More repositories
+    needs: flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: eolie-aarch64-repo
+          path: dist
+      - uses: actions/download-artifact@v7
+        with:
+          name: eolie-x86_64-repo
+          path: dist
+      - name: Build the packages
+        run: |
+          mkdir -p .flatpak-builder
+          tar -C .flatpak-builder -xf dist/eolie-x86_64-repo.tar
+          pids=()
+          for image in fedora:45 almalinux:10 archlinux:base-devel; do
+            docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/out" "$image" sh -ec '
+              cp -r /src /build; rm -rf /build/dist
+              if command -v dnf; then dnf install -y -q git-core
+              else pacman -Syu --noconfirm --needed git; fi
+              /build/packaging/build-package.sh
+              cp /build/dist/* /out/' >"/tmp/${image%%:*}.log" 2>&1 &
+            pids+=($!)
+          done
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flatpak ostree \
+            meson ninja-build apt-utils createrepo-c rpm pacman-package-manager \
+            makepkg libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            gir1.2-webkit-6.0 gir1.2-soup-3.0 gir1.2-secret-1 librsvg2-common \
+            gir1.2-graphene-1.0 libglib2.0-bin desktop-file-utils appstream
+          # As for a release: without a tag the .deb alone reports the commit
+          git tag -f "v$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)"
+          packaging/build-deb.sh
+          for pid in "${pids[@]}"; do
+            wait "$pid" || { tail -n 40 /tmp/*.log; exit 1; }
+          done
+          ls -l dist
+      - name: Install, update and refuse
+        run: packaging/test-more-repos.sh
 
   snap:
     name: Snap

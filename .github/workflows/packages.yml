@@ -24,8 +24,8 @@ concurrency:
 
 jobs:
   package:
-    name: ${{ matrix.image }}
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.image }}${{ matrix.arm && ' on ARM' || '' }}
+    runs-on: ${{ matrix.arm && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -36,6 +36,11 @@ jobs:
           - { image: "almalinux:10", slug: el-10 }
           - { image: "archlinux:base-devel", slug: arch }
           - { image: "ubuntu:24.04", slug: deb }
+          # The packages fit every processor: these only prove that they
+          # install and start. Arch has no official image for ARM.
+          - { image: "fedora:45", slug: fedora-45-arm, arm: true }
+          - { image: "almalinux:10", slug: el-10-arm, arm: true }
+          - { image: "ubuntu:24.04", slug: deb-arm, arm: true }
     container:
       image: ${{ matrix.image }}
     steps:
@@ -48,6 +53,7 @@ jobs:
       - name: Build, install, start
         run: packaging/build-package.sh
       - uses: actions/upload-artifact@v7
+        if: ${{ !matrix.arm }}
         with:
           name: eolie-${{ matrix.slug }}
           path: |

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eolie packages</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 1rem/1.6 system-ui, sans-serif; max-width: 54rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { line-height: 1.2; }
+h2 { margin-top: 2.5rem; font-size: 1.2rem; }
+pre { overflow-x: auto; padding: .8rem 1rem; border: 1px solid #8886; border-radius: .5rem; background: #8881; }
+code { font-size: .9rem; }
+.key { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Eolie packages</h1>
+<p>The signed repositories of <a href="https://eolie.io">Eolie</a>, a web browser
+for Linux. Add the one for your system once. New versions then arrive with your
+normal updates. Every package works on Intel, AMD and ARM computers (64-bit).</p>
+
+<h2>Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin OS</h2>
+<pre><code>sudo curl -fsSo /etc/apt/sources.list.d/eolie.sources @URL@/eolie.sources
+sudo apt update
+sudo apt install eolie</code></pre>
+<p>Ubuntu 24.04, Debian 13 or newer.</p>
+
+<h2>Fedora</h2>
+<pre><code>sudo curl -fsSo /etc/yum.repos.d/eolie.repo @URL@/eolie-fedora.repo
+sudo dnf install eolie</code></pre>
+
+<h2>Enterprise Linux 10: RHEL, AlmaLinux, Rocky Linux</h2>
+<p>Turn on EPEL and the CRB repository first.</p>
+<pre><code>sudo curl -fsSo /etc/yum.repos.d/eolie.repo @URL@/eolie-el10.repo
+sudo dnf install eolie</code></pre>
+
+<h2>Arch Linux, Manjaro, EndeavourOS, CachyOS</h2>
+<pre><code>curl -fsS @URL@/eolie-packages.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key @KEY@
+sudo sed -i '/^\[options]/b;/^\[/{s|^|[eolie]\nSigLevel = Required\nServer = @URL@/arch\n\n|;:a;n;ba;}' /etc/pacman.conf
+sudo pacman -Syu eolie</code></pre>
+<p>The third line puts this repository before the others. Arch has an older
+package with the same name, Eolie 0.9.101, and pacman takes the first it finds.</p>
+
+<h2>Any distribution: Flatpak</h2>
+<p><a href="https://flathub.org/setup">Set up Flathub</a> first: the GNOME runtime
+comes from there.</p>
+<pre><code>flatpak install --user @URL@/eolie.flatpakref</code></pre>
+<p>Or <a href="@URL@/eolie.flatpakref">open the file</a> with your software store.</p>
+
+<h2>The signing key</h2>
+<p>All of the above is signed with <a href="@URL@/eolie-packages.asc">this key</a>.
+dnf shows its fingerprint the first time and asks if it is right:</p>
+<p class="key"><code>@FINGERPRINT@</code></p>
+
+<p>Something wrong? <a href="https://github.com/siucdude/eolie-revival/issues">Tell
+us on GitHub</a>.</p>
+</body>
+</html>
