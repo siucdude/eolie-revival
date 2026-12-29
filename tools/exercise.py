@@ -392,6 +392,56 @@ def check(cond, msg):
         raise Fail(msg)
 
 
+def key_controller(widget):
+    """The key controller on widget, or None."""
+    controllers = widget.observe_controllers()
+    for index in range(controllers.get_n_items()):
+        controller = controllers.get_item(index)
+        if isinstance(controller, Gtk.EventControllerKey):
+            return controller
+    return None
+
+
+def read_clipboard():
+    """Clipboard text, or '' when it is empty or not text."""
+    box = {}
+    clipboard = Gdk.Display.get_default().get_clipboard()
+
+    def done(source, result):
+        try:
+            box["text"] = source.read_text_finish(result) or ""
+        except Exception:
+            box["text"] = ""
+    clipboard.read_text_async(None, done)
+    wait_for(lambda: "text" in box, 3)
+    return box.get("text", "")
+
+
+def set_clipboard(text):
+    """Replace the clipboard and wait until it reads back."""
+    value = GObject.Value()
+    value.init(GObject.TYPE_STRING)
+    value.set_string(text)
+    Gdk.Display.get_default().get_clipboard().set(value)
+    return wait_for(lambda: read_clipboard() == text, 3)
+
+
+def press_key(widget, keyval, state=0):
+    controller = key_controller(widget)
+    check(controller is not None, "%s has no key controller" %
+          type(widget).__name__)
+    controller.emit("key-pressed", keyval, 0, state)
+
+
+def tab_is_empty(webview=None):
+    """A new tab still showing the start page, and nothing else."""
+    webview = webview or current()
+    uri = (webview.uri or "").rstrip("/")
+    start = (App().start_page or "").rstrip("/")
+    scheme = urlparse(uri).scheme if uri else ""
+    return (not uri) or scheme in ("populars", "about") or uri == start
+
+
 # --- scenarios ---------------------------------------------------------------
 def shot(widget, name):
     """Save widget as PNG in $EXERCISE_SHOTS (for looking at layout)"""
@@ -4345,10 +4395,10 @@ def _answer(alert, response):
         @param response as str
     """
     label = alert.get_response_label(response)
-    # The buttons map after the alert itself
+    # The buttons map after the alert itself, 3.6 s later on a busy computer
     buttons = wait_for(lambda: [
         w for w in walk_widgets(alert) if isinstance(w, Gtk.Button) and
-        w.get_label() == label and w.get_mapped()], 3)
+        w.get_label() == label and w.get_mapped()], 10)
     check(buttons, "the question has no %s button" % response)
     buttons[0].emit("clicked")
     check(wait_for(lambda: not alert.get_mapped(), 3),
@@ -7210,6 +7260,271 @@ def s_donation():
         widget.set_reveal_child(False)
 
 
+def s_copy_without_tracking():
+    # Copying the whole page address drops known tracking parameters.
+    # The page itself stays on the original address. A partial selection
+    # is copied as it stands. The address-bar Copy action does the same
+    # as Ctrl+C.
+    saved = read_clipboard()
+    dirty = BASE + "/index.html?id=7&utm_source=newsletter&fbclid=abc"
+    try:
+        check(load(dirty), "tracked page did not load")
+        loaded = current().get_uri() or ""
+        check("utm_source=newsletter" in loaded and "fbclid=abc" in loaded
+              and "id=7" in loaded,
+              "loading the page already changed the address (%r)" % loaded)
+        uri_entry = window().toolbar.title.entry
+        entry = uri_entry.widget
+        uri_entry.focus()
+        shown = entry.get_text()
+        check("utm_source" in shown and "id=7" in shown,
+              "address bar does not show the tracking parameter (%r)" %
+              shown)
+        check(set_clipboard("sentinel"), "could not set the clipboard")
+        press_key(entry, Gdk.KEY_c, Gdk.ModifierType.CONTROL_MASK)
+        copied = read_clipboard()
+        check(copied and "utm_source" not in copied and "fbclid" not in copied
+              and "id=7" in copied,
+              "copying the page address kept the tracking (%r)" % copied)
+        check("utm_source" in (current().get_uri() or ""),
+              "copying the address changed the loaded page")
+        # A selection that is not the whole address stays as selected.
+        start = shown.index("utm_source")
+        entry.select_region(start, start + len("utm_source"))
+        press_key(entry, Gdk.KEY_c, Gdk.ModifierType.CONTROL_MASK)
+        check(read_clipboard() == "utm_source",
+              "a partial copy became %r" % read_clipboard())
+        samples = (
+            ("https://example.com/a?id=1&utm_medium=email&gclid=z",
+             "https://example.com/a?id=1"),
+            ("https://example.com/a?utm_source=x",
+             "https://example.com/a"),
+            ("https://example.com/watch?v=abc&si=xyz&UTM_SOURCE=share#t=10",
+             "https://example.com/watch?v=abc#t=10"),
+            ("https://example.com/a?q=cats&mc_eid=1&fb_source=email",
+             "https://example.com/a?q=cats"),
+            ("https://example.com/a?ref=home",
+             "https://example.com/a?ref=home"),
+        )
+        for original, expected in samples:
+            entry.set_text(original)
+            entry.select_region(0, -1)
+            check(entry.activate_action("entry.copy-address", None),
+                  "address bar has no Copy action")
+            check(read_clipboard() == expected,
+                  "copy of %r became %r" % (original, read_clipboard()))
+    finally:
+        if saved:
+            set_clipboard(saved)
+        uri_entry = window().toolbar.title.entry
+        uri_entry.popover.popdown()
+        uri_entry.widget.set_text("")
+
+
+def s_paste_links():
+    # Several addresses pasted into the bar, or typed and confirmed, each
+    # open in their own tab. One address is only inserted. A page that is
+    # already open stays open. An empty new tab is used for the first one.
+    saved = read_clipboard()
+    page2 = BASE + "/page2.html"
+    page3 = BASE + "/page3.html"
+    try:
+        check(load(BASE + "/index.html"), "index did not load")
+        kept = current()
+        uri_entry = window().toolbar.title.entry
+        entry = uri_entry.widget
+        uri_entry.focus()
+        entry.set_text("")
+        check(set_clipboard(page2), "could not put one address on the clipboard")
+        press_key(entry, Gdk.KEY_v, Gdk.ModifierType.CONTROL_MASK)
+        check(wait_for(lambda: entry.get_text() == page2, 3),
+              "pasting one address left %r" % entry.get_text())
+        check(current() is kept, "pasting one address opened it")
+        entry.set_text("")
+        before = len(webviews())
+        check(set_clipboard(page2 + "\n" + page3),
+              "could not put two addresses on the clipboard")
+        press_key(entry, Gdk.KEY_v, Gdk.ModifierType.CONTROL_MASK)
+
+        def opened():
+            found = {w.get_uri() or w.uri or "" for w in webviews()}
+            return page2 in found and page3 in found and kept in webviews()
+        check(wait_for(opened, 10),
+              "pasting two addresses did not open both (%s)" %
+              [w.uri for w in webviews()])
+        check(len(webviews()) == before + 2,
+              "pasting two addresses opened %d tabs, not 2 new ones" %
+              (len(webviews()) - before))
+        check(current() is not kept and
+              (current().get_uri() or current().uri) == page2,
+              "the first pasted address is not the one on screen (%s)" %
+              current().uri)
+        # Confirming two addresses already in the bar does the same.
+        for page in list(webviews()):
+            if page is not kept:
+                window().container.close_webview(page)
+        check(wait_for(lambda: webviews() == [kept] or
+                       (len(webviews()) == 1 and current() is kept), 5),
+              "could not get back to the one open page")
+        uri_entry.focus()
+        entry.set_text(page2 + " " + page3)
+        press_key(entry, Gdk.KEY_Return, 0)
+        check(wait_for(opened, 10),
+              "Enter on two addresses did not open both (%s)" %
+              [w.uri for w in webviews()])
+        check(kept in webviews(), "Enter replaced the page that was open")
+        # An empty new tab is the first of the new pages, not a leftover.
+        for page in list(webviews()):
+            if page is not kept:
+                window().container.close_webview(page)
+        check(wait_for(lambda: current() is kept, 5),
+              "did not return to the open page")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "new_page"))
+        check(wait_for(tab_is_empty, 5),
+              "new tab is %r, not the start page" % (current().uri,))
+        empty = current()
+        check(set_clipboard(page2 + "\n" + page3),
+              "could not put the list back on the clipboard")
+        press_key(entry, Gdk.KEY_v, Gdk.ModifierType.CONTROL_MASK)
+        check(wait_for(lambda: empty in webviews() and
+                       (empty.get_uri() or empty.uri) == page2 and
+                       any((w.get_uri() or w.uri) == page3
+                           for w in webviews()) and kept in webviews(), 10),
+              "pasting into an empty tab left %s" %
+              [(w.uri, w.get_uri()) for w in webviews()])
+        # Words with spaces are a search, not a list of addresses.
+        for page in list(webviews()):
+            if page is not kept:
+                window().container.close_webview(page)
+        check(wait_for(lambda: current() is kept and len(webviews()) == 1, 5),
+              "did not return to one page before the search check (%s)" %
+              [w.uri for w in webviews()])
+        uri_entry.focus()
+        entry.set_text("eolie test words")
+        press_key(entry, Gdk.KEY_Return, 0)
+        check(wait_for(lambda: current() is kept and len(webviews()) == 1 and
+                       current().loaded_uri and "eolie" in current().loaded_uri
+                       and "words" in current().loaded_uri, 5),
+              "a search with spaces became %s" %
+              [(w.uri, getattr(w, "loaded_uri", None)) for w in webviews()])
+    finally:
+        if saved:
+            set_clipboard(saved)
+        uri_entry = window().toolbar.title.entry
+        uri_entry.popover.popdown()
+        uri_entry.widget.set_text("")
+
+
+def s_escape_empty_tab():
+    # Escape closes an empty new tab when another tab is open. Typed text
+    # is cleared first, and a second Escape closes the tab. The last tab
+    # and a page that has an address stay open. Earlier scenarios can leave
+    # extra tabs, so start from the one page this check just loaded.
+    check(load(BASE + "/index.html"), "index did not load")
+    kept = current()
+    for page in list(webviews()):
+        if page is not kept:
+            window().container.close_webview(page)
+    check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
+          "could not get back to one open page (%s)" %
+          [w.uri for w in webviews()])
+    window().lookup_action("shortcut").activate(
+        GLib.Variant("s", "new_page"))
+    check(wait_for(lambda: tab_is_empty() and len(webviews()) == 2, 5),
+          "new tab did not open (now %s)" % [w.uri for w in webviews()])
+    entry = window().toolbar.title.entry.widget
+    entry.set_text("abc")
+    press_key(entry, Gdk.KEY_Escape, 0)
+    check(current() in webviews() and len(webviews()) == 2,
+          "Escape while typing closed the new tab")
+    check(entry.get_text() == "",
+          "Escape left %r in the address bar" % entry.get_text())
+    press_key(entry, Gdk.KEY_Escape, 0)
+    check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
+          "a second Escape did not close the empty tab (%s)" %
+          [w.uri for w in webviews()])
+    # Focus is on the page: Escape still closes a new empty tab.
+    window().lookup_action("shortcut").activate(
+        GLib.Variant("s", "new_page"))
+    check(wait_for(tab_is_empty, 5),
+          "second new tab is %r" % current().uri)
+    current().grab_focus()
+    check(wait_for(lambda: not window().toolbar.title.entry.editing, 3),
+          "the address bar stayed open")
+    capture = window()._Window__escape_keys
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
+          "Escape on the page did not close the empty tab")
+    # Find, the page overview, and open suggestions keep the empty tab.
+    # The address is cleared first, so the guard itself is what holds it.
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+
+    def open_empty():
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "new_page"))
+        check(wait_for(lambda: tab_is_empty() and len(webviews()) == 2, 5),
+              "new tab for the other Escape cases did not open (%s)" %
+              [w.uri for w in webviews()])
+        uri_entry.set_text_entry("")
+        return current()
+
+    empty = open_empty()
+    find = window().container.find_widget
+    find.set_search_mode(True)
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(empty in webviews() and len(webviews()) == 2,
+          "Escape while finding closed the empty tab")
+    find.set_search_mode(False)
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
+          "Escape did not close the empty tab once find was closed")
+    empty = open_empty()
+    window().container.set_expose(True)
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(empty in webviews() and len(webviews()) == 2,
+          "Escape in the overview closed the empty tab")
+    window().container.set_expose(False)
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
+          "Escape did not close the empty tab once the overview closed")
+    empty = open_empty()
+    popover = uri_entry.popover
+    popover.set_autohide(False)
+    popover.popup("bookmarks")
+    check(wait_for(lambda: popover.is_visible() and
+                   entry.get_text().strip() == "", 3),
+          "suggestions did not stay open over an empty address")
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(empty in webviews() and len(webviews()) == 2,
+          "Escape with suggestions open closed the empty tab")
+    popover.popdown()
+    popover.set_autohide(True)
+    check(wait_for(lambda: not popover.is_visible(), 3),
+          "suggestions stayed open")
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
+          "Escape did not close the empty tab once suggestions closed")
+    # The only tab is left alone, and so is a tab that has a page.
+    window().lookup_action("shortcut").activate(
+        GLib.Variant("s", "new_page"))
+    check(wait_for(lambda: len(webviews()) == 2, 5), "third new tab missing")
+    window().container.close_webview(kept)
+    check(wait_for(lambda: len(webviews()) == 1 and tab_is_empty(), 5),
+          "closing the page did not leave one empty tab (%s)" %
+          [w.uri for w in webviews()])
+    press_key(window().toolbar.title.entry.widget, Gdk.KEY_Escape, 0)
+    check(len(webviews()) == 1 and window().get_visible(),
+          "Escape closed the only tab")
+    check(load(BASE + "/index.html"), "index did not load again")
+    press_key(window().toolbar.title.entry.widget, Gdk.KEY_Escape, 0)
+    capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+    check(len(webviews()) == 1 and
+          (current().get_uri() or "").endswith("index.html"),
+          "Escape closed a tab that has a page")
+
+
 def _write_page(name, html):
     with open(os.path.join(SITE, name), "w") as handle:
         handle.write(html)
@@ -9445,7 +9760,8 @@ SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_add, s_totp_qr]
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_add, s_totp_qr,
+             s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 
 
 # --- runner ------------------------------------------------------------------

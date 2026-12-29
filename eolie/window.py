@@ -62,6 +62,12 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__key_event_controller.connect("key-released",
                                             self.__on_key_released)
         self.add_controller(self.__key_event_controller)
+        # Before the page, so Escape can close an empty new tab. The page
+        # would otherwise take the key.
+        self.__escape_keys = Gtk.EventControllerKey.new()
+        self.__escape_keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        self.__escape_keys.connect("key-pressed", self.__on_escape_pressed)
+        self.add_controller(self.__escape_keys)
         # An accelerator would run after the focused page, and the page
         # eats F9. Handle it here, before the page sees the key.
         self.__sidebar_keys = Gtk.EventControllerKey.new()
@@ -172,6 +178,34 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__popovers.append(popover)
         if monitor:
             popover.connect("closed", self.__on_popover_closed)
+
+    def close_empty_new_tab(self):
+        """
+            Close the current tab when it is an empty new tab and another
+            tab in this space is open
+            @return bool
+        """
+        from eolie.addresses import is_empty_new_tab
+        if self.container.in_expose or self.container.reading:
+            return False
+        find = self.container.find_widget
+        if find is not None and find.get_search_mode():
+            return False
+        entries = [self.toolbar.title.entry]
+        if self.__fullscreen_toolbar is not None:
+            entries.append(self.__fullscreen_toolbar.title.entry)
+        for entry in entries:
+            if entry.widget.get_text().strip() or entry.popover.is_visible():
+                return False
+        webview = self.container.webview
+        if not is_empty_new_tab(webview):
+            return False
+        same = [page for page in self.container.webviews
+                if page.space == webview.space]
+        if len(same) < 2:
+            return False
+        self.container.close_webview(webview)
+        return True
 
     def close_popovers(self):
         """
@@ -553,6 +587,24 @@ class Window(Adw.ApplicationWindow, WindowState):
                 self.container.webview.run_javascript_from_gresource(
                     "/org/gnome/Eolie/javascript/HandleInputNext.js",
                     None, None)
+
+    def __on_escape_pressed(self, controller, keyval, keycode, state):
+        """
+            Escape closes an empty new tab before the page sees the key
+            @param controller as Gtk.EventControllerKey
+            @param keyval as int
+            @param keycode as int
+            @param state as Gdk.ModifierType
+            @return bool
+        """
+        if keyval != Gdk.KEY_Escape:
+            return False
+        if state & (Gdk.ModifierType.CONTROL_MASK |
+                    Gdk.ModifierType.ALT_MASK |
+                    Gdk.ModifierType.SHIFT_MASK |
+                    Gdk.ModifierType.SUPER_MASK):
+            return False
+        return self.close_empty_new_tab()
 
     def __on_key_released(self, controller, keyval, keycode, state):
         """

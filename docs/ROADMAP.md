@@ -213,6 +213,9 @@ second rewrite.
 | Downloads stay closed | ✅ | `download_stays_closed`. Opening them is a switch in Settings, off |
 | Question before another app | ✅ | `external_app`, `external_link` |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
+| Copy a page address without tracking | ✅ | `copy_without_tracking`, tried by hand 2026-12-29. Copying the whole address drops known tracking parameters. The page stays on the original address. A partial selection is copied unchanged |
+| Paste several links | ✅ | `paste_links`, tried by hand 2026-12-29. Several addresses pasted into the bar, or confirmed with Enter, each open in their own tab. One address is only inserted. An empty new tab is reused for the first. Words with spaces stay a search |
+| Escape closes an empty new tab | ✅ | `escape_empty_tab`, tried by hand 2026-12-29. The first Escape clears typed text. A second Escape closes the empty tab when another tab is open. The only tab, and a tab that already has a page, stay open. Find, the page overview, and open suggestions do not close it |
 | Restore after a kill | 🤖 | `session_crash`, `stats_session`. Settings → Startup, off by default. Off, a saved file is not opened. On, the saved page loads |
 | Page not responding | ✅ | `page_not_responding`, tried by hand 2026-12-21. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |
 | Opt-in telemetry | 🤖 | `telemetry`, `crash_report`. Off until turned on. No pages, titles, searches, or install id. A crash report is saved and asked on the next start; Don't send leaves the file |
@@ -510,6 +513,9 @@ Before, only the About window told of a newer release, and few people open it.
       (scenario `session_crash`)
 - [x] 🤖 Per-tab mute, and dragging a site out to a new window (`tab_mute_tearoff`). A speaker on the site row and on the overview card mutes that tab. The site's Allow audio switch is unchanged. A drag that ends off the sidebar opens that row's pages in a new window
 - [x] 🤖 Idle address bar is a row: the site lock, the URI, and the end buttons. The entry shows only while typing (`uribar_layout`, `address_bar_click`, `security_icon`)
+- [x] ✅ **Copy a link without tracking** (`copy_without_tracking`): copying the whole page address drops known tracking parameters. Loading the page keeps them. A partial selection is copied as it stands
+- [x] ✅ **Paste several links** (`paste_links`): pasting several addresses, or confirming them with Enter, opens each in its own tab. One address is inserted. An empty new tab is used for the first. Words with spaces stay a search
+- [x] ✅ **Escape closes an empty new tab** (`escape_empty_tab`): typed text is cleared first. A second Escape closes the tab when another is open. The only tab stays open, and so does a tab that already has a page. Find, the page overview, and open suggestions do not close it
 - [ ] Media and WebRTC testing (video calls)
 - [x] Automated tests in CI (2026-12-15): `.github/workflows/ci.yml` runs compile,
       `meson test`, the GTK4 audit and every `tools/exercise.py` scenario headless (real keys
