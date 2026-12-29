@@ -166,6 +166,8 @@ jobs:
             makepkg libarchive-tools python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
             gir1.2-webkit-6.0 gir1.2-soup-3.0 gir1.2-secret-1 librsvg2-common \
             gir1.2-graphene-1.0 libglib2.0-bin desktop-file-utils appstream
+          # As for a release: without a tag the .deb alone reports the commit
+          git tag -f "v$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)"
           packaging/build-deb.sh
           for pid in "${pids[@]}"; do
             wait "$pid" || { tail -n 40 /tmp/*.log; exit 1; }
