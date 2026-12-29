@@ -111,7 +111,8 @@ dnf_add="curl -fsSo /etc/yum.repos.d/eolie.repo $url/\$(. /etc/os-release; [ \$I
 pacman_add="pacman-key --init; pacman-key --populate archlinux
     curl -fsS $url/eolie-packages.asc | pacman-key --add -
     pacman-key --lsign-key $EOLIE_REPOS_KEY
-    printf '\n[eolie]\nSigLevel = Required\nServer = $url/arch\n' >> /etc/pacman.conf"
+    sed -i '/^\[options]/b;/^\[/{s|^|[eolie]\nSigLevel = Required\nServer = $url/arch\n\n|;:a;n;ba;}' /etc/pacman.conf
+    pacman-conf --repo-list | head -n 1 | grep -x eolie"
 in_all "installs eolie" \
     "$dnf_add; dnf install -y eolie; rpm -q eolie | grep -F $version-0" \
     "$pacman_add; pacman -Syu --noconfirm eolie; pacman -Q eolie | grep -F $version-0"

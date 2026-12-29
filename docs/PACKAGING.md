@@ -50,7 +50,7 @@ Four artifacts. That is the set worth maintaining.
 | Fedora 44 and 45 (current on 2026-12-24) | `webkitgtk6.0` is 2.50+ | One RPM spec, rebuilt per release in [COPR](https://copr.fedorainfracloud.org/) |
 | RHEL 10, Alma 10, Rocky 10 | libadwaita 1.6, `webkitgtk6.0` in EPEL 10 | The same spec, EL 10 chroot in COPR |
 | openSUSE Tumbleweed | Current GNOME stack | Same spec on the openSUSE Build Service. Package names differ |
-| Arch, Manjaro, EndeavourOS | Always current | A `PKGBUILD`, usually via the AUR |
+| Arch, Manjaro, EndeavourOS | Always current | Our repository. Arch's `extra` has the old Eolie, so not the AUR (see below) |
 | Alpine, Void, Gentoo, NixOS | Current can build from Meson | Leave to those distros |
 | FreeBSD | GTK 4 is current. Ports `webkit2-gtk_60` is still 2.46.6 | Nothing until ports reach 2.50 |
 | OpenBSD `-current` | `webkitgtk60` is 2.52+ | A port in their tree, only if someone there asks |
@@ -100,6 +100,13 @@ ARM: the `.deb`, the RPMs and the Arch package are the same file for every
 processor. CI runs the whole feature suite on ARM Ubuntu 24.04 and 26.04, and
 installs and starts the RPMs and the `.deb` there. Not covered: Arch on ARM (no
 official image) and a real ARM computer.
+
+Arch still has the original Eolie, 0.9.101 with GTK 3, in its `extra` repository
+(2026-12-29). Pacman installs and updates a package from the first repository that
+has it, whatever the version, so `[eolie]` must stand before the others in
+`/etc/pacman.conf`. The commands on the home page do that. The AUR does not take a
+package that is in Arch's own repositories: ask the maintainer of the Arch package
+to move to this Eolie instead.
 
 For a release, once it is on:
 

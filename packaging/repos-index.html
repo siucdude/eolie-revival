@@ -38,8 +38,10 @@ sudo dnf install eolie</code></pre>
 <h2>Arch Linux, Manjaro, EndeavourOS, CachyOS</h2>
 <pre><code>curl -fsS @URL@/eolie-packages.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key @KEY@
-printf '\n[eolie]\nSigLevel = Required\nServer = @URL@/arch\n' | sudo tee -a /etc/pacman.conf
+sudo sed -i '/^\[options]/b;/^\[/{s|^|[eolie]\nSigLevel = Required\nServer = @URL@/arch\n\n|;:a;n;ba;}' /etc/pacman.conf
 sudo pacman -Syu eolie</code></pre>
+<p>The third line puts this repository before the others. Arch has an older
+package with the same name, Eolie 0.9.101, and pacman takes the first it finds.</p>
 
 <h2>Any distribution: Flatpak</h2>
 <p><a href="https://flathub.org/setup">Set up Flathub</a> first: the GNOME runtime
