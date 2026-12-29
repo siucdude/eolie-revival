@@ -124,7 +124,7 @@ are still installed in English. The GNOME Shell search provider
 
 ### Releases and packages
 
-Current release: **0.13.5** (2026-12-29), security fixes on top of 0.13.4. **0.13.4** (2026-12-27). The sidebar tells of a new version, the Flatpak no longer sees the home folder, a sent crash report is marked as sent. **0.13.3** (2026-12-27). Fixes a Flatpak crash on opening a page, and the slow www.wikipedia.org. **0.13.2** (2026-12-27). No empty strip over a page, tidier bookmark library, new store pictures. **0.13.1** (2026-12-26). Eolie asks to save a password again. **0.13.0** (2026-12-26). A sidebar button, floccus XBEL bookmark files, feature switches that take effect, and night mode without a reload. **0.12.6** (2026-12-24), the Holiday Version. The user agent says Ubuntu only when the linked WebKitGTK does. Fedora, Debian, Arch and the Flatpak say Linux. **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
+Current release: **0.14.0** (2026-12-31). Phishing warnings, 2FA codes, user scripts, address bar features, and repositories for RPM, Arch and ARM. **0.13.5** (2026-12-29), security fixes on top of 0.13.4. **0.13.4** (2026-12-27). The sidebar tells of a new version, the Flatpak no longer sees the home folder, a sent crash report is marked as sent. **0.13.3** (2026-12-27). Fixes a Flatpak crash on opening a page, and the slow www.wikipedia.org. **0.13.2** (2026-12-27). No empty strip over a page, tidier bookmark library, new store pictures. **0.13.1** (2026-12-26). Eolie asks to save a password again. **0.13.0** (2026-12-26). A sidebar button, floccus XBEL bookmark files, feature switches that take effect, and night mode without a reload. **0.12.6** (2026-12-24), the Holiday Version. The user agent says Ubuntu only when the linked WebKitGTK does. Fedora, Debian, Arch and the Flatpak say Linux. **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
@@ -147,7 +147,10 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
    runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data
    dir and reports the SDK "not installed") and `--no-documents-portal`.
-6. `packaging/publish-repos.sh add` signs the apt and Flatpak repositories on this
+6. Push the tag. GitHub builds from it the RPMs and the Arch package ("Packages") and
+   the ARM Flatpak (`eolie-aarch64-repo`, "Flatpak and snap"): `gh run download` them
+   into `dist/`. The next step needs them.
+7. `packaging/publish-repos.sh add` signs all repositories on this
    computer, and replaces `dist/eolie-X.Y.Z.flatpak` with one made from the signed
    release: it carries the repository's address and key, so it updates itself.
    `packaging/check-flatpak.sh` must then say `Updates: https://packages.eolie.io/…`.
@@ -156,12 +159,11 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    `~/.config/eolie/repos.conf` (the script's header lists them). The public key is
    `packaging/eolie-packages.asc`. Never replace it: every installed copy trusts
    that key. `packaging/test-repos.sh` tests it all with a throwaway key.
-7. Push the tag. `packages.yml` builds the RPMs and the Arch package from it:
-   `gh run download` them into `dist/`. Then `gh release create vX.Y.Z` with the
+8. `gh release create vX.Y.Z` with the
    `.deb`, `.flatpak`, `.rpm` and `.pkg.tar.zst` files and
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
-8. `packaging/publish-repos.sh upload` (owner only) sends the repositories to
+9. `packaging/publish-repos.sh upload` (owner only) sends the repositories to
    https://packages.eolie.io.
 
 Testing the Flatpak: `packaging/check-flatpak.sh dist/eolie-X.Y.Z.flatpak` runs it
@@ -171,8 +173,8 @@ from a throwaway place. Never use `flatpak uninstall --delete-data` on
 `data/keyrings` with a key the Secret portal keeps per app id: a renamed Flatpak
 can't move its own profile or read the old passwords (README "Upgrading" steps).
 
-RPM, Arch and ARM repositories are built and tested but **not published**:
-`EOLIE_REPOS_MORE=1`, only when the owner announces them (`docs/PACKAGING.md`).
+RPM, Arch and ARM repositories are part of every release since 0.14.0
+(`docs/PACKAGING.md`).
 
 **Flathub (owner only):** Flathub's generative AI policy
 (docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy) bans

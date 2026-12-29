@@ -56,17 +56,14 @@ Keep this file current: tick items when they're done, and add what you find.
 Status values: ✅ verified by hand · 🤖 passes its `tools/exercise.py` scenario,
 not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ untested · ➖ removed
 
-## Next, in this order (2026-12-28)
+## Next, in this order (2026-12-30)
 
-Merged since 0.13.4 and not released: user scripts, the Spaces page and the single
-quit question, the `.flatpak` file that updates itself, and a replaced address that is
-no longer sent to WebKit. The owner wants several changes in one release, not one each.
-
-1. Three small features from "Later": copy a link without the tracking, open a pasted
-   list of links, Escape closes an empty new tab. Not started.
-2. Release 0.14.0 with those and the list above.
-3. Bookmark sync over WebDAV, then the texts added since 0.9.101 in more languages.
-4. March 2027: read what the new WebKitGTK does for extensions.
+1. Release 0.14.0 on 2026-12-31: what is under "Planned for 0.14.0", the three
+   address bar features, the Spaces page and the single quit question, and the
+   repositories for RPM, Arch and ARM.
+2. 0.15.0: the new sidebar and settings page, and bookmark sync over WebDAV. Then the
+   texts added since 0.9.101 in more languages.
+3. March 2027: read what the new WebKitGTK does for extensions.
 
 A crash in a version people are running goes before all of it. Flathub waits for its
 reviewer (see Tier 2).

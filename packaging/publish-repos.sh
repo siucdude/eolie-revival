@@ -18,8 +18,9 @@
 #   EOLIE_REPOS_DIR     local copy (default: ~/.local/share/eolie-repos)
 #   EOLIE_REPOS_URL     public address (default: https://packages.eolie.io)
 #   EOLIE_FLATPAK_REPO  what build-flatpak.sh made (default: .flatpak-builder/repo)
-#   EOLIE_REPOS_MORE    1: also RPM, Arch, ARM and the home page, see
-#                       repos-more.sh. Not set until that is announced.
+#   EOLIE_REPOS_MORE    RPM, Arch, ARM and the home page too, see
+#                       repos-more.sh. On since 0.14.0. Empty: apt and Flatpak
+#                       for x86_64 only.
 #   EOLIE_BUNDLE        the .flatpak file (default: dist/eolie-VERSION.flatpak)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -35,7 +36,7 @@ app=io.eolie.Eolie
 apt=$dir/apt
 flatpak=$dir/flatpak
 dist=$apt/dists/stable
-more=${EOLIE_REPOS_MORE:-}
+more=${EOLIE_REPOS_MORE-1}
 
 # shellcheck source=packaging/repos-more.sh
 [ -z "$more" ] || . packaging/repos-more.sh

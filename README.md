@@ -38,15 +38,15 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 - **Sites sidebar and page overview.** Keep pages grouped by site; see all open pages at a glance (<kbd>Alt</kbd>+<kbd>E</kbd>).
 - **Ad and popup blocking.** Built-in content blocking, adjustable per site.
 - **Per-site control.** Choose per site whether to allow scripts, images, media and popups, or set a custom user agent.
-- **User scripts and styles** (from the release after 0.13.4). Change how a site looks or works. Add one from a link or a file: Eolie first shows which sites it can read and change. Many scripts written for Tampermonkey or Greasemonkey work. Those that need to contact other sites do not yet. Chrome and Firefox extensions do not run.
+- **User scripts and styles.** Change how a site looks or works. Add one from a link or a file: Eolie first shows which sites it can read and change. Many scripts written for Tampermonkey or Greasemonkey work. Those that need to contact other sites do not yet. Chrome and Firefox extensions do not run.
 - **Reader mode and night mode.** Comfortable reading, day or night.
 - **Private browsing.** Private pages keep no history, cookies or cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
 - **Bookmarks.** Open the library from the app menu or with Ctrl+B. Folders, tags, and import from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file (in the Flatpak: an HTML file, since it can't read other browsers). The toolbar folder also sits on a bar under the header. Right-click a bookmark to edit or delete it.
 - **Address bar.** Shows the site until you click it to type.
 - **Tabs.** Mute one tab from its speaker icon, or drag a site off the sidebar into a new window. Settings can also reopen pages that were open if Eolie is killed. That stays off until you turn it on.
 - **Optional statistics.** Off until you turn them on. A release build also notices when a newer version is published and links to it from About. Nothing is downloaded for you.
-- **Password manager.** Saved in your system keyring, and filled in only on the site it was saved for. Eolie can keep 2FA codes, coming in 0.14.0.
-- **Phishing warnings.** Coming in 0.14.0. Eolie warns before it opens a known fake site. The list is updated every day and checked on your computer, so nobody is told which sites you visit.
+- **Password manager.** Saved in your system keyring, and filled in only on the site it was saved for. It can keep 2FA codes too.
+- **Phishing warnings.** Eolie warns before it opens a known fake site. The list is updated every day and checked on your computer, so nobody is told which sites you visit.
 - **Careful by default.** Pages can't read your clipboard. Eolie asks before a page opens another app, and leaves finished downloads closed unless you change that in Settings. If you accept a bad certificate, that covers only that certificate on that site.
 - **Downloads, history calendar, spell checking, find in page** and more.
 
@@ -64,8 +64,9 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 
 ## 📦 Installation
 
-Ubuntu, Debian and Flatpak have a repository, so new versions come with your
-system's normal updates. For the other systems, download the package from the
+Every system below has a repository, so new versions come with your system's
+normal updates. The packages work on Intel, AMD and ARM computers (64-bit). The
+same files are on the
 [latest release](https://github.com/siucdude/eolie-revival/releases/latest).
 
 ### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `apt`
@@ -86,28 +87,38 @@ To remove Eolie: `sudo apt remove eolie`, and the repository:
 update by itself:
 
 ```bash
-sudo apt install ./eolie_0.13.5_all.deb
+sudo apt install ./eolie_0.14.0_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
 can stop half-way and leave Eolie unpacked. If that already happened, finish it
 with `sudo apt install -f`.
 
-### Fedora and Enterprise Linux 10: `.rpm` (new, limited testing)
-
-Take the file for your release: `fc44`, `fc45` or `el10`. One does not fit
-another. Enterprise Linux needs [EPEL](https://docs.fedoraproject.org/en-US/epel/)
-and the CRB repository.
+### Fedora 44 and 45: `dnf` (new, limited testing)
 
 ```bash
-sudo dnf install ./eolie-0.13.5-1.fc45.noarch.rpm
+sudo curl -fsSo /etc/yum.repos.d/eolie.repo https://packages.eolie.io/eolie-fedora.repo
+sudo dnf install eolie
 ```
+
+### Enterprise Linux 10: `dnf` (new, limited testing)
+
+RHEL, AlmaLinux and Rocky Linux. Turn on
+[EPEL](https://docs.fedoraproject.org/en-US/epel/) and the CRB repository first.
+
+```bash
+sudo curl -fsSo /etc/yum.repos.d/eolie.repo https://packages.eolie.io/eolie-el10.repo
+sudo dnf install eolie
+```
+
+The first time, dnf shows the fingerprint of the signing key and asks if it is
+right. Compare it with the one on [packages.eolie.io](https://packages.eolie.io).
 
 ### Arch Linux, Manjaro, EndeavourOS, CachyOS (new, limited testing)
 
-```bash
-sudo pacman -U ./eolie-0.13.5-1-any.pkg.tar.zst
-```
+The commands are on [packages.eolie.io](https://packages.eolie.io). They put
+Eolie's repository before the others, because Arch has an older package with the
+same name (0.9.101), and pacman takes the first it finds.
 
 Please [report](https://github.com/siucdude/eolie-revival/issues) what works and
 what doesn't with these new packages.
@@ -119,8 +130,7 @@ flatpak install --user https://packages.eolie.io/eolie.flatpakref
 flatpak run io.eolie.Eolie
 ```
 
-New versions come with `flatpak update`, or with your desktop's app store. This
-Flatpak is for 64-bit Intel and AMD computers (x86_64). The GNOME runtime comes from Flathub, which must be set up
+New versions come with `flatpak update`, or with your desktop's app store. The GNOME runtime comes from Flathub, which must be set up
 ([flathub.org/setup](https://flathub.org/setup)). Spell checking comes with
 English and also uses the dictionaries installed on your system.
 

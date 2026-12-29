@@ -73,12 +73,12 @@ RPM built on Ubuntu to the GitHub release and call it done for Fedora. The CI
 artifacts are built on each Fedora, so those can go on a release, one file per
 Fedora version.
 
-## Our own repositories for RPM, Arch and ARM (built, not published)
+## Our own repositories for RPM, Arch and ARM (since 0.14.0)
 
-Since 2026-12-29 `packaging/publish-repos.sh` can also fill `packages.eolie.io`
-with RPMs, the Arch package, the ARM Flatpak and a home page. It does so only with
-`EOLIE_REPOS_MORE=1` (from the environment or `~/.config/eolie/repos.conf`). Without
-it, everything is as before. **Leave it off until the owner announces it.**
+`packaging/publish-repos.sh` also fills `packages.eolie.io` with RPMs, the Arch
+package, the ARM Flatpak and a home page. The owner switched this on for 0.14.0.
+`EOLIE_REPOS_MORE=` (empty) leaves them out, for example when GitHub's builds fail
+and an urgent fix for apt cannot wait.
 
 | System | Address | Checked by |
 |---|---|---|
@@ -108,7 +108,7 @@ has it, whatever the version, so `[eolie]` must stand before the others in
 package that is in Arch's own repositories: ask the maintainer of the Arch package
 to move to this Eolie instead.
 
-For a release, once it is on:
+For a release:
 
 1. Once: `sudo apt install createrepo-c rpm pacman-package-manager makepkg libarchive-tools`
 2. After pushing the tag, get GitHub's packages into `dist/`: the RPMs and the Arch
@@ -121,8 +121,8 @@ updates of that system go on, but Eolie gets none until then.
 
 ## Still to do
 
-0. Before switching the new repositories on: try each on a real desktop, and the
-   ARM packages on a real ARM computer.
+0. Try each new repository on a real desktop, and the ARM packages on a real ARM
+   computer.
 1. Try both by hand on a real desktop. CI only shows that the browser starts.
    Until then the README says "limited testing".
 2. Owner: a Fedora account for COPR, and an AUR account.
@@ -141,7 +141,8 @@ Eolie 0.14.0 downloads `https://packages.eolie.io/phishing/phishing-1.list` once
 day (3 MB, or nothing when it has not changed). `tools/phishing_list.py` makes it from
 CERT Polska and Phishing.Database. It needs Python 3 and no other package.
 
-Every day, on a computer that is always on:
+Every day. The web server of packages.eolie.io does it with a cron job of the hosting
+panel (set up 2026-12-30):
 
     python3 phishing_list.py /path/to/phishing
 

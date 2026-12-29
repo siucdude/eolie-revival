@@ -17,6 +17,17 @@
     <color type="primary" scheme_preference="dark">#1c3d66</color>
   </branding>
   <releases>
+    <release version="0.14.0" date="2026-12-31">
+      <description>
+        <ul>
+          <li>Eolie warns before it opens a known phishing site. The list is updated every day and checked on your computer.</li>
+          <li>The password manager can keep 2FA codes. Paste the setup key or scan its QR code.</li>
+          <li>User scripts and styles, from a link or a file. Eolie first shows which sites they can read and change.</li>
+          <li>A copied address leaves out known tracking. Paste several links to open each in a tab. Escape closes an empty new tab.</li>
+          <li>After a switch of space the right page shows. Quitting asks only once, and only about typed text.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.5" date="2026-12-29" urgency="high">
       <description>
         <p>Security fixes. Please update.</p>

@@ -1,7 +1,6 @@
 # shellcheck shell=bash
-# The part of publish-repos.sh for RPM, Arch and ARM, and the home page. It is
-# only used with EOLIE_REPOS_MORE=1, so that nothing of it is published before
-# it is announced.
+# The part of publish-repos.sh for RPM, Arch and ARM, and the home page. Part of
+# every release since 0.14.0. EOLIE_REPOS_MORE= (empty) leaves it out.
 #
 # GitHub builds these packages, so same-files.py and add_flatpak_arm() compare
 # them with the .deb and the Flatpak that were built on this computer before

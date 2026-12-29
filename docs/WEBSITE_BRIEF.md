@@ -7,8 +7,19 @@ isn't covered here.
 
 ## Next release: not published yet
 
-Don't put this on the site before the release exists. The news so far:
+**0.14.0, planned for 2026-12-31.** Don't put this on the site before the release
+exists. The news so far:
 
+- Eolie warns before it opens a known phishing site. The list comes from CERT Polska
+  and Phishing.Database, is updated every day, and is checked on the person's computer:
+  nobody is told which sites they visit. Say "known phishing sites". **Don't say that it
+  stops all phishing**: a new fake can take a day to reach the list.
+- The password manager keeps 2FA codes (TOTP): paste the setup key or scan its QR code.
+- A copied address leaves out known tracking. Several pasted links each open in a tab.
+  Escape closes an empty new tab.
+- Repositories for Fedora 44 and 45, Enterprise Linux 10 and Arch, and all packages
+  also for ARM (64-bit). Say **limited testing** for these. https://packages.eolie.io
+  gets a home page with the commands for each system: link to it.
 - User scripts and styles, from a link or a file. Eolie shows the sites first. Many
   scripts for Tampermonkey or Greasemonkey work, not all. **Don't call them
   extensions**, and don't say that Chrome or Firefox extensions run.

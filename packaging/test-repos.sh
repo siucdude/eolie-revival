@@ -30,7 +30,8 @@ gpg --batch --quiet --passphrase '' --quick-generate-key \
     "Eolie test <test@eolie.invalid>" ed25519 sign never
 EOLIE_REPOS_KEY=$(gpg --list-keys --with-colons | sed -n 's/^fpr:*\([^:]*\):$/\1/p')
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("", 0)); print(s.getsockname()[1])')
-export EOLIE_REPOS_KEY EOLIE_REPOS_TEST=1
+# RPM, Arch and ARM: test-more-repos.sh
+export EOLIE_REPOS_KEY EOLIE_REPOS_TEST=1 EOLIE_REPOS_MORE=
 export EOLIE_REPOS_DIR=$work/local EOLIE_REPOS_URL=http://127.0.0.1:$port
 export EOLIE_REPOS_TARGET=$work/www/ EOLIE_REPOS_SSH=ssh
 export EOLIE_BUNDLE=$work/eolie.flatpak
