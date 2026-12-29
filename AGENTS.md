@@ -171,6 +171,9 @@ from a throwaway place. Never use `flatpak uninstall --delete-data` on
 `data/keyrings` with a key the Secret portal keeps per app id: a renamed Flatpak
 can't move its own profile or read the old passwords (README "Upgrading" steps).
 
+RPM, Arch and ARM repositories are built and tested but **not published**:
+`EOLIE_REPOS_MORE=1`, only when the owner announces them (`docs/PACKAGING.md`).
+
 **Flathub (owner only):** Flathub's generative AI policy
 (docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy) bans
 AI-written or AI-assisted Flathub manifests, even disclosed, and AI-written

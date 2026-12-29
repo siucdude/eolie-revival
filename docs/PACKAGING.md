@@ -73,8 +73,49 @@ RPM built on Ubuntu to the GitHub release and call it done for Fedora. The CI
 artifacts are built on each Fedora, so those can go on a release, one file per
 Fedora version.
 
+## Our own repositories for RPM, Arch and ARM (built, not published)
+
+Since 2026-12-29 `packaging/publish-repos.sh` can also fill `packages.eolie.io`
+with RPMs, the Arch package, the ARM Flatpak and a home page. It does so only with
+`EOLIE_REPOS_MORE=1` (from the environment or `~/.config/eolie/repos.conf`). Without
+it, everything is as before. **Leave it off until the owner announces it.**
+
+| System | Address | Checked by |
+|---|---|---|
+| Fedora 44, 45 | `rpm/fedora-$releasever`, set up with `eolie-fedora.repo` | dnf: signed list, signed package |
+| Enterprise Linux 10 | `rpm/el-10`, set up with `eolie-el10.repo` | the same |
+| Arch and its derivatives, also on ARM | `arch` | pacman: signed list, signed package |
+| Flatpak on ARM | the same `eolie.flatpakref` | as on x86_64 |
+
+GitHub builds these packages and the owner's key signs them. So `add` first
+compares them with the `.deb` and the Flatpak built on the owner's computer
+(`same-files.py`, `add_flatpak_arm()`): another file, a changed file, an install
+script or other sandbox permissions stop it. Byte-compiled `.pyc` files in the RPM
+can't be compared, as each Python version makes its own. For those we trust GitHub.
+
+`packaging/test-more-repos.sh` installs, updates and tries changed packages and a
+wrong key with the real dnf and pacman. The "Flatpak and snap" workflow runs it.
+
+ARM: the `.deb`, the RPMs and the Arch package are the same file for every
+processor. CI runs the whole feature suite on ARM Ubuntu 24.04 and 26.04, and
+installs and starts the RPMs and the `.deb` there. Not covered: Arch on ARM (no
+official image) and a real ARM computer.
+
+For a release, once it is on:
+
+1. Once: `sudo apt install createrepo-c rpm pacman-package-manager makepkg libarchive-tools`
+2. After pushing the tag, get GitHub's packages into `dist/`: the RPMs and the Arch
+   package from "Packages", `eolie-aarch64-repo` from "Flatpak and snap", both of the
+   run for the tag. The local `.deb` and Flatpak must be built from the same tag.
+3. `packaging/publish-repos.sh add`, then `upload`, as before.
+
+A new Fedora needs its RPM in the same week: `skip_if_unavailable` lets the other
+updates of that system go on, but Eolie gets none until then.
+
 ## Still to do
 
+0. Before switching the new repositories on: try each on a real desktop, and the
+   ARM packages on a real ARM computer.
 1. Try both by hand on a real desktop. CI only shows that the browser starts.
    Until then the README says "limited testing".
 2. Owner: a Fedora account for COPR, and an AUR account.
