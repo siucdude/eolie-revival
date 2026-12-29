@@ -160,7 +160,8 @@ class WebViewHelpers:
         (status, contents, tags) = f.load_contents(None)
         js = contents.decode("utf-8")
         # As JSON: a quote or backslash in a password broke the script
-        values = {"@INPUT_NAME@": attributes["userform"],
+        values = {"@ORIGIN@": attributes.get("hostname", ""),
+                  "@INPUT_NAME@": attributes["userform"],
                   "@INPUT_PASSWORD@": attributes["passform"],
                   "@USERNAME@": attributes["login"],
                   "@PASSWORD@": password}
