@@ -9388,6 +9388,43 @@ def s_totp_list():
             close_dialog(shell)
 
 
+def s_totp_many():
+    # Many keys scroll on the Passwords page. They must not push the saved
+    # passwords away or make the page taller than the settings window.
+    import eolie.dialog_credentials as credentials
+    from eolie.helper_passwords import PasswordsHelper
+    from eolie.helper_totp import TotpItem
+    from eolie.totp import TotpKey
+    items = [TotpItem("https://site%02d.example" % i, "ada",
+                      TotpKey(b"many-keys-%02d" % i)) for i in range(20)]
+
+    class Helper:
+        def get_all(self, callback, *args):
+            callback(items, *args)
+
+    real_list = credentials.TotpList
+    real_get_all = PasswordsHelper.get_all
+    win = Gtk.Window(default_width=650, default_height=600)
+    try:
+        credentials.TotpList = lambda: real_list(Helper())
+        PasswordsHelper.get_all = lambda self, callback, *args: None
+        page = credentials.CredentialsDialog()
+        win.set_child(page)
+        win.present()
+        check(wait_for(page.get_mapped, 5), "the Passwords page did not open")
+        listing = [w for w in walk_widgets(page) if isinstance(w, real_list)]
+        check(len(listing) == 1, "no list of 2FA keys")
+        height = page.measure(Gtk.Orientation.VERTICAL, 650)[0]
+        check(height <= 500, "20 keys make the page at least %d px" % height)
+        check(listing[0].get_ancestor(Gtk.ScrolledWindow) is not None,
+              "the list of 2FA keys does not scroll")
+        shot(page, "totp_many")
+    finally:
+        credentials.TotpList = real_list
+        PasswordsHelper.get_all = real_get_all
+        win.destroy()
+
+
 def s_totp_add():
     # The add dialog prefills an allowed origin, refuses other http sites,
     # and saves only after a valid site and key. A failed store stays open.
@@ -9760,7 +9797,7 @@ SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_add, s_totp_qr,
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 
 

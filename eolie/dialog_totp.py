@@ -205,6 +205,7 @@ class TotpList(Adw.PreferencesGroup):
         self.__helper = helper if helper is not None else TotpHelper()
         self.__rows = {}
         add = Gtk.Button.new_with_label(_("Add 2FA key…"))
+        add.set_valign(Gtk.Align.CENTER)
         add.connect("clicked", self.__on_add)
         self.set_header_suffix(add)
         self.__ticker = _Ticker(self, self.__refresh)

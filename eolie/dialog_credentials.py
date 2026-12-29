@@ -147,7 +147,14 @@ class CredentialsDialog(Gtk.Box):
             search_entry.connect("search-changed", self._on_search_changed)
         self.append(builder.get_object('widget'))
         # Below the saved passwords. No helper: this page uses the keyring.
-        self.append(TotpList())
+        # It scrolls: many keys must leave room for the passwords.
+        scrolled = Gtk.ScrolledWindow.new()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_propagate_natural_height(True)
+        scrolled.set_min_content_height(120)
+        scrolled.set_max_content_height(280)
+        scrolled.set_child(TotpList())
+        self.append(scrolled)
         self.__helper.get_all(self.__add_password)
 
 #######################
