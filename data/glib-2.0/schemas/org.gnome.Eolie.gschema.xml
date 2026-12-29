@@ -56,6 +56,11 @@
          <summary>Switch to night mode with GNOME</summary>
          <description />
       </key>
+      <key type="b" name="phishing-protection">
+         <default>true</default>
+         <summary>Warn before opening a known phishing site</summary>
+         <description>A list from packages.eolie.io is downloaded once a day. Addresses are checked on this computer.</description>
+      </key>
       <key type="b" name="block-ads">
          <default>true</default>
          <summary>Block ads on pages</summary>

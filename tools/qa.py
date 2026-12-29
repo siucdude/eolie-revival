@@ -45,6 +45,7 @@ AREAS = [
     (r"eolie/.*bookmark|data/.*[Bb]ookmark", ["bookmark"]),
     (r"eolie/.*space|data/.*[Ss]pace", ["spaces", "session"]),
     (r"eolie/content_blocker", ["block", "phishing", "stats"]),
+    (r"eolie/phishing|data/phishing|tools/phishing_list", ["phishing"]),
     (r"eolie/(css_|webview_night|application_night)", ["night"]),
     (r"eolie/(widget_uri|popover_uri|toolbar_title)|data/PopoverUri",
      ["address_bar", "uribar", "inline", "suggestions", "populars",

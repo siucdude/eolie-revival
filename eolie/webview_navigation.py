@@ -99,6 +99,12 @@ class WebViewNavigation:
             # still be waiting, and WebKit could end up on that
             if self.__load_id is not None:
                 GLib.source_remove(self.__load_id)
+                self.__load_id = None
+            # Before the site is asked for anything: a request alone says
+            # that the link in a message was opened
+            if App().phishing.is_listed(uri):
+                self.warn_phishing(uri)
+                return
             self.__load_id = GLib.idle_add(self.__load, uri)
 
     def restore_history(self, session):
@@ -303,6 +309,13 @@ class WebViewNavigation:
             mime_type = response.props.mime_type
             uri = response.get_uri()
             parsed = urlparse(uri)
+            # Seen already when the load started. This is for what has no
+            # such moment, and nothing of the page has been shown yet.
+            if decision.is_main_frame_main_resource() and \
+                    App().phishing.is_listed(uri):
+                decision.ignore()
+                self.warn_phishing(uri)
+                return True
             if mime_type in self.__MIMES:
                 decision.use()
                 return False
@@ -337,7 +350,8 @@ class WebViewNavigation:
         # scheme, but only the warning knows the address that is accepted.
         if parsed_navigation.scheme == "accept":
             decision.ignore()
-            self.accept_bad_tls(navigation_uri)
+            if not self.answer_phishing(navigation_uri):
+                self.accept_bad_tls(navigation_uri)
             return True
         # Before the page is asked for: it is given the scripts as they are
         self.apply_user_scripts()

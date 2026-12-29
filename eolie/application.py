@@ -39,6 +39,7 @@ from eolie.content_blocker_images import ImagesContentBlocker
 from eolie.content_blocker_medias import MediasContentBlocker
 from eolie.content_blocker_scripts import ScriptsContentBlocker
 from eolie.content_blocker import remove_old_filter
+from eolie.phishing import PhishingProtection
 from eolie.database_history import DatabaseHistory
 from eolie.database_bookmarks import DatabaseBookmarks
 from eolie.database_settings import DatabaseSettings
@@ -474,6 +475,8 @@ class Application(Gtk.Application, NightApplication):
             self.__content_blockers.append(content_blocker)
         # Its list was last updated in March 2021
         remove_old_filter("block-phishing")
+        self.phishing = PhishingProtection(
+            "%s/phishing.list" % EOLIE_DATA_PATH)
         self.art = Art()
 
         # Search suggestions send the same user agent as pages
@@ -806,6 +809,7 @@ class Application(Gtk.Application, NightApplication):
         active_window.present()
         start_telemetry(active_window)
         start_update_check(active_window)
+        self.phishing.start()
         return 0
 
     def __close_window(self, window):

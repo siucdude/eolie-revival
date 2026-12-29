@@ -10,6 +10,7 @@ install_data(
   'start_file.html',
   'end_file.html',
   'error.html',
+  'phishing.html',
   'Extensions.js',
   'Readability.js',
   'Readability-readerable.js',

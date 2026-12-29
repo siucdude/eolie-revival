@@ -436,6 +436,22 @@
             <property name="title" translatable="yes">Tracking</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>            <child>
+              <object class="AdwActionRow" id="phishing-protection_row">
+                <property name="title" translatable="yes">Warn about phishing sites</property>
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="activatable-widget">phishing-protection_boolean</property>
+                <child>
+                  <object class="GtkSwitch" id="phishing-protection_boolean">
+                    <property name="name">phishing-protection</property>
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Tell websites I do not want to be tracked</property>
                 <property name="visible">True</property>

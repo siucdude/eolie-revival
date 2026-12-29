@@ -1,0 +1,37 @@
+<html>
+<head>
+  <meta http-equiv="content-type" content="text/html; charset=utf-8" />
+  <title>%(title)s</title>
+  <style>
+    %(css)s
+    #more { margin-top: 35px; font-size: 90%%; }
+    #more a { color: inherit; }
+  </style>
+</head>
+<body data-eolie="phishing">
+  <div id="main">
+    <div id="image">
+      <img id="icon" src="internal://dialog-warning-symbolic"/>
+    </div>
+    <div id="content">
+      <div id="title">%(title)s</div>
+      <div><b>%(site)s</b></div>
+      <div id="details">%(detail)s</div>
+      <div id="button">
+        <button type="button" id="back" class="button suggested-action"
+                onclick="window.location.assign('%(answer)sback')">
+          <strong>%(back)s</strong>
+        </button>
+      </div>
+      <div id="more">
+        %(source)s
+        <p>
+          <a href="%(report)s">%(mistake)s</a> ·
+          <a href="#" id="open"
+             onclick="window.location.assign('%(answer)sopen'); return false">%(open)s</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

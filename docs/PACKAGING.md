@@ -86,3 +86,24 @@ Fedora version.
 
 Flathub stays owner-only: the owner submits it by hand. See `AGENTS.md`.
 This note is about GitHub release artifacts and COPR, not the Flathub listing.
+
+## The phishing list
+
+Eolie 0.14.0 downloads `https://packages.eolie.io/phishing/phishing-1.list` once a
+day (3 MB, or nothing when it has not changed). `tools/phishing_list.py` makes it from
+CERT Polska and Phishing.Database. It needs Python 3 and no other package.
+
+Every day, on a computer that is always on:
+
+    python3 phishing_list.py /path/to/phishing
+
+- The folder is served as it is, over https, without a redirect. `If-Modified-Since`
+  must work, which it does for plain files on Apache and nginx.
+  Copy the files with their dates (`rsync -t`), or everybody downloads all of it daily.
+- `README.txt` beside the list has the licence of Phishing.Database. Keep it there.
+- When a source is down or the result looks wrong, the script stops with an error and
+  the last list stays. Have cron send that error to somebody. After a week, Eolie says
+  in Settings that its list is out of date.
+- A good site in the list: take it up with the source, or add a rule to `choose()`.
+- The list is not signed. Somebody who takes over the server could hide a fake site or
+  warn about a good one, but not run anything.

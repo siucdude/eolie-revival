@@ -217,8 +217,8 @@ def feature_flags():
         flags["spaces"] = len(App().spaces.spaces) > 1
     except AttributeError:
         flags["spaces"] = False
-    # The stats server still expects it. Eolie has no phishing list now
-    flags["block_phishing"] = False
+    # The name the stats server knows
+    flags["block_phishing"] = settings.get_boolean("phishing-protection")
     return flags
 
 

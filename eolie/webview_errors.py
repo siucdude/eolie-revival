@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 
 from eolie.define import App, LoadingState
 from eolie.logger import Logger
+from eolie.phishing import host_of
 from eolie.utils import get_resource_path
 
 
@@ -36,6 +37,9 @@ class WebViewErrors:
         self.__retried_tls = None  # (uri, certificate) allowed already
         self.__cancelled = (None, 0)  # (uri, loads WebKit cancelled itself)
         self.__pending_id = None  # Error page or new try, not started yet
+        self.__phishing_uri = None  # The page we warned about
+        self.__phishing_answer = None  # What the buttons of that open
+        self.__phishing_shown = False  # Our warning is what starts next
         self.connect("load-changed", self.__on_load_started)
         self.connect("load-failed", self.__on_load_failed)
         self.connect("load-failed-with-tls-errors", self.__on_load_failed_tls)
@@ -51,6 +55,9 @@ class WebViewErrors:
         self.__bad_tls = None
         self.__bad_tls_uri = None
         self.__accept_uri = None
+        self.__phishing_uri = None
+        self.__phishing_answer = None
+        self.__phishing_shown = False
 
     def cancel_pending_load(self):
         """
@@ -75,6 +82,72 @@ class WebViewErrors:
         if not self.is_ephemeral:
             App().websettings.accept_tls(uri, certificate)
         self.__load_with_certificate(uri, certificate)
+
+    def warn_phishing(self, uri):
+        """
+            Show the warning in place of a listed site
+            @param uri as str
+        """
+        self.__phishing_uri = uri
+        # A page cannot guess it, so it cannot press the buttons
+        self.__phishing_answer = "accept://%s/" % token_hex(16)
+        site = GLib.markup_escape_text(host_of(uri) or "")
+        made = App().phishing.made
+        date = "" if made is None else GLib.DateTime.new_from_unix_local(
+            int(made.timestamp())).format("%x")
+        with open(get_resource_path("/org/gnome/Eolie/error.css")) as f:
+            css = f.read().replace("@button@", "")
+        with open(get_resource_path("/org/gnome/Eolie/phishing.html")) as f:
+            html = f.read()
+        html = html % {
+            "title": _("This site may be a fake"),
+            "css": css,
+            "site": site,
+            "detail": _("It is on a list of phishing sites. They look like a"
+                        " site you know, to get your passwords, card numbers"
+                        " or money. If a message brought you here, don't"
+                        " trust that message."),
+            "answer": self.__phishing_answer,
+            "back": _("Go back"),
+            "source": _("List of %s, from CERT Polska and"
+                        " Phishing.Database.") % date,
+            "report": "mailto:hello@eolie.io?subject=Phishing%%20list:%%20%s"
+                      % site,
+            "mistake": _("Report a mistake"),
+            "open": _("Open anyway")}
+        self._loading_state = LoadingState.ERROR
+
+        def show():
+            self.__pending_id = None
+            self.__phishing_shown = True
+            self.load_alternate_html(html, uri)
+            return False
+        self.__later(0, show)
+
+    def answer_phishing(self, answer_uri):
+        """
+            A button of the warning was pressed
+            @param answer_uri as str, what the button opened
+            @return bool, False when it was not that warning
+        """
+        if self.__phishing_answer is None or not compare_digest(
+                answer_uri.rpartition("/")[0].encode("utf-8") + b"/",
+                self.__phishing_answer.encode("utf-8")):
+            return False
+        uri = self.__phishing_uri
+        self.__phishing_answer = None
+        if answer_uri.endswith("/open"):
+            App().phishing.allow(uri)
+            self.load_uri(uri)
+        else:
+            # A reload leaves the fake site in the list a second time
+            for item in self.get_back_forward_list().get_back_list():
+                if not App().phishing.is_listed(item.get_uri()):
+                    self.go_to_back_forward_list_item(item)
+                    break
+            else:
+                self.load_uri(App().start_page)
+        return True
 
     @property
     def bad_tls(self):
@@ -136,6 +209,21 @@ class WebViewErrors:
         """
         if event == WebKit.LoadEvent.STARTED:
             self.cancel_pending_load()
+            if self.__phishing_shown:
+                self.__phishing_shown = False
+                return
+        elif event == WebKit.LoadEvent.COMMITTED and \
+                self.__phishing_answer is not None and \
+                view.get_uri() == self.__phishing_uri:
+            # The warning loads like a page. Its address is not for the
+            # history, nor its picture for the start page.
+            self._loading_state = LoadingState.ERROR
+        # This is always the page itself, never a frame in it
+        if event in (WebKit.LoadEvent.STARTED, WebKit.LoadEvent.REDIRECTED):
+            uri = view.get_uri()
+            if App().phishing.is_listed(uri):
+                self.stop_loading()
+                self.warn_phishing(uri)
 
     def __check_for_network(self, uri):
         """
@@ -154,6 +242,9 @@ class WebViewErrors:
             @param uri as str
             @param error as GLib.Error
         """
+        # We stopped it, and the warning comes in its place
+        if self.__phishing_uri == uri and self.__pending_id is not None:
+            return True
         # WebKit reports some refused certificates as a cancelled load,
         # without load-failed-with-tls-errors: load again to get it. Stop
         # and a new navigation give WebKit.NetworkError.CANCELLED instead.

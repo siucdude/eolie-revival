@@ -30,6 +30,7 @@ class SettingsDialog:
     __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
                  "remember-session", "confirm-quit",
                  "open-finished-downloads", "developer-extras", "do-not-track", "autoplay-videos",
+                 "phishing-protection",
                  "remember-passwords", "enable-suggestions", "telemetry"]
 
     __RANGE = ["min-font-size", "max-popular-items"]
@@ -56,6 +57,8 @@ class SettingsDialog:
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/SettingsDialog.ui"))
         self.__settings_dialog = builder.get_object("settings_dialog")
         builder.get_object("telemetry_group").set_description(_(HELP_TEXT))
+        self.__phishing_row = builder.get_object("phishing-protection_row")
+        self.__describe_phishing_list()
         self.__start_page_custom_entry = builder.get_object(
             "start-page-custom_entry")
         for dic in [self.__LOCKED_ON, self.__LOCKED_OFF]:
@@ -231,6 +234,25 @@ class SettingsDialog:
 #######################
 # PRIVATE             #
 #######################
+    def __describe_phishing_list(self):
+        """
+            Say how old the list is: an old one protects less
+        """
+        made = App().phishing.made
+        if made is None:
+            text = _("The list has not been downloaded yet")
+        else:
+            date = GLib.DateTime.new_from_unix_local(
+                int(made.timestamp())).format("%x")
+            if App().phishing.stale:
+                text = _("The list of %s is out of date:"
+                         " new fake sites are missing") % date
+            else:
+                text = _("List of %s, checked on this computer") % date
+        self.__phishing_row.set_subtitle(text)
+        if App().phishing.stale:
+            self.__phishing_row.add_css_class("warning")
+
     def __lock_for_boolean(self, setting, state):
         """
             Lock the rows that follow a switch

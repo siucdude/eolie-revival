@@ -2254,6 +2254,344 @@ def s_content_blockers():
     check(ok, "filters never compiled for: %s" % missing)
 
 
+def _phishing_builder():
+    """tools/phishing_list.py, which runs on the server"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("phishing_list", os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "phishing_list.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _phishing_file(hosts, days=0):
+    """The list as the server makes it, so many days old"""
+    from datetime import datetime, timedelta, timezone
+    return _phishing_builder().pack(
+        hosts, datetime.now(timezone.utc) - timedelta(days=days))
+
+
+def s_phishing_builder():
+    # The server's part: which names are taken, and when nothing is written
+    import io
+    import zipfile
+    builder = _phishing_builder()
+    many = ["fake%d.pages.example" % i for i in range(5)]
+    popular = {"google.com": 1, "amazon.ie": 2000, "box.com": 600,
+               "pages.example": 5000, "tiny.example": 200000}
+    zipped = io.BytesIO()
+    with zipfile.ZipFile(zipped, "w") as archive:
+        archive.writestr("top-1m.csv", "".join(
+            "%d,%s\r\n" % (place, host) for host, place in popular.items()))
+    answers = {
+        builder.CERT: "bank-pl.example\n# note\namazon.ie\n\nWWW.Upper.example.\n",
+        builder.DATABASE: "\n".join(many + [
+            "amazon.ie", "docs.google.com", "absa.box.com", "tiny.example",
+            "x.tiny.example",
+            "pages.example", "co.uk", "me.github.io", "github.io",
+            "bücher.example", "bad host", "203.0.113.9", "a..b"]),
+        builder.SUFFIXES: "// note\ncom\nie\nexample\nuk\nco.uk\nio\ngithub.io\n",
+    }
+    raw = {uri: text.encode("utf-8") for uri, text in answers.items()}
+    raw[builder.POPULAR] = zipped.getvalue()
+    folder = tempfile.mkdtemp()
+    path = os.path.join(folder, builder.NAME)
+    least = {"cert": 2, "database": 5}
+    seen = []
+    real_pack = builder.pack
+    builder.pack = lambda hosts, made: seen.append(hosts) or \
+        real_pack(hosts, made)
+    try:
+        # An hour ago, so that "now" is not the right date by chance
+        from datetime import timedelta
+        builder.main(folder, raw.__getitem__, least,
+                     datetime_now() - timedelta(hours=1))
+        wanted = set(many) | {"bank-pl.example", "upper.example",
+                              "x.tiny.example", "me.github.io",
+                              "xn--bcher-kva.example", "203.0.113.9"}
+        check(seen[-1] == wanted, "chosen: too many %r, missing %r" %
+              (seen[-1] - wanted, wanted - seen[-1]))
+        # The server sends the date of the file. With a later one than in
+        # the list, "is there a newer list?" is always yes: 3 MB again
+        from eolie.phishing import PhishingList
+        with open(path, "rb") as f:
+            made = PhishingList(f.read()).made.timestamp()
+        check(int(os.stat(path).st_mtime) == made,
+              "the date of the file is not the one in the list")
+        with open(os.path.join(folder, "README.txt")) as f:
+            check("Phishing.Database Contributors" in f.read(),
+                  "the licence of Phishing.Database is missing")
+        # A source that is suddenly almost empty
+        for (uri, text) in ((builder.CERT, b"one.example\n"),
+                            (builder.DATABASE, b"\n".join(
+                                b"n%d.example" % i for i in range(2)))):
+            broken = dict(raw)
+            broken[uri] = text
+            try:
+                builder.main(folder, broken.__getitem__, least)
+                check(False, "a list was made from %r" % text)
+            except SystemExit:
+                pass
+        # Each source has enough, but the result is much smaller
+        small = dict(raw)
+        small[builder.DATABASE] = b"\n".join(
+            b"n%d.example" % i for i in range(5))
+        with open(path, "wb") as f:
+            f.write(real_pack({"x%d.example" % i for i in range(100)},
+                              datetime_now()))
+        with open(path, "rb") as f:
+            first = f.read()
+        try:
+            builder.main(folder, small.__getitem__, least)
+            check(False, "a list of 7 names replaced one of 100")
+        except SystemExit:
+            pass
+        with open(path, "rb") as f:
+            check(f.read() == first, "a refused list was written")
+    finally:
+        shutil.rmtree(folder)
+
+
+def datetime_now():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc)
+
+
+def s_phishing_list():
+    # Reading the file: which addresses match, and files that are refused
+    from eolie.phishing import PhishingList
+    good = _phishing_file({"fake.example", "me.github.io", "203.0.113.9",
+                           "xn--bcher-kva.example"})
+    found = PhishingList(good)
+    for uri, wanted in (
+            ("https://fake.example/", True),
+            ("http://WWW.Fake.Example:8080/a?b#c", True),
+            ("https://login.fake.example./", True),
+            ("https://a.b.c.me.github.io/", True),
+            ("https://github.io/", False),
+            ("https://other.github.io/", False),
+            ("https://notfake.example/", False),
+            ("https://example/", False),
+            ("https://good.example/?u=https://fake.example/", False),
+            ("https://fake.example@good.example/", False),
+            ("https://good.example@fake.example/", True),
+            ("https://bücher.example/", True),
+            ("http://203.0.113.9/login", True),
+            ("http://1.203.0.113.9/", False),
+            ("http://[::1]/", False),
+            ("http://[bad/", False),
+            ("file:///fake.example", False),
+            ("about:blank", False), ("", False), (None, False)):
+        check(found.match(uri) is wanted, "%r is %s" % (uri, not wanted))
+    head, _nl, keys = good.partition(b"}\n")
+    for name, raw in (("nothing", b""), ("a web page", b"<!doctype html>"),
+                      ("half a file", good[:-6]),
+                      ("a changed file", good[:-1] + bytes([good[-1] ^ 1])),
+                      ("no names", _phishing_file(set())),
+                      ("another version", b"EOLIE-PHISHING 2" + good[16:]),
+                      ("a list as head", b"EOLIE-PHISHING 1\n[]\n" + keys)):
+        try:
+            PhishingList(raw)
+            check(False, "%s was accepted as the list" % name)
+        except ValueError:
+            pass
+
+
+def s_phishing_update():
+    # Once a day, a newer list replaces the old one. A failure, an older
+    # list or rubbish does not. Eolie says how old its list is.
+    from eolie.phishing import PhishingProtection
+    folder = tempfile.mkdtemp()
+    path = os.path.join(folder, "phishing.list")
+    asked = []
+
+    def answer(status, raw):
+        return lambda made: asked.append(made) or (status, raw)
+
+    def broken(made):
+        raise OSError("offline")
+
+    try:
+        protection = PhishingProtection(path)
+        check(protection.made is None and protection.stale and
+              not protection.is_listed("https://fake.example/"),
+              "a list out of nowhere")
+        check(protection.due(), "no list, and no download is due")
+        check(protection.update(answer(200, _phishing_file(
+            {"old.example"}, 9))), "the first list was refused")
+        check(asked == [None], "asked with %r" % asked)
+        check(protection.is_listed("https://old.example/") and
+              protection.stale, "a list of 9 days ago is not called old")
+        check(not protection.due(), "due again at once")
+        os.utime(path, (time.time() - 90000,) * 2)
+        check(protection.due(), "not due after 25 hours")
+        for what, get in (("offline", broken), ("404", answer(404, b"")),
+                          ("rubbish", answer(200, b"<html>")),
+                          ("an older list", answer(200, _phishing_file(
+                              {"older.example"}, 20)))):
+            check(not protection.update(get), "%s was taken" % what)
+            check(protection.is_listed("https://old.example/"),
+                  "%s lost the list" % what)
+            check(protection.due(), "%s counts as an update" % what)
+        check(asked[-1] == protection.made, "did not say which list it has")
+        check(protection.update(answer(304, b"")) and not protection.due(),
+              "nothing new: still due")
+        check(protection.stale, "304 made an old list new")
+        check(protection.update(answer(200, _phishing_file(
+            {"new.example"}))) and not protection.stale and
+            protection.is_listed("https://new.example/") and
+            not protection.is_listed("https://old.example/"),
+            "the new list is not in use")
+        # The next start reads it from the disk
+        check(PhishingProtection(path).is_listed("https://new.example/"),
+              "the list was not kept")
+        with open(path, "wb") as f:
+            f.write(b"broken")
+        check(PhishingProtection(path).due(),
+              "a broken file on the disk is kept for a day")
+        App().settings.set_boolean("phishing-protection", False)
+        check(not protection.is_listed("https://new.example/") and
+              not protection.due(), "switched off, but still at work")
+    finally:
+        App().settings.reset("phishing-protection")
+        shutil.rmtree(folder)
+
+
+def _phishing_page():
+    return _js("document.body && document.body.dataset.eolie || ''") == \
+        "phishing"
+
+
+def _phishing_press(button):
+    check(_js("document.getElementById('%s').click(); 'pressed'" % button) ==
+          "pressed", "no %s button" % button)
+
+
+def s_phishing_warning():
+    # A listed site shows the warning in place of the page, however it is
+    # opened, and the site's own page never shows. "localhost" is the fake.
+    from eolie.phishing import PhishingList
+    fake = BASE.replace("127.0.0.1", "localhost")
+    protection = App().phishing
+    asked = []
+    real_get = Handler.do_GET
+
+    def do_GET(handler):
+        asked.append((handler.headers.get("Host", ""), handler.path))
+        if handler.path == "/to-fake":
+            handler.send_response(302)
+            handler.send_header("Location", fake + "/page2.html")
+            handler.end_headers()
+            return
+        real_get(handler)
+
+    def warned(what):
+        check(wait_for(_phishing_page, 8), "no warning: %s (%s, %r)" % (
+            what, current().get_uri(), current().get_title()))
+        check((current().get_uri() or "").startswith(fake),
+              "the address bar has %r" % current().get_uri())
+
+    before = protection.list
+    try:
+        Handler.do_GET = do_GET
+        protection.list = PhishingList(_phishing_file({"localhost"}))
+        check(load(BASE + "/index.html"), "a good page did not load")
+        page = current()
+        page.load_uri(fake + "/page2.html")
+        warned("typed address")
+        check("localhost" in _js("document.body.innerText"),
+              "the warning does not name the site")
+        shot(page, "phishing_warning")
+
+        def reached():
+            return [path for host, path in asked
+                    if host.startswith("localhost")]
+        check(not reached(), "the fake site was asked for %r" % reached())
+        # Right after another address
+        page.load_uri(BASE + "/index.html")
+        page.load_uri(fake + "/page2.html")
+        warned("second of two addresses")
+        check(not reached(), "the fake site was asked for %r" % reached())
+        # The page cannot be read, and a new try warns again
+        page.reload()
+        wait_for(lambda: False, 0.7)
+        warned("reload")
+        _phishing_press("back")
+        check(wait_for(lambda: page.get_uri() == BASE + "/index.html" and
+                       not page.is_loading(), 8),
+              "Go back went to %s" % page.get_uri())
+        check(load(BASE + "/index.html?again"), "the page did not load again")
+        _js("location.href = '%s/page2.html'; 1" % fake)
+        warned("link")
+        check(load(BASE + "/index.html"), "leaving the warning failed")
+        page.load_uri(BASE + "/to-fake")
+        warned("redirect")
+        check(load(BASE + "/index.html"), "leaving the warning failed")
+        # A frame does not replace a whole good page
+        _js("var f = document.createElement('iframe');"
+            "f.src = '%s/page2.html'; document.body.append(f); 1" % fake)
+        wait_for(lambda: False, 1)
+        check(page.get_uri() == BASE + "/index.html" and not _phishing_page(),
+              "a frame put the warning over a good page")
+        check(App().history.get_id(fake + "/page2.html") is None,
+              "the fake site is in the history")
+        # Another page cannot press the button
+        _js("location.href = 'accept://guess/open'; 1")
+        wait_for(lambda: False, 0.5)
+        page.load_uri(fake + "/page2.html")
+        warned("after a guess")
+        _phishing_press("open")
+        check(wait_for(lambda: (page.get_uri() or "").startswith(fake) and
+                       not page.is_loading() and not _phishing_page(), 8),
+              "Open anyway did not open the page")
+        check(load(fake + "/index.html"), "it warned again after the answer")
+        protection.forget()
+        # With nothing to go back to: the start page, not a closed tab
+        before_tab = len(reached())
+        window().container.add_webview_for_uri(
+            fake + "/page2.html", LoadingType.FOREGROUND)
+        check(wait_for(lambda: current() is not page, 5), "no new tab")
+        warned("new tab")
+        check(len(reached()) == before_tab, "a new tab asked the fake site")
+        _phishing_press("back")
+        check(wait_for(tab_is_empty, 8), "Go back in a new tab shows %s" %
+              current().get_uri())
+        window().container.close_webview(current())
+        App().settings.set_boolean("phishing-protection", False)
+        check(load(fake + "/page2.html"), "switched off, but it still warns")
+    finally:
+        Handler.do_GET = real_get
+        protection.list = before
+        protection.forget()
+        App().settings.reset("phishing-protection")
+        load(BASE + "/index.html")
+
+
+def s_phishing_setting():
+    # The switch says how old the list is, and warns when it is old
+    from eolie.dialog_settings import SettingsDialog
+    from eolie.phishing import PhishingList
+    protection = App().phishing
+    before = protection.list
+    try:
+        for days, wanted, old in ((None, "not been downloaded", True),
+                                  (1, "List of", False),
+                                  (30, "out of date", True)):
+            protection.list = None if days is None else PhishingList(
+                _phishing_file({"fake.example"}, days))
+            settings = SettingsDialog(window())
+            row = settings._SettingsDialog__phishing_row
+            check(wanted in row.get_subtitle(),
+                  "%s days: %r" % (days, row.get_subtitle()))
+            check(row.has_css_class("warning") is old,
+                  "%s days: the warning colour is wrong" % days)
+            settings._SettingsDialog__settings_dialog.destroy()
+        check(App().settings.get_user_value("phishing-protection") is None,
+              "looking at the settings saved the switch")
+    finally:
+        protection.list = before
+
+
 def s_old_phishing_list():
     # The list Eolie downloaded was last updated in March 2021. Nothing asks
     # for it any more, and what it left on the disk goes.
@@ -9796,7 +10134,7 @@ def s_totp_qr():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 
