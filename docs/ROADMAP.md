@@ -436,7 +436,8 @@ Before, only the About window told of a newer release, and few people open it.
 - [x] ✅ **2FA codes in the password manager** (TOTP), tried by hand 2026-12-30. Paste the setup key or scan its
   QR code. A code is filled on a click, only on the login's own site, and the key
   stays in the system keyring.
-- [x] 🤖 **New phishing protection**, in place of the 2021 list removed in 0.13.5: a
+- [x] ✅ **New phishing protection**, tried by hand 2026-12-30, in place of the 2021
+  list removed in 0.13.5: a
   list that is updated daily and checked on the computer, and a warning page
   (`phishing_builder`, `phishing_list`, `phishing_update`, `phishing_warning`,
   `phishing_setting`). Settings says how old the list is.
