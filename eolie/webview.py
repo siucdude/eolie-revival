@@ -640,7 +640,9 @@ class WebView(WebKit.WebView):
                 App().settings.get_value("enable-smooth-scrolling"))
             settings.set_property("enable-webaudio", True)
             settings.set_property("enable-webgl", True)
-            settings.set_property("javascript-can-access-clipboard", True)
+            # True lets every page read the clipboard at any time. Without it
+            # a page can still copy when the person clicks.
+            settings.set_property("javascript-can-access-clipboard", False)
             settings.set_property("javascript-can-open-windows-automatically",
                                   True)
             settings.set_property("media-playback-allows-inline", True)
