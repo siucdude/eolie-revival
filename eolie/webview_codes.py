@@ -16,7 +16,7 @@ Offer to fill a 2FA code when a code field is clicked.
 Nothing in this module logs a setup key, an otpauth address, or a code.
 """
 
-from gi.repository import Gdk, Gio, Gtk, WebKit
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit
 
 import json
 import re
@@ -132,11 +132,12 @@ class WebViewCodes:
 
     def __on_code_menu_closed(self, popover, menu):
         """
-            The menu is gone. Do not keep its setup key.
+            The menu is gone. Do not keep its setup key. GTK closes the
+            menu before it runs the row that was clicked, so wait for that.
             @param popover as Gtk.Popover
             @param menu as CodeMenu
         """
-        menu.dismiss()
+        GLib.idle_add(menu.dismiss)
         if self.__code_menu is menu:
             self.__code_menu = None
         if self.__popover is popover:

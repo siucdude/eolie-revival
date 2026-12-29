@@ -33,7 +33,7 @@ class CodeMenu(Gio.Menu):
         self.__webview = webview
         self.__window = window
         self.__section = Gio.Menu()
-        self.__actions = []
+        self.__actions = {}
         self.append_section(_("2FA code"), self.__section)
 
     def add_item(self, item):
@@ -52,8 +52,7 @@ class CodeMenu(Gio.Menu):
             App().remove_action(encoded)
         action = Gio.SimpleAction.new(encoded, None)
         App().add_action(action)
-        if encoded not in self.__actions:
-            self.__actions.append(encoded)
+        self.__actions[encoded] = action
         action.connect("activate", self.__on_action_clicked, item)
         # A setup key with no login still needs a row the person can choose
         label = (item.login or _("Fill in the code")).replace("_", "__")
@@ -63,13 +62,14 @@ class CodeMenu(Gio.Menu):
         """
             Remove this menu's actions so the setup key is not kept
         """
-        names = self.__actions
-        self.__actions = []
+        actions = self.__actions
+        self.__actions = {}
         app = App()
         if app is None:
             return
-        for name in names:
-            if app.lookup_action(name) is not None:
+        for name, action in actions.items():
+            # A newer menu of this page uses the same names
+            if app.lookup_action(name) is action:
                 app.remove_action(name)
 
 #######################

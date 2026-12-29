@@ -8337,6 +8337,19 @@ def _code_action(label):
     return None
 
 
+def _press_menu_row(popover, label):
+    """
+        Press a menu row the way a click does. GTK closes the menu before
+        it runs the row's action, so running the action alone hides a menu
+        that drops its actions too early.
+    """
+    rows = [w for w in walk_widgets(popover)
+            if w.get_css_name() == "modelbutton" and w.get_mapped() and
+            w.get_property("text") == label]
+    check(rows, "no menu row %r to press" % label)
+    rows[0].emit("clicked")
+
+
 def s_totp_field():
     # A click on a code field asks for this page's codes. A search box, a
     # coupon, a card security code and an ordinary password do not.
@@ -8550,6 +8563,21 @@ def s_totp_fill():
               "the code menu stayed open")
         check(wait_for(lambda: App().lookup_action(bob_action) is None, 3),
               "the code action stayed after the menu closed")
+        # A real press on the row. The menu closes first, then fills.
+        check(_js("document.getElementById('otp').value = '';"
+                  "document.getElementById('otp').click(); 'clicked'") ==
+              "clicked", "could not click the code field for a press")
+        popover = wait_for(_code_popover, 5)
+        check(popover, "no menu to press a row in")
+        ada_action = _code_action("ada")
+        before = time.time()
+        _press_menu_row(popover, "ada")
+        check(wait_for(lambda: _totp_value("otp") in {
+            get_code(ada_key, before), get_code(ada_key, time.time())}, 5),
+              "pressing the row filled %r" % _totp_value("otp"))
+        check(wait_for(lambda: _code_popover() is None and
+                       App().lookup_action(ada_action) is None, 3),
+              "the code action stayed after its row was pressed")
         # Six boxes in one form, then six with no form at all.
         for element_id, root in (("b0", "#boxes"), ("p0", "#loose")):
             asked.clear()

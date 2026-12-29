@@ -257,6 +257,7 @@ Eolie originally compiled UI, CSS, and JS files into a binary `.gresource` file.
 | 109 | (Decision) A 2FA key is not linked to a password by uuid | Saving a new password makes a new uuid, and the key would be lost | `helper_totp.py` keeps its own keyring item, found by the site and the login |
 | 110 | (Decision) A 2FA code is filled only on the exact origin | The origin is `scheme://host[:port]`, with no "same domain" guess. A page can move between the click and the fill. Another subdomain: the person copies the code | `webview_codes.py` checks that origin when the menu is shown and again before the fill. `SetCode.js` checks it on the page |
 | 111 | (Decision) A setup QR code is read with jsQR, not GStreamer's zbar | The Flatpak and the snap do not ship zbar | `qr_code.py` runs the vendored library in `data/jsqr/` |
+| 112 | A click on a login in the 2FA menu filled in nothing (found in review, never released) | `Gtk.PopoverMenu` emits `closed` before it runs the clicked row's action, and the menu dropped its actions on `closed` | `webview_codes.py` drops them in an idle callback, and `menu_code.py` removes only its own. Tests must press the row (`_press_menu_row()`), not run the action. Scenario `totp_fill` |
 
 ## 5. Known Issues & Technical Debt
 1. **Idle CPU 6–10%** on the start page after fix #8. No Python callback is looping; profile GTK rendering / CSS animations / the `populars:` page.
