@@ -3343,8 +3343,19 @@ def _tls_server(*certificates):
 
 
 def _tls_warned(page):
-    # The warning page is up, with its button
-    return wait_for(lambda: page.bad_tls is not None, 15) and \
+    # The warning page is up, with its button. The page behind it never is.
+    # WebKit may report a refused certificate as a cancelled load each time
+    # Eolie tries. The person then sees "Failed to load" and presses Retry.
+    for unused in range(6):
+        if wait_for(lambda: page.bad_tls is not None, 4):
+            break
+        title = page.get_title()
+        check(title is None or not title.endswith("-tls"),
+              "THE PAGE WAS SHOWN WITHOUT A WARNING: %r" % title)
+        print("[exercise] no warning yet, on screen: %r" % title, flush=True)
+        if title == "Failed to load this web page":
+            page.load_uri(page.get_uri())
+    return page.bad_tls is not None and \
         wait_for(lambda: page.get_title() == "Connection is not secure" and
                  not page.is_loading(), 10)
 
@@ -3404,8 +3415,7 @@ def s_accept_tls_one_certificate():
               "no button to take the exception back")
         server.current = "second-tls"
         page.load_uri(uri + "again")
-        check(_tls_warned(page) and page.get_title() != "second-tls",
-              "another certificate was accepted without a question")
+        check(_tls_warned(page), "no warning for another certificate")
         check(db.accepts_tls(uri, first), "the exception was not saved")
         check(not db.accepts_tls(uri, page.bad_tls),
               "the exception covers another certificate")
@@ -3460,7 +3470,7 @@ def s_accept_tls_not_by_page():
             check(not App().websettings.accepts_tls(site, certificate),
                   "a page accepted a certificate for %s" % site)
         page.load_uri(uri)
-        check(_tls_warned(page), "a page accepted a certificate by itself")
+        check(_tls_warned(page), "no warning after a page tried to accept")
     finally:
         server.shutdown()
 
