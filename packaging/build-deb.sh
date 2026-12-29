@@ -43,7 +43,7 @@ COPYRIGHT
     printf '\n'
     cat <<'JSQR'
 Files: usr/share/eolie-app/jsqr/*
-Copyright: {yyyy} {name of copyright owner}
+Copyright: Cosmo Wolfe and Jefff Nelson
 License: Apache-2.0
 JSQR
     sed 's/^[[:space:]]*$/./; s/^/ /' data/jsqr/LICENSE
