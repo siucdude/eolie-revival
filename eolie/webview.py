@@ -474,6 +474,7 @@ class WebView(WebKit.WebView):
             Stop loading webview
         """
         self._loading_state = LoadingState.STOPPED
+        self.cancel_pending_load()
         WebKit.WebView.stop_loading(self)
 
     @property

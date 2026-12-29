@@ -166,17 +166,18 @@ class Context:
         icon_paintable = icon_theme.lookup_icon(
             icon_name, None, 22, 1,
             Gtk.TextDirection.NONE, Gtk.IconLookupFlags(0))
-        if icon_paintable is None:
-            return
-        icon_file = icon_paintable.get_file()
-        if icon_file is None:
-            return
-        filename = icon_file.get_path()
-        if filename is None:
-            return
-        if filename.endswith(".png"):
-            mime = "image/png"
-        else:
-            mime = "image/svg+xml"
-        f = Gio.File.new_for_path(filename)
-        request.finish(f.read(), -1, mime)
+        # A file of the theme, or one inside GTK (resource://)
+        icon_file = None if icon_paintable is None \
+            else icon_paintable.get_file()
+        # Always answer: the page that asks loads until then
+        try:
+            if icon_file is None:
+                raise GLib.Error.new_literal(Gio.io_error_quark(),
+                                             "No icon: %s" % icon_name,
+                                             Gio.IOErrorEnum.NOT_FOUND)
+            mime = "image/png" if icon_file.get_uri().endswith(".png") \
+                else "image/svg+xml"
+            request.finish(icon_file.read(), -1, mime)
+        except GLib.Error as e:
+            Logger.info("Context::__on_internal_scheme(): %s", e)
+            request.finish_error(e)
