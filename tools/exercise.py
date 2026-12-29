@@ -8005,11 +8005,290 @@ def s_totp_codes():
             check("JBSW" not in str(e), "the key is in the error text")
 
 
+def s_totp_keyring():
+    # 2FA keys are their own keyring items. The secret is the otpauth
+    # address. Passwords live beside them and a password wipe leaves the keys.
+    import base64
+    import gi
+    gi.require_version("Secret", "1")
+    from gi.repository import Secret
+    from eolie.helper_totp import TotpHelper, TotpItem
+    from eolie.helper_passwords import PasswordsHelper
+    from eolie.totp import TotpKey, to_uri
+
+    class Result:
+        """One in-memory async result"""
+        def __init__(self, kind, attributes, label=None, secret=None,
+                     flags=None):
+            self.kind = kind
+            self.attributes = dict(attributes)
+            self.label = label
+            self.secret = secret
+            self.flags = flags
+
+    class Value:
+        """What Item.get_secret() returns when the secret was loaded"""
+        def __init__(self, text):
+            self.__text = text
+
+        def get_text(self):
+            return self.__text
+
+    class Item:
+        """A stored item. get_secret() is empty unless the search loaded it."""
+        def __init__(self, attributes, secret, label, loaded=True):
+            self.attributes = dict(attributes)
+            self.secret = secret
+            self.label = label
+            self.loaded = loaded
+
+        def get_attributes(self):
+            return dict(self.attributes)
+
+        def get_label(self):
+            return self.label
+
+        def get_secret(self):
+            if not self.loaded:
+                return None
+            return Value(self.secret)
+
+    state = {"items": [], "calls": [], "fail_store": False,
+             "fail_search": False}
+
+    def matches(attributes, query):
+        return all(attributes.get(key) == value for key, value in query.items())
+
+    def password_store(schema, attributes, collection, label, password,
+                       cancellable, callback, *user_data):
+        state["calls"].append(("store", schema, dict(attributes), collection,
+                                label, password))
+        result = Result("store", attributes, label, password)
+        if callback is not None:
+            callback(None, result, *user_data)
+
+    def password_store_finish(result):
+        if state["fail_store"]:
+            state["fail_store"] = False
+            raise RuntimeError("could not store")
+        # Same attributes: the new item replaces every match, as libsecret does
+        kept = [item for item in state["items"]
+                if not matches(item.attributes, result.attributes)]
+        kept.append(Item(result.attributes, result.secret, result.label))
+        state["items"] = kept
+        return True
+
+    def password_search(schema, attributes, flags, cancellable, callback,
+                        *user_data):
+        state["calls"].append(("search", schema, dict(attributes), flags))
+        result = Result("search", attributes, flags=flags)
+        if callback is not None:
+            callback(None, result, *user_data)
+
+    def password_search_finish(result):
+        if state["fail_search"]:
+            state["fail_search"] = False
+            raise RuntimeError("could not search")
+        loaded = Secret.SearchFlags.LOAD_SECRETS in result.flags
+        found = []
+        for item in state["items"]:
+            if matches(item.attributes, result.attributes):
+                found.append(item if loaded else
+                             Item(item.attributes, item.secret, item.label,
+                                  loaded=False))
+        return found
+
+    def password_clear(schema, attributes, cancellable, callback, *user_data):
+        state["calls"].append(("clear", schema, dict(attributes)))
+        result = Result("clear", attributes)
+        if callback is not None:
+            callback(None, result, *user_data)
+
+    def password_clear_finish(result):
+        kept = []
+        removed = False
+        for item in state["items"]:
+            if matches(item.attributes, result.attributes):
+                removed = True
+            else:
+                kept.append(item)
+        state["items"] = kept
+        return removed
+
+    def plant(attributes, secret, label="planted"):
+        state["items"].append(Item(attributes, secret, label))
+
+    def take(box, key):
+        # A stub may call back now. A helper that idle-adds still gets one turn.
+        context = GLib.MainContext.default()
+        for _ in range(10):
+            if key in box:
+                return box[key]
+            if not context.pending():
+                break
+            context.iteration(False)
+        check(key in box, "no callback")
+        return box[key]
+
+    def saved(call, item):
+        kind, schema, attributes, collection, label, password = call
+        check(kind == "store", "expected a store")
+        check(schema.name == "org.gnome.Eolie", "schema name")
+        check(schema.flags == Secret.SchemaFlags.NONE, "schema flags")
+        check(attributes == {"type": "eolie totp",
+                             "hostname": item.hostname,
+                             "login": item.login},
+              "attributes are not type, hostname, login")
+        check(collection == Secret.COLLECTION_DEFAULT, "collection")
+        check(label == "Eolie 2FA: %s > %s" % (item.login, item.hostname),
+              "label")
+        check(password == to_uri(item.key), "secret is not the otpauth address")
+        token = base64.b32encode(item.key.secret).decode("ascii").rstrip("=")
+        shown = " ".join(list(attributes.values()) + [label])
+        check(token not in shown and "otpauth:" not in shown,
+              "the setup key is in an attribute or the label")
+
+    bank = "https://bank.example"
+    other = "https://other.example"
+    key = TotpKey(b"Hello!\xde\xad\xbe\xef", "SHA256", 8, 60,
+                  "Big Bank", "ada@b.c")
+    replaced = TotpKey(b"1234567890123456", "SHA1", 6, 30, "Other", "zoe")
+    ada = TotpItem(bank, "ada", key)
+    ada_new = TotpItem(bank, "ada", replaced)
+    zoe = TotpItem(bank, "zoe", key)
+    mina = TotpItem(other, "mina", key)
+    helper = TotpHelper()
+    flags = (Secret.SearchFlags.ALL | Secret.SearchFlags.UNLOCK |
+             Secret.SearchFlags.LOAD_SECRETS)
+    saved_fns = (Secret.password_store, Secret.password_store_finish,
+                 Secret.password_search, Secret.password_search_finish,
+                 Secret.password_clear, Secret.password_clear_finish)
+    try:
+        Secret.password_store = password_store
+        Secret.password_store_finish = password_store_finish
+        Secret.password_search = password_search
+        Secret.password_search_finish = password_search_finish
+        Secret.password_clear = password_clear
+        Secret.password_clear_finish = password_clear_finish
+
+        box = {}
+        helper.store(ada, lambda ok: box.setdefault("ok", ok))
+        check(take(box, "ok") is True, "store did not report success")
+        check([call[0] for call in state["calls"]] == ["store"],
+              "store cleared or searched first")
+        saved(state["calls"][-1], ada)
+
+        box = {}
+        helper.get(bank, lambda items, mark: box.update(items=items, mark=mark),
+                   "from-get")
+        check(take(box, "items") == [ada], "get did not return the stored key")
+        check(box["mark"] == "from-get", "get did not pass arguments")
+        check(state["calls"][-1][0] == "search", "get did not search")
+        check(state["calls"][-1][2] == {"type": "eolie totp", "hostname": bank},
+              "get searched the wrong attributes")
+        check(state["calls"][-1][3] == flags, "search flags")
+
+        box = {}
+        helper.get(other, lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [], "another site returned a key")
+
+        before = len(state["calls"])
+        box = {}
+        helper.store(ada_new, lambda ok: box.setdefault("ok", ok))
+        check(take(box, "ok") is True, "replace did not report success")
+        check([call[0] for call in state["calls"][before:]] == ["store"],
+              "replace cleared first")
+        saved(state["calls"][-1], ada_new)
+        box = {}
+        helper.get(bank, lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new], "the old key was kept")
+
+        helper.store(zoe, lambda ok: box.setdefault("zoe", ok))
+        helper.store(mina, lambda ok: box.setdefault("mina", ok))
+        check(box.get("zoe") is True and box.get("mina") is True,
+              "another login was not stored")
+        box = {}
+        helper.get(bank, lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new, zoe], "logins are not sorted")
+        box = {}
+        helper.get_all(lambda items, mark: box.update(items=items, mark=mark),
+                       "from-all")
+        check(take(box, "items") == [ada_new, zoe, mina],
+              "get_all is not sorted by site then login")
+        check(box["mark"] == "from-all", "get_all did not pass arguments")
+        check(state["calls"][-1][2] == {"type": "eolie totp"},
+              "get_all searched the wrong attributes")
+
+        plant({"type": "eolie web login", "hostname": bank, "login": "ada"},
+              "not-a-setup-key")
+        PasswordsHelper().clear_all()
+        check(not any(item.attributes.get("type") == "eolie web login"
+                      for item in state["items"]),
+              "clear_all left a password")
+        box = {}
+        helper.get_all(lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new, zoe, mina],
+              "clear_all removed a 2FA key")
+
+        plant({"type": "eolie totp", "hostname": bank, "login": "broken"},
+              "otpauth://totp/broken?digits=6")
+        box = {}
+        helper.get(bank, lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new, zoe],
+              "a bad secret was returned or a good one was dropped")
+        box = {}
+        helper.get_all(lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new, zoe, mina],
+              "a bad secret changed get_all")
+
+        state["fail_store"] = True
+        box = {}
+        helper.store(TotpItem(bank, "nope", key),
+                     lambda ok: box.setdefault("ok", ok))
+        check(take(box, "ok") is False, "a failed store reported success")
+        box = {}
+        helper.get_all(lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new, zoe, mina],
+              "a failed store changed the keys")
+
+        state["fail_search"] = True
+        box = {}
+        helper.get(bank, lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [], "a failed search was not empty")
+
+        box = {}
+        helper.clear(bank, "zoe", lambda ok: box.setdefault("ok", ok))
+        check(take(box, "ok") is True, "clear did not report success")
+        check(state["calls"][-1][2] == {"type": "eolie totp",
+                                        "hostname": bank, "login": "zoe"},
+              "clear used the wrong attributes")
+        box = {}
+        helper.get(bank, lambda items: box.setdefault("items", items))
+        check(take(box, "items") == [ada_new], "clear left the login")
+        box = {}
+        helper.clear(bank, "zoe", lambda ok: box.setdefault("ok", ok))
+        check(take(box, "ok") is False, "clearing a missing key reported success")
+
+        def fail(ok):
+            raise RuntimeError("callback failed")
+
+        try:
+            helper.store(ada, fail)
+            check(False, "a callback error was swallowed")
+        except RuntimeError as error:
+            check(str(error) == "callback failed",
+                  "a callback error was replaced")
+    finally:
+        (Secret.password_store, Secret.password_store_finish,
+         Secret.password_search, Secret.password_search_finish,
+         Secret.password_clear, Secret.password_clear_finish) = saved_fns
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes]
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring]
 
 
 # --- runner ------------------------------------------------------------------
