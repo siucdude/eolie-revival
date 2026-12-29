@@ -433,7 +433,7 @@ places than necessary: it changes with every release.
 | App icon (SVG) | `data/icons/hicolor/scalable/apps/org.gnome.Eolie.svg` | Use it as the logo and favicon |
 | App icon (PNG) | `data/icons/hicolor/{16x16,…,512x512}/apps/org.gnome.Eolie.png` | |
 | Monochrome icon | `data/icons/hicolor/scalable/apps/org.gnome.Eolie-symbolic.svg` | For small or one-colour uses |
-| Screenshot | `docs/screenshots/eolie.png` | The only one so far. Ask the owner for more (sidebar, reader mode, dark style) |
+| Screenshots | `docs/screenshots/store/1-browsing.png`, `2-spaces.png`, `3-bookmarks.png` | The current look. The README and the stores use them. `docs/screenshots/eolie.png` is from 0.10 (2026-12-11): don't use it |
 
 Colours taken from the icon (GNOME palette blues):
 
