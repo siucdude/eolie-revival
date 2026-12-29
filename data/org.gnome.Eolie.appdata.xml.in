@@ -17,6 +17,19 @@
     <color type="primary" scheme_preference="dark">#1c3d66</color>
   </branding>
   <releases>
+    <release version="0.13.5" date="2026-12-29" urgency="high">
+      <description>
+        <p>Security fixes. Please update.</p>
+        <ul>
+          <li>Pages can no longer read your clipboard. Copy buttons and Ctrl+V still work.</li>
+          <li>Accepting a bad certificate now covers that one certificate on that one site. Older exceptions are gone, so Eolie asks again.</li>
+          <li>Finished downloads stay closed. To have them opened, switch it on in Settings.</li>
+          <li>Eolie asks before a page opens another app.</li>
+          <li>A saved login is only filled in on its own site.</li>
+          <li>The old phishing list, last updated in 2021, is gone.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.4" date="2026-12-27">
       <description>
         <ul>

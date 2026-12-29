@@ -4,7 +4,7 @@ Goal: make Eolie Revival a browser the owner can use every day on their Linux
 desktop (Zorin OS 18 / Ubuntu 24.04, WebKitGTK 6.0). Also tested on Pop!_OS 26.04
 (COSMIC desktop, GTK 4.22, WebKitGTK 2.52) since 2026-12-11.
 
-Released: **0.13.4** (2026-12-27): the new-version notice in the sidebar, a Flatpak without the home folder, crash reports asked about once. **0.13.3** (2026-12-27): a Flatpak crash on opening a page, the slow www.wikipedia.org. **0.13.2** (2026-12-27): the strip over a page, the bookmark library, store pictures. **0.13.1** (2026-12-26): the save-password question. **0.13.0** (2026-12-26): the sidebar button, floccus XBEL files, feature switches that take effect, night mode without a reload. Before that, **0.12.6** (2026-12-24), the Holiday Version. The user agent follows WebKitGTK (`user_agent`): Ubuntu only when that library says Ubuntu. Before that, **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
+Released: **0.13.5** (2026-12-29): security fixes only (clipboard, certificates, downloads, other apps, saved logins). **0.13.4** (2026-12-27): the new-version notice in the sidebar, a Flatpak without the home folder, crash reports asked about once. **0.13.3** (2026-12-27): a Flatpak crash on opening a page, the slow www.wikipedia.org. **0.13.2** (2026-12-27): the strip over a page, the bookmark library, store pictures. **0.13.1** (2026-12-26): the save-password question. **0.13.0** (2026-12-26): the sidebar button, floccus XBEL files, feature switches that take effect, night mode without a reload. Before that, **0.12.6** (2026-12-24), the Holiday Version. The user agent follows WebKitGTK (`user_agent`): Ubuntu only when that library says Ubuntu. Before that, **0.12.5** (2026-12-24), the Holiday Version. Upstream translations
 (`translations`), an English dictionary (`bundled_dictionary`), start on Python
 3.15 (Fedora 45), the NaN zoom fallback (`zoom`), and the first RPM and Arch
 packages, with limited testing. Hand-try the first two on Monday 2026-12-28. Do
@@ -195,8 +195,8 @@ second rewrite.
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
 | Clipboard kept from pages | ✅ | `page_clipboard`. Copy buttons and Ctrl+V work, a page cannot read it |
 | Certificate exceptions | ✅ | `accept_tls`, `accept_tls_one_certificate`, `accept_tls_not_by_page`. One certificate, one site and port |
-| Downloads stay closed | 🤖 | `download_stays_closed`. Opening them is a switch in Settings, off |
-| Question before another app | 🤖 | `external_app`, `external_link` |
+| Downloads stay closed | ✅ | `download_stays_closed`. Opening them is a switch in Settings, off |
+| Question before another app | ✅ | `external_app`, `external_link` |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
 | Restore after a kill | 🤖 | `session_crash`, `stats_session`. Settings → Startup, off by default. Off, a saved file is not opened. On, the saved page loads |
 | Page not responding | ✅ | `page_not_responding`, tried by hand 2026-12-21. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |

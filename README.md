@@ -80,7 +80,7 @@ To remove Eolie: `sudo apt remove eolie`, and the repository:
 update by itself:
 
 ```bash
-sudo apt install ./eolie_0.13.4_all.deb
+sudo apt install ./eolie_0.13.5_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
@@ -94,13 +94,13 @@ another. Enterprise Linux needs [EPEL](https://docs.fedoraproject.org/en-US/epel
 and the CRB repository.
 
 ```bash
-sudo dnf install ./eolie-0.13.4-1.fc45.noarch.rpm
+sudo dnf install ./eolie-0.13.5-1.fc45.noarch.rpm
 ```
 
 ### Arch Linux, Manjaro, EndeavourOS, CachyOS (new, limited testing)
 
 ```bash
-sudo pacman -U ./eolie-0.13.4-1-any.pkg.tar.zst
+sudo pacman -U ./eolie-0.13.5-1-any.pkg.tar.zst
 ```
 
 Please [report](https://github.com/siucdude/eolie-revival/issues) what works and
