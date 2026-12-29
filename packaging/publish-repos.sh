@@ -18,6 +18,8 @@
 #   EOLIE_REPOS_DIR     local copy (default: ~/.local/share/eolie-repos)
 #   EOLIE_REPOS_URL     public address (default: https://packages.eolie.io)
 #   EOLIE_FLATPAK_REPO  what build-flatpak.sh made (default: .flatpak-builder/repo)
+#   EOLIE_REPOS_MORE    1: also RPM, Arch, ARM and the home page, see
+#                       repos-more.sh. Not set until that is announced.
 #   EOLIE_BUNDLE        the .flatpak file (default: dist/eolie-VERSION.flatpak)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,6 +35,10 @@ app=io.eolie.Eolie
 apt=$dir/apt
 flatpak=$dir/flatpak
 dist=$apt/dists/stable
+more=${EOLIE_REPOS_MORE:-}
+
+# shellcheck source=packaging/repos-more.sh
+[ -z "$more" ] || . packaging/repos-more.sh
 
 export_key() { gpg --batch --armor --export "$EOLIE_REPOS_KEY"; }
 
@@ -92,7 +98,7 @@ add_flatpak() {
     local refs home=${GNUPGHOME:-$HOME/.gnupg}
     [ -d "$flatpak/objects" ] || ostree init --repo="$flatpak" --mode=archive-z2
     # The app and its translations. A single-file bundle has no translations.
-    mapfile -t refs < <(ostree --repo="$built" refs | grep "/$app[/.]" | grep -v Debug)
+    mapfile -t refs < <(ostree --repo="$built" refs | grep -E "/$app(\.[A-Za-z]+)?/x86_64/" | grep -v Debug)
     [ ${#refs[@]} -ge 2 ] || fail "expected the app and its translations in $built"
     flatpak build-commit-from --src-repo="$built" --no-update-summary \
         --gpg-sign="$EOLIE_REPOS_KEY" --gpg-homedir="$home" "$flatpak" "${refs[@]}"
@@ -159,9 +165,11 @@ add() {
             fail "this is not the key in packaging/eolie-packages.asc"
     fi
     mkdir -p "$dir"
+    [ -z "$more" ] || add_more_first "$version" "$deb"
     add_deb "$deb"
     add_flatpak
     add_descriptions
+    [ -z "$more" ] || add_more
     make_bundle "$bundle"
     echo "$bundle now gets updates from $url"
     echo "Eolie $version is in $dir, signed. Next: $0 upload"
@@ -185,12 +193,14 @@ upload() {
             flatpak/deltas "$EOLIE_REPOS_TARGET"
         send --relative flatpak/config flatpak/refs flatpak/summaries \
             flatpak/delta-indexes apt/dists/stable/main "$EOLIE_REPOS_TARGET"
+        [ -z "$more" ] || upload_more
         send --relative apt/dists/stable/Release apt/dists/stable/Release.gpg \
             apt/dists/stable/InRelease "$EOLIE_REPOS_TARGET"
         send --relative flatpak/summary* "$EOLIE_REPOS_TARGET"
         send eolie-packages.asc eolie.sources eolie.flatpakref "$EOLIE_REPOS_TARGET")
     for file in apt/dists/stable/InRelease flatpak/summary eolie.sources \
-            eolie.flatpakref; do
+            eolie.flatpakref ${more:+eolie-fedora.repo eolie-el10.repo \
+            index.html arch/eolie.db}; do
         curl -fsS "$url/$file" | cmp -s - "$dir/$file" ||
             fail "$url/$file is not what was uploaded"
     done
