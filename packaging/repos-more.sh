@@ -87,8 +87,16 @@ add_arch() {
 # manifest.json tells with which SDK it was built, and nothing reads it.
 flatpak_files() {
     ostree --repo="$1" ls -R -C "$2" |
-        awk '$NF != "/metadata" && $NF != "/files/manifest.json" && $1 !~ /^d/' |
+        awk '$NF != "/metadata" && $NF != "/files/manifest.json" &&
+            $NF !~ /^\/files\/share\/app-info\/xmls\// && $1 !~ /^d/' |
         sort -k6
+}
+
+# What stores show. Some builds leave out the list of translated languages
+# (seen on GitHub, x86, 2026-12-29; cause unknown), so it does not count.
+flatpak_store_text() {
+    ostree --repo="$1" cat "$2" "/files/share/app-info/xmls/$app.xml.gz" |
+        gunzip | sed 's/></>\n</g' | grep -vE '^ *</?lang(uages)?[ >/]'
 }
 
 # The ARM build of the app and its translations, next to the one from here
@@ -103,6 +111,11 @@ add_flatpak_arm() {
         diff <(flatpak_files "$built" "$other") \
             <(flatpak_files "$work/repo" "$ref") >&2 ||
             fail "the ARM build of $ref is not the same Eolie"
+        if [ "$ref" = "app/$app/aarch64/master" ]; then
+            diff <(flatpak_store_text "$built" "$other") \
+                <(flatpak_store_text "$work/repo" "$ref") >&2 ||
+                fail "the ARM build of $ref has another description"
+        fi
         # Not flatpak permissions of its own either
         diff <(ostree --repo="$built" cat "$other" /metadata | sed 's/x86_64/ARCH/g') \
             <(ostree --repo="$work/repo" cat "$ref" /metadata | sed 's/aarch64/ARCH/g') >&2 ||
