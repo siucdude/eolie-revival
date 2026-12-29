@@ -430,7 +430,7 @@ Before, only the About window told of a newer release, and few people open it.
 
 ## Planned for 0.14.0
 
-- [ ] **2FA codes in the password manager** (TOTP). Paste the setup key or scan its
+- [x] 🤖 **2FA codes in the password manager** (TOTP). Paste the setup key or scan its
   QR code. A code is filled on a click, only on the login's own site, and the key
   stays in the system keyring.
 - [ ] **New phishing protection**, in place of the 2021 list removed in 0.13.5: a

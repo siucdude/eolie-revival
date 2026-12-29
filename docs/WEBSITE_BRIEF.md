@@ -319,7 +319,7 @@ bookmarks. It doesn't.
 - Private browsing (no history, cookies or cache kept), opened with Ctrl+Shift+P.
 - Bookmarks can also be imported from Firefox, Brave, Chromium, Vivaldi or Edge.
 - A password manager that stores passwords in the system keyring, and fills one in
-  only on the site it was saved for.
+  only on the site it was saved for. Eolie can keep 2FA codes, coming in 0.14.0.
 - Pages can't read the clipboard, and Eolie asks before a page opens another app.
 - Downloads, a history calendar, spell checking and find in page.
 
