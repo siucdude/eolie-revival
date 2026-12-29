@@ -47,7 +47,6 @@ REPORT_INTRO = (
 _FLAGS = (
     ("block_ads", "block-ads"),
     ("block_popups", "block-popups"),
-    ("block_phishing", "block-phishing"),
     ("block_scripts", "block-scripts"),
     ("night_mode", "night-mode"),
     ("remember_session", "remember-session"),
@@ -218,6 +217,8 @@ def feature_flags():
         flags["spaces"] = len(App().spaces.spaces) > 1
     except AttributeError:
         flags["spaces"] = False
+    # The stats server still expects it. Eolie has no phishing list now
+    flags["block_phishing"] = False
     return flags
 
 

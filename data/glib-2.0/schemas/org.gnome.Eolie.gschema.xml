@@ -81,11 +81,6 @@
          <summary>Block JavaScript</summary>
          <description />
       </key>
-      <key type="b" name="block-phishing">
-         <default>true</default>
-         <summary>Block Phishing</summary>
-         <description />
-      </key>
       <key type="b" name="enable-smooth-scrolling">
          <default>true</default>
          <summary>Enable smooth scrolling</summary>
@@ -96,8 +91,9 @@
          <summary>Download folder URI</summary>
          <description />
       </key>
-      <key type="b" name="open-downloads">
-         <default>true</default>
+      <!-- Was open-downloads, which Settings saved as on for everyone -->
+      <key type="b" name="open-finished-downloads">
+         <default>false</default>
          <summary>Open finished downloads</summary>
          <description />
       </key>

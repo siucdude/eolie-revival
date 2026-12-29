@@ -49,7 +49,6 @@ class Context:
                                self.__on_spell_check_changed)
         context.register_uri_scheme("populars", self.__on_populars_scheme)
         context.register_uri_scheme("internal", self.__on_internal_scheme)
-        context.register_uri_scheme("accept", self.__on_accept_scheme)
         context.get_security_manager().register_uri_scheme_as_local("populars")
         # WebKit6: the web process sandbox is always on (no setter)
         values = App().settings.get_value("notification-domains")
@@ -181,24 +180,3 @@ class Context:
             mime = "image/svg+xml"
         f = Gio.File.new_for_path(filename)
         request.finish(f.read(), -1, mime)
-
-    def __on_accept_scheme(self, request):
-        """
-            Accept certificate for uri
-            @param request as WebKit.URISchemeRequest
-        """
-        view = request.get_web_view()
-        if view.bad_tls is None:
-            return
-        request_uri = request.get_uri()
-        parsed = urlparse(request_uri)
-        uri = request_uri.replace("accept://", "https://")
-        if not App().websettings.get("accept_tls", uri):
-            App().websettings.set("accept_tls", uri, True)
-        # WebKit 6: TLS exceptions live on the page's NetworkSession.
-        # WebContext no longer has this call (Bugsink EOLIE-2).
-        view.get_network_session().allow_tls_certificate_for_host(
-            view.bad_tls,
-            # Remove port
-            parsed.netloc.split(":")[0])
-        view.load_uri(uri)

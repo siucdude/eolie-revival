@@ -2,7 +2,7 @@
 
 **The web, on a lighter breeze.**
 
-*Written 21 December 2026. Updated 28 December 2026 for version 0.13.4.*
+*Written 21 December 2026. Updated 29 December 2026 for version 0.13.5.*
 
 Cédric Bellegarde wrote the first version of Eolie in the summer of 2017. He
 was already the author of Lollypop, the GNOME music player, and he wanted a web
@@ -48,6 +48,10 @@ testing 0.13.0, we signed in to a site and Eolie never offered to save the
 password. It had only changed a small icon in the address bar for a few seconds,
 and we had missed it. Since 0.13.1 it asks.
 
+Version 0.13.5 is a security release. Some of Eolie's old defaults trusted web
+pages too much: a page could read the clipboard, or open another app without
+asking. It can't any more. If you have an older version, please update.
+
 Eolie doesn't send us your history, the addresses you visit or what you search
 for. There are usage statistics and crash reports, and both are off unless you
 turn them on. Once a day, Eolie asks GitHub whether there is a newer version.
@@ -67,6 +71,6 @@ now. If something breaks, please tell us.
 
 - Website: https://eolie.io
 - How to install: https://github.com/siucdude/eolie-revival#-installation
-- This release: https://github.com/siucdude/eolie-revival/releases/tag/v0.13.4
+- This release: https://github.com/siucdude/eolie-revival/releases/tag/v0.13.5
 - Report a bug: https://github.com/siucdude/eolie-revival/issues
 - Contact: hello@eolie.io

@@ -207,7 +207,7 @@ class DownloadManager(GObject.GObject):
         self.remove(download)
         self.__finished.append(download)
         emit_signal(self, "download-finish")
-        if App().settings.get_value("open-downloads"):
+        if App().settings.get_value("open-finished-downloads"):
             # WebKit 6: get_destination() is a path
             f = Gio.File.new_for_path(download.get_destination())
             if f.query_exists():

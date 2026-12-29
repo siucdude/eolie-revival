@@ -1,5 +1,9 @@
 // Eolie replaces the words in @ signs with JSON strings
 (function() {
+    // The keyring can answer when another site is open already
+    if (location.origin !== @ORIGIN@) {
+        return;
+    }
     const user_key = @INPUT_NAME@;
     const password_key = @INPUT_PASSWORD@;
 

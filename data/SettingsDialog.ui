@@ -287,10 +287,10 @@
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Automatically open downloaded files</property>
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">open-downloads_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">open-finished-downloads_boolean</property>
                 <child>
-                  <object class="GtkSwitch" id="open-downloads_boolean">
-                    <property name="name">open-downloads</property>
+                  <object class="GtkSwitch" id="open-finished-downloads_boolean">
+                    <property name="name">open-finished-downloads</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>

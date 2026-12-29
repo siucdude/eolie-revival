@@ -100,7 +100,7 @@ python3 run_local.py
 ### Install (the real browser)
 
 ```bash
-meson setup _build --prefix=$HOME/.local     # once
+meson setup _build --prefix=$HOME/.local -Dapp-id=org.gnome.Eolie   # once
 meson install -C _build                        # after pulling changes
 meson test -C _build                           # validates desktop/appdata/schema files
 ninja -C _build uninstall                      # remove (profile is kept)
@@ -109,10 +109,12 @@ ninja -C _build uninstall                      # remove (profile is kept)
 Installs `~/.local/bin/eolie`, the Python package in
 `~/.local/lib/python3/dist-packages/eolie`, UI/CSS/JS in `~/.local/share/eolie-app`
 (**not** `share/eolie`: that is the profile dir), the schema, desktop entry,
-metainfo and icons. App id `org.gnome.Eolie` (meson option `-Dapp-id`; the Flatpak
-builds with `io.eolie.Eolie`, which renames the desktop file, metainfo, icons and
-D-Bus name and adds `provides`/`replaces` `org.gnome.Eolie`; source file names and
-the GSettings schema id stay `org.gnome.Eolie`). The installed copy does not change
+metainfo and icons. The meson option `-Dapp-id` defaults to `io.eolie.Eolie` (Flatpak,
+snap) and names the desktop file, metainfo, icons and D-Bus name. The `.deb`, RPM, Arch
+and source installs pass `org.gnome.Eolie`: WebKit's site data folder has that name, so
+without it they would start without their site data. An existing `_build` keeps its id.
+A build with another id than `org.gnome.Eolie` adds `provides`/`replaces` for it. Source
+file names and the GSettings schema id stay `org.gnome.Eolie`. The installed copy does not change
 when you edit the source: reinstall to update it. Needs `meson` and `ninja-build`
 (no -dev packages: configure only checks the GI typelibs). Translations from
 `po/` are installed as gettext catalogs; `eolie/translations.py` compiles them,
@@ -122,7 +124,7 @@ are still installed in English. The GNOME Shell search provider
 
 ### Releases and packages
 
-Current release: **0.13.4** (2026-12-27). The sidebar tells of a new version, the Flatpak no longer sees the home folder, a sent crash report is marked as sent. **0.13.3** (2026-12-27). Fixes a Flatpak crash on opening a page, and the slow www.wikipedia.org. **0.13.2** (2026-12-27). No empty strip over a page, tidier bookmark library, new store pictures. **0.13.1** (2026-12-26). Eolie asks to save a password again. **0.13.0** (2026-12-26). A sidebar button, floccus XBEL bookmark files, feature switches that take effect, and night mode without a reload. **0.12.6** (2026-12-24), the Holiday Version. The user agent says Ubuntu only when the linked WebKitGTK does. Fedora, Debian, Arch and the Flatpak say Linux. **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
+Current release: **0.13.5** (2026-12-29), security fixes on top of 0.13.4. **0.13.4** (2026-12-27). The sidebar tells of a new version, the Flatpak no longer sees the home folder, a sent crash report is marked as sent. **0.13.3** (2026-12-27). Fixes a Flatpak crash on opening a page, and the slow www.wikipedia.org. **0.13.2** (2026-12-27). No empty strip over a page, tidier bookmark library, new store pictures. **0.13.1** (2026-12-26). Eolie asks to save a password again. **0.13.0** (2026-12-26). A sidebar button, floccus XBEL bookmark files, feature switches that take effect, and night mode without a reload. **0.12.6** (2026-12-24), the Holiday Version. The user agent says Ubuntu only when the linked WebKitGTK does. Fedora, Debian, Arch and the Flatpak say Linux. **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
@@ -361,9 +363,9 @@ it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 | Windows | `window.py`, `window_state.py` | `Window(Adw.ApplicationWindow)` |
 | Per-window content | `container*.py` | `Container(Gtk.Paned)`: webview stack, sidebar, overlay, expose (tab overview), reading mode |
 | Web views | `webview.py` + `webview_*.py` mixins | `WebViewMeta` combines navigation, signals, JS, menus, artwork, errors, credentials, night mode, state |
-| WebKit session | `context.py` | URI schemes (`internal:`, `populars:`, `accept:`), cookies, downloads, favicons |
+| WebKit session | `context.py` | URI schemes (`internal:`, `populars:`), cookies, downloads, favicons |
 | Spaces | `spaces.py` | Named projects, one shown per window. Each space has its own `WebKit.NetworkSession` (cookies, storage, cache). Default (`"default"`) stays on `NetworkSession.get_default()` and `cookies_default.db`. Other spaces store data in `EOLIE_DATA_PATH/spaces/<id>` and cache in `EOLIE_CACHE_PATH/spaces/<id>`. History and bookmarks stay shared. Reach a session with `App().spaces.network_session(window.space)` or `webview.get_network_session()`, not `NetworkSession.get_default()`, except for the Default space. Scenarios: `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`, and the space half of `s_clear_data`. |
-| Content blocking | `content_blocker*.py` | Ads/phishing/images/media/popups/scripts via WebKit `UserContentFilterStore` |
+| Content blocking | `content_blocker*.py` | Ads/images/media/popups/scripts via WebKit `UserContentFilterStore` |
 | Telemetry | `telemetry.py` | Opt-in daily ping. Crash reports are saved and shown on the next start, and sent only if the person submits them. The exercise app never sends. Off until the person turns it on |
 | Update check | `update_check.py` | Once a day, a release build asks GitHub for the latest release. About links a newer tag. Exercise and `+commit` versions do not ask. Nothing is downloaded |
 | Storage | `database_*.py`, `sqlcursor.py`, `helper_passwords.py` | SQLite (bookmarks/history/settings), libsecret for passwords |

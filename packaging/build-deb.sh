@@ -10,7 +10,8 @@ build=dist/deb-build
 root=dist/deb-root
 rm -rf "$build" "$root"
 mkdir -p dist
-meson setup "$build" --prefix=/usr --buildtype=plain >/dev/null
+meson setup "$build" --prefix=/usr --buildtype=plain \
+    -Dapp-id=org.gnome.Eolie >/dev/null
 # DESTDIR: meson skips the icon cache / schema post-install steps, dpkg
 # triggers (glib, hicolor icons, desktop database) run them on install
 DESTDIR="$PWD/$root" meson install -C "$build" >/dev/null

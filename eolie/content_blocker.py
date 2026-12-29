@@ -22,6 +22,31 @@ from eolie.content_blocker_exceptions import ContentBlockerExceptions
 from eolie.logger import Logger
 
 
+def remove_old_filter(name):
+    """
+        Remove what a blocker that no longer exists left on the disk
+        @param name as str
+    """
+    def on_removed(store, result):
+        try:
+            store.remove_finish(result)
+        except GLib.Error as e:
+            Logger.warning("remove_old_filter(): %s", e.message)
+
+    found = False
+    for filename in ("%s.json" % name, "exceptions_%s.json" % name):
+        f = Gio.File.new_for_path(
+            "%s/%s" % (ContentBlocker._JSON_PATH, filename))
+        try:
+            found |= f.delete(None)
+        except GLib.Error as e:
+            if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND):
+                Logger.warning("remove_old_filter(): %s", e.message)
+    if found:
+        store = WebKit.UserContentFilterStore.new(ContentBlocker._DB_PATH)
+        store.remove(name, None, on_removed)
+
+
 class ContentBlocker(GObject.Object):
     """
         A WebKit Content Blocker

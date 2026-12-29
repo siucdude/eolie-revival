@@ -14,6 +14,7 @@ from gi.repository import GLib
 
 import sqlite3
 import itertools
+from hashlib import sha256
 from urllib.parse import urlparse
 from threading import Lock
 
@@ -54,6 +55,11 @@ class DatabaseSettings:
                                        space TEXT NOT NULL,
                                        PRIMARY KEY (netloc, space)
                                        )'''
+    __create_tls_exceptions = '''CREATE TABLE tls_exceptions (
+                                       site TEXT NOT NULL,
+                                       certificate TEXT NOT NULL,
+                                       PRIMARY KEY (site, certificate)
+                                       )'''
 
     def __init__(self):
         """
@@ -71,6 +77,7 @@ class DatabaseSettings:
                 with SqlCursor(self, True) as sql:
                     sql.execute(self.__create_settings)
                     sql.execute(self.__create_pinned)
+                    sql.execute(self.__create_tls_exceptions)
                     sql.execute("PRAGMA user_version=%s" % upgrade.version)
             except Exception as e:
                 Logger.error("DatabaseSettings::__init__(): %s", e)
@@ -123,6 +130,46 @@ class DatabaseSettings:
             if option in self.__DEFAULTS.keys():
                 return self.__DEFAULTS[option]
             return None
+
+    def accept_tls(self, uri, certificate):
+        """
+            Remember that this certificate is accepted for this site
+            @param uri as str
+            @param certificate as Gio.TlsCertificate
+        """
+        site = self.__tls_site(uri)
+        if site is None:
+            return
+        with SqlCursor(self, True) as sql:
+            sql.execute("INSERT OR IGNORE INTO tls_exceptions VALUES (?, ?)",
+                        (site, self.__tls_fingerprint(certificate)))
+
+    def accepts_tls(self, uri, certificate=None):
+        """
+            True if this certificate is accepted for this site
+            @param uri as str
+            @param certificate as Gio.TlsCertificate, None for any
+            @return bool
+        """
+        site = self.__tls_site(uri)
+        if site is None:
+            return False
+        with SqlCursor(self) as sql:
+            result = sql.execute("SELECT certificate FROM tls_exceptions\
+                                  WHERE site=?", (site,))
+            accepted = [v[0] for v in result]
+        if certificate is None:
+            return bool(accepted)
+        return self.__tls_fingerprint(certificate) in accepted
+
+    def forget_tls(self, uri):
+        """
+            Accept no bad certificate for this site any more
+            @param uri as str
+        """
+        with SqlCursor(self, True) as sql:
+            sql.execute("DELETE FROM tls_exceptions WHERE site=?",
+                        (self.__tls_site(uri),))
 
     def get_languages(self, uri):
         """
@@ -270,3 +317,27 @@ class DatabaseSettings:
         except Exception as e:
             Logger.error("DatabaseSettings::get_cursor(): %s", e)
             raise Exception("Database error")
+
+#######################
+# PRIVATE             #
+#######################
+    def __tls_site(self, uri):
+        """
+            The site a certificate is accepted for: the whole host name and
+            the port. get_safe_netloc() makes one site of all "com.pl".
+            @param uri as str
+            @return str, None if it has no certificate
+        """
+        parsed = urlparse(uri or "")
+        if parsed.scheme != "https" or not parsed.hostname:
+            return None
+        return "%s:%s" % (parsed.hostname, parsed.port or 443)
+
+    def __tls_fingerprint(self, certificate):
+        """
+            SHA-256 of a certificate
+            @param certificate as Gio.TlsCertificate
+            @return str
+        """
+        pem = certificate.get_property("certificate-pem")
+        return sha256(pem.encode("ascii")).hexdigest()

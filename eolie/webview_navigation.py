@@ -19,6 +19,7 @@ from time import time
 from eolie.define import App, LoadingType, LoadingState, default_user_agent
 from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
+from eolie.external_app import ExternalApp
 from eolie.user_script import UserScript, is_script_uri
 from eolie.user_script_install import Downloader, install, is_safe
 from eolie.utils import open_uri
@@ -42,6 +43,7 @@ class WebViewNavigation:
         self.__loaded_uri = None
         self.__load_id = None
         self.__insecure_content_detected = False
+        self.__external_app = ExternalApp(self)
         self.connect("decide-policy", self.__on_decide_policy)
         self.connect("insecure-content-detected",
                      self.__on_insecure_content_detected)
@@ -79,12 +81,11 @@ class WebViewNavigation:
                 uri = GLib.uri_unescape_string(uri, None)
                 self.run_javascript(uri.replace("javascript:", ""), None, None)
             elif parsed.scheme not in ["http", "https", "file",
-                                       "populars", "accept"]:
+                                       "populars"]:
                 uri = "http://" + uri
             # Reset bad tls certificate
-            if parsed.scheme != "accept":
-                self.reset_bad_tls()
-                self.__insecure_content_detected = False
+            self.reset_bad_tls()
+            self.__insecure_content_detected = False
             if parsed.scheme in ("http", "https"):
                 # The next document only sees filters and the night-mode
                 # sheet that are already on the view when the previous
@@ -328,12 +329,18 @@ class WebViewNavigation:
                 decision.download()
                 return True
 
-        # Before the page is asked for: it is given the scripts as they are
-        self.apply_user_scripts()
         navigation_action = decision.get_navigation_action()
         navigation_uri = navigation_action.get_request().get_uri()
         mouse_button = navigation_action.get_mouse_button()
         parsed_navigation = urlparse(navigation_uri)
+        # The button of the certificate warning. Any page can open this
+        # scheme, but only the warning knows the address that is accepted.
+        if parsed_navigation.scheme == "accept":
+            decision.ignore()
+            self.accept_bad_tls(navigation_uri)
+            return True
+        # Before the page is asked for: it is given the scripts as they are
+        self.apply_user_scripts()
         self.clear_text_entry()
         if self.__is_script_link(navigation_action):
             self.__install_script(
@@ -342,12 +349,11 @@ class WebViewNavigation:
             decision.ignore()
             return True
         if parsed_navigation.scheme not in ["http", "https", "file", "about",
-                                            "populars", "accept"]:
-            try:
-                open_uri(self.window, navigation_uri)
-            except Exception as e:
-                Logger.error("WebViewNavigation::__on_decide_policy(): %s", e)
+                                            "populars"]:
             decision.ignore()
+            self.__external_app.ask(navigation_uri,
+                                    navigation_action.is_user_gesture())
+            return True
         elif mouse_button == 0:
             # Prevent opening empty pages
             if navigation_uri == "about:blank":

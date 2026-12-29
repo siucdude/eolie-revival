@@ -42,7 +42,8 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 - **Address bar.** Shows the site until you click it to type.
 - **Tabs.** Mute one tab from its speaker icon, or drag a site off the sidebar into a new window. Settings can also reopen pages that were open if Eolie is killed. That stays off until you turn it on.
 - **Optional statistics.** Off until you turn them on. A release build also notices when a newer version is published and links to it from About. Nothing is downloaded for you.
-- **Password manager.** Saved in your system keyring.
+- **Password manager.** Saved in your system keyring, and filled in only on the site it was saved for.
+- **Careful by default.** Pages can't read your clipboard. Eolie asks before a page opens another app, and leaves finished downloads closed unless you change that in Settings. If you accept a bad certificate, that covers only that certificate on that site.
 - **Downloads, history calendar, spell checking, find in page** and more.
 
 ## 🐧 Requirements
@@ -81,7 +82,7 @@ To remove Eolie: `sudo apt remove eolie`, and the repository:
 update by itself:
 
 ```bash
-sudo apt install ./eolie_0.13.4_all.deb
+sudo apt install ./eolie_0.13.5_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
@@ -95,13 +96,13 @@ another. Enterprise Linux needs [EPEL](https://docs.fedoraproject.org/en-US/epel
 and the CRB repository.
 
 ```bash
-sudo dnf install ./eolie-0.13.4-1.fc45.noarch.rpm
+sudo dnf install ./eolie-0.13.5-1.fc45.noarch.rpm
 ```
 
 ### Arch Linux, Manjaro, EndeavourOS, CachyOS (new, limited testing)
 
 ```bash
-sudo pacman -U ./eolie-0.13.4-1-any.pkg.tar.zst
+sudo pacman -U ./eolie-0.13.5-1-any.pkg.tar.zst
 ```
 
 Please [report](https://github.com/siucdude/eolie-revival/issues) what works and
@@ -208,7 +209,7 @@ sudo pacman -S git meson ninja python-gobject python-cairo \
 ```bash
 git clone https://github.com/siucdude/eolie-revival.git
 cd eolie-revival
-meson setup _build --prefix=$HOME/.local
+meson setup _build --prefix=$HOME/.local -Dapp-id=org.gnome.Eolie
 meson install -C _build
 ```
 

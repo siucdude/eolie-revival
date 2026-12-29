@@ -1889,6 +1889,45 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
+def s_download_stays_closed():
+    # A page can start a download by itself, and Eolie opened the file with
+    # another app when it was done. The setting has a new name: Settings
+    # used to save "on" for everyone who only looked at it.
+    from eolie.dialog_settings import SettingsDialog
+    settings = App().settings
+    settings.reset("open-finished-downloads")
+    dialog = SettingsDialog(window())
+    dialog.show()
+    wait_for(lambda: False, 0.5)
+    dialog._SettingsDialog__settings_dialog.close()
+    for key in ("open-finished-downloads", "enable-suggestions"):
+        check(settings.get_user_value(key) is None,
+              "opening Settings saved %s" % key)
+    settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+
+    def download(name):
+        done = []
+        before = len(FILE_LAUNCHED)
+        manager = App().download_manager
+        signal = manager.connect("download-finish", lambda *a: done.append(1))
+        page = _write_page(
+            name + ".html", "<title>dl</title><a id='a' download='%s.bin' "
+            "href='file.bin'>x</a><script>setTimeout(() => "
+            "document.getElementById('a').click(), 300)</script>" % name)
+        load(page)
+        check(wait_for(lambda: done, 15), "%s was not downloaded" % name)
+        manager.disconnect(signal)
+        wait_for(lambda: False, 0.5)
+        return FILE_LAUNCHED[before:]
+    check(not download("closed"), "a page's download was opened")
+    settings.set_value("open-finished-downloads", GLib.Variant("b", True))
+    try:
+        check(download("opened"), "the setting does not open downloads")
+    finally:
+        settings.reset("open-finished-downloads")
+
+
 def walk_widgets(widget, _seen=None):
     # Presenting an Adw.AlertDialog parents it on the window's dialog
     # host, next to the Adw.Dialog, not under it. A walk that starts at
@@ -2155,7 +2194,7 @@ def s_clear_data():
 
 
 def s_content_blockers():
-    names = ["block-ads", "block-phishing"]
+    names = ["block-ads"]
     blockers = [App().get_content_blocker(n) for n in names]
     enabled = [b for b in blockers if b is not None and b.enabled]
     check(enabled, "no enabled content blockers found")
@@ -2165,29 +2204,38 @@ def s_content_blockers():
     check(ok, "filters never compiled for: %s" % missing)
 
 
-def s_phishing_retry():
-    # The server once answered with a web page (found by tools/flaky.py):
-    # the next try was two hours later, with no list until then
-    blocker = App().get_content_blocker("block-phishing")
-    helper = blocker._task_helper
-    calls = []
+def s_old_phishing_list():
+    # The list Eolie downloaded was last updated in March 2021. Nothing asks
+    # for it any more, and what it left on the disk goes.
+    from eolie.content_blocker import ContentBlocker, remove_old_filter
+    check(App().get_content_blocker("block-phishing") is None,
+          "the old phishing list is still in use")
+    folder = os.path.join(EOLIE_DATA_PATH, "content_blocker_json")
+    left = [os.path.join(folder, name) for name in
+            ("block-phishing.json", "exceptions_block-phishing.json")]
+    for path in left:
+        with open(path, "w") as f:
+            f.write("[]")
+    store = WebKit.UserContentFilterStore.new(ContentBlocker._DB_PATH)
+    stored = []
 
-    def broken(uri, cancellable, callback, *args):
-        calls.append(uri)
-        callback(uri, True, b"\n<html>busy</html>")
-
-    helper.load_uri_content = broken
-    blocker.RETRY_DELAY = 0
-    try:
-        blocker._PhishingContentBlocker__download_task(False)
-        check(wait_for(lambda: len(calls) == 6, 10),
-              "%d downloads after bad answers, not 1 and 5 more" % len(calls))
-        wait_for(lambda: False, 1.2)
-        check(len(calls) == 6, "it never stops trying: %d" % len(calls))
-    finally:
-        del helper.load_uri_content
-        del blocker.RETRY_DELAY
-        blocker._PhishingContentBlocker__retries = 0
+    def ids():
+        got = []
+        store.fetch_identifiers(None, lambda source, result: got.append(
+            source.fetch_identifiers_finish(result)))
+        wait_for(lambda: got, 5)
+        return got[0]
+    rule = [{"trigger": {"url-filter": "x"}, "action": {"type": "block"}}]
+    store.save("block-phishing", GLib.Bytes(json.dumps(rule).encode()), None,
+               lambda source, result: stored.append(
+                   source.save_finish(result)))
+    check(wait_for(lambda: stored, 10) and "block-phishing" in ids(),
+          "the test could not store a filter")
+    remove_old_filter("block-phishing")
+    check(wait_for(lambda: "block-phishing" not in ids(), 5),
+          "the compiled list stayed on the disk")
+    check(not any(os.path.exists(path) for path in left),
+          "the downloaded list stayed on the disk")
 
 
 def s_newest_address_wins():
@@ -2510,7 +2558,11 @@ def _input_name():
 
 
 def s_inline_completion():
+    from eolie.sqlcursor import SqlCursor
     host = BASE.split("://")[1]
+    # Servers of other scenarios have the same address and another port
+    with SqlCursor(App().history, True) as sql:
+        sql.execute("DELETE FROM history WHERE uri LIKE '%127.0.0.1:%'")
     load(BASE + "/page2.html")
     check(wait_for(lambda: App().history.get_match("127.0.0"), 10),
           "visited page not in history")
@@ -2551,6 +2603,59 @@ def s_external_link():
     check(wait_for(lambda: "mailto:someone@example.com" in LAUNCHED, 10),
           "mailto: link was not handed to the desktop (launched: %s)" %
           LAUNCHED)
+
+
+def s_external_app():
+    # A page opened any other app by itself. Now the person is asked, once
+    # at a time, and a page that was refused cannot go on asking.
+    def alerts():
+        return [w for w in walk_widgets(window())
+                if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+
+    def go(uri):
+        page.run_javascript("location = %s" % json.dumps(uri), None, None)
+    LAUNCHED.clear()
+    check(load(_write_page(
+        "app.html", "<title>app</title><script>setTimeout(() => "
+        "{ location = 'qa-app:from-timer' }, 300)</script>")),
+        "page did not load")
+    page = current()
+    asked = wait_for(alerts, 5)
+    check(not LAUNCHED, "a page opened another app: %s" % LAUNCHED)
+    check(asked, "no question before another app")
+    check("127.0.0.1" in asked[0].get_body() and
+          "qa-app:from-timer" in asked[0].get_body(),
+          "the question says %r" % asked[0].get_body())
+    check(asked[0].get_default_response() == "cancel", "Enter would open it")
+    page.run_javascript(
+        "var f = document.createElement('iframe'); f.src = 'qa-app:frame';"
+        "document.body.append(f)", None, None)
+    wait_for(lambda: False, 0.7)
+    check(len(alerts()) == 1, "%d questions at once" % len(alerts()))
+    _answer(asked[0], "cancel")
+    check(not LAUNCHED, "Cancel opened %s" % LAUNCHED)
+    # Again by itself, also after a reload
+    page.reload()
+    wait_for(lambda: False, 1.5)
+    check(not alerts() and not LAUNCHED, "a refused page asked again")
+    # A press on a link asks again. WebKit takes this script for a press.
+    go("qa-app:pressed")
+    asked = wait_for(alerts, 5)
+    check(asked, "no question after a press")
+    _answer(asked[0], "open")
+    check(wait_for(lambda: LAUNCHED == ["qa-app:pressed"], 3),
+          "Open launched %s" % LAUNCHED)
+    # Not addresses of apps
+    for uri in ("data:text/plain,x", "blob:x"):
+        page.run_javascript(
+            "var f = document.createElement('iframe'); f.src = '%s';"
+            "document.body.append(f)" % uri, None, None)
+    wait_for(lambda: False, 0.7)
+    check(not alerts() and len(LAUNCHED) == 1, "asked for a data: address")
+    # Mail is what a person expects from a mail link
+    go("mailto:a@example.com")
+    check(wait_for(lambda: "mailto:a@example.com" in LAUNCHED, 5),
+          "a mail link asks first")
 
 
 def s_back_forward():
@@ -3184,25 +3289,35 @@ def s_security_icon():
     popover[0].unparent()
 
 
-def s_accept_tls():
-    # Accepting a bad certificate must allow it on the page's network
-    # session. WebKit 6 removed WebContext.allow_tls_certificate_for_host
-    # (Bugsink EOLIE-2: Accept Risk and Proceed crashed in 0.12.3).
-    import ssl
-    import subprocess
-    key, crt = os.path.join(TMP, "accept.key"), os.path.join(TMP, "accept.crt")
+def _bad_certificate(name):
+    # A self-signed certificate for 127.0.0.1
+    key, crt = os.path.join(TMP, name + ".key"), os.path.join(TMP, name + ".crt")
     subprocess.run(
         ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-         "-days", "1", "-keyout", key, "-out", crt,
-         "-subj", "/CN=127.0.0.1",
+         "-days", "1", "-keyout", key, "-out", crt, "-subj", "/CN=" + name,
          "-addext", "subjectAltName=IP:127.0.0.1"],
         check=True, capture_output=True)
+    return crt, key
 
-    class Handler(http.server.BaseHTTPRequestHandler):
+
+def _tls_server(*certificates):
+    # An HTTPS site. server.current picks its certificate, and is the title
+    import ssl
+    contexts = {}
+    for (crt, key) in certificates:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(crt, key)
+        # A resumed session is not checked again, not even by a private page
+        context.num_tickets = 0
+        contexts[os.path.basename(crt)[:-4]] = context
+
+    class TlsHandler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            body = b"<html><head><title>accepted-tls</title></head></html>"
+            body = ("<html><head><title>%s</title></head></html>" %
+                    self.server.current).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -3210,38 +3325,195 @@ def s_accept_tls():
         def log_message(self, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(crt, key)
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    class TlsServer(http.server.ThreadingHTTPServer):
+        def get_request(self):
+            (sock, address) = self.socket.accept()
+            return (contexts[self.current].wrap_socket(
+                sock, server_side=True, do_handshake_on_connect=False),
+                address)
+
+        def handle_error(self, *args):
+            # A refused certificate ends the handshake
+            pass
+
+    server = TlsServer(("127.0.0.1", 0), TlsHandler)
+    server.current = next(iter(contexts))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    servers = [server]
+    return server, "https://127.0.0.1:%d/" % server.server_address[1]
+
+
+def _tls_warned(page):
+    # The warning page is up, with its button
+    return wait_for(lambda: page.bad_tls is not None, 15) and \
+        wait_for(lambda: page.get_title() == "Connection is not secure" and
+                 not page.is_loading(), 10)
+
+
+def _press_accept(page):
+    page.run_javascript("document.querySelector('button').click()", None, None)
+
+
+def s_accept_tls():
+    # Accepting a bad certificate must allow it on the page's network
+    # session. WebKit 6 removed WebContext.allow_tls_certificate_for_host
+    # (Bugsink EOLIE-2: Accept Risk and Proceed crashed in 0.12.3).
+    certificate = _bad_certificate("accepted-tls")
+    servers = []
     try:
-        port = server.server_address[1]
         page = current()
         # WebKit reports some refused certificates (about 1 in 7) as a
         # cancelled load, which showed an error page without Accept.
         # Before accepting: that allows the certificate for the whole host.
         for unused in range(20):
-            extra = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-            extra.socket = context.wrap_socket(extra.socket, server_side=True)
-            threading.Thread(target=extra.serve_forever, daemon=True).start()
+            (extra, uri) = _tls_server(certificate)
             servers.append(extra)
-            uri = "https://127.0.0.1:%d/" % extra.server_address[1]
             page.load_uri(uri)
             check(wait_for(lambda: page.bad_tls is not None, 5),
                   "a bad certificate showed %r" % page.get_title())
             wait_for(lambda: False, 0.05)
-        page.load_uri("https://127.0.0.1:%d/" % port)
-        check(wait_for(lambda: page.bad_tls is not None, 15),
-              "the bad certificate was not kept")
-        page.load_uri("accept://127.0.0.1:%d/" % port)
+        (server, uri) = _tls_server(certificate)
+        servers.append(server)
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning for a bad certificate")
+        _press_accept(page)
         check(wait_for(lambda: page.get_title() == "accepted-tls", 15),
               "accepting the certificate did not load the page "
               "(title %r)" % page.get_title())
+        check(page.get_uri() == uri, "accepted page is at %r" % page.get_uri())
     finally:
         for item in servers:
             item.shutdown()
+
+
+def s_accept_tls_one_certificate():
+    # An accepted certificate is that one, on that site. Any later
+    # certificate was accepted too, and "shop.com.pl" was saved as "com.pl".
+    (server, uri) = _tls_server(_bad_certificate("first-tls"),
+                                _bad_certificate("second-tls"))
+    db = App().websettings
+    try:
+        page = current()
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning for a bad certificate")
+        first = page.bad_tls
+        _press_accept(page)
+        check(wait_for(lambda: page.get_title() == "first-tls", 15),
+              "accepting did not load the page")
+        button = window().toolbar.end._ToolbarEnd__tls_button
+        check(wait_for(button.get_visible, 5),
+              "no button to take the exception back")
+        server.current = "second-tls"
+        page.load_uri(uri + "again")
+        check(_tls_warned(page) and page.get_title() != "second-tls",
+              "another certificate was accepted without a question")
+        check(db.accepts_tls(uri, first), "the exception was not saved")
+        check(not db.accepts_tls(uri, page.bad_tls),
+              "the exception covers another certificate")
+        db.accept_tls("https://shop.com.pl/", first)
+        for other in ("https://bank.com.pl/", "https://com.pl/",
+                      "https://www.shop.com.pl/", "https://shop.com.pl:8443/"):
+            check(not db.accepts_tls(other, first),
+                  "accepting shop.com.pl also accepts %s" % other)
+        check(db.accepts_tls("https://shop.com.pl:443/x", first),
+              "the exception does not hold for another page of the site")
+        db.forget_tls("https://shop.com.pl/")
+        check(not db.accepts_tls("https://shop.com.pl/", first),
+              "the exception could not be taken back")
+        # Private pages leave nothing behind
+        server.current = "first-tls"
+        db.forget_tls(uri)
+        window().container.add_webview_for_uri(
+            uri, LoadingType.FOREGROUND, True)
+        private = current()
+        check(private.is_ephemeral and _tls_warned(private),
+              "no warning in a private page")
+        _press_accept(private)
+        check(wait_for(lambda: private.get_title() == "first-tls", 15),
+              "accepting did not work in a private page")
+        check(not db.accepts_tls(uri, first),
+              "a private page saved an exception")
+        window().container.close_webview(private)
+    finally:
+        server.shutdown()
+
+
+def s_accept_tls_not_by_page():
+    # Only the button of the warning accepts a certificate. After Back, the
+    # page could accept one for any other site.
+    (server, uri) = _tls_server(_bad_certificate("evil-tls"))
+    victim = "https://victim-bank.example/"
+    page = current()
+    try:
+        check(load(BASE + "/page2.html"), "page did not load")
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning for a bad certificate")
+        certificate = page.bad_tls
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "page2", 10),
+              "Back did not leave the warning")
+        for address in ("accept://victim-bank.example/",
+                        uri.replace("https:", "accept:"), "accept://"):
+            page.run_javascript("location = %s" % json.dumps(address),
+                                None, None)
+            wait_for(lambda: False, 0.7)
+        for site in (victim, uri):
+            check(not App().websettings.accepts_tls(site, certificate),
+                  "a page accepted a certificate for %s" % site)
+        page.load_uri(uri)
+        check(_tls_warned(page), "a page accepted a certificate by itself")
+    finally:
+        server.shutdown()
+
+
+def s_page_clipboard():
+    # A page may write to the clipboard when the person clicks. It could
+    # read it at any time, so a copied password was there for every site.
+    clipboard = Gdk.Display.get_default().get_clipboard()
+
+    def text():
+        got = []
+        clipboard.read_text_async(
+            None, lambda source, result: got.append(
+                source.read_text_finish(result)))
+        wait_for(lambda: got, 5)
+        return got[0] if got else None
+    clipboard.set("a-secret")
+    check(load(_write_page(
+        "clipboard.html",
+        "<textarea id='t'></textarea><script>"
+        "setTimeout(async () => { const t = document.getElementById('t');"
+        "t.focus(); document.execCommand('paste'); let read = '';"
+        "try { read = await Promise.race([navigator.clipboard.readText(),"
+        "new Promise(r => setTimeout(r, 1000, ''))]) } catch (e) {}"
+        "document.title = 'read:' + t.value + read }, 300)</script>")),
+        "page did not load")
+    page = current()
+    check(wait_for(lambda: (page.get_title() or "").startswith("read:"), 8),
+          "the page did not answer")
+    check(page.get_title() == "read:",
+          "a page read the clipboard: %r" % page.get_title())
+    # What a copy button does. WebKit takes this script for a click.
+    page.run_javascript(
+        "const t = document.getElementById('t'); t.value = 'from-page';"
+        "t.select(); document.execCommand('copy')", None, None)
+    check(wait_for(lambda: text() == "from-page", 5),
+          "a copy button does not work: %r" % text())
+    page.run_javascript(
+        "document.getElementById('t').value = '';"
+        "document.getElementById('t').focus()", None, None)
+    page.grab_focus()
+    clipboard.set("pasted")
+    page.execute_editing_command(WebKit.EDITING_COMMAND_PASTE)
+    got = []
+
+    def done(source, result):
+        got.append(source.run_javascript_finish(
+            result).get_js_value().to_string())
+
+    def pasted():
+        page.run_javascript("document.getElementById('t').value", None, done)
+        return got and got[-1] == "pasted"
+    check(wait_for(pasted, 5), "Paste does not work: %r" % got[-1:])
 
 
 def s_tls_certificate_info():
@@ -6551,7 +6823,7 @@ def s_settings_page():
     # every switch shows its setting: GTK4 switches have "active" (knob)
     # and "state" (lit track); setting only state lit "off" switches
     from eolie.dialog_settings import SettingsDialog
-    settings_on = ("open-downloads", "enable-suggestions", "remember-passwords")
+    settings_on = ("open-finished-downloads", "enable-suggestions", "remember-passwords")
     for key in settings_on:
         App().settings.set_value(key, GLib.Variant("b", True))
     App().settings.set_value("autoplay-videos", GLib.Variant("b", False))
@@ -6592,9 +6864,9 @@ def s_settings_page():
                   (key, switch.get_active(), switch.get_state(), value))
         # Flipping a switch saves the setting
         switch = [w for w in walk_widgets(root) if isinstance(w, Gtk.Switch)
-                  and w.get_name() == "open-downloads"][0]
+                  and w.get_name() == "open-finished-downloads"][0]
         switch.set_active(False)
-        check(not App().settings.get_value("open-downloads").get_boolean(),
+        check(not App().settings.get_value("open-finished-downloads").get_boolean(),
               "switching off did not save")
     finally:
         root.close()
@@ -7124,62 +7396,6 @@ def _compile_filter(name, rules):
 _compile_filter.stores = []
 
 
-def s_stats_phishing():
-    # Stats: Phishing protection is on for every ping. A page on the list
-    # does not load its contents. Turning the setting off loads them.
-    # The downloaded list is one rule: block every request whose top
-    # page is a listed address.
-    with open(ICON, "rb") as src, open(os.path.join(SITE, "phish-pixel.png"),
-                                       "wb") as dst:
-        dst.write(src.read())
-    _write_page(
-        "phish-me.html",
-        "<title>phish</title><img id='pixel' src='phish-pixel.png'>")
-    rule = [{
-        "trigger": {"url-filter": ".*",
-                    "if-top-url": [".*phish-me\\.html.*"]},
-        "action": {"type": "block"},
-    }]
-    blocker = _silence_list_download("block-phishing")
-    content_filter = _compile_filter("qa-phishing", rule)
-    # The next load drops every filter and puts the blocker's current
-    # one back. A filter added beside that is gone before the document
-    # is created, so the listed page has to be the blocker's filter.
-    previous_filter = blocker._ContentBlocker__filter
-    paused = _pause_filter_rebuilds()
-    blocker._ContentBlocker__filter = content_filter
-
-    def pixel():
-        raw = _js("(function(){var img=document.getElementById('pixel');"
-                  "return img?String(img.naturalWidth):'missing';})()")
-        return raw
-
-    try:
-        check(load(BASE + "/phish-me.html?on=1"),
-              "phishing page did not settle while protection is on")
-        blocked = wait_for(lambda: pixel() in ("0", "missing"), 8)
-        check(blocked, "a listed phishing page loaded its image "
-              "(pixel %s)" % pixel())
-        App().settings.set_value("block-phishing", GLib.Variant("b", False))
-        check(load(BASE + "/phish-me.html?off=1"),
-              "phishing page did not load with protection off")
-
-        def opened_pixel():
-            raw = pixel()
-            if raw and raw.isdigit() and int(raw) > 0:
-                return raw
-            return None
-        opened = wait_for(opened_pixel, 8)
-        check(opened, "the phishing image stayed blocked after turning "
-              "protection off (pixel %s)" % pixel())
-    finally:
-        blocker._ContentBlocker__filter = previous_filter
-        if paused:
-            _resume_filter_rebuilds(paused)
-        App().settings.reset("block-phishing")
-        load(BASE + "/index.html")
-
-
 def s_stats_scripts():
     # Stats: JavaScript blocking is off for every ping (the default).
     # On, a third-party script does not run. A same-site script does.
@@ -7475,6 +7691,67 @@ def s_passwords_offer():
         window().close_popovers()
 
 
+def s_passwords_right_site():
+    # Eolie looks a saved login up after a page has loaded, and fills it in
+    # when the keyring answers. A page that went on to another site in
+    # between was given the login of that site.
+    class Slow(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            # The other site takes its time, so the page is still there
+            time.sleep(4)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    bank = "http://localhost:%d" % server.server_address[1]
+    page = current()
+    helper = page._WebViewHelpers__passwords_helper
+    asked = []
+
+    def keyring(uri, user, password, callback, *args):
+        # Answers later, as the real one does
+        asked.append(uri)
+        found = {"userform": "user", "passform": "pw", "login": "ada",
+                 "hostname": uri}
+        GLib.timeout_add(200, lambda: callback(
+            found, "secret", uri, 0, 1, *args) and False)
+
+    def value():
+        return _js("document.getElementsByName('pw')[0].value")
+    form = "<form><input name='user'><input name='pw' type='password'></form>"
+    try:
+        helper.get = keyring
+        check(load(_write_page("own-login.html", form)), "page did not load")
+        check(wait_for(lambda: value() == "secret", 5),
+              "the login was not filled in on its own site")
+        # Leaves for the bank at every moment around the lookup
+        for delay in (0, 5, 20, 60, 150):
+            asked.clear()
+            load(_write_page("thief%d.html" % delay, form +
+                 "<script>addEventListener('load', () => setTimeout(() => "
+                 "{ location = '%s/' }, %d))</script>" % (bank, delay)))
+            wait_for(lambda: False, 1.2)
+            got = value()
+            check(got in ("", "secret") and not (
+                got == "secret" and asked and asked[-1] == bank),
+                "after %d ms the page got the login of %s" % (delay, asked))
+        # The answer for one site must not reach the next page
+        page._WebViewHelpers__on_get_password_by(
+            {"userform": "user", "passform": "pw", "login": "ada",
+             "hostname": "https://bank.example"}, "secret-of-bank",
+            None, 0, 1)
+        wait_for(lambda: False, 0.5)
+        check(value() != "secret-of-bank",
+              "a late answer was filled in on another site")
+    finally:
+        helper.__dict__.pop("get", None)
+        server.shutdown()
+
+
 def s_passwords_fill():
     # A quote in a password broke the script that fills it in
     view = current()
@@ -7485,7 +7762,7 @@ def s_passwords_fill():
             ("", "<form><input name='pw' type='password'></form>")):
         check(load(_write_page("fill.html", body)), "page did not load")
         view._WebViewHelpers__on_get_password_by(
-            {"userform": "user" if user else "", "passform": "pw",
+            {"hostname": BASE, "userform": "user" if user else "", "passform": "pw",
              "login": user}, password, None, 0, 1)
         got = []
 
@@ -7629,11 +7906,11 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_phishing_retry,
-             s_stats_ads, s_stats_popups, s_stats_phishing, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 
 
 # --- runner ------------------------------------------------------------------
