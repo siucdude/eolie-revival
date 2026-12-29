@@ -51,6 +51,12 @@ class DatabaseUpgrade:
                    "space TEXT NOT NULL, PRIMARY KEY (netloc, space))",
                 3: "INSERT OR IGNORE INTO pinned "
                    "SELECT netloc, 'default' FROM settings WHERE pinned=1",
+                # Replaces settings.accept_tls, which said yes to every
+                # certificate of every site under one name, like "com.pl".
+                # Those answers are dropped: the certificate is not known.
+                4: "CREATE TABLE tls_exceptions (site TEXT NOT NULL, "
+                   "certificate TEXT NOT NULL, "
+                   "PRIMARY KEY (site, certificate))",
             }
 
     def upgrade(self, db):

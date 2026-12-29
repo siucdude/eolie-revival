@@ -76,12 +76,11 @@ class WebViewNavigation:
                 uri = GLib.uri_unescape_string(uri, None)
                 self.run_javascript(uri.replace("javascript:", ""), None, None)
             elif parsed.scheme not in ["http", "https", "file",
-                                       "populars", "accept"]:
+                                       "populars"]:
                 uri = "http://" + uri
             # Reset bad tls certificate
-            if parsed.scheme != "accept":
-                self.reset_bad_tls()
-                self.__insecure_content_detected = False
+            self.reset_bad_tls()
+            self.__insecure_content_detected = False
             if parsed.scheme in ("http", "https"):
                 # The next document only sees filters and the night-mode
                 # sheet that are already on the view when the previous
@@ -292,9 +291,15 @@ class WebViewNavigation:
         navigation_uri = navigation_action.get_request().get_uri()
         mouse_button = navigation_action.get_mouse_button()
         parsed_navigation = urlparse(navigation_uri)
+        # The button of the certificate warning. Any page can open this
+        # scheme, but only the warning knows the address that is accepted.
+        if parsed_navigation.scheme == "accept":
+            decision.ignore()
+            self.accept_bad_tls(navigation_uri)
+            return True
         self.clear_text_entry()
         if parsed_navigation.scheme not in ["http", "https", "file", "about",
-                                            "populars", "accept"]:
+                                            "populars"]:
             try:
                 open_uri(self.window, navigation_uri)
             except Exception as e:

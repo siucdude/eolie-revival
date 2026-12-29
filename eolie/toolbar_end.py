@@ -181,12 +181,12 @@ class ToolbarEnd(Gtk.Box):
 
     def _on_tls_button_clicked(self, button):
         """
-            Do not accept TLS for this site by default
+            Accept no bad certificate for this site any more
             @param button as Gtk.Button
         """
         button.hide()
         uri = self.__window.container.webview.uri
-        App().websettings.set("accept_tls", uri, False)
+        App().websettings.forget_tls(uri)
         self.__window.container.close_webview(self.__window.container.webview)
 
     def _on_fullscreen_button_clicked(self, button):

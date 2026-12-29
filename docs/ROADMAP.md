@@ -193,6 +193,8 @@ second rewrite.
 | Bookmarks: add / edit / remove | ✅ | `bookmarks` (DB + edit widget), `bookmark_star`, `bookmark_star_toolbar`, `bookmark_library_edit`. Star, folder choice, library and bar edit/delete tried by hand 2026-12-21. Import ❓ |
 | Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar. A full bar used to set the window's minimum width; 0.12.2 keeps that width small and moves the rest onto the chevron |
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
+| Clipboard kept from pages | 🤖 | `page_clipboard`. Copy buttons and Ctrl+V work, a page cannot read it |
+| Certificate exceptions | 🤖 | `accept_tls`, `accept_tls_one_certificate`, `accept_tls_not_by_page`. One certificate, one site and port |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |
 | Restore after a kill | 🤖 | `session_crash`, `stats_session`. Settings → Startup, off by default. Off, a saved file is not opened. On, the saved page loads |
 | Page not responding | ✅ | `page_not_responding`, tried by hand 2026-12-21. A stuck page gets a bar with Stop page, then a Reload page. A stuck tab or window still closes. Reported 2026-12-21 on a 2013 MacBook Air (Haswell), where WebKit's page process spins at start: that cause is still open |
