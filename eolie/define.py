@@ -81,8 +81,6 @@ ADBLOCK_URIS = [
 # better.fyi/blockerList.json was dropped: it now redirects to an archive.org
 # HTML page, and its JSON parse error aborted saving EasyList too.
 
-PHISHING_URI = "https://raw.githubusercontent.com/bellegarde-c/" +\
-    "webkit-blocker-phishing/master/phishing.json"
 
 MARGIN = 15
 MARGIN_SMALL = 5
