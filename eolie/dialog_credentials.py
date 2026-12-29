@@ -13,6 +13,7 @@
 from gi.repository import Gtk, GObject, Pango, GLib
 
 from eolie.helper_passwords import PasswordsHelper
+from eolie.dialog_totp import TotpList
 from eolie.define import App, MARGIN_SMALL
 from eolie.utils import get_resource_path, emit_signal
 
@@ -145,6 +146,8 @@ class CredentialsDialog(Gtk.Box):
         if search_entry:
             search_entry.connect("search-changed", self._on_search_changed)
         self.append(builder.get_object('widget'))
+        # Below the saved passwords. No helper: this page uses the keyring.
+        self.append(TotpList())
         self.__helper.get_all(self.__add_password)
 
 #######################

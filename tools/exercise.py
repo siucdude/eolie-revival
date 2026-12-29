@@ -8733,11 +8733,480 @@ def s_totp_right_site():
         server.shutdown()
 
 
+def _totp_grouped(code):
+    """One space in the middle, as the list and the dialog show a code."""
+    half = len(code) // 2
+    return code[:half] + " " + code[half:]
+
+
+def _totp_rows(listing):
+    return [w for w in walk_widgets(listing) if isinstance(w, Adw.ActionRow)]
+
+
+def _totp_code(row):
+    for widget in walk_widgets(row):
+        if isinstance(widget, Gtk.Label) and \
+                re.fullmatch(r"\d+ \d+", widget.get_text() or ""):
+            return widget
+    return None
+
+
+def _totp_icon(row, icon):
+    for widget in walk_widgets(row):
+        if isinstance(widget, Gtk.Button) and widget.get_icon_name() == icon:
+            return widget
+    return None
+
+
+def _totp_entry(dialog, title):
+    for widget in walk_widgets(dialog):
+        if isinstance(widget, Adw.EntryRow) and widget.get_title() == title:
+            return widget
+    return None
+
+
+def _totp_button(dialog, label):
+    for widget in walk_widgets(dialog):
+        if isinstance(widget, Gtk.Button) and widget.get_label() == label:
+            return widget
+    return None
+
+
+def _totp_clipboard(widget):
+    """Read the widget display's clipboard once it answers."""
+    clipboard = widget.get_display().get_clipboard()
+    got = []
+    clipboard.read_text_async(
+        None, lambda source, result: got.append(
+            source.read_text_finish(result)))
+    wait_for(lambda: got, 5)
+    return got[0] if got else None
+
+
+class _TotpHelper:
+    """In-memory stand-in. It never talks to the keyring."""
+
+    def __init__(self, items):
+        self.items = list(items)
+        self.stored = []
+        self.cleared = []
+        self.ok = True
+
+    def get_all(self, callback, *args):
+        callback(list(self.items), *args)
+
+    def store(self, item, callback):
+        self.stored.append(item)
+        if not self.ok:
+            callback(False)
+            return
+        self.items = [old for old in self.items
+                      if (old.hostname, old.login) !=
+                      (item.hostname, item.login)]
+        self.items.append(item)
+        callback(True)
+
+    def clear(self, hostname, login, callback):
+        self.cleared.append((hostname, login))
+        self.items = [old for old in self.items
+                      if (old.hostname, old.login) != (hostname, login)]
+        callback(True)
+
+
+def _totp_guard_keyring():
+    """Fail if this scenario asks the real keyring for a 2FA key."""
+    import gi
+    gi.require_version("Secret", "1")
+    from gi.repository import Secret
+    saved = (Secret.password_store, Secret.password_search,
+             Secret.password_clear)
+
+    def wrap(real, kind):
+        def wrapped(schema, attributes, *args, **kwargs):
+            if isinstance(attributes, dict) and \
+                    attributes.get("type") == "eolie totp":
+                raise AssertionError(
+                    "the scenario used the real 2FA keyring (%s)" % kind)
+            return real(schema, attributes, *args, **kwargs)
+        return wrapped
+
+    Secret.password_store = wrap(saved[0], "store")
+    Secret.password_search = wrap(saved[1], "search")
+    Secret.password_clear = wrap(saved[2], "clear")
+    return Secret, saved
+
+
+def _totp_show(listing):
+    """Map the list on the browser window so a shot and the timer can run."""
+    page = Adw.PreferencesPage.new()
+    page.add(listing)
+    shell = Adw.Dialog.new()
+    shell.set_content_width(520)
+    shell.set_content_height(420)
+    shell.set_presentation_mode(Adw.DialogPresentationMode.FLOATING)
+    shell.set_child(page)
+    shell.present(window())
+    check(wait_for(lambda: listing.get_mapped() and listing.get_width() > 80,
+                   5), "the 2FA list is not on screen")
+    return shell, page
+
+
+def _totp_add_dialog():
+    import eolie.dialog_totp as dialog_totp
+    found = [w for w in walk_widgets(window())
+             if isinstance(w, dialog_totp.TotpAddDialog) and w.get_mapped()]
+    return found[-1] if found else None
+
+
+def s_totp_list():
+    # One row per saved key. The code is grouped, follows the clock, and
+    # stops changing once the list is unmapped. Copy drops the space.
+    # Delete asks first.
+    import eolie.dialog_totp as dialog_totp
+    from eolie.helper_totp import TotpItem
+    from eolie.totp import TotpKey, get_code
+    ada_key = TotpKey(b"Hello!\xde\xad\xbe\xef")
+    bob_key = TotpKey(b"1234567890123456", "SHA1", 8)
+    empty_key = TotpKey(b"site-setup-key!")
+    check(get_code(ada_key, 1000) != get_code(ada_key, 1030) !=
+          get_code(ada_key, 1060), "fixture clock does not change the code")
+    helper = _TotpHelper([
+        TotpItem("https://bank.example", "ada", ada_key),
+        TotpItem("https://other.example", "bob", bob_key),
+        TotpItem("https://empty.example", "", empty_key),
+    ])
+    clock = {"now": 1000.0}
+    real_time = dialog_totp.time
+    secret, saved_secret = _totp_guard_keyring()
+    shell = page = None
+    try:
+        dialog_totp.time = lambda: clock["now"]
+        listing = dialog_totp.TotpList(helper)
+        check(listing.get_title() == "2FA codes", "group title")
+        shell, page = _totp_show(listing)
+        rows = _totp_rows(listing)
+        check(len(rows) == 3, "%d rows for 3 keys" % len(rows))
+        by_login = {row.get_subtitle(): row for row in rows}
+        check(set(by_login) == {"ada", "bob", ""},
+              "subtitles are %r" % sorted(by_login))
+        check(by_login["ada"].get_title() == "https://bank.example",
+              "ada's row title")
+        check(by_login["bob"].get_title() == "https://other.example",
+              "bob's row title")
+        check(by_login[""].get_title() == "https://empty.example",
+              "empty login row title")
+        ada_shown = _totp_grouped(get_code(ada_key, clock["now"]))
+        bob_shown = _totp_grouped(get_code(bob_key, clock["now"]))
+        check(_totp_code(by_login["ada"]).get_text() == ada_shown,
+              "ada shows %r, wanted %s" %
+              (_totp_code(by_login["ada"]) and
+               _totp_code(by_login["ada"]).get_text(), ada_shown))
+        check(len(bob_shown) == 9 and bob_shown[4] == " ",
+              "eight digits are not split in the middle (%r)" % bob_shown)
+        check(_totp_code(by_login["bob"]).get_text() == bob_shown,
+              "bob shows %r, wanted %s" %
+              (_totp_code(by_login["bob"]).get_text(), bob_shown))
+        # The group's own paintable leaves the rows blank. The dialog shows them.
+        shot(shell, "totp_list")
+        # The list polls the clock. Two seconds is enough to see a tick
+        # that was left running after unmap.
+        clock["now"] = 1030.0
+        ada_next = _totp_grouped(get_code(ada_key, 1030))
+        bob_next = _totp_grouped(get_code(bob_key, 1030))
+        check(wait_for(lambda: _totp_code(by_login["ada"]).get_text() ==
+                       ada_next and
+                       _totp_code(by_login["bob"]).get_text() == bob_next, 3),
+              "the code did not follow the period (ada %r bob %r)" %
+              (_totp_code(by_login["ada"]).get_text(),
+               _totp_code(by_login["bob"]).get_text()))
+        copy = _totp_icon(by_login["ada"], "edit-copy-symbolic")
+        check(copy, "ada's row has no copy button")
+        copy.emit("clicked")
+        copied = _totp_clipboard(listing)
+        check(copied == get_code(ada_key, 1030) and " " not in (copied or ""),
+              "copy put %r on the clipboard" % copied)
+        delete = _totp_icon(by_login["ada"], "user-trash-symbolic")
+        check(delete, "ada's row has no delete button")
+        delete.emit("clicked")
+        alert = wait_for(lambda: _alert(listing), 3)
+        check(alert, "delete did not ask")
+        check(alert.get_heading() == "Delete the 2FA key for ada?",
+              "delete heading %r" % alert.get_heading())
+        check(alert.get_body() ==
+              "You may not be able to sign in there without it.",
+              "delete body %r" % alert.get_body())
+        _answer(alert, "cancel")
+        check(not helper.cleared, "Cancel called clear %r" % helper.cleared)
+        check(by_login["ada"] in _totp_rows(listing),
+              "Cancel removed the row")
+        delete.emit("clicked")
+        alert = wait_for(lambda: _alert(listing), 3)
+        check(alert, "delete did not ask again")
+        _answer(alert, "delete")
+        check(helper.cleared == [("https://bank.example", "ada")],
+              "clear was called with %r" % helper.cleared)
+        check(wait_for(lambda: by_login["ada"] not in _totp_rows(listing), 3),
+              "Delete left the row")
+        check(len(_totp_rows(listing)) == 2, "delete removed another row")
+        empty = by_login[""]
+        _totp_icon(empty, "user-trash-symbolic").emit("clicked")
+        alert = wait_for(lambda: _alert(listing), 3)
+        check(alert and alert.get_heading() ==
+              "Delete the 2FA key for https://empty.example?",
+              "empty login was named %r" %
+              (alert.get_heading() if alert else None,))
+        _answer(alert, "delete")
+        check(("https://empty.example", "") in helper.cleared,
+              "empty login was not cleared %r" % helper.cleared)
+        bob_label = _totp_code(by_login["bob"])
+        frozen = bob_label.get_text()
+        page.remove(listing)
+        check(wait_for(lambda: not listing.get_mapped(), 3),
+              "removing the list left it mapped")
+        clock["now"] = 1060.0
+        changed = wait_for(lambda: bob_label.get_text() != frozen, 2)
+        check(not changed, "the code changed after the list was unmapped")
+    finally:
+        dialog_totp.time = real_time
+        secret.password_store, secret.password_search, \
+            secret.password_clear = saved_secret
+        if shell is not None and shell.get_mapped():
+            close_dialog(shell)
+
+
+def s_totp_add():
+    # The add dialog prefills an allowed origin, refuses other http sites,
+    # and saves only after a valid site and key. A failed store stays open.
+    # An existing login is replaced only after a question.
+    import eolie.dialog_totp as dialog_totp
+    from eolie.helper_totp import TotpItem
+    from eolie.totp import TotpKey, get_code, parse_key
+    # Not ada's secret (JBSWY3DPEHPK3PXP is Hello!), so a replace changes the code.
+    secret_text = "GEZDGNBVGY3TQOJQGEZDGNBVGY"
+    otpauth = ("otpauth://totp/Big%20Bank:ada%40b.c?secret=JBSWY3DPEHPK3PXP"
+               "&issuer=Big%20Bank")
+    ada_key = TotpKey(b"Hello!\xde\xad\xbe\xef")
+    typed = parse_key(secret_text)
+    check(get_code(ada_key, 1000) != get_code(typed, 1000),
+          "fixture keys share a code")
+    note = ("Keep the recovery codes of the site in a safe place. "
+            "Eolie can't bring back a lost key.")
+    helper = _TotpHelper([
+        TotpItem("https://bank.example", "ada", ada_key),
+    ])
+    clock = {"now": 1000.0}
+    real_time = dialog_totp.time
+    secret, saved_secret = _totp_guard_keyring()
+    shell = None
+
+    def origin_of(dialog):
+        row = _totp_entry(dialog, "Site")
+        return "" if row is None else row.get_text()
+
+    def open_add():
+        button = _totp_button(shell, "Add 2FA key…")
+        check(button, "no Add 2FA key… button")
+        seen = {widget for widget in walk_widgets(window())
+                if isinstance(widget, dialog_totp.TotpAddDialog)}
+        button.emit("clicked")
+
+        def opened():
+            for widget in walk_widgets(window()):
+                if isinstance(widget, dialog_totp.TotpAddDialog) and \
+                        widget.get_mapped() and widget not in seen:
+                    return widget
+            return None
+
+        dialog = wait_for(opened, 3)
+        check(dialog, "the add dialog did not open")
+        check(wait_for(lambda: _totp_button(dialog, "Save") and
+                       _totp_button(dialog, "Save").get_mapped(), 3),
+              "Save is not on screen")
+        return dialog
+
+    try:
+        dialog_totp.time = lambda: clock["now"]
+        # Prefill uses the uri the dialog is given, not only the button.
+        # The rows are built when the dialog opens, so read them mapped.
+        for uri, wanted in (
+                ("https://bank.example/login?x=1", "https://bank.example"),
+                ("http://127.0.0.1:9/login", "http://127.0.0.1:9"),
+                ("http://localhost:8080/a", "http://localhost:8080"),
+                ("http://bank.example/login", "")):
+            dialog = dialog_totp.TotpAddDialog(helper, uri, lambda item: None)
+            dialog.present(window())
+
+            def site_text(dialog=dialog):
+                if not dialog.get_mapped():
+                    return None
+                row = _totp_entry(dialog, "Site")
+                if row is None:
+                    return None
+                return (row.get_text(),)
+
+            got = wait_for(site_text, 3)
+            check(got is not None and got[0] == wanted,
+                  "opened for %s, site is %r" %
+                  (uri, None if got is None else got[0]))
+            close_dialog(dialog)
+        listing = dialog_totp.TotpList(helper)
+        shell, page = _totp_show(listing)
+        check(wait_for(lambda: any(row.get_subtitle() == "ada"
+                                   for row in _totp_rows(listing)), 3),
+              "the existing key is not listed")
+        current().load_html("<p>bank</p>", "https://bank.example/login?x=1")
+        check(wait_for(lambda: (current().uri or "").startswith(
+            "https://bank.example"), 8),
+              "visible page is %r" % (current().uri,))
+        dialog = open_add()
+        check(origin_of(dialog) == "https://bank.example",
+              "the button prefilled %r from %r" %
+              (origin_of(dialog), current().uri))
+        site = _totp_entry(dialog, "Site")
+        user = _totp_entry(dialog, "User name")
+        key = _totp_entry(dialog, "Setup key")
+        save = _totp_button(dialog, "Save")
+        check(isinstance(site, Adw.EntryRow) and
+              not isinstance(site, Adw.PasswordEntryRow), "Site row")
+        check(isinstance(user, Adw.EntryRow) and
+              not isinstance(user, Adw.PasswordEntryRow), "User name row")
+        check(isinstance(key, Adw.PasswordEntryRow),
+              "Setup key is not a password row")
+        groups = [w for w in walk_widgets(dialog)
+                  if isinstance(w, Adw.PreferencesGroup)]
+        check(any(group.get_description() == note for group in groups),
+              "the recovery note is missing")
+        check(not save.get_sensitive(), "Save is on with no key")
+
+        def shown_codes():
+            return [w.get_text() for w in walk_widgets(dialog)
+                    if isinstance(w, Gtk.Label) and w.get_visible() and
+                    re.fullmatch(r"\d+ \d+", w.get_text() or "")]
+
+        key.set_text("hello")
+        check(not save.get_sensitive() and not shown_codes(),
+              "an invalid key enabled Save or showed a code")
+        key.set_text(secret_text)
+        wanted = _totp_grouped(get_code(typed, clock["now"]))
+        check(wait_for(lambda: shown_codes() == [wanted], 3),
+              "valid key shows %r, wanted %s" % (shown_codes(), wanted))
+        check(save.get_sensitive(), "Save stayed off for a valid key")
+        shot(dialog, "totp_add")
+        site.set_text("")
+        check(not save.get_sensitive(), "Save is on with no site")
+        site.set_text("http://bank.example")
+        before = len(helper.stored)
+        save.emit("clicked")
+        check(not save.get_sensitive() and len(helper.stored) == before,
+              "http://bank.example was accepted")
+        for allowed in ("http://localhost", "http://localhost:8080",
+                        "http://127.0.0.1", "http://127.0.0.1:9"):
+            site.set_text(allowed)
+            check(save.get_sensitive(), "%s kept Save off" % allowed)
+        site.set_text("https://bank.example")
+        user.set_text("kept")
+        key.set_text(otpauth)
+        check(user.get_text() == "kept",
+              "a pasted address replaced the user name")
+        user.set_text("")
+        key.set_text(secret_text)
+        key.set_text(otpauth)
+        check(user.get_text() == "ada@b.c",
+              "an empty user name was not filled (%r)" % user.get_text())
+        user.set_text("zoe")
+        key.set_text(secret_text)
+        site.set_text("https://bank.example")
+        helper.ok = False
+        save.emit("clicked")
+        check(dialog.get_mapped(), "a failed save closed the dialog")
+        check(key.get_text() == secret_text, "a failed save cleared the key")
+        check(wait_for(lambda: any(
+            isinstance(w, Gtk.Label) and w.get_visible() and w.get_mapped() and
+            w.get_text() == "The keyring did not save the key."
+            for w in walk_widgets(dialog)), 3),
+              "the keyring error is not visible")
+        check(not any(row.get_subtitle() == "zoe" for row in _totp_rows(listing)),
+              "a failed save added a row")
+        helper.ok = True
+        save.emit("clicked")
+        check(wait_for(lambda: not dialog.get_mapped(), 3),
+              "a saved key left the dialog open")
+        check(wait_for(lambda: any(row.get_title() == "https://bank.example" and
+                                   row.get_subtitle() == "zoe"
+                                   for row in _totp_rows(listing)), 3),
+              "the list has no row for the new key")
+        check(helper.stored[-1].hostname == "https://bank.example" and
+              helper.stored[-1].login == "zoe",
+              "stored %r" % (helper.stored[-1:],))
+        # Same site and login: ask, and Cancel must not store.
+        dialog = open_add()
+        _totp_entry(dialog, "User name").set_text("ada")
+        _totp_entry(dialog, "Setup key").set_text(secret_text)
+        save = _totp_button(dialog, "Save")
+        check(wait_for(lambda: save.get_sensitive(), 3),
+              "Save stayed off for the replacement")
+        taken = len(helper.stored)
+        old_code = _totp_code(
+            [row for row in _totp_rows(listing)
+             if row.get_subtitle() == "ada"][0]).get_text()
+        save.emit("clicked")
+        alert = wait_for(lambda: _alert(dialog), 3)
+        check(alert, "replacing a key did not ask")
+        check(alert.get_heading() == "Replace the 2FA key for ada?",
+              "replace heading %r" % alert.get_heading())
+        check(alert.get_body() ==
+              "The key already saved for this user name will be overwritten.",
+              "replace body %r" % alert.get_body())
+        _answer(alert, "cancel")
+        check(len(helper.stored) == taken, "Cancel stored the new key")
+        check(dialog.get_mapped(), "Cancel closed the add dialog")
+        check(_totp_code([row for row in _totp_rows(listing)
+                          if row.get_subtitle() == "ada"][0]).get_text() ==
+              old_code, "Cancel changed the listed code")
+        save.emit("clicked")
+        alert = wait_for(lambda: _alert(dialog), 3)
+        check(alert, "replace did not ask again")
+        _answer(alert, "replace")
+        check(wait_for(lambda: not dialog.get_mapped(), 3),
+              "Replace left the dialog open")
+        check(len(helper.stored) == taken + 1, "Replace did not store")
+        new_code = _totp_grouped(get_code(typed, clock["now"]))
+        ada_rows = [row for row in _totp_rows(listing)
+                    if row.get_subtitle() == "ada"]
+        check(len(ada_rows) == 1, "%d rows for ada" % len(ada_rows))
+        check(wait_for(lambda: _totp_code(ada_rows[0]).get_text() == new_code,
+                       3),
+              "the list still shows %r" % _totp_code(ada_rows[0]).get_text())
+        # The button passes nothing when the visible page is not https,
+        # including the test site's own http origin.
+        current().load_html("<p>plain</p>", "http://bank.example/login")
+        check(wait_for(lambda: (current().uri or "").startswith(
+            "http://bank.example"), 8),
+              "http page is %r" % (current().uri,))
+        dialog = open_add()
+        check(origin_of(dialog) == "",
+              "an http page prefilled %r" % origin_of(dialog))
+        close_dialog(dialog)
+        current().load_html("<p>local</p>", BASE + "/")
+        check(wait_for(lambda: (current().uri or "").startswith("http://"), 8),
+              "local page is %r" % (current().uri,))
+        dialog = open_add()
+        check(origin_of(dialog) == "",
+              "http://127.0.0.1 was prefilled as %r" % origin_of(dialog))
+        close_dialog(dialog)
+    finally:
+        dialog_totp.time = real_time
+        secret.password_store, secret.password_search, \
+            secret.password_clear = saved_secret
+        if shell is not None and shell.get_mapped():
+            close_dialog(shell)
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site]
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_add]
 
 
 # --- runner ------------------------------------------------------------------
