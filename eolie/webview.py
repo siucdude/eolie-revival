@@ -26,6 +26,7 @@ from eolie.webview_signals import WebViewSignals
 from eolie.webview_artwork import WebViewArtwork
 from eolie.webview_state import WebViewState
 from eolie.webview_credentials import WebViewCredentials
+from eolie.webview_codes import WebViewCodes
 from eolie.webview_helpers import WebViewHelpers
 from eolie.webview_night_mode import WebViewNightMode
 from eolie.webview_user_scripts import WebViewUserScripts
@@ -582,6 +583,7 @@ class WebView(WebKit.WebView):
         WebViewSignals.__init__(self)
         WebViewArtwork.__init__(self)
         WebViewCredentials.__init__(self)
+        WebViewCodes.__init__(self)
         WebViewUserScripts.__init__(self)
         self.__window = window
         self.__space = resolve_space(space)
@@ -730,8 +732,8 @@ class WebView(WebKit.WebView):
 
 class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
                   WebViewSignals, WebViewArtwork, WebViewState,
-                  WebViewCredentials, WebViewHelpers, WebViewNightMode,
-                  WebViewUserScripts):
+                  WebViewCredentials, WebViewCodes, WebViewHelpers,
+                  WebViewNightMode, WebViewUserScripts):
 
     def __init__(self):
         pass
@@ -749,6 +751,7 @@ class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
             self.clear_audible()
         WebViewUserScripts._on_load_changed(self, webview, event)
         WebViewCredentials._on_load_changed(self, webview, event)
+        WebViewCodes._on_load_changed(self, webview, event)
         WebViewHelpers._on_load_changed(self, webview, event)
         WebViewNavigation._on_load_changed(self, webview, event)
         WebViewArtwork._on_load_changed(self, webview, event)

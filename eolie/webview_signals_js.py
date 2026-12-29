@@ -91,6 +91,10 @@ class WebViewJsSignals:
             webview.show_form_menu(message)
             dialog.ref()
             GLib.idle_add(_release_script_dialog, dialog)
+        elif message.startswith("@EOLIE_CODE_MENU@"):
+            webview.show_code_menu()
+            dialog.ref()
+            GLib.idle_add(_release_script_dialog, dialog)
         elif message.startswith("@EOLIE_FOCUS_MESSAGE@"):
             self.window.toolbar.title.show_input_warning(self)
             dialog.ref()

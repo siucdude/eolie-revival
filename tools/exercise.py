@@ -8284,11 +8284,460 @@ def s_totp_keyring():
          Secret.password_clear, Secret.password_clear_finish) = saved_fns
 
 
+def _totp_listener():
+    # CodeMenu.js sets this once, the same idea as window.eolie_submit
+    return _js("window.eolie_code") == "true"
+
+
+def _totp_value(element_id):
+    return _js("var e = document.getElementById('%s');"
+               "e ? e.value : ''" % element_id)
+
+
+def _code_menu_entries(menu):
+    entries = []
+    for i in range(menu.get_n_items()):
+        label = menu.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_LABEL)
+        action = menu.get_item_attribute_value(i, Gio.MENU_ATTRIBUTE_ACTION)
+        if label is not None:
+            act = action.get_string() if action is not None else ""
+            entries.append((label.get_string(), act))
+        section = menu.get_item_link(i, Gio.MENU_LINK_SECTION)
+        if section is not None:
+            entries.extend(_code_menu_entries(section))
+    return entries
+
+
+def _code_popover():
+    for popover in window()._Window__popovers:
+        if not isinstance(popover, Gtk.PopoverMenu) or not popover.is_visible():
+            continue
+        model = popover.get_menu_model()
+        if model is None:
+            continue
+        labels = [text for text, action in _code_menu_entries(model)]
+        if "2FA code" in labels:
+            return popover
+    return None
+
+
+def _code_action(label):
+    popover = _code_popover()
+    if popover is None:
+        return None
+    for text, action in _code_menu_entries(popover.get_menu_model()):
+        if text == label and action.startswith("app."):
+            return action[4:]
+    return None
+
+
+def s_totp_field():
+    # A click on a code field asks for this page's codes. A search box, a
+    # coupon, a card security code and an ordinary password do not.
+    page = current()
+    helper = page._WebViewCodes__helper
+    asked = []
+
+    def fake_get(hostname, callback, *args):
+        asked.append(hostname)
+
+    helper.get = fake_get
+    html = (
+        "<form>"
+        "<input id='ac' autocomplete='one-time-code'>"
+        "<input id='sect' autocomplete='section-login one-time-code'>"
+        "<input id='otp' name='otp'>"
+        "<input id='totpPin' type='tel'>"
+        "<input id='mfa' name='mfa'>"
+        "<input id='tf' name='two_factor'>"
+        "<input id='auth' name='authenticator'>"
+        "<input id='ot' name='one-time'>"
+        "<input id='num' type='number' name='otp'>"
+        "<input id='pwcode' type='password' autocomplete='one-time-code'>"
+        "<input id='q' name='q'>"
+        "<input id='coupon' name='coupon_code'>"
+        "<input id='csc' name='security_code' autocomplete='cc-csc'>"
+        "<input id='pw' type='password' name='pw'>"
+        "<input id='otpcc' name='otp' autocomplete='cc-csc'>"
+        "<input id='otppw' name='otp' autocomplete='new-password'>"
+        "<input id='hid' name='otp' style='display:none'>"
+        "<input id='off' name='otp' disabled>"
+        "</form>"
+        "<form id='boxes'>"
+        "<input id='b0' maxlength='1'><input id='b1' maxlength='1'>"
+        "<input id='b2' maxlength='1'><input id='b3' maxlength='1'>"
+        "<input id='b4' maxlength='1'><input id='b5' maxlength='1'>"
+        "</form>"
+        "<form id='few'>"
+        "<input id='f0' maxlength='1'><input id='f1' maxlength='1'>"
+        "<input id='f2' maxlength='1'><input id='f3' maxlength='1'>"
+        "<input id='f4' maxlength='1'>"
+        "</form>"
+        "<div id='loose'>"
+        "<input id='p0' maxlength='1'><input id='p1' maxlength='1'>"
+        "<input id='p2' maxlength='1'><input id='p3' maxlength='1'>"
+        "<input id='p4' maxlength='1'><input id='p5' maxlength='1'>"
+        "</div>")
+
+    def click(element_id, script=None):
+        before = len(asked)
+        origin = _js("location.origin")
+        if script is None:
+            script = ("var el = document.getElementById('%s');"
+                      "if (!el) 'missing'; else { el.click(); 'clicked'; }"
+                      % element_id)
+        result = _js(script)
+        return result, asked[before:], origin
+
+    def expect(element_id, wanted, script=None):
+        result, got, origin = click(element_id, script)
+        check(result == "clicked",
+              "%s did not click (%r)" % (element_id, result))
+        check(got == ([origin] if wanted else []),
+              "%s asked %r (origin %s)" % (element_id, got, origin))
+    try:
+        check(load(_write_page("totp-field.html", html)),
+              "code fields did not load")
+        check(wait_for(_totp_listener, 5),
+              "the code listener was not added")
+        check(not asked, "loading the page asked for a code")
+        for element_id in ("ac", "sect", "otp", "totpPin", "mfa", "tf",
+                           "auth", "ot", "num", "pwcode"):
+            expect(element_id, True)
+        for element_id in ("q", "coupon", "csc", "pw", "otpcc", "otppw",
+                           "hid"):
+            expect(element_id, False)
+        # A disabled field does not receive click(), so the event is sent
+        # straight at it. The listener still has to ignore it.
+        expect("off", False,
+               "var el = document.getElementById('off');"
+               "el.dispatchEvent(new MouseEvent('click', {bubbles: true}));"
+               "'clicked'")
+        expect("b0", True)
+        expect("p0", True)
+        expect("f0", False)
+        added = _js("var input = document.createElement('input');"
+                    "input.id = 'late'; input.name = 'otp';"
+                    "document.body.appendChild(input); 'ok'")
+        check(added == "ok", "could not add a field after load")
+        expect("late", True)
+    finally:
+        helper.__dict__.pop("get", None)
+        window().close_popovers()
+
+
+def s_totp_fill():
+    # The menu lists the saved logins. The code is made when that row is
+    # chosen, and the form is not submitted. Six one-digit boxes share it.
+    from eolie.helper_totp import TotpItem
+    from eolie.totp import TotpKey, get_code
+    import eolie.webview_codes as codes
+    page = current()
+    helper = page._WebViewCodes__helper
+    ada_key = TotpKey(b"ada-setup-key!!")
+    bob_key = TotpKey(b"bob-setup-key!!")
+    asked = []
+    supplied = {}
+
+    def fake_get(hostname, callback, *args):
+        asked.append(hostname)
+        items = supplied.get("items", [])
+        callback(items, *args)
+
+    seen = []
+    real_get_code = codes.get_code
+
+    def wrapped_get_code(key, now):
+        seen.append(now)
+        return real_get_code(key, now)
+
+    html = (
+        "<form id='f' action='should-not.html'>"
+        "<input id='otp' name='otp'>"
+        "<button type='submit'>Go</button></form>"
+        "<form id='boxes' action='should-not.html'>"
+        "<input id='b0' maxlength='1'><input id='b1' maxlength='1'>"
+        "<input id='b2' maxlength='1'><input id='b3' maxlength='1'>"
+        "<input id='b4' maxlength='1'><input id='b5' maxlength='1'>"
+        "</form>"
+        "<div id='loose'>"
+        "<input id='p0' maxlength='1'><input id='p1' maxlength='1'>"
+        "<input id='p2' maxlength='1'><input id='p3' maxlength='1'>"
+        "<input id='p4' maxlength='1'><input id='p5' maxlength='1'>"
+        "</div>"
+        "<script>"
+        "window.submitted = false; window.boxSubmitted = false;"
+        "window.events = []; window.digitEvents = [];"
+        "document.getElementById('f').addEventListener('submit', function() {"
+        " window.submitted = true; });"
+        "document.getElementById('boxes').addEventListener('submit',"
+        " function() { window.boxSubmitted = true; });"
+        "document.getElementById('otp').addEventListener('input', function() {"
+        " window.events.push('input'); });"
+        "document.getElementById('otp').addEventListener('change', function() {"
+        " window.events.push('change'); });"
+        "Array.from(document.querySelectorAll('#boxes input')).forEach("
+        "function(input) {"
+        " input.addEventListener('input', function() {"
+        "  window.digitEvents.push('input'); });"
+        " input.addEventListener('change', function() {"
+        "  window.digitEvents.push('change'); });"
+        "});"
+        "</script>")
+    try:
+        helper.get = fake_get
+        codes.get_code = wrapped_get_code
+        check(load(_write_page("totp-fill.html", html)),
+              "the code form did not load")
+        check(wait_for(_totp_listener, 5),
+              "the code listener was not added")
+        origin = _js("location.origin")
+        ada = TotpItem(origin, "ada", ada_key)
+        bob = TotpItem(origin, "bob", bob_key)
+        supplied["items"] = [ada, bob]
+        seen.clear()
+        asked.clear()
+        check(_js("document.getElementById('otp').click(); 'clicked'") ==
+              "clicked", "could not click the code field")
+        check(asked == [origin], "the menu asked for %r" % asked)
+        popover = wait_for(_code_popover, 5)
+        check(popover, "no 2FA menu")
+        check(not popover.get_property("autohide"),
+              "the code menu would take the keyboard")
+        check(popover.get_parent() is page, "the code menu is not on the page")
+        entries = _code_menu_entries(popover.get_menu_model())
+        check([text for text, action in entries] == ["2FA code", "ada", "bob"],
+              "menu entries %r" % entries)
+        check(not seen, "the code was made when the menu opened")
+        # A second click, and a page that sends the message itself, must
+        # not ask again while that menu is open.
+        asked.clear()
+        check(_js("document.getElementById('otp').click(); 'clicked'") ==
+              "clicked", "could not click the code field again")
+        page.show_code_menu()
+        check(not asked, "asked again while the menu was open (%r)" % asked)
+        bob_action = _code_action("bob")
+        check(bob_action, "no menu row for bob")
+        before = time.time()
+        App().lookup_action(bob_action).activate(None)
+        after = time.time()
+        bob_codes = {get_code(bob_key, before), get_code(bob_key, after)}
+        ada_codes = {get_code(ada_key, before), get_code(ada_key, after)}
+        check(wait_for(lambda: _totp_value("otp") in bob_codes, 5),
+              "bob filled %r, wanted one of %r" %
+              (_totp_value("otp"), bob_codes))
+        check(_totp_value("otp") not in ada_codes,
+              "the field got ada's code")
+        check(seen, "the code was not made when the row was chosen")
+        check(_js("window.events.join(',')") == "input,change",
+              "the page saw %r" % _js("window.events.join(',')"))
+        check(_js("window.submitted") == "false", "the form was submitted")
+        check("should-not" not in (page.get_uri() or ""),
+              "the form navigated to %s" % page.get_uri())
+        window().close_popovers()
+        check(wait_for(lambda: _code_popover() is None, 3),
+              "the code menu stayed open")
+        # Six boxes in one form, then six with no form at all.
+        for element_id, root in (("b0", "#boxes"), ("p0", "#loose")):
+            asked.clear()
+            seen.clear()
+            check(_js("document.getElementById('%s').click(); 'clicked'"
+                      % element_id) == "clicked",
+                  "could not click %s" % element_id)
+            check(wait_for(_code_popover, 5), "no menu for %s" % element_id)
+            action = _code_action("bob")
+            check(action, "no bob row for %s" % element_id)
+            before = time.time()
+            App().lookup_action(action).activate(None)
+            after = time.time()
+            wanted = [list(get_code(bob_key, before)),
+                      list(get_code(bob_key, after))]
+            raw = _js("JSON.stringify(Array.from(document.querySelectorAll("
+                      "'%s input')).map(function(i) { return i.value; }))"
+                      % root)
+            check(raw and json.loads(raw) in wanted,
+                  "%s got %r, wanted %r" % (root, raw, wanted))
+            window().close_popovers()
+            check(wait_for(lambda: _code_popover() is None, 3),
+                  "the menu stayed open after %s" % element_id)
+        check(_js("window.boxSubmitted") == "false",
+              "the one-digit form was submitted")
+        check(_js("window.digitEvents.join(',')") ==
+              ",".join(["input", "change"] * 6),
+              "one-digit events %r" % _js("window.digitEvents.join(',')"))
+        # No login name: the row says what it will do. A "_" is not a shortcut.
+        supplied["items"] = [TotpItem(origin, "", ada_key),
+                             TotpItem(origin, "a_b", bob_key)]
+        check(_js("document.getElementById('otp').click(); 'clicked'") ==
+              "clicked", "could not open the nameless menu")
+        popover = wait_for(_code_popover, 5)
+        check(popover, "no menu for an empty login")
+        labels = [text for text, action in
+                  _code_menu_entries(popover.get_menu_model())]
+        check(labels == ["2FA code", "Fill in the code", "a__b"],
+              "empty login was labelled %r" % labels)
+    finally:
+        codes.get_code = real_get_code
+        helper.__dict__.pop("get", None)
+        window().close_popovers()
+
+
+def s_totp_right_site():
+    # A code for one site must not be typed into another. The menu can
+    # still be on screen when the page has already left. http only asks
+    # for localhost and 127.0.0.1 (a port is fine: this test site has one).
+    from eolie.helper_totp import TotpItem
+    from eolie.totp import TotpKey
+
+    class Bank(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b"<input id='otp' name='otp' value='stay'>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    page = current()
+    helper = page._WebViewCodes__helper
+    # localhost and 127.0.0.1 are different origins. The bank is allowed
+    # to ask for its own codes; it must not receive the previous site's.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bank)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    bank = "http://localhost:%d" % server.server_address[1]
+    key = TotpKey(b"site-setup-key!")
+    asked = []
+    pending = []
+    live = {"items": None}
+
+    def fake_get(hostname, callback, *args):
+        asked.append(hostname)
+        if live["items"] is None:
+            pending.append((hostname, callback, args))
+            return
+        callback(live["items"](hostname), *args)
+
+    helper.get = fake_get
+    html = "<form><input id='otp' name='otp' value=''></form>"
+    try:
+        check(load(_write_page("totp-site.html", html)),
+              "the code page did not load")
+        check(wait_for(_totp_listener, 5),
+              "the code listener was not added")
+        check(not asked, "loading a code field asked for a code")
+        check(_totp_value("otp") == "", "loading filled %r" % _totp_value("otp"))
+        _js("document.getElementById('otp').value = 'typed'")
+        page.fill_code(TotpItem("https://bank.example", "ada", key))
+        changed = wait_for(lambda: _totp_value("otp") != "typed", 0.8)
+        check(not changed, "filled a code from https://bank.example (%r)" %
+              _totp_value("otp"))
+        origin = _js("location.origin")
+        live["items"] = lambda hostname: [TotpItem(hostname, "bob", key)]
+        asked.clear()
+        check(_js("document.getElementById('otp').click(); 'clicked'") ==
+              "clicked", "could not open the menu")
+        check(asked == [origin], "menu lookup was %r" % asked)
+        popover = wait_for(_code_popover, 5)
+        check(popover, "no menu before leaving")
+        action_name = _code_action("bob")
+        check(action_name, "no bob row before leaving")
+        asked.clear()
+        _js("location = '%s/'" % bank)
+        check(wait_for(lambda: _js("location.origin") == bank, 8),
+              "did not leave for %s (at %r)" % (bank, _js("location.origin")))
+        check(wait_for(lambda: _totp_value("otp") == "stay", 5),
+              "the other site's field is %r" % _totp_value("otp"))
+        check(bank not in asked, "leaving asked the helper for %r" % asked)
+        App().lookup_action(action_name).activate(None)
+        changed = wait_for(lambda: _totp_value("otp") != "stay", 0.8)
+        check(not changed and _js("location.origin") == bank,
+              "after leaving, the page got %r at %r" %
+              (_totp_value("otp"), _js("location.origin")))
+        # The helper answers only once the other site is open.
+        check(load(_write_page("totp-site.html", html)),
+              "could not come back")
+        check(wait_for(_totp_listener, 5), "the listener did not come back")
+        origin = _js("location.origin")
+        live["items"] = None
+        pending.clear()
+        asked.clear()
+        check(_js("document.getElementById('otp').click(); 'clicked'") ==
+              "clicked", "could not click before the late answer")
+        check(pending and pending[-1][0] == origin,
+              "the late lookup was not for this page (%r)" % asked)
+        late = pending[-1]
+        current().load_html("<input id='otp' name='otp' value='stay'>",
+                            "https://other.example/login")
+        check(wait_for(lambda: _js("location.origin") == "https://other.example",
+                       8), "did not open the other site")
+        check(wait_for(lambda: _totp_value("otp") == "stay", 5),
+              "the other field is %r" % _totp_value("otp"))
+        late[1]([TotpItem(late[0], "bob", key)], *late[2])
+        changed = wait_for(lambda: _totp_value("otp") != "stay", 0.8)
+        check(not changed, "a late menu filled %r" % _totp_value("otp"))
+        if _code_popover() is not None:
+            name = _code_action("bob")
+            check(name, "the late menu has no bob row")
+            App().lookup_action(name).activate(None)
+            changed = wait_for(lambda: _totp_value("otp") != "stay", 0.8)
+            check(not changed, "choosing the late row filled %r" %
+                  _totp_value("otp"))
+        page.fill_code(TotpItem(origin, "bob", key))
+        changed = wait_for(lambda: _totp_value("otp") != "stay", 0.8)
+        check(not changed, "fill_code used the previous site on this one")
+        # https may ask. http may ask only for localhost and 127.0.0.1.
+        # The refused page's origin is checked before the helper is.
+        for uri, allow in (
+                ("https://bank.example/login", True),
+                ("http://localhost/login", True),
+                ("http://127.0.0.1/login", True),
+                ("http://bank.example/login", False)):
+            live["items"] = None
+            pending.clear()
+            current().load_html("<input id='otp' name='otp'>", uri)
+            parsed = urlparse(uri)
+            want = "%s://%s" % (parsed.scheme, parsed.netloc)
+            check(wait_for(lambda: _js("location.origin") == want, 8),
+                  "%s origin is %r" % (uri, _js("location.origin")))
+            check(_js("location.origin") == want, "%s origin changed" % uri)
+            check(wait_for(_totp_listener, 5),
+                  "%s did not install the code listener" % uri)
+            before = len(asked)
+            check(_js("document.getElementById('otp').click(); 'clicked'") ==
+                  "clicked", "could not click on %s" % uri)
+            got = asked[before:]
+            if allow:
+                check(got == [want], "%s asked %r" % (uri, got))
+            else:
+                check(got == [], "helper was asked for %s (%r)" % (uri, got))
+        from eolie.define import LoadingType
+        bg = window().container.add_webview_for_uri(
+            _write_page("totp-bg.html", html), LoadingType.BACKGROUND)
+        try:
+            bg._WebViewCodes__helper.get = fake_get
+            before = len(asked)
+            bg.show_code_menu()
+            bumped = wait_for(lambda: len(asked) > before, 0.6)
+            check(not bumped, "a background page asked for a code (%r)" %
+                  asked[before:])
+            check(window().container.webview is page,
+                  "the background page took the screen")
+        finally:
+            window().container.close_webview(bg)
+    finally:
+        helper.__dict__.pop("get", None)
+        window().close_popovers()
+        server.shutdown()
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring]
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site]
 
 
 # --- runner ------------------------------------------------------------------
