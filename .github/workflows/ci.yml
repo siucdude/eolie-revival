@@ -28,8 +28,8 @@ concurrency:
 
 jobs:
   test:
-    name: ${{ matrix.image }}
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.image }}${{ matrix.arm && ' on ARM' || '' }}
+    runs-on: ${{ matrix.arm && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -41,6 +41,13 @@ jobs:
           # Newer GTK 4.22 / libadwaita / mutter, close to Pop!_OS 26.04
           - image: ubuntu:26.04
             slug: ubuntu-26.04
+          # The .deb is one file for every processor, so test the other one too
+          - image: ubuntu:24.04
+            slug: ubuntu-24.04-arm
+            arm: true
+          - image: ubuntu:26.04
+            slug: ubuntu-26.04-arm
+            arm: true
     container:
       image: ${{ matrix.image }}
     steps:

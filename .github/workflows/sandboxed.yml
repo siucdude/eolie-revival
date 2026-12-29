@@ -45,9 +45,13 @@ env:
 
 jobs:
   flatpak:
-    name: Flatpak
-    runs-on: ubuntu-24.04
+    name: Flatpak${{ matrix.arm && ' on ARM' || '' }}
+    runs-on: ${{ matrix.arm && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [false, true]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,8 +71,18 @@ jobs:
         run: packaging/ci-desktop.sh packaging/build-flatpak.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: eolie-flatpak
+          name: eolie-flatpak${{ matrix.arm && '-aarch64' || '' }}
           path: dist/*.flatpak
+          retention-days: 14
+      # A single file has no translations: publish-repos.sh needs all of it
+      - name: Pack the ARM build for the repository
+        if: ${{ matrix.arm }}
+        run: tar -C .flatpak-builder -cf eolie-aarch64-repo.tar repo
+      - uses: actions/upload-artifact@v7
+        if: ${{ matrix.arm }}
+        with:
+          name: eolie-aarch64-repo
+          path: eolie-aarch64-repo.tar
           retention-days: 14
       - name: Install
         run: flatpak install --user --noninteractive dist/*.flatpak
@@ -104,6 +118,7 @@ jobs:
       # The repositories on packages.eolie.io, with a throwaway key and a local
       # server. The real key is never on GitHub.
       - name: Install and update from the repositories
+        if: ${{ !matrix.arm }}
         run: |
           sudo apt-get install -y -q --no-install-recommends meson ninja-build \
             apt-utils ostree librsvg2-common python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
