@@ -194,7 +194,7 @@ second rewrite.
 | Bookmarks toolbar | 🤖 | `bookmark_toolbar`. The `toolbar` folder, with an overflow menu and a setting to hide the bar. A full bar used to set the window's minimum width; 0.12.2 keeps that width small and moves the rest onto the chevron |
 | Tab mute and tear-off | 🤖 | `tab_mute_tearoff`. Speaker mutes that tab. A drag that ends off the sidebar opens a new window |
 | Clipboard kept from pages | ✅ | `page_clipboard`. Copy buttons and Ctrl+V work, a page cannot read it |
-| Certificate exceptions | ✅ | `accept_tls`, `accept_tls_one_certificate`, `accept_tls_not_by_page`. One certificate, one site and port |
+| Certificate exceptions | ✅ | `accept_tls`, `accept_tls_one_certificate`, `accept_tls_not_by_page`, `accept_tls_after_another`. One certificate, one site and port |
 | Downloads stay closed | ✅ | `download_stays_closed`. Opening them is a switch in Settings, off |
 | Question before another app | ✅ | `external_app`, `external_link` |
 | Idle address bar | 🤖 | `uribar_layout`, `address_bar_click`, `security_icon`. The row shows the site until you type |

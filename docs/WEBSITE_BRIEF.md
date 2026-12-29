@@ -20,6 +20,7 @@ What changed:
 - Pages can no longer read the clipboard. Copy buttons and Ctrl+V still work.
 - Accepting a bad certificate covers that one certificate on that one site. Older
   exceptions are gone, so Eolie asks again.
+- The warning for a bad certificate always shows for the site that was opened.
 - Finished downloads stay closed. A switch in Settings opens them.
 - Eolie asks before a page opens another app.
 - A saved login is filled in only on its own site.
