@@ -28,7 +28,7 @@ class SettingsDialog:
     """
 
     __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
-                 "remember-session", "open-downloads",
+                 "remember-session", "open-finished-downloads",
                  "developer-extras", "do-not-track", "autoplay-videos",
                  "remember-passwords", "enable-suggestions", "telemetry"]
 
@@ -100,14 +100,13 @@ class SettingsDialog:
                            key, webkit_key)
         for setting in self.__BOOLEAN:
             button = builder.get_object("%s_boolean" % setting)
+            value = App().settings.get_value(setting).get_boolean()
+            # GTK4: set "active" (the knob), "state" alone only lights the
+            # track with the knob off. Before the signal: looking at the
+            # settings must not save them, a new default would never apply
+            button.set_active(value)
+            self.__lock_for_boolean(setting, value)
             button.connect("state-set", self._on_boolean_state_set)
-            value = App().settings.get_value(setting)
-            # Only setting switch on fires a signal. GTK4: set "active" (the
-            # knob), "state" alone only lights the track with the knob off
-            if value:
-                button.set_active(True)
-            else:
-                self._on_boolean_state_set(button, False)
         for setting in self.__ENTRY:
             entry = builder.get_object("%s_entry" % setting)
             entry.connect("changed", self._on_entry_changed)
@@ -147,10 +146,7 @@ class SettingsDialog:
         setting = widget.get_name()
         App().settings.set_value(setting,
                                  GLib.Variant("b", state))
-        if setting in self.__LOCKED_ON.keys():
-            self.__lock_for_setting(setting, not state)
-        elif setting in self.__LOCKED_OFF.keys():
-            self.__lock_for_setting(setting, state)
+        self.__lock_for_boolean(setting, state)
 
     def _on_range_changed(self, widget):
         """
@@ -248,6 +244,17 @@ class SettingsDialog:
 #######################
 # PRIVATE             #
 #######################
+    def __lock_for_boolean(self, setting, state):
+        """
+            Lock the rows that follow a switch
+            @param setting as str
+            @param state as bool
+        """
+        if setting in self.__LOCKED_ON.keys():
+            self.__lock_for_setting(setting, not state)
+        elif setting in self.__LOCKED_OFF.keys():
+            self.__lock_for_setting(setting, state)
+
     def __lock_for_setting(self, setting, sensitive):
         """
             Lock widgets for setting
