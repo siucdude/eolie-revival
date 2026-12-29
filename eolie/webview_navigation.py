@@ -19,6 +19,7 @@ from time import time
 from eolie.define import App, LoadingType, LoadingState, default_user_agent
 from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
+from eolie.external_app import ExternalApp
 from eolie.utils import open_uri
 
 
@@ -39,6 +40,7 @@ class WebViewNavigation:
         """
         self.__loaded_uri = None
         self.__insecure_content_detected = False
+        self.__external_app = ExternalApp(self)
         self.connect("decide-policy", self.__on_decide_policy)
         self.connect("insecure-content-detected",
                      self.__on_insecure_content_detected)
@@ -300,11 +302,10 @@ class WebViewNavigation:
         self.clear_text_entry()
         if parsed_navigation.scheme not in ["http", "https", "file", "about",
                                             "populars"]:
-            try:
-                open_uri(self.window, navigation_uri)
-            except Exception as e:
-                Logger.error("WebViewNavigation::__on_decide_policy(): %s", e)
             decision.ignore()
+            self.__external_app.ask(navigation_uri,
+                                    navigation_action.is_user_gesture())
+            return True
         elif mouse_button == 0:
             # Prevent opening empty pages
             if navigation_uri == "about:blank":
