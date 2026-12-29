@@ -40,6 +40,13 @@ License: SCOWL
 COPYRIGHT
     # An empty line is " ." in this format
     sed 's/^[[:space:]]*$/./; s/^/ /' data/hunspell/COPYING
+    printf '\n'
+    cat <<'JSQR'
+Files: usr/share/eolie-app/jsqr/*
+Copyright: {yyyy} {name of copyright owner}
+License: Apache-2.0
+JSQR
+    sed 's/^[[:space:]]*$/./; s/^/ /' data/jsqr/LICENSE
 } > "$doc/copyright"
 printf 'eolie (%s) unstable; urgency=medium\n\n  * Release %s, see https://github.com/siucdude/eolie-revival/releases\n\n -- %s  %s\n' \
     "$version" "$version" "$maintainer" "$(date -R)" | gzip -9n > "$doc/changelog.gz"

@@ -9,7 +9,9 @@ Release:        1%{?dist}
 Summary:        Web browser for GNOME
 
 # data/hunspell (en_US word list) is under the SCOWL licence, see its COPYING
-License:        GPL-3.0-or-later AND LicenseRef-SCOWL
+# data/jsqr (jsQR) is under the Apache-2.0 licence, see its LICENSE.
+# Both files are installed with the rest of %{_datadir}/eolie-app.
+License:        GPL-3.0-or-later AND LicenseRef-SCOWL AND Apache-2.0
 URL:            https://eolie.io
 Source0:        https://github.com/siucdude/eolie-revival/archive/refs/tags/v%{version}/eolie-revival-%{version}.tar.gz
 

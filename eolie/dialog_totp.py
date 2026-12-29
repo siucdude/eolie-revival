@@ -21,16 +21,20 @@ from gettext import ngettext
 from time import time
 from urllib.parse import urlparse
 
-from gi.repository import Adw, GLib, Gtk
+import gi
+gi.require_version("WebKit", "6.0")
+from gi.repository import Adw, GLib, Gtk, WebKit
 
 from eolie.define import App
 from eolie.helper_totp import TotpHelper, TotpItem
+from eolie.qr_code import read_qr_code
 from eolie.totp import TotpError, get_code, parse_key, seconds_left
 from eolie.utils import get_baseuri
 
 
 _NOTE = _("Keep the recovery codes of the site in a safe place. "
           "Eolie can't bring back a lost key.")
+_NO_QR = _("No QR code found on the page. Scroll until all of it is visible.")
 # Poll often enough that a replaced clock is noticed within a second,
 # and never wait past the moment the code is due to change.
 _POLL_MS = 400
@@ -107,6 +111,21 @@ def _page_uri():
     if urlparse(uri).scheme.lower() != "https":
         return ""
     return uri
+
+
+def _visible_page():
+    """
+        The page on screen, or None
+        @return WebKit.WebView or None
+    """
+    app = App()
+    window = app.active_window if app is not None else None
+    if window is None:
+        return None
+    container = getattr(window, "container", None)
+    if container is None:
+        return None
+    return container.webview
 
 
 class _Ticker:
@@ -371,7 +390,8 @@ class TotpAddDialog(Adw.Dialog):
         self.__busy = False
         self.set_title(_("Add 2FA key"))
         self.set_content_width(440)
-        self.set_content_height(460)
+        self.set_content_height(540)
+        self.__qr_busy = False
         self.set_presentation_mode(Adw.DialogPresentationMode.FLOATING)
 
         header = Adw.HeaderBar.new()
@@ -392,6 +412,21 @@ class TotpAddDialog(Adw.Dialog):
         self.__user.set_title(_("User name"))
         self.__key = Adw.PasswordEntryRow.new()
         self.__key.set_title(_("Setup key"))
+        self.__read = Gtk.Button.new_with_label(
+            _("Read the QR code on the page"))
+        self.__read.set_margin_top(12)
+        self.__read.set_margin_bottom(6)
+        self.__read.set_margin_start(12)
+        self.__read.set_margin_end(12)
+        self.__read.connect("clicked", self.__on_read_qr)
+        self.__qr = Gtk.Label()
+        self.__qr.set_wrap(True)
+        self.__qr.set_xalign(0)
+        self.__qr.add_css_class("error")
+        self.__qr.set_margin_start(12)
+        self.__qr.set_margin_end(12)
+        self.__qr.set_margin_bottom(6)
+        self.__qr.set_visible(False)
 
         self.__code = Gtk.Label()
         self.__code.add_css_class("monospace")
@@ -418,6 +453,8 @@ class TotpAddDialog(Adw.Dialog):
         group.add(self.__site)
         group.add(self.__user)
         group.add(self.__key)
+        group.add(self.__read)
+        group.add(self.__qr)
         group.add(self.__code)
         group.add(self.__error)
         page = Adw.PreferencesPage.new()
@@ -453,6 +490,7 @@ class TotpAddDialog(Adw.Dialog):
             @param entry as Adw.PasswordEntryRow
         """
         self.__error.set_visible(False)
+        self.__qr.set_visible(False)
         self.__parsed = None
         self.__key.remove_css_class("error")
         text = entry.get_text()
@@ -591,3 +629,70 @@ class TotpAddDialog(Adw.Dialog):
             @param button as Gtk.Button
         """
         self.close()
+
+    def __on_read_qr(self, button):
+        """
+            Picture the visible page and read a QR code from that picture.
+            The page is not told.
+            @param button as Gtk.Button
+        """
+        if self.__qr_busy:
+            return
+        page = _visible_page()
+        if page is None:
+            self.__show_qr(_NO_QR)
+            return
+        self.__qr_busy = True
+        self.__read.set_sensitive(False)
+        self.__qr.set_visible(False)
+        page.get_snapshot(WebKit.SnapshotRegion.VISIBLE,
+                          WebKit.SnapshotOptions.NONE,
+                          None,
+                          self.__on_snapshot)
+
+    def __on_snapshot(self, page, result):
+        """
+            Hand the picture to the reader. A failed picture is no code.
+            @param page as WebKit.WebView
+            @param result as Gio.AsyncResult
+        """
+        texture = None
+        try:
+            texture = page.get_snapshot_finish(result)
+        except Exception:
+            texture = None
+        if texture is None or texture.get_width() < 1 or \
+                texture.get_height() < 1:
+            self.__on_qr_text("")
+            return
+        read_qr_code(texture, self.__on_qr_text)
+
+    def __on_qr_text(self, text):
+        """
+            A setup address fills the key. Anything else is shown and
+            is not opened.
+            @param text as str
+        """
+        self.__qr_busy = False
+        self.__read.set_sensitive(True)
+        if not self.get_mapped():
+            return
+        if not text:
+            self.__show_qr(_NO_QR)
+            return
+        try:
+            parse_key(text)
+        except TotpError as err:
+            # The sentence is fixed. The address is not kept or opened.
+            self.__show_qr(str(err))
+            return
+        self.__qr.set_visible(False)
+        self.__key.set_text(text)
+
+    def __show_qr(self, text):
+        """
+            A fixed sentence about the picture
+            @param text as str
+        """
+        self.__qr.set_text(text)
+        self.__qr.set_visible(True)

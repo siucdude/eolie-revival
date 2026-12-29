@@ -42,6 +42,7 @@ install_data(
 
 install_subdir('javascript', install_dir: DATA_DIR)
 install_subdir('hunspell', install_dir: DATA_DIR)
+install_subdir('jsqr', install_dir: DATA_DIR)
 
 # Used only inside a Flatpak (eolie/utils.py: retry_flatpak_spawn)
 install_data(

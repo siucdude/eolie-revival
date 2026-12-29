@@ -9202,11 +9202,139 @@ def s_totp_add():
             close_dialog(shell)
 
 
+def s_totp_qr():
+    # The add dialog reads a QR code from a picture of the visible page.
+    # The page is not told. A setup address fills the key, and an empty
+    # user name. No code, or a web address, is shown and never opened.
+    import eolie.dialog_totp as dialog_totp
+    from eolie.totp import TotpError, parse_key
+    wanted = ("otpauth://totp/Example:ada?secret=JBSWY3DPEHPK3PXP"
+              "&issuer=Example")
+    no_code = ("No QR code found on the page. Scroll "
+               "until all of it is visible.")
+    try:
+        parse_key("https://example.com/")
+        check(False, "a web address parsed as a setup key")
+    except TotpError as err:
+        refused = str(err)
+    helper = _TotpHelper([])
+    secret, saved_secret = _totp_guard_keyring()
+    fixtures = os.path.join(ROOT, "tools", "fixtures")
+    dialog = None
+
+    def picture(name, filename):
+        shutil.copy(os.path.join(fixtures, filename),
+                    os.path.join(SITE, filename))
+        html = ("<!doctype html><body style='margin:0;background:#fff'>"
+                "<img src='%s' width='246' height='246' alt=''></body>"
+                % filename)
+        check(load(_write_page(name, html)), "%s did not load" % name)
+        check(wait_for(lambda: _js(
+            "var image = document.querySelector('img');"
+            "image && image.complete && image.naturalWidth === 246"
+            " ? 'yes' : ''") == "yes", 5),
+              "%s picture is not on the page" % name)
+        # The snapshot is of what is drawn, so wait out the next paint.
+        wait_for(lambda: False, 0.3)
+
+    def open_dialog():
+        opened = dialog_totp.TotpAddDialog(helper, "", lambda item: None)
+        opened.present(window())
+        check(wait_for(lambda: opened.get_mapped(), 3),
+              "the add dialog did not open")
+
+        def ready():
+            found = _totp_button(opened, "Read the QR code on the page")
+            if found is not None and found.get_mapped():
+                return found
+            return None
+
+        button = wait_for(ready, 3)
+        check(button, "Read the QR code on the page is not on screen")
+        return opened, button
+
+    def shown(opened, text):
+        for widget in walk_widgets(opened):
+            if isinstance(widget, Gtk.Label) and widget.get_visible() and \
+                    widget.get_text() == text:
+                return True
+        return False
+
+    def unchanged(uri, launched, files):
+        check(current().get_uri() == uri, "the page moved to %r" %
+              current().get_uri())
+        check(LAUNCHED == launched and FILE_LAUNCHED == files,
+              "reading opened %s %s" % (LAUNCHED, FILE_LAUNCHED))
+
+    try:
+        picture("totp-qr.html", "totp-qr.png")
+        dialog, button = open_dialog()
+        uri, launched, files = (current().get_uri(), list(LAUNCHED),
+                                list(FILE_LAUNCHED))
+        button.emit("clicked")
+        key = _totp_entry(dialog, "Setup key")
+        user = _totp_entry(dialog, "User name")
+        check(wait_for(lambda: key.get_text() == wanted, 15),
+              "setup key is %r" % key.get_text())
+        check(user.get_text() == "ada", "user name is %r" % user.get_text())
+        unchanged(uri, launched, files)
+        # A name the person already typed is left alone.
+        user.set_text("zoe")
+        key.set_text("")
+        button.emit("clicked")
+        check(wait_for(lambda: key.get_text() == wanted, 15),
+              "the second read left the key as %r" % key.get_text())
+        check(user.get_text() == "zoe",
+              "a typed user name became %r" % user.get_text())
+        unchanged(uri, launched, files)
+        close_dialog(dialog)
+        dialog = None
+
+        check(load(_write_page(
+            "totp-no-qr.html",
+            "<!doctype html><body><p>No code here.</p></body>")),
+            "the plain page did not load")
+        wait_for(lambda: False, 0.3)
+        dialog, button = open_dialog()
+        uri, launched, files = (current().get_uri(), list(LAUNCHED),
+                                list(FILE_LAUNCHED))
+        button.emit("clicked")
+        check(wait_for(lambda: shown(dialog, no_code), 15),
+              "no-code page shows nothing about a missing code")
+        check(_totp_entry(dialog, "Setup key").get_text() == "",
+              "a missing code filled the key")
+        unchanged(uri, launched, files)
+        close_dialog(dialog)
+        dialog = None
+
+        picture("totp-url.html", "totp-url.png")
+        dialog, button = open_dialog()
+        uri, launched, files = (current().get_uri(), list(LAUNCHED),
+                                list(FILE_LAUNCHED))
+        button.emit("clicked")
+        check(wait_for(lambda: shown(dialog, refused), 15),
+              "a web address was not refused")
+        check(_totp_entry(dialog, "Setup key").get_text() == "",
+              "the web address was kept as a key")
+        check(_totp_entry(dialog, "User name").get_text() == "",
+              "a web address filled the user name")
+        unchanged(uri, launched, files)
+        check("example.com" not in (current().get_uri() or ""),
+              "the web address was opened")
+        close_dialog(dialog)
+        dialog = None
+    finally:
+        secret.password_store, secret.password_search, \
+            secret.password_clear = saved_secret
+        if dialog is not None and dialog.get_mapped():
+            close_dialog(dialog)
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
-             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_add]
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_add, s_totp_qr]
 
 
 # --- runner ------------------------------------------------------------------
