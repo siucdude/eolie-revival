@@ -10,13 +10,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, Gdk, GLib, Pango, Gio
+from gi.repository import Gtk, Gdk, GLib, Pango, Gio, GObject
 
 from gettext import gettext as _
 from urllib.parse import urlparse
 from time import time
 
-from eolie.define import App
+from eolie.addresses import is_empty_new_tab, split_addresses, strip_tracking
+from eolie.define import App, LoadingType
 from eolie.utils import get_resource_path, emit_signal
 from eolie.helper_task import TaskHelper
 from eolie.popover_uri import UriPopover
@@ -64,7 +65,17 @@ class UriEntry(Gtk.Overlay):
                                          self.__on_paste_and_load_activate)
         self.__entry_actions = Gio.SimpleActionGroup.new()
         self.__entry_actions.add_action(self.__paste_load_action)
+        copy_action = Gio.SimpleAction.new("copy-address", None)
+        copy_action.connect("activate", self.__on_copy_address)
+        self.__entry_actions.add_action(copy_action)
+        paste_action = Gio.SimpleAction.new("paste", None)
+        paste_action.connect("activate", self.__on_paste_activate)
+        self.__entry_actions.add_action(paste_action)
         self.__entry.insert_action_group("entry", self.__entry_actions)
+        # The entry's own Copy keeps every parameter. Ours drops tracking.
+        self.__entry.action_set_enabled("clipboard.copy", False)
+        self.__entry.action_set_enabled("clipboard.paste", False)
+        self.__update_extra_menu()
         self.__entry_gesture = GesturesHelper(
             self.__entry,
             primary_press_callback=self.__on_entry_press)
@@ -566,21 +577,174 @@ class UriEntry(Gtk.Overlay):
         except Exception:
             text = None
         self.__clipboard_text = text
-        if text:
-            menu = Gio.Menu.new()
-            menu.append(_("Paste and load"), "entry.paste-and-load")
-            self.__entry.set_extra_menu(menu)
-        else:
-            self.__entry.set_extra_menu(None)
+        self.__update_extra_menu()
 
-    def __on_paste_and_load_activate(self, action, param):
+    def __update_extra_menu(self):
         """
-            Load URI from clipboard text
+            Copy, Paste, and Paste and load. Copy drops tracking parameters.
+        """
+        menu = Gio.Menu.new()
+        menu.append(_("Copy"), "entry.copy-address")
+        menu.append(_("Paste"), "entry.paste")
+        if self.__clipboard_text:
+            menu.append(_("Paste and load"), "entry.paste-and-load")
+        self.__entry.set_extra_menu(menu)
+
+    def __set_clipboard_text(self, text):
+        """
+            Put text on the clipboard
+            @param text as str
+        """
+        value = GObject.Value()
+        value.init(GObject.TYPE_STRING)
+        value.set_string(text or "")
+        self.__entry.get_clipboard().set(value)
+
+    def __copy_selection(self):
+        """
+            Copy the selection. The whole address loses its tracking parameters.
+            @return bool
+        """
+        text = self.__entry.get_text()
+        bounds = self.__entry.get_selection_bounds()
+        if not text or not bounds:
+            return False
+        selected = text[bounds[0]:bounds[1]]
+        if bounds[0] == 0 and bounds[1] == len(text):
+            selected = strip_tracking(selected)
+        self.__set_clipboard_text(selected)
+        return True
+
+    def __on_copy_address(self, action, param):
+        """
+            Copy from the address bar menu
             @param action as Gio.SimpleAction
             @param param as GLib.Variant
         """
-        if self.__clipboard_text:
-            self.__window.container.webview.load_uri(self.__clipboard_text)
+        self.__copy_selection()
+
+    def __paste_from_clipboard(self):
+        """
+            Read the clipboard. Several addresses open in their own tabs.
+        """
+        clipboard = self.__entry.get_clipboard()
+        clipboard.read_text_async(None, self.__on_paste_text)
+
+    def __on_paste_activate(self, action, param):
+        """
+            Paste from the address bar menu
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant
+        """
+        self.__paste_from_clipboard()
+
+    def __on_paste_text(self, clipboard, result):
+        """
+            Insert one address, or open each address in its own tab
+            @param clipboard as Gdk.Clipboard
+            @param result as Gio.AsyncResult
+        """
+        try:
+            text = clipboard.read_text_finish(result)
+        except Exception:
+            text = None
+        if not text:
+            return
+        self.__clipboard_text = text
+        self.__update_extra_menu()
+        addresses = split_addresses(text)
+        if addresses:
+            self.__open_addresses(addresses)
+            return
+        self.__insert_pasted(text)
+
+    def __insert_pasted(self, text):
+        """
+            Replace the selection with one line of pasted text
+            @param text as str
+        """
+        flat = " ".join(text.split())
+        if not flat:
+            return
+        bounds = self.__entry.get_selection_bounds()
+        if bounds:
+            self.__entry.delete_text(bounds[0], bounds[1])
+            position = bounds[0]
+        else:
+            position = self.__entry.get_position()
+        self.__entry.insert_text(flat, position)
+        self.__entry.set_position(position + len(flat))
+
+    def __open_addresses(self, addresses):
+        """
+            Open each address in its own tab. An empty new tab is the first.
+            @param addresses as [str]
+        """
+        container = self.__window.container
+        webview = container.webview
+        if webview is not None:
+            webview.clear_text_entry()
+        if self.__entry_changed_id is not None:
+            GLib.source_remove(self.__entry_changed_id)
+            self.__entry_changed_id = None
+        use_current = is_empty_new_tab(webview)
+        if use_current:
+            container.load_uri(addresses[0])
+            rest = addresses[1:]
+        else:
+            rest = list(addresses)
+        for index, uri in enumerate(rest):
+            if index == 0 and not use_current:
+                loading = LoadingType.FOREGROUND
+            else:
+                loading = LoadingType.BACKGROUND
+            container.add_webview_for_uri(uri, loading)
+        container.set_expose(False)
+        self.set_text_entry("")
+        if self.__popover.is_visible():
+            self.__popover.popdown()
+        shown = container.webview
+        if shown is not None:
+            shown.grab_focus()
+
+    def __is_copy_key(self, keyval, state):
+        """
+            Ctrl+C or Ctrl+Insert
+            @param keyval as int
+            @param state as Gdk.ModifierType
+            @return bool
+        """
+        if not state & Gdk.ModifierType.CONTROL_MASK:
+            return False
+        return keyval in (Gdk.KEY_c, Gdk.KEY_C, Gdk.KEY_Insert)
+
+    def __is_paste_key(self, keyval, state):
+        """
+            Ctrl+V or Shift+Insert
+            @param keyval as int
+            @param state as Gdk.ModifierType
+            @return bool
+        """
+        control = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        if control and keyval in (Gdk.KEY_v, Gdk.KEY_V):
+            return True
+        return shift and not control and keyval == Gdk.KEY_Insert
+
+    def __on_paste_and_load_activate(self, action, param):
+        """
+            Load URI from clipboard text. Several addresses open as tabs.
+            @param action as Gio.SimpleAction
+            @param param as GLib.Variant
+        """
+        text = self.__clipboard_text
+        if not text:
+            return
+        addresses = split_addresses(text)
+        if addresses:
+            self.__open_addresses(addresses)
+            return
+        self.__window.container.webview.load_uri(text)
 
     def __on_lock_clicked(self, button):
         """
@@ -643,6 +807,14 @@ class UriEntry(Gtk.Overlay):
         webview = self.__window.container.webview
         uri = self.__entry.get_text().lstrip().rstrip()
 
+        if self.__is_paste_key(keyval, state):
+            self.__paste_from_clipboard()
+            return True
+        if self.__is_copy_key(keyval, state):
+            if self.__copy_selection():
+                return True
+            return False
+
         # Walk history if Ctrl + [zZ]
         if state & Gdk.ModifierType.CONTROL_MASK:
             value = None
@@ -663,6 +835,13 @@ class UriEntry(Gtk.Overlay):
                 return True
             return False
 
+        # Several addresses, before the suggestions list takes Enter.
+        if keyval in [Gdk.KEY_Return, Gdk.KEY_KP_Enter]:
+            addresses = split_addresses(uri)
+            if addresses:
+                self.__open_addresses(addresses)
+                return True
+
         # Forward event to popover, if not used, handle input
         forwarded = self.__popover.forward_event(keyval, state)
         if forwarded:
@@ -670,9 +849,16 @@ class UriEntry(Gtk.Overlay):
         else:
             # Close popover and save current entry
             if keyval == Gdk.KEY_Escape:
+                had_text = bool(self.__entry.get_text().strip())
                 self.set_text_entry("")
                 webview.clear_text_entry()
+                if self.__popover.is_visible():
+                    self.__popover.popdown()
                 GLib.idle_add(self.__window.close_popovers)
+                # A typed address is cleared first. The next Escape, on an
+                # empty new tab, closes that tab.
+                if not had_text and self.__window.close_empty_new_tab():
+                    return True
                 if not self.__popover.is_visible():
                     GLib.idle_add(lambda: webview.grab_focus() and False)
                 return True
