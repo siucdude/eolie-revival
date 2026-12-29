@@ -16,7 +16,10 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
 ![Status: testing](https://img.shields.io/badge/status-testing-orange)
 
-<img src="docs/screenshots/eolie.png" alt="Eolie showing a Wikipedia article" width="860">
+<img src="docs/screenshots/store/1-browsing.png" alt="Eolie with the sites sidebar, the bookmarks bar and a Wikipedia article" width="860">
+
+<img src="docs/screenshots/store/2-spaces.png" alt="A space for work, with its own name, colour and sites" width="425">
+<img src="docs/screenshots/store/3-bookmarks.png" alt="The bookmark library, with folders and search" width="425">
 
 </div>
 
