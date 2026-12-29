@@ -205,7 +205,7 @@ sudo pacman -S git meson ninja python-gobject python-cairo \
 ```bash
 git clone https://github.com/siucdude/eolie-revival.git
 cd eolie-revival
-meson setup _build --prefix=$HOME/.local
+meson setup _build --prefix=$HOME/.local -Dapp-id=org.gnome.Eolie
 meson install -C _build
 ```
 

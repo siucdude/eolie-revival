@@ -21,7 +21,7 @@ build() {
   # Meson asks git for the version. Without this it would find the git
   # repository this PKGBUILD sits in, and report that commit.
   export GIT_CEILING_DIRECTORIES="$srcdir"
-  arch-meson "eolie-revival-$pkgver" build
+  arch-meson "eolie-revival-$pkgver" build -Dapp-id=org.gnome.Eolie
   meson compile -C build
 }
 

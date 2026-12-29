@@ -52,7 +52,7 @@ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 %autosetup -n eolie-revival-%{version}
 
 %build
-%meson
+%meson -Dapp-id=org.gnome.Eolie
 %meson_build
 
 %install

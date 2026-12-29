@@ -100,7 +100,7 @@ python3 run_local.py
 ### Install (the real browser)
 
 ```bash
-meson setup _build --prefix=$HOME/.local     # once
+meson setup _build --prefix=$HOME/.local -Dapp-id=org.gnome.Eolie   # once
 meson install -C _build                        # after pulling changes
 meson test -C _build                           # validates desktop/appdata/schema files
 ninja -C _build uninstall                      # remove (profile is kept)
@@ -109,10 +109,12 @@ ninja -C _build uninstall                      # remove (profile is kept)
 Installs `~/.local/bin/eolie`, the Python package in
 `~/.local/lib/python3/dist-packages/eolie`, UI/CSS/JS in `~/.local/share/eolie-app`
 (**not** `share/eolie`: that is the profile dir), the schema, desktop entry,
-metainfo and icons. App id `org.gnome.Eolie` (meson option `-Dapp-id`; the Flatpak
-builds with `io.eolie.Eolie`, which renames the desktop file, metainfo, icons and
-D-Bus name and adds `provides`/`replaces` `org.gnome.Eolie`; source file names and
-the GSettings schema id stay `org.gnome.Eolie`). The installed copy does not change
+metainfo and icons. The meson option `-Dapp-id` defaults to `io.eolie.Eolie` (Flatpak,
+snap) and names the desktop file, metainfo, icons and D-Bus name. The `.deb`, RPM, Arch
+and source installs pass `org.gnome.Eolie`: WebKit's site data folder has that name, so
+without it they would start without their site data. An existing `_build` keeps its id.
+A build with another id than `org.gnome.Eolie` adds `provides`/`replaces` for it. Source
+file names and the GSettings schema id stay `org.gnome.Eolie`. The installed copy does not change
 when you edit the source: reinstall to update it. Needs `meson` and `ninja-build`
 (no -dev packages: configure only checks the GI typelibs). Translations from
 `po/` are installed as gettext catalogs; `eolie/translations.py` compiles them,
