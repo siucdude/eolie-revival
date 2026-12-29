@@ -438,8 +438,8 @@ Before, only the About window told of a newer release, and few people open it.
   list that is updated daily and checked on the computer, and a warning page
   (`phishing_builder`, `phishing_list`, `phishing_update`, `phishing_warning`,
   `phishing_setting`). Settings says how old the list is.
-- [ ] **Before 0.14.0:** run `tools/phishing_list.py` every day on
-  packages.eolie.io (`docs/PACKAGING.md`). Without it Eolie has no list.
+- [x] ✅ `tools/phishing_list.py` runs by itself on packages.eolie.io
+  (`docs/PACKAGING.md`), seen 2026-12-30. Without it Eolie has no list.
 - [ ] **User scripts**: on `gtk4-migration`, not in 0.13.5. Needs a review by a
   person first.
 
