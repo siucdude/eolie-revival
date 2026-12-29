@@ -8254,7 +8254,13 @@ def s_totp_keyring():
         state["fail_search"] = True
         box = {}
         helper.get(bank, lambda items: box.setdefault("items", items))
-        check(take(box, "items") == [], "a failed search was not empty")
+        got = take(box, "items")
+        check(got is None, "a failed search was %r" % (got,))
+        state["fail_search"] = True
+        box = {}
+        helper.get_all(lambda items: box.setdefault("items", items))
+        got = take(box, "items")
+        check(got is None, "a failed get_all was %r" % (got,))
 
         box = {}
         helper.clear(bank, "zoe", lambda ok: box.setdefault("ok", ok))
@@ -8454,6 +8460,7 @@ def s_totp_fill():
     html = (
         "<form id='f' action='should-not.html'>"
         "<input id='otp' name='otp'>"
+        "<input id='num' type='number' name='otp'>"
         "<button type='submit'>Go</button></form>"
         "<form id='boxes' action='should-not.html'>"
         "<input id='b0' maxlength='1'><input id='b1' maxlength='1'>"
@@ -8497,6 +8504,10 @@ def s_totp_fill():
         supplied["items"] = [ada, bob]
         seen.clear()
         asked.clear()
+        page._WebViewCodes__on_codes(None, origin)
+        check(_code_popover() is None, "a failed search opened a code menu")
+        check(_totp_value("otp") == "",
+              "a failed search filled %r" % _totp_value("otp"))
         check(_js("document.getElementById('otp').click(); 'clicked'") ==
               "clicked", "could not click the code field")
         check(asked == [origin], "the menu asked for %r" % asked)
@@ -8537,6 +8548,8 @@ def s_totp_fill():
         window().close_popovers()
         check(wait_for(lambda: _code_popover() is None, 3),
               "the code menu stayed open")
+        check(wait_for(lambda: App().lookup_action(bob_action) is None, 3),
+              "the code action stayed after the menu closed")
         # Six boxes in one form, then six with no form at all.
         for element_id, root in (("b0", "#boxes"), ("p0", "#loose")):
             asked.clear()
@@ -8565,6 +8578,25 @@ def s_totp_fill():
         check(_js("window.digitEvents.join(',')") ==
               ",".join(["input", "change"] * 6),
               "one-digit events %r" % _js("window.digitEvents.join(',')"))
+        # A number field must keep a leading zero. Six one-digit boxes
+        # are unchanged: each of those values is a single character.
+        def leading_zero(key, now):
+            return "012345"
+        codes.get_code = leading_zero
+        asked.clear()
+        check(_js("document.getElementById('num').click(); 'clicked'") ==
+              "clicked", "could not click the number field")
+        check(asked == [origin], "the number field asked for %r" % asked)
+        check(wait_for(_code_popover, 5), "no menu for the number field")
+        action = _code_action("bob")
+        check(action, "no bob row for the number field")
+        App().lookup_action(action).activate(None)
+        check(wait_for(lambda: _totp_value("num") == "012345", 5),
+              "number field got %r" % _totp_value("num"))
+        window().close_popovers()
+        check(wait_for(lambda: _code_popover() is None, 3),
+              "the number-field menu stayed open")
+        codes.get_code = wrapped_get_code
         # No login name: the row says what it will do. A "_" is not a shortcut.
         supplied["items"] = [TotpItem(origin, "", ada_key),
                              TotpItem(origin, "a_b", bob_key)]
@@ -8576,6 +8608,39 @@ def s_totp_fill():
                   _code_menu_entries(popover.get_menu_model())]
         check(labels == ["2FA code", "Fill in the code", "a__b"],
               "empty login was labelled %r" % labels)
+        # Two pages, one login. The second menu must not retarget the first,
+        # and closing each menu must drop its action.
+        from eolie.menu_code import CodeMenu
+        filled = []
+
+        class _View:
+            def fill_code(self, got):
+                filled.append(self)
+
+        views = (_View(), _View())
+        menus = [CodeMenu(view, window()) for view in views]
+        found = []
+        try:
+            for menu in menus:
+                menu.add_item(ada)
+            for menu in menus:
+                actions = [act[4:] for text, act in _code_menu_entries(menu)
+                           if act.startswith("app.")]
+                check(len(actions) == 1, "a page menu has no row (%r)" %
+                      actions)
+                found.append(actions[0])
+            check(found[0] != found[1], "two pages share one code action")
+            check(all(App().lookup_action(name) is not None for name in found),
+                  "the second page removed the first page's action")
+            App().lookup_action(found[0]).activate(None)
+            check(filled == [views[0]], "the row filled the wrong page")
+            for menu in menus:
+                menu.dismiss()
+            check(all(App().lookup_action(name) is None for name in found),
+                  "the code action stayed after dismiss")
+        finally:
+            for menu in menus:
+                menu.dismiss()
     finally:
         codes.get_code = real_get_code
         helper.__dict__.pop("get", None)
@@ -8651,7 +8716,11 @@ def s_totp_right_site():
         check(wait_for(lambda: _totp_value("otp") == "stay", 5),
               "the other site's field is %r" % _totp_value("otp"))
         check(bank not in asked, "leaving asked the helper for %r" % asked)
-        App().lookup_action(action_name).activate(None)
+        # Navigation closes the menu, which removes the action. If it is
+        # still there, choosing it must not fill the page we landed on.
+        left = App().lookup_action(action_name)
+        if left is not None:
+            left.activate(None)
         changed = wait_for(lambda: _totp_value("otp") != "stay", 0.8)
         check(not changed and _js("location.origin") == bank,
               "after leaving, the page got %r at %r" %
@@ -8921,6 +8990,8 @@ def s_totp_list():
                _totp_code(by_login["bob"]).get_text()))
         copy = _totp_icon(by_login["ada"], "edit-copy-symbolic")
         check(copy, "ada's row has no copy button")
+        check(not _totp_code(by_login["ada"]).get_selectable(),
+              "selecting the code would copy the space")
         copy.emit("clicked")
         copied = _totp_clipboard(listing)
         check(copied == get_code(ada_key, 1030) and " " not in (copied or ""),
@@ -9116,6 +9187,18 @@ def s_totp_add():
         user.set_text("zoe")
         key.set_text(secret_text)
         site.set_text("https://bank.example")
+        taken = len(helper.stored)
+        helper.get_all = lambda callback, *args: callback(None, *args)
+        save.emit("clicked")
+        check(len(helper.stored) == taken, "a failed read called store")
+        check(dialog.get_mapped(), "a failed read closed the dialog")
+        check(key.get_text() == secret_text, "a failed read cleared the key")
+        check(wait_for(lambda: any(
+            isinstance(w, Gtk.Label) and w.get_visible() and w.get_mapped() and
+            w.get_text() == "The keyring did not save the key."
+            for w in walk_widgets(dialog)), 3),
+              "a failed read did not say the key was not saved")
+        del helper.get_all
         helper.ok = False
         save.emit("clicked")
         check(dialog.get_mapped(), "a failed save closed the dialog")

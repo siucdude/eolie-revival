@@ -33,23 +33,44 @@ class CodeMenu(Gio.Menu):
         self.__webview = webview
         self.__window = window
         self.__section = Gio.Menu()
+        self.__actions = []
         self.append_section(_("2FA code"), self.__section)
 
     def add_item(self, item):
         """
             Add one saved login. The code is made when the row is chosen.
+            The action name carries this page, so another page cannot retarget it.
             @param item as TotpItem
         """
-        encoded = "code-" + sha256(
-            ("%s\n%s" % (item.hostname, item.login)).encode("utf-8")).hexdigest()
+        # id() is this page for as long as the view lives. A second window
+        # opening the same login must not replace this action.
+        encoded = "code-%x-%s" % (
+            id(self.__webview),
+            sha256(("%s\n%s" % (item.hostname, item.login)).encode(
+                "utf-8")).hexdigest())
         if App().lookup_action(encoded) is not None:
             App().remove_action(encoded)
         action = Gio.SimpleAction.new(encoded, None)
         App().add_action(action)
+        if encoded not in self.__actions:
+            self.__actions.append(encoded)
         action.connect("activate", self.__on_action_clicked, item)
         # A setup key with no login still needs a row the person can choose
         label = (item.login or _("Fill in the code")).replace("_", "__")
         self.__section.append_item(Gio.MenuItem.new(label, "app.%s" % encoded))
+
+    def dismiss(self):
+        """
+            Remove this menu's actions so the setup key is not kept
+        """
+        names = self.__actions
+        self.__actions = []
+        app = App()
+        if app is None:
+            return
+        for name in names:
+            if app.lookup_action(name) is not None:
+                app.remove_action(name)
 
 #######################
 # PRIVATE             #

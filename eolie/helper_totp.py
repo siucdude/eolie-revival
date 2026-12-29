@@ -87,7 +87,9 @@ class TotpHelper:
 
     def get(self, hostname, callback, *args):
         """
-            Setup keys for one site, sorted by login. One call, or [] .
+            Setup keys for one site, sorted by login.
+            The callback runs once: the list, or None when the search fails.
+            An empty list means nothing is stored.
             @param hostname as str
             @param callback as function, callback(items, *args)
             @param args
@@ -97,7 +99,9 @@ class TotpHelper:
 
     def get_all(self, callback, *args):
         """
-            Every setup key, sorted by site then login. One call, or [] .
+            Every setup key, sorted by site then login.
+            The callback runs once: the list, or None when the search fails.
+            An empty list means nothing is stored.
             @param callback as function, callback(items, *args)
             @param args
         """
@@ -171,7 +175,7 @@ class TotpHelper:
             if delivered:
                 raise
             Logger.warning("TotpHelper::get(): keys not read")
-            deliver([])
+            deliver(None)
 
     def __read(self, item):
         """
@@ -216,9 +220,9 @@ class TotpHelper:
             @param sort_key as function
             @param deliver as function
         """
-        found = []
         try:
             items = Secret.password_search_finish(result)
+            found = []
             for item in items or []:
                 parsed = self.__read(item)
                 if parsed is not None:
@@ -226,7 +230,8 @@ class TotpHelper:
             found.sort(key=sort_key)
         except Exception:
             Logger.warning("TotpHelper::get(): keys not read")
-            found = []
+            deliver(None)
+            return
         deliver(found)
 
     def __on_clear(self, source, result, tell):

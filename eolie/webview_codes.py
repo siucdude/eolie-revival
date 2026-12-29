@@ -54,6 +54,7 @@ class WebViewCodes:
         """
         self.__helper = TotpHelper()
         self.__popover = None
+        self.__code_menu = None
 
     def show_code_menu(self):
         """
@@ -118,12 +119,28 @@ class WebViewCodes:
 
     def __close_menu(self):
         """
-            Hide the code menu
+            Hide the code menu and drop its actions
         """
         popover = self.__popover
+        menu = self.__code_menu
         self.__popover = None
+        self.__code_menu = None
+        if menu is not None:
+            menu.dismiss()
         if popover is not None:
             popover.popdown()
+
+    def __on_code_menu_closed(self, popover, menu):
+        """
+            The menu is gone. Do not keep its setup key.
+            @param popover as Gtk.Popover
+            @param menu as CodeMenu
+        """
+        menu.dismiss()
+        if self.__code_menu is menu:
+            self.__code_menu = None
+        if self.__popover is popover:
+            self.__popover = None
 
     def __run_set_code(self, origin, code):
         """
@@ -142,8 +159,9 @@ class WebViewCodes:
 
     def __on_codes(self, items, hostname):
         """
-            Show the menu for the page that asked
-            @param items as [TotpItem]
+            Show the menu for the page that asked.
+            None is a failed search: no menu, and nothing is filled.
+            @param items as [TotpItem] or None
             @param hostname as str
         """
         try:
@@ -155,7 +173,8 @@ class WebViewCodes:
                 return
             if self.__menu_open():
                 return
-            if not items:
+            # None: the search failed. []: nothing stored. Neither fills.
+            if items is None or not items:
                 return
             menu = CodeMenu(self, self.window)
             for item in items:
@@ -166,6 +185,8 @@ class WebViewCodes:
             popover.set_autohide(False)
             popover.set_parent(self)
             self.window.register(popover)
+            popover.connect("closed", self.__on_code_menu_closed, menu)
+            self.__code_menu = menu
             rect = Gdk.Rectangle()
             rect.x = self._last_click_event_x
             rect.y = self._last_click_event_y - 10

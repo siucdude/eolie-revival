@@ -262,7 +262,7 @@ class TotpList(Adw.PreferencesGroup):
         code.add_css_class("numeric")
         code.add_css_class("title-4")
         code.set_valign(Gtk.Align.CENTER)
-        code.set_selectable(True)
+        code.set_selectable(False)
         row.totp_code = code
         copy = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         copy.add_css_class("flat")
@@ -560,14 +560,22 @@ class TotpAddDialog(Adw.Dialog):
 
     def __on_checked(self, items, item):
         """
-            Ask before overwriting the same site and user name
-            @param items as [TotpItem]
+            Ask before overwriting the same site and user name.
+            None means the search failed: do not store.
+            @param items as [TotpItem] or None
             @param item as TotpItem
         """
         if not self.get_mapped():
             self.__busy = False
             return
-        for found in items or []:
+        # None is a failed read. [] means nothing stored. Do not store
+        # over a key the keyring could not show.
+        if items is None:
+            self.__busy = False
+            self.__error.set_visible(True)
+            self.__update_save()
+            return
+        for found in items:
             if found.hostname == item.hostname and found.login == item.login:
                 self.__ask_replace(item)
                 return

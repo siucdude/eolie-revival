@@ -10,6 +10,10 @@
     }
 
     function fill(input, value) {
+        // A number input drops a leading zero: 012345 would become 12345.
+        if (input.type === "number") {
+            input.type = "text";
+        }
         input.value = value;
         // Pages that keep the value in a script only see these
         input.dispatchEvent(new Event("input", {bubbles: true}));
