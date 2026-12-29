@@ -10,7 +10,8 @@ build=dist/deb-build
 root=dist/deb-root
 rm -rf "$build" "$root"
 mkdir -p dist
-meson setup "$build" --prefix=/usr --buildtype=plain >/dev/null
+meson setup "$build" --prefix=/usr --buildtype=plain \
+    -Dapp-id=org.gnome.Eolie >/dev/null
 # DESTDIR: meson skips the icon cache / schema post-install steps, dpkg
 # triggers (glib, hicolor icons, desktop database) run them on install
 DESTDIR="$PWD/$root" meson install -C "$build" >/dev/null
@@ -21,7 +22,7 @@ pydir=$(cd "$root" && find usr/lib -maxdepth 3 -type d -name eolie | head -n 1)
 
 doc="$root/usr/share/doc/eolie"
 mkdir -p "$doc"
-cat > "$doc/copyright" <<COPYRIGHT
+{ cat <<COPYRIGHT
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Eolie
 Source: https://github.com/siucdude/eolie-revival
@@ -32,7 +33,14 @@ Copyright: 2016-2021 Cédric Bellegarde
 License: GPL-3.0-or-later
  On Debian systems, the full text of the GNU General Public License
  version 3 can be found in /usr/share/common-licenses/GPL-3.
+
+Files: usr/share/eolie-app/hunspell/*
+Copyright: Kevin Atkinson and others, see below
+License: SCOWL
 COPYRIGHT
+    # An empty line is " ." in this format
+    sed 's/^[[:space:]]*$/./; s/^/ /' data/hunspell/COPYING
+} > "$doc/copyright"
 printf 'eolie (%s) unstable; urgency=medium\n\n  * Release %s, see https://github.com/siucdude/eolie-revival/releases\n\n -- %s  %s\n' \
     "$version" "$version" "$maintainer" "$(date -R)" | gzip -9n > "$doc/changelog.gz"
 
@@ -45,8 +53,8 @@ Maintainer: $maintainer
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-gi (>= 3.42), python3-gi-cairo, python3-cairo,
  python3-bs4, gir1.2-gtk-4.0 (>= 4.14), gir1.2-adw-1 (>= 1.5), gir1.2-webkit-6.0,
- gir1.2-soup-3.0, gir1.2-secret-1, gir1.2-graphene-1.0, python3-sentry-sdk
-Recommends: gstreamer1.0-plugins-good, gstreamer1.0-libav
+ gir1.2-soup-3.0, gir1.2-secret-1, gir1.2-graphene-1.0
+Recommends: python3-sentry-sdk, gstreamer1.0-plugins-good, gstreamer1.0-libav
 Section: web
 Priority: optional
 Homepage: https://eolie.io

@@ -17,6 +17,7 @@ from gettext import gettext as _
 from eolie.utils import get_resource_path, get_current_monitor_model
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
+from eolie.download_manager import download_dir_uri
 from eolie.define import App
 from eolie.telemetry import HELP_TEXT
 
@@ -27,8 +28,8 @@ class SettingsDialog:
     """
 
     __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
-                 "remember-session", "open-downloads", "enable-plugins",
-                 "developer-extras", "do-not-track", "autoplay-videos",
+                 "remember-session", "confirm-quit",
+                 "open-finished-downloads", "developer-extras", "do-not-track", "autoplay-videos",
                  "remember-passwords", "enable-suggestions", "telemetry"]
 
     __RANGE = ["min-font-size", "max-popular-items"]
@@ -65,34 +66,19 @@ class SettingsDialog:
                     self.__locked.append(widget)
         self.__set_default_zoom_level(builder.get_object("default_zoom_level"))
         self.__download_chooser_button = builder.get_object("download_chooser")
-        dir_uri = App().settings.get_value("download-uri").get_string()
-        if not dir_uri:
-            directory = GLib.get_user_special_dir(
-                GLib.UserDirectory.DIRECTORY_DOWNLOAD)
-            if directory is not None:
-                dir_uri = GLib.filename_to_uri(directory, None)
-        if dir_uri:
-            self.__show_chosen_file(self.__download_chooser_button, dir_uri,
-                                    "folder-symbolic")
-        self.__user_script_chooser_button = builder.get_object(
-            "user_script_chooser")
-        script_uri = App().settings.get_value("user-script-uri").get_string()
-        if script_uri:
-            self.__show_chosen_file(self.__user_script_chooser_button,
-                                    script_uri, "text-x-generic-symbolic")
+        self.__show_chosen_file(self.__download_chooser_button,
+                                download_dir_uri(), "folder-symbolic")
         # Connect action button signals manually (GTK4: builder.connect_signals removed)
         if self.__download_chooser_button:
             self.__download_chooser_button.connect("clicked",
                                                    self._on_download_chooser_clicked)
-        if self.__user_script_chooser_button:
-            self.__user_script_chooser_button.connect("clicked",
-                                                      self._on_user_script_chooser_clicked)
         # Ids as in SettingsDialog.ui (the GTK3 file connected these there;
         # a lookup with guessed ids left four of them doing nothing)
         for btn_id, handler in (
                 ("search_engines_button", self._on_configure_engines_clicked),
                 ("notifications_button",
                  self._on_configure_notifications_clicked),
+                ("user_scripts_button", self._on_user_scripts_clicked),
                 ("open-downloads_button3", self._on_manage_passwords_clicked),
                 ("open-downloads_button4",
                  self._on_clear_personnal_data_clicked)):
@@ -106,14 +92,13 @@ class SettingsDialog:
                            key, webkit_key)
         for setting in self.__BOOLEAN:
             button = builder.get_object("%s_boolean" % setting)
+            value = App().settings.get_value(setting).get_boolean()
+            # GTK4: set "active" (the knob), "state" alone only lights the
+            # track with the knob off. Before the signal: looking at the
+            # settings must not save them, a new default would never apply
+            button.set_active(value)
+            self.__lock_for_boolean(setting, value)
             button.connect("state-set", self._on_boolean_state_set)
-            value = App().settings.get_value(setting)
-            # Only setting switch on fires a signal. GTK4: set "active" (the
-            # knob), "state" alone only lights the track with the knob off
-            if value:
-                button.set_active(True)
-            else:
-                self._on_boolean_state_set(button, False)
         for setting in self.__ENTRY:
             entry = builder.get_object("%s_entry" % setting)
             entry.connect("changed", self._on_entry_changed)
@@ -153,10 +138,7 @@ class SettingsDialog:
         setting = widget.get_name()
         App().settings.set_value(setting,
                                  GLib.Variant("b", state))
-        if setting in self.__LOCKED_ON.keys():
-            self.__lock_for_setting(setting, not state)
-        elif setting in self.__LOCKED_OFF.keys():
-            self.__lock_for_setting(setting, state)
+        self.__lock_for_boolean(setting, state)
 
     def _on_range_changed(self, widget):
         """
@@ -205,20 +187,6 @@ class SettingsDialog:
                              self.__on_file_chosen, "download-uri",
                              self.__download_chooser_button)
 
-    def _on_user_script_chooser_clicked(self, button):
-        """
-            Open file chooser dialog for user script
-            @param button as Gtk.Button
-        """
-        dialog = Gtk.FileDialog.new()
-        dialog.set_title(_("Select user script"))
-        script_uri = App().settings.get_value("user-script-uri").get_string()
-        if script_uri:
-            dialog.set_initial_file(Gio.File.new_for_uri(script_uri))
-        dialog.open(self.__settings_dialog, None,
-                    self.__on_file_chosen, "user-script-uri",
-                    self.__user_script_chooser_button)
-
     def _on_configure_engines_clicked(self, button):
         """
             Show Web engines configurator
@@ -226,6 +194,15 @@ class SettingsDialog:
         """
         from eolie.dialog_search_engine import SearchEngineDialog
         self.__push_subpage(SearchEngineDialog(), _("Search engines"))
+
+    def _on_user_scripts_clicked(self, button):
+        """
+            Show user scripts
+            @param button as Gtk.Button
+        """
+        from eolie.dialog_user_scripts import UserScriptsPage
+        self.__settings_dialog.push_subpage(
+            UserScriptsPage(self.__settings_dialog))
 
     def _on_configure_notifications_clicked(self, button):
         """
@@ -254,6 +231,17 @@ class SettingsDialog:
 #######################
 # PRIVATE             #
 #######################
+    def __lock_for_boolean(self, setting, state):
+        """
+            Lock the rows that follow a switch
+            @param setting as str
+            @param state as bool
+        """
+        if setting in self.__LOCKED_ON.keys():
+            self.__lock_for_setting(setting, not state)
+        elif setting in self.__LOCKED_OFF.keys():
+            self.__lock_for_setting(setting, state)
+
     def __lock_for_setting(self, setting, sensitive):
         """
             Lock widgets for setting
@@ -341,9 +329,7 @@ class SettingsDialog:
             return
         uri = f.get_uri()
         App().settings.set_value(key, GLib.Variant("s", uri))
-        self.__show_chosen_file(button, uri, "folder-symbolic"
-                                if key == "download-uri"
-                                else "text-x-generic-symbolic")
+        self.__show_chosen_file(button, uri, "folder-symbolic")
 
     def __show_chosen_file(self, button, uri, icon_name):
         """

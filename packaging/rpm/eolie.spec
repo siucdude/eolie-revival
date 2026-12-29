@@ -4,7 +4,7 @@
 # packaging/build-package.sh builds, installs and starts it in a container.
 
 Name:           eolie
-Version:        0.12.6
+Version:        0.13.5
 Release:        1%{?dist}
 Summary:        Web browser for GNOME
 
@@ -52,7 +52,7 @@ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 %autosetup -n eolie-revival-%{version}
 
 %build
-%meson
+%meson -Dapp-id=org.gnome.Eolie
 %meson_build
 
 %install
@@ -74,6 +74,24 @@ ExColo, ports it to GTK 4, libadwaita and WebKitGTK 6.0.
 %{_datadir}/icons/hicolor/*/apps/org.gnome.Eolie*
 
 %changelog
+* Tue Dec 29 2026 ExColo <hello@eolie.io> - 0.13.5-1
+- Security fixes: clipboard, certificates, downloads, other apps, saved logins
+
+* Sun Dec 27 2026 ExColo <hello@eolie.io> - 0.13.4-1
+- The sidebar says when a new version is out; a sent crash report is not asked about again
+
+* Sun Dec 27 2026 ExColo <hello@eolie.io> - 0.13.3-1
+- www.wikipedia.org opens without a long wait; crash fix for the Flatpak
+
+* Sun Dec 27 2026 ExColo <hello@eolie.io> - 0.13.2-1
+- No empty strip over the page, tidier bookmark library, new store pictures
+
+* Sat Dec 26 2026 ExColo <hello@eolie.io> - 0.13.1-1
+- Eolie asks to save a password again, on every kind of login form
+
+* Sat Dec 26 2026 ExColo <hello@eolie.io> - 0.13.0-1
+- Sidebar button, XBEL bookmark import and export, working feature switches
+
 * Thu Dec 24 2026 ExColo <hello@eolie.io> - 0.12.6-1
 - User agent follows the WebKitGTK this package is built against
 

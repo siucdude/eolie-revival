@@ -68,6 +68,15 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__escape_keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         self.__escape_keys.connect("key-pressed", self.__on_escape_pressed)
         self.add_controller(self.__escape_keys)
+        # An accelerator would run after the focused page, and the page
+        # eats F9. Handle it here, before the page sees the key.
+        self.__sidebar_keys = Gtk.EventControllerKey.new()
+        self.__sidebar_keys.set_propagation_phase(
+            Gtk.PropagationPhase.CAPTURE)
+        self.__sidebar_keys.connect("key-pressed", self.__on_sidebar_key)
+        self.__sidebar_keys.connect("key-released",
+                                    self.__on_sidebar_key_released)
+        self.add_controller(self.__sidebar_keys)
 
         # Set window actions
         shortcut_action = Gio.SimpleAction.new("shortcut",
@@ -143,8 +152,8 @@ class Window(Adw.ApplicationWindow, WindowState):
             self.remove_controller(self.__motion_ctrl)
             self.__motion_ctrl = None
         GLib.idle_add(self.__fullscreen_revealer.unparent)
-        if App().settings.get_value("show-sidebar"):
-            self.__container.sites_manager.show()
+        self.__fullscreen_toolbar.release()
+        self.__container.apply_sidebar(False)
         self.__fullscreen_toolbar = None
         self.__fullscreen_revealer = None
         self.__toolbar.show()
@@ -517,6 +526,47 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__setup_window(is_maximized)
         self.update_zoom_level(False)
 
+    def __on_sidebar_key(self, controller, keyval, keycode, state):
+        """
+            F9 hides or shows the sites column before the page sees it
+            @param controller as Gtk.EventControllerKey
+            @param keyval as int
+            @param keycode as int
+            @param state as Gdk.ModifierType
+            @return bool
+        """
+        if keyval != Gdk.KEY_F9:
+            return False
+        if state & (Gdk.ModifierType.CONTROL_MASK |
+                    Gdk.ModifierType.ALT_MASK |
+                    Gdk.ModifierType.SHIFT_MASK |
+                    Gdk.ModifierType.SUPER_MASK):
+            return False
+        # Claim the key, including auto-repeat. The toggle is on
+        # release, so holding F9 does not flip the column on every repeat.
+        # An accelerator ran after the page, which ate F9.
+        return True
+
+    def __on_sidebar_key_released(self, controller, keyval, keycode, state):
+        """
+            One F9 press, one toggle
+            @param controller as Gtk.EventControllerKey
+            @param keyval as int
+            @param keycode as int
+            @param state as Gdk.ModifierType
+            @return bool
+        """
+        if keyval != Gdk.KEY_F9:
+            return False
+        if state & (Gdk.ModifierType.CONTROL_MASK |
+                    Gdk.ModifierType.ALT_MASK |
+                    Gdk.ModifierType.SHIFT_MASK |
+                    Gdk.ModifierType.SUPER_MASK):
+            return False
+        self.lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        return True
+
     def __on_key_pressed(self, controller, keyval, keycode, state):
         """
             Update PagesManager sort on Ctrl<Tab>
@@ -658,9 +708,8 @@ class Window(Adw.ApplicationWindow, WindowState):
             active = self.toolbar.actions.view_button.get_active()
             self.toolbar.actions.view_button.set_active(not active)
         elif string == "show_sidebar":
-            value = App().settings.get_value("show-sidebar")
-            App().settings.set_value("show-sidebar",
-                                     GLib.Variant("b", not value))
+            shown = App().settings.get_boolean("show-sidebar")
+            App().settings.set_boolean("show-sidebar", not shown)
         elif string == "mse_enabled":
             self.container.webview.set_setting("enable-mediasource", True)
             self.container.webview.reload()

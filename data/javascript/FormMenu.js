@@ -1,30 +1,38 @@
+// A click on a login field opens the menu of saved logins.
+// Returns the names of the user name fields, one per line. The line after the
+// last one is empty: that is also the name of a login with only a password.
+(function() {
+    const types = ["text", "email", "search", "tel"];
+    const names = ["login", "user", "email"];
+    let user_form_names = "";
 
-formsArrayMenu = document.querySelectorAll("form");
-user_form_names = "";
-formsArrayMenu.forEach(function(form) {
-    inputsArrayMenu = form.querySelectorAll("input");
-    inputsArrayMenu.forEach(function(input) {
-        const types = ["text", "email", "search"];
-        const names = ["login", "user", "email"];
-        let name = input.getAttribute("name");
-        let type = input.getAttribute("type");
-        let valid_type = types.includes(type);
-        let valid_name = false;
-        if (name !== null) {
-            for (let i = 0; i < names.length; i++) {
-                if (name.search(names[i]) != -1) {
-                    valid_name = true;
-                }
+    function key(input) {
+        return input.getAttribute("name") || input.id || "";
+    }
+
+    function menu(input, name) {
+        input.addEventListener("click", function() {
+            alert("@EOLIE_FORM_MENU_MESSAGE@\n" + name);
+        });
+    }
+
+    document.querySelectorAll("form").forEach(function(form) {
+        let password = null;
+        let has_user = false;
+        form.querySelectorAll("input").forEach(function(input) {
+            const name = key(input);
+            if (input.type == "password") {
+                password = password || input;
+            } else if (name != "" && (types.includes(input.type) ||
+                    names.some(function(word) { return name.includes(word); }))) {
+                has_user = true;
+                user_form_names += name + "\n";
+                menu(input, name);
             }
-            if (type != "password" && (valid_type || valid_name)) {
-                user_form_names = user_form_names.concat(input.name, "\n");
-                input.addEventListener("click", function() {
-                    message = "@EOLIE_FORM_MENU_MESSAGE@\n";
-                    message += input.name;
-                    alert(message);
-                });
-            }
+        });
+        if (password !== null && !has_user) {
+            menu(password, "");
         }
     });
-});
-user_form_names;
+    return user_form_names;
+})();

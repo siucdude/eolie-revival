@@ -1,5 +1,5 @@
 project('eolie',
-  version: '0.12.6',
+  version: '0.13.5',
   meson_version: '>= 0.64.0',
 )
 
@@ -32,8 +32,9 @@ else
 endif
 
 # base_id names the installed desktop file, metainfo and icons, and is the
-# D-Bus name. The .deb keeps org.gnome.Eolie; the Flatpak is io.eolie.Eolie
-# (org.gnome. is reserved on Flathub for GNOME's own apps).
+# D-Bus name. The default is io.eolie.Eolie (org.gnome. is reserved on Flathub
+# for GNOME's own apps). The .deb, RPM and Arch packages set org.gnome.Eolie:
+# WebKit keeps site data in a folder with this name, so a change would lose it.
 base_id = get_option('app-id')
 if get_option('devel').enabled()
   appid = 'None'

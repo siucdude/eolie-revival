@@ -43,9 +43,12 @@ class Context:
             context.set_cache_model(WebKit.CacheModel.WEB_BROWSER)
         context.set_spell_checking_enabled(
             App().settings.get_value("enable-spell-check"))
+        # Settings writes the key and does not touch WebKit itself.
+        # The spell-check menu does both; this covers the Settings switch.
+        App().settings.connect("changed::enable-spell-check",
+                               self.__on_spell_check_changed)
         context.register_uri_scheme("populars", self.__on_populars_scheme)
         context.register_uri_scheme("internal", self.__on_internal_scheme)
-        context.register_uri_scheme("accept", self.__on_accept_scheme)
         context.get_security_manager().register_uri_scheme_as_local("populars")
         # WebKit6: the web process sandbox is always on (no setter)
         values = App().settings.get_value("notification-domains")
@@ -61,6 +64,14 @@ class Context:
 #######################
 # PRIVATE             #
 #######################
+    def __on_spell_check_changed(self, settings, key):
+        """
+            Settings (or anything else) flipped spell checking
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        self.__context.set_spell_checking_enabled(settings.get_value(key))
+
     def __on_populars_scheme(self, request):
         """
             Show populars web pages
@@ -155,38 +166,18 @@ class Context:
         icon_paintable = icon_theme.lookup_icon(
             icon_name, None, 22, 1,
             Gtk.TextDirection.NONE, Gtk.IconLookupFlags(0))
-        if icon_paintable is None:
-            return
-        icon_file = icon_paintable.get_file()
-        if icon_file is None:
-            return
-        filename = icon_file.get_path()
-        if filename is None:
-            return
-        if filename.endswith(".png"):
-            mime = "image/png"
-        else:
-            mime = "image/svg+xml"
-        f = Gio.File.new_for_path(filename)
-        request.finish(f.read(), -1, mime)
-
-    def __on_accept_scheme(self, request):
-        """
-            Accept certificate for uri
-            @param request as WebKit.URISchemeRequest
-        """
-        view = request.get_web_view()
-        if view.bad_tls is None:
-            return
-        request_uri = request.get_uri()
-        parsed = urlparse(request_uri)
-        uri = request_uri.replace("accept://", "https://")
-        if not App().websettings.get("accept_tls", uri):
-            App().websettings.set("accept_tls", uri, True)
-        # WebKit 6: TLS exceptions live on the page's NetworkSession.
-        # WebContext no longer has this call (Bugsink EOLIE-2).
-        view.get_network_session().allow_tls_certificate_for_host(
-            view.bad_tls,
-            # Remove port
-            parsed.netloc.split(":")[0])
-        view.load_uri(uri)
+        # A file of the theme, or one inside GTK (resource://)
+        icon_file = None if icon_paintable is None \
+            else icon_paintable.get_file()
+        # Always answer: the page that asks loads until then
+        try:
+            if icon_file is None:
+                raise GLib.Error.new_literal(Gio.io_error_quark(),
+                                             "No icon: %s" % icon_name,
+                                             Gio.IOErrorEnum.NOT_FOUND)
+            mime = "image/png" if icon_file.get_uri().endswith(".png") \
+                else "image/svg+xml"
+            request.finish(icon_file.read(), -1, mime)
+        except GLib.Error as e:
+            Logger.info("Context::__on_internal_scheme(): %s", e)
+            request.finish_error(e)

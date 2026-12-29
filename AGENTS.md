@@ -52,11 +52,14 @@ says where the owner's task list is and how to update it.
 | `AGENTS.md` (this) | How to work in the repo: setup, run, architecture, rules |
 | `docs/ROADMAP.md` | What's left to do, feature status checklist. **Update it as you finish work.** |
 | `tools/exercise.py` | Automated feature scenarios against the real app (see "Run") |
+| `.github/workflows/flaky.yml`, `tools/flaky.py` | Repeats the scenarios and lists the ones that do not always pass (see "CI") |
+| `.github/workflows/sandboxed.yml`, `tools/package_pages.py` | The Flatpak and the snap: build, install, open pages (see "CI") |
 | `.github/workflows/ci.yml`, `tools/ci*.sh` | CI on every push, the same run locally in Docker, a short failure report (see "CI") |
 | `MAINTAINER_NOTES.md` | Technical log of the GTK4 port: every API change made and every runtime bug fixed, with root causes |
 | `packaging/` | `.deb` and Flatpak build scripts, the Flatpak manifest, the RPM spec and the Arch `PKGBUILD` (see "Releases") |
 | `docs/PACKAGING.md` | RPM (Fedora, EL 10) and Arch packages: what exists, which distros, what is left |
 | `docs/WEBSITE_BRIEF.md` | Brief for whoever builds eolie.io: facts, wording, install steps, assets |
+| `.claude/skills/eolie-qa/SKILL.md` | How to test a change: the level, reading results, known traps |
 | `docs/superpowers/plans/2026-03-28-gtk4-migration.md` | The original GTK4 migration plan |
 | `docs/superpowers/specs/2026-12-14-spaces-design.md` | Spaces design. The site-facing summary is in `docs/WEBSITE_BRIEF.md` |
 | `CLAUDE.md`, `GEMINI.md` | Thin pointers to this file for tools that look for those names |
@@ -97,7 +100,7 @@ python3 run_local.py
 ### Install (the real browser)
 
 ```bash
-meson setup _build --prefix=$HOME/.local     # once
+meson setup _build --prefix=$HOME/.local -Dapp-id=org.gnome.Eolie   # once
 meson install -C _build                        # after pulling changes
 meson test -C _build                           # validates desktop/appdata/schema files
 ninja -C _build uninstall                      # remove (profile is kept)
@@ -106,10 +109,12 @@ ninja -C _build uninstall                      # remove (profile is kept)
 Installs `~/.local/bin/eolie`, the Python package in
 `~/.local/lib/python3/dist-packages/eolie`, UI/CSS/JS in `~/.local/share/eolie-app`
 (**not** `share/eolie`: that is the profile dir), the schema, desktop entry,
-metainfo and icons. App id `org.gnome.Eolie` (meson option `-Dapp-id`; the Flatpak
-builds with `io.eolie.Eolie`, which renames the desktop file, metainfo, icons and
-D-Bus name and adds `provides`/`replaces` `org.gnome.Eolie`; source file names and
-the GSettings schema id stay `org.gnome.Eolie`). The installed copy does not change
+metainfo and icons. The meson option `-Dapp-id` defaults to `io.eolie.Eolie` (Flatpak,
+snap) and names the desktop file, metainfo, icons and D-Bus name. The `.deb`, RPM, Arch
+and source installs pass `org.gnome.Eolie`: WebKit's site data folder has that name, so
+without it they would start without their site data. An existing `_build` keeps its id.
+A build with another id than `org.gnome.Eolie` adds `provides`/`replaces` for it. Source
+file names and the GSettings schema id stay `org.gnome.Eolie`. The installed copy does not change
 when you edit the source: reinstall to update it. Needs `meson` and `ninja-build`
 (no -dev packages: configure only checks the GI typelibs). Translations from
 `po/` are installed as gettext catalogs; `eolie/translations.py` compiles them,
@@ -119,7 +124,7 @@ are still installed in English. The GNOME Shell search provider
 
 ### Releases and packages
 
-Current release: **0.12.6** (2026-12-24), the Holiday Version. The user agent says Ubuntu only when the linked WebKitGTK does. Fedora, Debian, Arch and the Flatpak say Linux. **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
+Current release: **0.13.5** (2026-12-29), security fixes on top of 0.13.4. **0.13.4** (2026-12-27). The sidebar tells of a new version, the Flatpak no longer sees the home folder, a sent crash report is marked as sent. **0.13.3** (2026-12-27). Fixes a Flatpak crash on opening a page, and the slow www.wikipedia.org. **0.13.2** (2026-12-27). No empty strip over a page, tidier bookmark library, new store pictures. **0.13.1** (2026-12-26). Eolie asks to save a password again. **0.13.0** (2026-12-26). A sidebar button, floccus XBEL bookmark files, feature switches that take effect, and night mode without a reload. **0.12.6** (2026-12-24), the Holiday Version. The user agent says Ubuntu only when the linked WebKitGTK does. Fedora, Debian, Arch and the Flatpak say Linux. **0.12.5** (2026-12-24), the Holiday Version. Upstream translations, an English dictionary, start on Python 3.15 (Fedora 45), NaN zoom, and the first RPM and Arch packages (limited testing). **0.12.4** (2026-12-23), the Holiday Edition. Fixes EOLIE-2: Accept Risk and Proceed on a certificate warning uses the page's network session. A crash report is saved and sent only if you submit it on the next start. **0.12.3** (2026-12-21): the Flatpak is renamed `io.eolie.Eolie` (the .deb stays `org.gnome.Eolie`); README "Upgrading" moves an old Flatpak profile. **0.12.2** (same day): a full bookmarks bar no longer forces the window wider than the screen; bookmarks that do not fit move onto the chevron. **0.12.1** (2026-12-21): bookmark fixes. The star's editor takes typing and its Delete works, choosing a folder no longer leaves the popover stuck, the library selects on a click, and right-click menus edit or delete a bookmark in the library and on the bar. Also no ghosted "Search" in the idle address bar. **0.12.0** (2026-12-20): a bookmarks toolbar, a quieter address bar, per-tab mute and tear-off, restore-after-a-kill (off by default), opt-in usage statistics and crash reports, and an update notice in About. **0.11.2** (2026-12-18) added a bookmark library and opening a finished download. **0.11.1** (2026-12-14) fixed the space colour check. **0.11.0** (same day) added Spaces. Versions continue upstream's numbering:
 upstream ended at 0.9.101, so never go back to 0.9.x (dpkg/Flatpak/AppStream compare
 parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `master`.
 
@@ -134,7 +139,7 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    dpkg-deb; maintainer `ExColo <hello@eolie.io>`, override with `DEB_MAINTAINER`).
    Check it without root: `apt-get install --simulate ./dist/eolie_X.Y.Z_all.deb`.
    The install command for people is `sudo apt install ./eolie_X.Y.Z_all.deb`.
-   `dpkg -i` does not download `python3-sentry-sdk`, so it leaves the package
+   `dpkg -i` does not download dependencies, so it can leave the package
    unpacked; `sudo apt install -f` finishes that.
 5. `packaging/build-flatpak.sh` → `dist/eolie-X.Y.Z.flatpak`, app id `io.eolie.Eolie`
    (GNOME 51 runtime). The builder runs sandboxed and can't read `/tmp`: build from
@@ -142,16 +147,26 @@ parts as numbers, and 0.9.0.1 < 0.9.101). Releases are tagged `vX.Y.Z` on `maste
    `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`. The script
    runs the builder app with `FLATPAK_USER_DIR` (it otherwise looks in its own data
    dir and reports the SDK "not installed") and `--no-documents-portal`.
-6. Push the tag. `packages.yml` builds the RPMs and the Arch package from it:
+6. `packaging/publish-repos.sh add` signs the apt and Flatpak repositories on this
+   computer, and replaces `dist/eolie-X.Y.Z.flatpak` with one made from the signed
+   release: it carries the repository's address and key, so it updates itself.
+   `packaging/check-flatpak.sh` must then say `Updates: https://packages.eolie.io/…`.
+   **Owner only**: it asks for the passphrase of the signing key, which is on the
+   owner's computer and an offline backup, never on the server or GitHub. Settings:
+   `~/.config/eolie/repos.conf` (the script's header lists them). The public key is
+   `packaging/eolie-packages.asc`. Never replace it: every installed copy trusts
+   that key. `packaging/test-repos.sh` tests it all with a throwaway key.
+7. Push the tag. `packages.yml` builds the RPMs and the Arch package from it:
    `gh run download` them into `dist/`. Then `gh release create vX.Y.Z` with the
    `.deb`, `.flatpak`, `.rpm` and `.pkg.tar.zst` files and
    SHA-256 checksums in the notes. A fixed release gets a new version, never
    replaced files: apt won't reinstall the same version.
+8. `packaging/publish-repos.sh upload` (owner only) sends the repositories to
+   https://packages.eolie.io.
 
-Testing the Flatpak: it is `io.eolie.Eolie` since 2026-12-21, so it no longer hands
-over to the owner's running `.deb` Eolie (`org.gnome.Eolie`). Install the bundle,
-`timeout 25 flatpak run io.eolie.Eolie`, then
-`flatpak uninstall --user --delete-data io.eolie.Eolie`. Inside the sandbox
+Testing the Flatpak: `packaging/check-flatpak.sh dist/eolie-X.Y.Z.flatpak` runs it
+from a throwaway place. Never use `flatpak uninstall --delete-data` on
+`io.eolie.Eolie`: the owner has it installed, with a real profile. Inside the sandbox
 `~/.var/app` shows only the app's own folder, and libsecret stores passwords in
 `data/keyrings` with a key the Secret portal keeps per app id: a renamed Flatpak
 can't move its own profile or read the old passwords (README "Upgrading" steps).
@@ -182,10 +197,26 @@ Eolie. Ubuntu shows up only when that WebKit was built with Ubuntu branding.
 Debian, Fedora, Arch and the Flatpak's runtime say `Linux`, and the CPU
 token is the one WebKit already reports. Opt-in telemetry is separate and stays off until the person turns it on.
 
-### Smoke test (do this after every change)
+### Testing: which level, when
+
+One command, no AI tokens, only failures printed. The skill
+`.claude/skills/eolie-qa/SKILL.md` has the steps and the known traps: read it
+before testing, whatever tool you are.
+
+| When | Run |
+|---|---|
+| After every change | `python3 tools/qa.py` (scenarios for the changed files, about 1 min) |
+| Before a pull request that touches shared code | `python3 tools/qa.py full` (about 3 min) |
+| Pull request | CI runs the full suite on both Ubuntu versions. Read `tools/ci-report.sh` |
+| Every night | `flaky.yml`: 12 runs per version, and pictures against the last release |
+| Release | Full suite, `packages.yml` on the tag, `packaging/check-flatpak.sh dist/*.flatpak`, and `packaging/snap/check.sh` with the snap installed |
+
+A new `eolie/` file runs the full suite until it is in `AREAS` in `tools/qa.py`.
+
+### Smoke test (the app as a person starts it)
 
 ```bash
-python3 -m compileall -q eolie && timeout 20 python3 run_local.py; echo "exit $?"
+timeout 20 python3 run_local.py; echo "exit $?"
 ```
 
 `exit 124` means it ran for 20 s and was killed by timeout. That's **good**. Any
@@ -267,11 +298,16 @@ A hang dumps every thread's stack after `EXERCISE_TIMEOUT` seconds (default 180)
 
 ### CI: GitHub Actions and `tools/ci-docker.sh`
 
-Every push and pull request runs `.github/workflows/ci.yml` (also weekly, to
-catch Ubuntu updates of GTK/WebKitGTK): compile + `meson test`, the GTK4 audit,
-and every scenario with `--headless` (real keys and pointer, nothing skips), in
-clean `ubuntu:24.04` and `ubuntu:26.04` containers, as a normal user. 26.04 is
-marked experimental: it reports but does not fail the run yet. The run's
+Exit code 139 after every scenario passed is mutter's crash, not Eolie's (note 100): a crash
+of Eolie gives exit 1 and "Mutter terminated with a failure".
+
+Every pull request, and every push to `gtk4-migration`, runs
+`.github/workflows/ci.yml`: compile + `meson test`, the GTK4 audit, and every
+scenario with `--headless` (real keys and pointer, nothing skips), in clean
+`ubuntu:24.04` and `ubuntu:26.04` containers, as a normal user. Both must pass.
+A change to only text files skips it. A branch with no pull request has no CI. A
+scenario that fails and then passes is listed as FLAKY and does not fail the
+run. The run's
 summary page lists only what did not pass; widget screenshots are in its
 `screenshots-*` artifact. `tools/ci-report.sh [run-id]` prints only what did not
 pass in each job (latest run of the current branch by default): read that, not
@@ -285,12 +321,34 @@ CI_IMAGE=ubuntu:26.04 tools/ci-docker.sh # newer GTK/WebKit (Pop!_OS 26.04-like)
 docker rmi eolie-ci:ubuntu-24.04         # after changing the package list in tools/ci.sh
 ```
 
+**Nightly:** `.github/workflows/flaky.yml` runs every scenario 12 times on both
+Ubuntu versions and lists the ones that do not always pass on the run's summary
+page. It also compares pictures of Eolie's widgets with the last release: look
+at them before a release, they never fail the run. By hand:
+
+```bash
+gh workflow run flaky.yml -f scenarios="spaces tls" -f runs=5
+python3 tools/flaky.py --runs 10 spaces   # on your desktop, one run at a time
+```
+
+Look for a bug before making a flaky scenario more patient: `spaces_move_pin`
+was one (note 80). Do not run several desktop runs at once: covered windows are
+not drawn, and dialogs then never open or close.
+
 `tools/ci.sh` holds the steps and the package list; both the workflow and
 `ci-docker.sh` call it, so they cannot drift apart. The containers have no GPU
 (software rendering), no GNOME settings-daemon schemas (like COSMIC), and WebKit
 runs unsandboxed (Docker blocks bubblewrap's namespaces; only the local test
 site is loaded). They are slower than a desktop: wait with `wait_for()`, never
 fixed sleeps.
+
+`.github/workflows/sandboxed.yml` builds the Flatpak and the snap, installs them
+and opens pages in the real app (`tools/package_pages.py`), because both bring a
+WebKitGTK that the Ubuntu runs never see. 10 pages when the packaging changes and
+on a release tag, 100 every night. The snap's WebKitGTK and GNOME come from other
+snaps that update by themselves, so a nightly run can fail without a change here:
+the run's summary lists their versions. It also runs `packaging/snap/check.sh`
+(settings, passwords, video decoders). Nothing is uploaded to a store.
 
 Workflow for a bug: **add or extend a scenario that fails first**, then fix,
 then rerun the whole suite. The scenarios call code, not real mouse clicks, so
@@ -305,13 +363,14 @@ it done (`docs/ROADMAP.md` uses 🤖 vs ✅ for exactly this).
 | Windows | `window.py`, `window_state.py` | `Window(Adw.ApplicationWindow)` |
 | Per-window content | `container*.py` | `Container(Gtk.Paned)`: webview stack, sidebar, overlay, expose (tab overview), reading mode |
 | Web views | `webview.py` + `webview_*.py` mixins | `WebViewMeta` combines navigation, signals, JS, menus, artwork, errors, credentials, night mode, state |
-| WebKit session | `context.py` | URI schemes (`internal:`, `populars:`, `accept:`), cookies, downloads, favicons |
+| WebKit session | `context.py` | URI schemes (`internal:`, `populars:`), cookies, downloads, favicons |
 | Spaces | `spaces.py` | Named projects, one shown per window. Each space has its own `WebKit.NetworkSession` (cookies, storage, cache). Default (`"default"`) stays on `NetworkSession.get_default()` and `cookies_default.db`. Other spaces store data in `EOLIE_DATA_PATH/spaces/<id>` and cache in `EOLIE_CACHE_PATH/spaces/<id>`. History and bookmarks stay shared. Reach a session with `App().spaces.network_session(window.space)` or `webview.get_network_session()`, not `NetworkSession.get_default()`, except for the Default space. Scenarios: `s_spaces_store`, `s_spaces_logins`, `s_spaces_old_session`, `s_spaces_restore`, `s_spaces_switch`, `s_spaces_ui`, `s_spaces_move_pin`, and the space half of `s_clear_data`. |
-| Content blocking | `content_blocker*.py` | Ads/phishing/images/media/popups/scripts via WebKit `UserContentFilterStore` |
+| Content blocking | `content_blocker*.py` | Ads/images/media/popups/scripts via WebKit `UserContentFilterStore` |
 | Telemetry | `telemetry.py` | Opt-in daily ping. Crash reports are saved and shown on the next start, and sent only if the person submits them. The exercise app never sends. Off until the person turns it on |
 | Update check | `update_check.py` | Once a day, a release build asks GitHub for the latest release. About links a newer tag. Exercise and `+commit` versions do not ask. Nothing is downloaded |
 | Storage | `database_*.py`, `sqlcursor.py`, `helper_passwords.py` | SQLite (bookmarks/history/settings), libsecret for passwords |
 | UI | `toolbar*.py`, `popover_*.py`, `dialog_*.py`, `menu_*.py`, `widget_*.py`, `pages_manager_*.py`, `sites_manager*.py` | Many load GtkBuilder `.ui` files from `data/` |
+| User scripts | `user_script.py` (header, site rules), `user_scripts.py` (list, `user_scripts.db`), `webview_user_scripts.py` + `data/javascript/UserScript.js` (on the page), `user_script_install.py` (the question, downloads), `dialog_user_scripts.py`, `menu_user_scripts.py` | A page gets the scripts in `decide-policy`, before it is loaded. Python answers only what a script's `@grant` names. Never call them extensions. Notes 96, 97 |
 | Night mode CSS | `css_*.py`, `webview_night_mode.py` | A small CSS parser that rewrites page colours |
 | Assets | `data/*.ui`, `data/*.css`, `data/javascript/*.js`, `data/Readability*.js` | Loaded **from disk**, not GResource (see below) |
 
@@ -424,6 +483,8 @@ webkitgtk.org/reference/webkitgtk/stable). Don't trust memories of GTK3 or WebKi
   Push often: GitHub is the backup.
 - After fixing a runtime bug, add a short entry to `MAINTAINER_NOTES.md` §4
   (symptom, root cause, file, fix). After finishing a roadmap item, tick it in `docs/ROADMAP.md`.
+- Merge pull requests locally (`git merge --no-ff`, then push). GitHub's merge button
+  and `gh pr merge` write the account's own address into the merge commit.
 - Commit email is **hello@eolie.io** (the history was rewritten to it on 2026-12-11
   before going public). Set it per clone: `git config user.email hello@eolie.io`.
   Never commit with a personal address.

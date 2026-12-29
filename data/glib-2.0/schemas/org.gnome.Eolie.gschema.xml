@@ -81,11 +81,6 @@
          <summary>Block JavaScript</summary>
          <description />
       </key>
-      <key type="b" name="block-phishing">
-         <default>true</default>
-         <summary>Block Phishing</summary>
-         <description />
-      </key>
       <key type="b" name="enable-smooth-scrolling">
          <default>true</default>
          <summary>Enable smooth scrolling</summary>
@@ -96,14 +91,20 @@
          <summary>Download folder URI</summary>
          <description />
       </key>
-      <key type="b" name="open-downloads">
-         <default>true</default>
+      <!-- Was open-downloads, which Settings saved as on for everyone -->
+      <key type="b" name="open-finished-downloads">
+         <default>false</default>
          <summary>Open finished downloads</summary>
          <description />
       </key>
       <key type="s" name="search-engine">
          <default>"Brave"</default>
          <summary>Web search engine</summary>
+         <description />
+      </key>
+      <key type="b" name="confirm-quit">
+         <default>true</default>
+         <summary>Ask before closing pages with typed text</summary>
          <description />
       </key>
       <key type="b" name="remember-session">
@@ -119,11 +120,6 @@
       <key type="b" name="developer-extras">
          <default>false</default>
          <summary>Enable developer tools</summary>
-         <description />
-      </key>
-      <key type="b" name="enable-plugins">
-         <default>false</default>
-         <summary>Enable plugins</summary>
          <description />
       </key>
       <key type="b" name="use-system-fonts">
@@ -239,6 +235,11 @@
       <key type="s" name="update-check-version">
          <default>""</default>
          <summary>Newest release version the update check has seen</summary>
+         <description />
+      </key>
+      <key type="s" name="update-notice-closed">
+         <default>""</default>
+         <summary>Release whose notice in the sidebar was closed</summary>
          <description />
       </key>
    </schema>

@@ -14,7 +14,6 @@ from gi.repository import Gtk, Gdk, GLib, Pango, Gio, GObject
 
 from gettext import gettext as _
 from urllib.parse import urlparse
-from time import time
 
 from eolie.addresses import is_empty_new_tab, split_addresses, strip_tracking
 from eolie.define import App, LoadingType
@@ -215,8 +214,12 @@ class UriEntry(Gtk.Overlay):
         root = self.get_root()
         if root is not None:
             root.set_focus(self.__entry)
-        uri = self.__window.container.webview.uri
-        parsed = urlparse(uri)
+        # The showing page is None between removing one and showing the
+        # next. A click on the address bar is queued, so it lands there
+        # (Bugsink EOLIE-3).
+        webview = self.__window.container.webview
+        uri = webview.uri if webview is not None else None
+        parsed = urlparse(uri or "")
         if parsed.scheme in ["http", "https", "file"]:
             self.set_text_entry(uri)
             self.__entry.select_region(0, -1)
@@ -324,7 +327,7 @@ class UriEntry(Gtk.Overlay):
         """
         webview = self.__window.container.webview
         self.set_text_entry("")
-        uri = webview.uri
+        uri = webview.uri if webview is not None else None
         if uri is not None:
             bookmark_id = App().bookmarks.get_id(uri)
             self.__icons.set_bookmarked(bookmark_id is not None)
@@ -388,6 +391,16 @@ class UriEntry(Gtk.Overlay):
         self.__entry.set_icon_tooltip_text(
             Gtk.EntryIconPosition.PRIMARY, tooltip or "")
 
+    def offer_credentials(self):
+        """
+            Ask to save the login of the current page
+        """
+        self.__update_secure_content_indicator()
+        # The lock button is covered while the entry is used
+        self.__open_security_popover(
+            self.__lock_button if self.__lock_button.get_mapped()
+            else self.__entry)
+
     def __open_security_popover(self, parent):
         """
             TLS details, or the save-password prompt
@@ -396,7 +409,6 @@ class UriEntry(Gtk.Overlay):
         # The lock button keeps the icon while the entry is covered.
         if self.__lock_button.get_icon_name() == \
                 "dialog-password-symbolic":
-            self.__update_secure_content_indicator()
             from eolie.popover_credentials import CredentialsPopover
             popover = CredentialsPopover(self.__window)
         else:
@@ -413,7 +425,10 @@ class UriEntry(Gtk.Overlay):
             Update PRIMARY icon, Gtk.Entry should be set
         """
         webview = self.__window.container.webview
-        if time() - webview.ctime < 10:
+        if webview is None:
+            self.__set_primary_icon("system-search-symbolic", "")
+            return
+        if webview.credentials_offered:
             self.__set_primary_icon(
                 "dialog-password-symbolic",
                 _("Save password for: %s") % webview.credentials_uri)
@@ -471,10 +486,17 @@ class UriEntry(Gtk.Overlay):
             @param popover as Gtk.popover
         """
         webview = self.__window.container.webview
-        webview.grab_focus()
+        if webview is not None:
+            webview.grab_focus()
+        else:
+            root = self.get_root()
+            if root is not None:
+                root.set_focus(None)
         self.__focus_out()
+        if webview is None:
+            self.set_default_placeholder()
         value = self.__entry.get_text().lstrip().rstrip()
-        if value:
+        if value and webview is not None:
             webview.add_text_entry(value)
         self.__entry.delete_selection()
 
@@ -505,7 +527,8 @@ class UriEntry(Gtk.Overlay):
                 self.__popover.popup("bookmarks")
         else:
             webview = self.__window.container.webview
-            webview.clear_text_entry()
+            if webview is not None:
+                webview.clear_text_entry()
         if self.__entry_changed_id is not None:
             GLib.source_remove(self.__entry_changed_id)
         self.__entry_changed_id = GLib.timeout_add(
@@ -521,7 +544,9 @@ class UriEntry(Gtk.Overlay):
             @param do_completion as bool
         """
         self.__entry_changed_id = None
-        self.__window.container.webview.add_text_entry(self.__current_value)
+        webview = self.__window.container.webview
+        if webview is not None:
+            webview.add_text_entry(self.__current_value)
         if do_completion:
             self.__populate_completion(self.__current_value)
         parsed = urlparse(self.__current_value)
@@ -806,6 +831,15 @@ class UriEntry(Gtk.Overlay):
         """
         webview = self.__window.container.webview
         uri = self.__entry.get_text().lstrip().rstrip()
+        if webview is None:
+            if keyval == Gdk.KEY_Escape:
+                self.set_text_entry("")
+                GLib.idle_add(self.__window.close_popovers)
+                root = self.get_root()
+                if root is not None:
+                    root.set_focus(None)
+                return True
+            return False
 
         if self.__is_paste_key(keyval, state):
             self.__paste_from_clipboard()

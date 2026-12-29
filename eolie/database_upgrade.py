@@ -30,6 +30,9 @@ class DatabaseUpgrade:
             self.__UPGRADES = {
                 1: self.__upgrade_bookmarks_1,
                 2: "ALTER TABLE bookmarks ADD startup INT NOT NULL DEFAULT 0",
+                3: self.__upgrade_bookmarks_3,
+                # The address as an XBEL file writes it, last slash included
+                4: "ALTER TABLE bookmarks ADD sync_href TEXT",
             }
         elif t == Type.HISTORY:
             self.__UPGRADES = {
@@ -48,6 +51,12 @@ class DatabaseUpgrade:
                    "space TEXT NOT NULL, PRIMARY KEY (netloc, space))",
                 3: "INSERT OR IGNORE INTO pinned "
                    "SELECT netloc, 'default' FROM settings WHERE pinned=1",
+                # Replaces settings.accept_tls, which said yes to every
+                # certificate of every site under one name, like "com.pl".
+                # Those answers are dropped: the certificate is not known.
+                4: "CREATE TABLE tls_exceptions (site TEXT NOT NULL, "
+                   "certificate TEXT NOT NULL, "
+                   "PRIMARY KEY (site, certificate))",
             }
 
     def upgrade(self, db):
@@ -106,3 +115,16 @@ class DatabaseUpgrade:
                            SELECT id, title, uri, popularity, atime, guid,
                             mtime, position FROM _bookmarks""")
             sql.execute("DROP TABLE _bookmarks")
+
+    def __upgrade_bookmarks_3(self, db):
+        """
+            Floccus integer ids. sync_id is nullable: a row with none
+            gets one the next time it is written to an XBEL file.
+            The three roots are not bookmark rows, so their ids live
+            in bookmark_sync.
+            @param db as DatabaseBookmarks
+        """
+        with SqlCursor(db, True) as sql:
+            sql.execute("ALTER TABLE bookmarks ADD sync_id INT")
+            sql.execute("CREATE TABLE IF NOT EXISTS bookmark_sync ("
+                        "guid TEXT PRIMARY KEY, sync_id INT NOT NULL)")

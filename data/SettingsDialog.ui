@@ -182,6 +182,23 @@
             </child>
             <child>
               <object class="AdwActionRow">
+                <property name="title" translatable="yes">Ask before quitting</property>
+                <property name="visible">True</property>
+                <property name="can-focus">True</property>
+                <property name="activatable-widget">confirm-quit_boolean</property>
+                <property name="subtitle" translatable="yes">When text you typed on a page would be lost</property>
+                <child>
+                  <object class="GtkSwitch" id="confirm-quit_boolean">
+                    <property name="name">confirm-quit</property>
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwActionRow">
                 <property name="title" translatable="yes">Start page</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <child>
@@ -270,10 +287,10 @@
               <object class="AdwActionRow">
                 <property name="title" translatable="yes">Automatically open downloaded files</property>
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">open-downloads_boolean</property>
+                <property name="can-focus">True</property>                <property name="activatable-widget">open-finished-downloads_boolean</property>
                 <child>
-                  <object class="GtkSwitch" id="open-downloads_boolean">
-                    <property name="name">open-downloads</property>
+                  <object class="GtkSwitch" id="open-finished-downloads_boolean">
+                    <property name="name">open-finished-downloads</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
                     <property name="valign">center</property>
@@ -352,21 +369,6 @@
             </child>
             <child>
               <object class="AdwActionRow">
-                <property name="title" translatable="yes">Enable plugins</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">enable-plugins_boolean</property>
-                <child>
-                  <object class="GtkSwitch" id="enable-plugins_boolean">
-                    <property name="name">enable-plugins</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
                 <property name="title" translatable="yes">Enable developer tools</property>
                 <property name="visible">True</property>
                 <property name="can-focus">True</property>                <property name="activatable-widget">developer-extras_boolean</property>
@@ -400,17 +402,19 @@
             </child>
             <child>
               <object class="AdwActionRow">
-                <property name="title" translatable="yes">JavaScript</property>
+                <property name="title" translatable="yes">User scripts</property>
                 <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">user_script_chooser</property>
-                <property name="subtitle" translatable="yes">Custom script</property>
+                <property name="can-focus">True</property>
+                <property name="activatable-widget">user_scripts_button</property>
+                <property name="subtitle" translatable="yes">Small programs and styles for the sites you choose</property>
                 <child>
-                  <object class="GtkButton" id="user_script_chooser">
+                  <object class="GtkButton" id="user_scripts_button">
+                    <property name="name">open-downloads</property>
                     <property name="visible">True</property>
                     <property name="can-focus">True</property>
-                    <property name="halign">end</property>
+                    <property name="receives-default">False</property>
                     <property name="valign">center</property>
-                    <property name="label" translatable="yes">Select script…</property>
+                    <property name="icon-name">emblem-system-symbolic</property>
                   </object>
                 </child>
               </object>

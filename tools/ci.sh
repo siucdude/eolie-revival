@@ -6,8 +6,10 @@
 #   tools/ci.sh static  compile, meson validation (seconds)
 #   tools/ci.sh audit   tools/gtk4_audit.py (needs a display: headless mutter)
 #   tools/ci.sh suite [scenario...]
-#                       tools/exercise.py --headless (~2-3 min)
-#   tools/ci.sh         all three; each runs even if an earlier one failed
+#                       tools/qa.py --headless: every scenario, or these
+#   tools/ci.sh flaky [scenario...]
+#                       tools/flaky.py: repeat them FLAKY_RUNS times (3)
+#   tools/ci.sh         static, audit and suite; each runs even if an earlier one failed
 #
 # Don't run "suite" on your own desktop session: exercise.py --headless
 # starts dbus-run-session, which has unmounted the document portal before
@@ -15,7 +17,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-PACKAGES="python3 python3-gi python3-gi-cairo python3-cairo python3-bs4
+PACKAGES="python3 python3-gi python3-gi-cairo python3-cairo python3-bs4 python3-sentry-sdk
   gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-soup-3.0
   gir1.2-secret-1 gir1.2-graphene-1.0 libglib2.0-bin
   meson ninja-build desktop-file-utils appstream
@@ -73,8 +75,27 @@ suite() {
     pipewire >/dev/null 2>&1 &
     pw=$!
     trap 'kill $pw 2>/dev/null' EXIT
-    echo "== exercise.py"
-    python3 tools/exercise.py --headless "$@"
+    echo "== qa.py"
+    # Tries a failed scenario once more and reports it as FLAKY
+    [ $# -gt 0 ] || set -- full
+    python3 tools/qa.py --headless --no-static "$@" || {
+        # The log is the only trace of a failure in a container
+        cat _qa/last.log
+        return 1
+    }
+}
+
+flaky() {
+    session
+    export EXERCISE_TIMEOUT="${EXERCISE_TIMEOUT:-900}"
+    mkdir -p _flaky
+    pipewire >/dev/null 2>&1 &
+    pw=$!
+    trap 'kill $pw 2>/dev/null' EXIT
+    # Scenario names from the workflow's input are split on spaces here
+    # shellcheck disable=SC2086
+    python3 tools/flaky.py --headless --runs "${FLAKY_RUNS:-3}" \
+        --json _flaky/results.json -- ${FLAKY_SCENARIOS:-} "$@"
 }
 
 all() {
@@ -96,7 +117,8 @@ case "${1:-all}" in
     static) static ;;
     audit) audit ;;
     suite) shift; suite "$@" ;;
+    flaky) shift; flaky "$@" ;;
     all) all ;;
-    *) echo "usage: $0 [deps|static|audit|suite [scenario...]|all]" >&2
+    *) echo "usage: $0 [deps|static|audit|suite [scenario...]|flaky [scenario...]|all]" >&2
        exit 2 ;;
 esac

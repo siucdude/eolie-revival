@@ -21,6 +21,9 @@ from eolie.define import App
 from eolie.utils import get_resource_path, get_baseuri
 from eolie.logger import Logger
 
+# How long a login can take, and how long Eolie keeps offering to save it
+OFFER_SECONDS = 60
+
 
 class WebViewCredentials:
     """
@@ -31,69 +34,77 @@ class WebViewCredentials:
         """
             Init credentials
         """
-        self.__uuid = ""
-        self.__in_secrets_user_form_name = ""
         self.__user_form_name = ""
         self.__user_form_value = ""
         self.__pass_form_name = ""
-        self.__uri = ""
+        self.__pass_form_value = ""
         self.__form_uri = ""
+        self.__hostname = ""
         self.__ctime = 0
+        # A login was sent, the keyring does not have it, and it worked
+        self.__pending = False
+        self.__unknown = False
+        self.__logged_in = False
         self.__helper = PasswordsHelper()
 
     def add_credentials(self, message):
         """
-            Add credential to webview
+            Keep the login that the page just sent
             @param message as str
         """
         try:
-            split = message.split("\n")
-            if split[1] != "undefined":
-                self.__user_form_name = split[1]
-                self.__user_form_value = split[2]
-                self.__pass_form_name = split[3]
-                self.__pass_form_value = split[4]
-                self.__form_uri = get_baseuri(split[5])
-                self.__hostname = get_baseuri(self.uri)
-                self.__ctime = int(time())
-                self.__helper.get(self.__hostname,
-                                  self.__user_form_name,
-                                  self.__pass_form_name,
-                                  self.__on_get_password)
+            # The page always reports a submit. Save passwords is the
+            # setting that decides whether Eolie offers to keep it.
+            if not App().settings.get_value("remember-passwords"):
+                return
+            (user_form_name, user_form_value, pass_form_name,
+             pass_form_value, form_uri) = message.split("\n")[1:6]
+            self.__user_form_name = user_form_name
+            self.__user_form_value = user_form_value
+            self.__pass_form_name = pass_form_name
+            self.__pass_form_value = pass_form_value
+            self.__form_uri = get_baseuri(form_uri)
+            self.__hostname = get_baseuri(self.uri)
+            self.__ctime = int(time())
+            self.__pending = True
+            self.__unknown = False
+            self.__logged_in = False
+            # Its answer can come before or after the next page
+            self.__helper.get(self.__hostname,
+                              self.__user_form_name,
+                              self.__pass_form_name,
+                              self.__on_get_password,
+                              self.__ctime)
         except Exception as e:
             Logger.error("WebViewCredentials::add_credentials(): %s", e)
 
+    def confirm_credentials(self):
+        """
+            The page has no password field any more: the login worked
+        """
+        if self.__pending and time() - self.__ctime < OFFER_SECONDS:
+            self.__logged_in = True
+            self.__offer()
+
     def save_credentials(self):
         """
-            Save credentials to secrets
+            Save credentials to secrets. This replaces an older password of
+            the same login.
         """
-        try:
-            # Store a new password if non exists or if login is different
-            if not self.__uuid or\
-                    self.__in_secrets_login != self.__user_form_value:
-                self.__uuid = str(uuid4())
-                self.__helper.store(self.__user_form_name,
-                                    self.__user_form_value,
-                                    self.__pass_form_name,
-                                    self.__pass_form_value,
-                                    self.__hostname,
-                                    self.__form_uri,
-                                    self.__uuid,
-                                    None)
-            else:
-                self.__helper.clear(self.__uuid,
-                                    self.__helper.store,
-                                    self.__user_form_name,
-                                    self.__user_form_value,
-                                    self.__pass_form_name,
-                                    self.__pass_form_value,
-                                    self.__hostname,
-                                    self.__form_uri,
-                                    self.__uuid,
-                                    None)
-        except Exception as e:
-            Logger.error("WebViewCredentials::save_credentials(): %s", e)
-        self.__in_secrets_login = ""
+        self.forget_credentials()
+        self.__helper.store(self.__user_form_name,
+                            self.__user_form_value,
+                            self.__pass_form_name,
+                            self.__pass_form_value,
+                            self.__hostname,
+                            self.__form_uri,
+                            str(uuid4()))
+
+    def forget_credentials(self):
+        """
+            Stop offering to save
+        """
+        self.__pending = False
 
     def show_form_menu(self, message):
         """
@@ -121,12 +132,13 @@ class WebViewCredentials:
         return self.__hostname
 
     @property
-    def ctime(self):
+    def credentials_offered(self):
         """
-            Get credentials creation time
-            @return int
+            True while Eolie offers to save a login
+            @return bool
         """
-        return self.__ctime
+        return self.__pending and self.__unknown and self.__logged_in and\
+            time() - self.__ctime < OFFER_SECONDS
 
 #######################
 # PROTECTED           #
@@ -139,29 +151,55 @@ class WebViewCredentials:
         """
         if event == WebKit.LoadEvent.FINISHED:
             self.run_javascript_from_gresource(
-                "/org/gnome/Eolie/javascript/Submit.js", None, None)
+                "/org/gnome/Eolie/javascript/Submit.js",
+                None, self.__on_submit_script)
 
 #######################
 # PRIVATE             #
 #######################
-    def __on_get_password(self, attributes, password, uri, index, count):
+    def __offer(self):
         """
-            Update uuid
-            @param attributes as {}
+            Ask to save the login, once everything is known
+        """
+        if self.credentials_offered and\
+                self.window.container.webview is self:
+            self.window.toolbar.title.entry.offer_credentials()
+
+    def __on_submit_script(self, source, result):
+        """
+            A page without a password field after a login: it worked. A page
+            that still asks for it most likely refused the login.
+            @param source as GObject.Object
+            @param result as Gio.AsyncResult
+        """
+        try:
+            data = source.run_javascript_from_gresource_finish(result)
+            if data is not None and\
+                    data.get_js_value().to_string() == "0":
+                self.confirm_credentials()
+        except Exception as e:
+            Logger.warning("WebViewCredentials::__on_submit_script(): %s", e)
+
+    def __on_get_password(self, attributes, password, uri, index, count,
+                          ctime):
+        """
+            Compare with what the keyring has
+            @param attributes as {}, None if it has nothing
             @param password as str
             @param uri as str
             @param index as int
             @param count as int
+            @param ctime as int, the login this is about
         """
-        try:
-            if attributes is None:
-                return
-            if attributes["login"] != self.__user_form_value and\
-                    password != self.__pass_form_value:
-                self.__in_secrets_login = attributes["login"]
-                self.__uuid = attributes["uuid"]
-        except Exception as e:
-            Logger.error("WebViewCredentials::__on_get_password(): %s", e)
+        if ctime != self.__ctime:
+            return
+        if attributes is not None and\
+                attributes["login"] == self.__user_form_value and\
+                password == self.__pass_form_value:
+            self.__pending = False
+        elif index >= count - 1:
+            self.__unknown = True
+            self.__offer()
 
     def __on_menu_get_password(self, attributes, password,
                                uri, index, count, menu, user_form_name):

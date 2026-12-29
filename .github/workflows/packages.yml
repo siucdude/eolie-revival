@@ -1,4 +1,4 @@
-# Builds the RPM and the Arch package in a clean container of each
+# Builds the RPM, the Arch package and the .deb in a clean container of each
 # distribution, installs it with that distribution's package manager, and
 # starts the installed browser. The packages are kept as artifacts.
 name: Packages
@@ -35,12 +35,14 @@ jobs:
           - { image: "fedora:45", slug: fedora-45 }
           - { image: "almalinux:10", slug: el-10 }
           - { image: "archlinux:base-devel", slug: arch }
+          - { image: "ubuntu:24.04", slug: deb }
     container:
       image: ${{ matrix.image }}
     steps:
       - name: Install git
         run: |
           if command -v dnf; then dnf install -y -q git-core
+          elif command -v apt-get; then apt-get update -q; apt-get install -y -q git ca-certificates
           else pacman -Syu --noconfirm --needed git; fi
       - uses: actions/checkout@v7
       - name: Build, install, start
@@ -51,4 +53,5 @@ jobs:
           path: |
             dist/*.rpm
             dist/*.pkg.tar.zst
+            dist/*.deb
           retention-days: 14

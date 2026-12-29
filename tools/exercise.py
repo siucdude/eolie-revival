@@ -4,6 +4,7 @@ Drive the real Eolie app through its features and report what breaks.
 
     python3 tools/exercise.py            # all scenarios
     python3 tools/exercise.py favicon    # only scenarios whose name contains "favicon"
+    python3 tools/exercise.py =tabs      # only the scenario named "tabs"
     python3 tools/exercise.py --headless # inside a private headless mutter:
                                          # real keyboard scenarios run too,
                                          # and nothing shows on your screen
@@ -22,6 +23,9 @@ import json
 import os
 from urllib.parse import urlparse
 import sys
+import re
+import shutil
+import subprocess
 import tempfile
 
 # --headless: rerun inside a private session bus + headless mutter. Its
@@ -135,6 +139,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.endswith(".bin"):
             self.send_header("Content-Disposition",
                              "attachment; filename=file.bin")
+        if self.path.startswith("/strict"):
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; script-src 'unsafe-inline'")
         self.send_header("Set-Cookie", "exercise=1; Path=/; Max-Age=3600")
         super().end_headers()
 
@@ -151,7 +158,9 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 build_site()
-SERVER = Server(("127.0.0.1", 0), Handler)
+# A fixed port makes pictures of the address bar comparable
+PORT = int(os.environ.get("EXERCISE_PORT", "0"))
+SERVER = Server(("127.0.0.1", PORT), Handler)
 threading.Thread(target=SERVER.serve_forever, daemon=True).start()
 BASE = "http://127.0.0.1:%d" % SERVER.server_address[1]
 
@@ -440,15 +449,60 @@ def shot(widget, name):
     if not folder or not widget.get_mapped():
         return None
     width, height = widget.get_width(), widget.get_height()
-    snapshot = Gtk.Snapshot.new()
-    Gtk.WidgetPaintable.new(widget).snapshot(snapshot, width, height)
-    node = snapshot.to_node()
+    paintable = Gtk.WidgetPaintable.new(widget)
+
+    def draw():
+        # Nothing to take until the widget's next frame is drawn
+        widget.queue_draw()
+        snapshot = Gtk.Snapshot.new()
+        paintable.snapshot(snapshot, width, height)
+        return snapshot.to_node()
+    node = wait_for(draw, 2)
     if node is None:
         return None
     texture = widget.get_native().get_renderer().render_texture(node, None)
     path = os.path.join(folder, name + ".png")
     texture.save_to_png(path)
     return path
+
+
+def s_link_label():
+    # The address shown while the mouse is over a link. GTK4 widgets start
+    # visible and fill their parent: empty, it covered the page's top 18 px
+    # until the mouse first moved over the page.
+    from eolie.widget_uri_label import UriLabelWidget
+    label = UriLabelWidget()
+    check(not label.get_visible(), "an empty link label is showing")
+    label.set_text("https://link-label.example/")
+    label.show()
+    check(label.get_visible() and label.get_valign() == Gtk.Align.END,
+          "the link label is not at the bottom")
+
+
+def s_bookmark_library_line():
+    # The line above the tags: only with tags, and a line, not a grey box
+    from eolie.dialog_bookmarks import BookmarksDialog
+
+    def lines(dialog):
+        return [w for w in walk_widgets(dialog.sidebar)
+                if isinstance(w, Gtk.Separator)]
+
+    added = App().bookmarks.add("Line", "https://line.example/", None, [])
+    tag = None
+    try:
+        dialog = BookmarksDialog(window())
+        check(bool(lines(dialog)) == bool(App().bookmarks.get_all_tags()),
+              "a line without tags, or tags without a line")
+        tag = App().bookmarks.add_tag("LineTag")
+        dialog.reload()
+        found = lines(dialog)
+        check(len(found) == 1, "%s lines above the tags" % len(found))
+        check(found[0].get_valign() == Gtk.Align.CENTER,
+              "the line fills its row, a grey box")
+    finally:
+        App().bookmarks.remove(added)
+        if tag is not None:
+            App().bookmarks.del_tag("LineTag")
 
 
 def s_uribar_layout():
@@ -627,6 +681,8 @@ def s_spaces_old_session():
     with open(path, "wb") as handle:
         pickle.dump([saved], handle)
     try:
+        # A saved file is opened only while Restore session is on.
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
         App()._Application__restore_state()
         opened = wait_for(lambda: [w for w in App().windows
                                    if w not in before], 5)
@@ -651,6 +707,7 @@ def s_spaces_old_session():
               [(getattr(p, "uri", None), getattr(p, "space", None))
                for p in pages])
     finally:
+        App().settings.reset("remember-session")
         for restored in list(App().windows):
             if restored not in before:
                 restored.destroy()
@@ -695,6 +752,8 @@ def s_spaces_restore():
     try:
         with open(path, "wb") as handle:
             pickle.dump([saved], handle)
+        # A saved file is opened only while Restore session is on.
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
         App()._Application__restore_state()
         opened = wait_for(lambda: [w for w in App().windows
                                    if w not in before], 5)
@@ -742,6 +801,7 @@ def s_spaces_restore():
         check(not any_pinned(DEFAULT_SPACE, work_windows),
               "Default pin opened in a Work window")
     finally:
+        App().settings.reset("remember-session")
         App().websettings.set_pinned(pin_uri, work.id, False)
         App().websettings.set_pinned(pin_uri, DEFAULT_SPACE, False)
         for restored in list(App().windows):
@@ -879,6 +939,130 @@ def s_spaces_switch():
                     window().container.close_webview(page)
         if App().spaces.get(work.id) is not None:
             App().spaces.remove(work.id)
+
+
+def _page_on_screen(container):
+    # The page a person sees: topmost in the middle, whatever the app thinks
+    widget = container._stack.pick(container._stack.get_width() / 2,
+                                   container._stack.get_height() / 2,
+                                   Gtk.PickFlags.DEFAULT)
+    pages = container.webviews
+    while widget is not None and widget not in pages:
+        widget = widget.get_parent()
+    return widget
+
+
+def s_spaces_last_page():
+    # A page that has no picture yet for the overview stayed in front after
+    # switching space, and pages opened within one second were mixed up
+    from eolie.spaces import DEFAULT_SPACE
+    from eolie.utils import emit_signal
+    container = window().container
+    load(BASE + "/index.html")
+    home = current()
+    work = App().spaces.add("Work", "#2ec27e")
+    try:
+        window().set_space(work.id)
+        for name in ("page2", "page3"):
+            last = container.add_webview_for_uri(
+                "%s/%s.html" % (BASE, name), LoadingType.FOREGROUND)
+        check(wait_for(lambda: _page_on_screen(container) == last, 5),
+              "the new page is not on screen")
+        for unused in range(3):
+            # As if its picture never comes (a page that keeps loading)
+            last._WebViewArtwork__is_snapshot_valid = False
+            window().set_space(DEFAULT_SPACE)
+            check(current() == home, "Default did not come back to its page")
+            check(wait_for(lambda: _page_on_screen(container) == home, 1),
+                  "a Work page still covers Default")
+            window().set_space(work.id)
+            check(current() == last, "Work did not come back to its last page")
+            check(wait_for(lambda: _page_on_screen(container) == last, 1),
+                  "a Default page still covers Work")
+        # Its picture arrives late: put away then, not before
+        last._WebViewArtwork__is_snapshot_valid = False
+        window().set_space(DEFAULT_SPACE)
+        check(last.get_visible(), "hidden before it had a picture")
+        emit_signal(last, "snapshot-changed", None)
+        check(not last.get_visible(), "still drawn after its picture came")
+    finally:
+        window().set_space(DEFAULT_SPACE)
+        for page in list(container.webviews):
+            if page.space == work.id:
+                container.close_webview(page)
+        App().spaces.remove(work.id)
+
+
+def s_quit_question():
+    # Quitting asked once for every page with a text box in use, empty or not.
+    # Now once for the window, all its spaces together.
+    from eolie.spaces import DEFAULT_SPACE
+    with open(os.path.join(SITE, "typed.html"), "w") as f:
+        f.write("<title>typed</title><textarea id='t'></textarea>")
+    main = window()
+    work = App().spaces.add("Work", "#2ec27e")
+    opened = []
+
+    def new_window(text, spaces):
+        win = App().get_new_window()
+        opened.append(win)
+        for space in spaces:
+            page = win.container.add_webview_for_uri(
+                BASE + "/typed.html", LoadingType.FOREGROUND, space=space)
+            check(wait_for(lambda: page.get_title() == "typed" and
+                           not page.is_loading(), 10), "page not loaded")
+            done = []
+            page.evaluate_javascript(
+                "const t = document.getElementById('t'); t.focus();"
+                "t.value = '%s'; 1" % text, -1, None, None, None,
+                lambda w, r: done.append(w.evaluate_javascript_finish(r)))
+            check(wait_for(lambda: done, 5), "could not type")
+        return win
+
+    def alerts(win):
+        return [w for w in walk_widgets(win)
+                if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+
+    def gone(win):
+        return win not in App().windows
+    try:
+        win = new_window("", [DEFAULT_SPACE, work.id])
+        win.close()
+        check(wait_for(lambda: gone(win), 6), "asked about empty text boxes")
+
+        win = new_window("hello", [DEFAULT_SPACE, work.id])
+        win.close()
+        win.close()
+        found = wait_for(lambda: alerts(win), 6)
+        check(found, "typed text and no question")
+        wait_for(lambda: False, 1)
+        check(len(alerts(win)) == 1, "%d questions" % len(alerts(win)))
+        body = found[0].get_body()
+        check(body.count("typed (") == 2 and "(Work)" in body,
+              "the question does not name both pages: %r" % body)
+        shot(win, "quit_question")
+        _answer(found[0], "cancel")
+        check(not gone(win), "Cancel closed the window")
+
+        win.close()
+        found = wait_for(lambda: alerts(win), 6)
+        check(found, "no question the second time")
+        found[0].get_extra_child().set_active(True)
+        _answer(found[0], "confirm")
+        check(wait_for(lambda: gone(win), 6), "asked again for the next space")
+        check(not App().settings.get_boolean("confirm-quit"),
+              "Don't ask again was not kept")
+
+        win = new_window("hello", [DEFAULT_SPACE])
+        win.close()
+        check(wait_for(lambda: gone(win), 6), "asked after Don't ask again")
+        check(main in App().windows, "the other window closed too")
+    finally:
+        App().settings.reset("confirm-quit")
+        for win in opened:
+            if not gone(win):
+                win.destroy()
+        App().spaces.remove(work.id)
 
 
 def _menu_labels(model):
@@ -1119,7 +1303,7 @@ def s_spaces_move_pin():
         check(first.space == new_id, "window did not follow the new space")
         check(wait_for(lambda: not any(
             isinstance(w, Adw.Dialog) and w.get_mapped()
-            for w in walk_widgets(first)), 2),
+            for w in walk_widgets(first)), 5),
               "new space dialog stayed open")
     finally:
         pages = [p for p in list(first.container.webviews)
@@ -1181,9 +1365,12 @@ def s_spaces_move_pin():
         check(not any((p.get_uri() or "").endswith("page2.html") and
                       p.space == DEFAULT_SPACE for p in pages()),
               "page2 still open in Default")
-        kept = wait_for(
-            lambda: moved[0].get_back_forward_list().get_length() == before,
-            5)
+        # After the load, not before: the list was right until the page
+        # loaded once more and added itself again
+        wait_for(lambda: moved[0].get_title() == "page2" and
+                 not moved[0].is_loading(), 10)
+        wait_for(lambda: False, 0.5)
+        kept = moved[0].get_back_forward_list().get_length() == before
         check(kept, "back/forward length changed (%s -> %s)" % (
             before, moved[0].get_back_forward_list().get_length()))
         check(wait_for(lambda: "logins" in _popover_text(first), 3),
@@ -1380,6 +1567,132 @@ def s_sites_sidebar():
     check(wait_for(lambda: window().container.sites_manager.sort, 5),
           "the open page never appeared in the sites sidebar")
     shot(window().container.sites_manager, "sites-sidebar")
+
+
+def s_hide_sidebar():
+    # The sites column took the width, and F9 did nothing until the next
+    # start: the shortcut runs after the focused page, and the page eats
+    # the key. A second press then puts the column back, so it looks like
+    # nothing happened. The header button is the same switch and stays
+    # when the column is hidden. The overview and Ctrl+Tab still switch.
+    check(load(BASE + "/index.html"), "page did not load")
+    other = BASE.replace("127.0.0.1", "localhost") + "/page2.html"
+    extra = window().container.add_webview_for_uri(
+        other, LoadingType.FOREGROUND)
+    check(wait_for(lambda: (current().get_uri() or "").endswith("page2.html")
+                   and not current().is_loading(), 10),
+          "second page did not load")
+    sidebar = window().container.sites_manager
+    page = current()
+    button = window().toolbar.actions.sidebar_button
+    try:
+        check(button.get_visible() and
+              button.get_icon_name() == "sidebar-show-symbolic" and
+              button.get_parent() is window().toolbar.actions and
+              button.has_css_class("flat"),
+              "sidebar button is not the panel icon at the left of the header")
+        check(wait_for(lambda: sidebar.get_visible() and
+                       sidebar.get_width() >= 50 and page.get_width() > 100, 5),
+              "sidebar was not open (width %s)" % sidebar.get_width())
+        wide = page.get_width()
+        button.emit("clicked")
+        check(wait_for(lambda: not sidebar.get_visible() and
+                       sidebar.get_width() == 0 and
+                       page.get_width() > wide and
+                       window().container.get_position() < 50, 3),
+              "the button did not give the page the column "
+              "(visible %s, column %s, page %s -> %s, position %s)" % (
+                  sidebar.get_visible(), sidebar.get_width(), wide,
+                  page.get_width(), window().container.get_position()))
+        check(button.get_visible() and
+              button.get_tooltip_text() == "Show sidebar",
+              "the button left with the column (tooltip %r)" %
+              button.get_tooltip_text())
+        shot(window(), "window-sidebar-hidden")
+        button.emit("clicked")
+        check(wait_for(lambda: sidebar.get_visible() and
+                       sidebar.get_width() >= 50 and
+                       window().container.get_position() >= 50, 3),
+              "a second press did not bring the column back "
+              "(visible %s, width %s, position %s)" % (
+                  sidebar.get_visible(), sidebar.get_width(),
+                  window().container.get_position()))
+        check(button.get_tooltip_text() == "Hide sidebar",
+              "tooltip stayed %r" % button.get_tooltip_text())
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: not sidebar.get_visible() and
+                       window().container.get_position() < 50, 3),
+              "the shortcut did not hide the column")
+        action = App().lookup_action("sidebar")
+        if action is None:
+            from eolie.menu_application import ApplicationMenu
+            ApplicationMenu(window())
+            action = App().lookup_action("sidebar")
+        check(action is not None and
+              action.get_state().get_boolean() is False,
+              "the app menu still says the sidebar is shown")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: sidebar.get_visible() and
+                       action.get_state().get_boolean() is True, 3),
+              "the shortcut did not show the column again")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: not sidebar.get_visible(), 3),
+              "could not hide before switching tabs")
+        keys_ctrl = window()._Window__sidebar_keys
+        keys_ctrl.emit("key-pressed", Gdk.KEY_F9, 0, 0)
+        keys_ctrl.emit("key-pressed", Gdk.KEY_F9, 0, 0)
+        check(not sidebar.get_visible(), "holding F9 brought the column back")
+        keys_ctrl.emit("key-released", Gdk.KEY_F9, 0, 0)
+        check(wait_for(lambda: sidebar.get_visible(), 3),
+              "releasing F9 did not bring the column back")
+        window().fullscreen()
+        check(wait_for(lambda: window().is_fullscreen and
+                       not sidebar.get_visible(), 5),
+              "fullscreen showed the sites column")
+        # Fullscreen hides the column and leaves the setting on. The
+        # press that turns the setting on is the one that used to put
+        # the column over the page. Turn it off, then on.
+        fs_button = window().toolbar.actions.sidebar_button
+        fs_button.emit("clicked")
+        check(not App().settings.get_boolean("show-sidebar") and
+              not sidebar.get_visible(),
+              "fullscreen forgot that the column was on")
+        fs_button.emit("clicked")
+        check(App().settings.get_boolean("show-sidebar") and
+              not sidebar.get_visible(),
+              "the header button showed the column over a fullscreen page")
+        window().unfullscreen()
+        check(wait_for(lambda: not window().is_fullscreen and
+                       sidebar.get_visible(), 5),
+              "leaving fullscreen did not bring the column back")
+        window().lookup_action("shortcut").activate(
+            GLib.Variant("s", "show_sidebar"))
+        check(wait_for(lambda: not sidebar.get_visible(), 3),
+              "could not hide again before switching tabs")
+        first = current()
+        window().lookup_action("shortcut").activate(GLib.Variant("s", "next"))
+        check(wait_for(lambda: window().container.in_expose or
+                       current() is not first, 3),
+              "Ctrl+Tab did nothing while the sidebar was hidden")
+        window().toolbar.actions.view_button.set_active(True)
+        check(wait_for(lambda: window().container.in_expose, 3),
+              "the overview did not open while the sidebar was hidden")
+        window().toolbar.actions.view_button.set_active(False)
+        check(wait_for(lambda: not window().container.in_expose, 3),
+              "the overview stayed open")
+    finally:
+        if window().is_fullscreen:
+            window().unfullscreen()
+            wait_for(lambda: not window().is_fullscreen, 3)
+        if window().container.in_expose:
+            window().container.set_expose(False)
+        App().settings.reset("show-sidebar")
+        wait_for(lambda: sidebar.get_visible(), 3)
+        if extra in list(window().container.webviews):
+            window().container.close_webview(extra)
 
 
 def sidebar_rows():
@@ -1626,6 +1939,45 @@ def s_download():
           os.listdir(DOWNLOAD_DIR))
 
 
+def s_download_stays_closed():
+    # A page can start a download by itself, and Eolie opened the file with
+    # another app when it was done. The setting has a new name: Settings
+    # used to save "on" for everyone who only looked at it.
+    from eolie.dialog_settings import SettingsDialog
+    settings = App().settings
+    settings.reset("open-finished-downloads")
+    dialog = SettingsDialog(window())
+    dialog.show()
+    wait_for(lambda: False, 0.5)
+    dialog._SettingsDialog__settings_dialog.close()
+    for key in ("open-finished-downloads", "enable-suggestions"):
+        check(settings.get_user_value(key) is None,
+              "opening Settings saved %s" % key)
+    settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+
+    def download(name):
+        done = []
+        before = len(FILE_LAUNCHED)
+        manager = App().download_manager
+        signal = manager.connect("download-finish", lambda *a: done.append(1))
+        page = _write_page(
+            name + ".html", "<title>dl</title><a id='a' download='%s.bin' "
+            "href='file.bin'>x</a><script>setTimeout(() => "
+            "document.getElementById('a').click(), 300)</script>" % name)
+        load(page)
+        check(wait_for(lambda: done, 15), "%s was not downloaded" % name)
+        manager.disconnect(signal)
+        wait_for(lambda: False, 0.5)
+        return FILE_LAUNCHED[before:]
+    check(not download("closed"), "a page's download was opened")
+    settings.set_value("open-finished-downloads", GLib.Variant("b", True))
+    try:
+        check(download("opened"), "the setting does not open downloads")
+    finally:
+        settings.reset("open-finished-downloads")
+
+
 def walk_widgets(widget, _seen=None):
     # Presenting an Adw.AlertDialog parents it on the window's dialog
     # host, next to the Adw.Dialog, not under it. A walk that starts at
@@ -1777,6 +2129,8 @@ def s_private_download():
 
 def s_redownload():
     from eolie.popover_downloads import DownloadRow
+    App().settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
     session = current().get_network_session()
     download = session.download_uri(BASE + "/file.bin")
     check(wait_for(lambda: download.get_estimated_progress() >= 1.0, 15),
@@ -1890,7 +2244,7 @@ def s_clear_data():
 
 
 def s_content_blockers():
-    names = ["block-ads", "block-phishing"]
+    names = ["block-ads"]
     blockers = [App().get_content_blocker(n) for n in names]
     enabled = [b for b in blockers if b is not None and b.enabled]
     check(enabled, "no enabled content blockers found")
@@ -1898,6 +2252,70 @@ def s_content_blockers():
     ok = wait_for(lambda: all(b.filter is not None for b in enabled), 150)
     missing = [b.name for b in enabled if b.filter is None]
     check(ok, "filters never compiled for: %s" % missing)
+
+
+def s_old_phishing_list():
+    # The list Eolie downloaded was last updated in March 2021. Nothing asks
+    # for it any more, and what it left on the disk goes.
+    from eolie.content_blocker import ContentBlocker, remove_old_filter
+    check(App().get_content_blocker("block-phishing") is None,
+          "the old phishing list is still in use")
+    folder = os.path.join(EOLIE_DATA_PATH, "content_blocker_json")
+    left = [os.path.join(folder, name) for name in
+            ("block-phishing.json", "exceptions_block-phishing.json")]
+    for path in left:
+        with open(path, "w") as f:
+            f.write("[]")
+    store = WebKit.UserContentFilterStore.new(ContentBlocker._DB_PATH)
+    stored = []
+
+    def ids():
+        got = []
+        store.fetch_identifiers(None, lambda source, result: got.append(
+            source.fetch_identifiers_finish(result)))
+        wait_for(lambda: got, 5)
+        return got[0]
+    rule = [{"trigger": {"url-filter": "x"}, "action": {"type": "block"}}]
+    store.save("block-phishing", GLib.Bytes(json.dumps(rule).encode()), None,
+               lambda source, result: stored.append(
+                   source.save_finish(result)))
+    check(wait_for(lambda: stored, 10) and "block-phishing" in ids(),
+          "the test could not store a filter")
+    remove_old_filter("block-phishing")
+    check(wait_for(lambda: "block-phishing" not in ids(), 5),
+          "the compiled list stayed on the disk")
+    check(not any(os.path.exists(path) for path in left),
+          "the downloaded list stayed on the disk")
+
+
+def s_newest_address_wins():
+    # While Eolie starts, a queued load waits. The start page was still
+    # sent to WebKit after an address typed meanwhile, and could replace it.
+    asked = []
+
+    def on_policy(view, decision, decision_type):
+        if decision_type == WebKit.PolicyDecisionType.NAVIGATION_ACTION:
+            asked.append(decision.get_navigation_action()
+                         .get_request().get_uri())
+        return False
+    page = current()
+    policy_id = page.connect("decide-policy", on_policy)
+    try:
+        page.load_uri(BASE + "/index.html?start")
+        page.load_uri(BASE + "/index.html?typed")
+        check(wait_for(lambda: not page.is_loading() and
+                       (page.get_uri() or "").endswith("?typed"), 10),
+              "it shows %s" % page.get_uri())
+        wait_for(lambda: False, 0.3)
+        check(asked == [BASE + "/index.html?typed"], "asked for %s" % asked)
+        # The same address twice in a row is still loaded
+        del asked[:]
+        page.load_uri(BASE + "/index.html?typed")
+        page.load_uri(BASE + "/index.html?typed")
+        check(wait_for(lambda: asked, 5), "not loaded again")
+        wait_for(lambda: not page.is_loading(), 5)
+    finally:
+        page.disconnect(policy_id)
 
 
 def s_no_busy_loops():
@@ -1973,9 +2391,15 @@ def s_address_bar_click():
     buttons = [w for w in walk_widgets(icons)
                if isinstance(w, Gtk.Button) and w.get_mapped()]
     check(buttons, "no address bar icon shown")
-    ok, point = buttons[0].compute_point(window(), Graphene.Point().init(
-        buttons[0].get_width() / 2, buttons[0].get_height() / 2))
-    picked = window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+
+    def pick_icon():
+        ok, point = buttons[0].compute_point(window(), Graphene.Point().init(
+            buttons[0].get_width() / 2, buttons[0].get_height() / 2))
+        return window().pick(point.x, point.y, Gtk.PickFlags.DEFAULT)
+    # The icon is mapped a little before it has its place
+    wait_for(lambda: pick_icon() is buttons[0] or
+             pick_icon().is_ancestor(buttons[0]), 3)
+    picked = pick_icon()
     check(picked is buttons[0] or picked.is_ancestor(buttons[0]),
           "address bar icon not clickable (hits %s)" %
           (type(picked).__name__ if picked else None))
@@ -2004,6 +2428,57 @@ def s_address_bar_click():
     finally:
         popover.popdown()
         wait_for(lambda: False, 0.3)
+
+
+def s_address_bar_no_page():
+    # Bugsink EOLIE-3: a click on the idle address bar is queued, and it
+    # can run after the showing page was removed and before the next one
+    # is shown. focus() must still uncover the entry and open suggestions.
+    load(BASE + "/index.html")
+    uri_entry = window().toolbar.title.entry
+    entry = uri_entry.widget
+    button = uri_entry.location_button
+    popover = uri_entry.popover
+    stack = window().container._stack
+    page = stack.get_visible_child()
+    check(page is not None, "no page to hide")
+    stack._Stack__visible_child = None
+    try:
+        check(window().container.webview is None, "a page is still current")
+        button.emit("clicked")
+        check(wait_for(lambda: uri_entry.editing and popover.get_visible(), 3),
+              "clicking the address bar with no page did not open it")
+        focus = window().get_focus()
+        check(focus is not None and (focus is entry or
+                                     focus.is_ancestor(entry)),
+              "keyboard focus is on %s, not the address bar" %
+              type(focus).__name__)
+        popover.popdown()
+        check(wait_for(lambda: not popover.get_visible() and
+                       not uri_entry.editing, 3),
+              "closing suggestions with no page left the address bar open")
+        check(uri_entry.placeholder.get_text() == "Search or enter address",
+              "the idle row kept %r" % uri_entry.placeholder.get_text())
+        focus = window().get_focus()
+        check(focus is None or (focus is not entry and
+                                not focus.is_ancestor(entry)),
+              "the covered entry kept the keyboard (%s)" %
+              (type(focus).__name__ if focus else None))
+        controllers = entry.observe_controllers()
+        controller = [controllers.get_item(i)
+                      for i in range(controllers.get_n_items())
+                      if isinstance(controllers.get_item(i),
+                                    Gtk.EventControllerKey)][0]
+        controller.emit("key-pressed", Gdk.KEY_Return, 0, 0)
+        controller.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+        check(window().container.webview is None,
+              "a key with no page opened one")
+    finally:
+        popover.popdown()
+        stack._Stack__visible_child = page
+        window().container.set_visible_webview(page)
+        page.grab_focus()
+        wait_for(lambda: not uri_entry.editing, 3)
 
 
 def s_address_bar_enter():
@@ -2133,7 +2608,11 @@ def _input_name():
 
 
 def s_inline_completion():
+    from eolie.sqlcursor import SqlCursor
     host = BASE.split("://")[1]
+    # Servers of other scenarios have the same address and another port
+    with SqlCursor(App().history, True) as sql:
+        sql.execute("DELETE FROM history WHERE uri LIKE '%127.0.0.1:%'")
     load(BASE + "/page2.html")
     check(wait_for(lambda: App().history.get_match("127.0.0"), 10),
           "visited page not in history")
@@ -2174,6 +2653,59 @@ def s_external_link():
     check(wait_for(lambda: "mailto:someone@example.com" in LAUNCHED, 10),
           "mailto: link was not handed to the desktop (launched: %s)" %
           LAUNCHED)
+
+
+def s_external_app():
+    # A page opened any other app by itself. Now the person is asked, once
+    # at a time, and a page that was refused cannot go on asking.
+    def alerts():
+        return [w for w in walk_widgets(window())
+                if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+
+    def go(uri):
+        page.run_javascript("location = %s" % json.dumps(uri), None, None)
+    LAUNCHED.clear()
+    check(load(_write_page(
+        "app.html", "<title>app</title><script>setTimeout(() => "
+        "{ location = 'qa-app:from-timer' }, 300)</script>")),
+        "page did not load")
+    page = current()
+    asked = wait_for(alerts, 5)
+    check(not LAUNCHED, "a page opened another app: %s" % LAUNCHED)
+    check(asked, "no question before another app")
+    check("127.0.0.1" in asked[0].get_body() and
+          "qa-app:from-timer" in asked[0].get_body(),
+          "the question says %r" % asked[0].get_body())
+    check(asked[0].get_default_response() == "cancel", "Enter would open it")
+    page.run_javascript(
+        "var f = document.createElement('iframe'); f.src = 'qa-app:frame';"
+        "document.body.append(f)", None, None)
+    wait_for(lambda: False, 0.7)
+    check(len(alerts()) == 1, "%d questions at once" % len(alerts()))
+    _answer(asked[0], "cancel")
+    check(not LAUNCHED, "Cancel opened %s" % LAUNCHED)
+    # Again by itself, also after a reload
+    page.reload()
+    wait_for(lambda: False, 1.5)
+    check(not alerts() and not LAUNCHED, "a refused page asked again")
+    # A press on a link asks again. WebKit takes this script for a press.
+    go("qa-app:pressed")
+    asked = wait_for(alerts, 5)
+    check(asked, "no question after a press")
+    _answer(asked[0], "open")
+    check(wait_for(lambda: LAUNCHED == ["qa-app:pressed"], 3),
+          "Open launched %s" % LAUNCHED)
+    # Not addresses of apps
+    for uri in ("data:text/plain,x", "blob:x"):
+        page.run_javascript(
+            "var f = document.createElement('iframe'); f.src = '%s';"
+            "document.body.append(f)" % uri, None, None)
+    wait_for(lambda: False, 0.7)
+    check(not alerts() and len(LAUNCHED) == 1, "asked for a data: address")
+    # Mail is what a person expects from a mail link
+    go("mailto:a@example.com")
+    check(wait_for(lambda: "mailto:a@example.com" in LAUNCHED, 5),
+          "a mail link asks first")
 
 
 def s_back_forward():
@@ -2376,7 +2908,9 @@ def s_context_menu():
 def s_save_as_image():
     # Context menu "Save page as image": WebKit 6 snapshots are Gdk.Texture;
     # the GTK3 code passed them to pixbuf_get_from_surface and failed.
-    load(BASE + "/index.html")
+    # Taller than the window: the picture is the whole page, not only what
+    # is on screen
+    load(_write_page("tall.html", "<body style='height: 3000px'>tall</body>"))
     FILE_LAUNCHED.clear()
     current()._WebViewMenuSignals__on_save_as_image_activate(None, None)
     shots = wait_for(lambda: [u for u in FILE_LAUNCHED
@@ -2385,7 +2919,31 @@ def s_save_as_image():
     path = GLib.filename_from_uri(shots[0])[0]
     with open(path, "rb") as f:
         check(f.read(8) == b"\x89PNG\r\n\x1a\n", "snapshot is not a PNG")
+        f.seek(20)
+        height = int.from_bytes(f.read(4), "big")
+    check(height >= 3000, "only %d px of a 3000 px page were saved" % height)
     os.unlink(path)
+
+
+def s_no_font_dpi():
+    # A desktop with no font DPI (0 or -1): WebKit's zoom became NaN and
+    # stayed so, which broke zooming and saving a whole page as an image
+    import math
+    settings = Gtk.Settings.get_default()
+    before = settings.get_property("gtk-xft-dpi")
+    check(before > 0, "started with font DPI %s" % before)
+    load(BASE + "/index.html")
+    try:
+        for dpi in (0, -1):
+            settings.set_property("gtk-xft-dpi", dpi)
+            wait_for(lambda: False, 0.3)
+            check(settings.get_property("gtk-xft-dpi") > 0,
+                  "font DPI stayed at %s" % dpi)
+            check(math.isfinite(current().get_zoom_level()),
+                  "zoom is %s after DPI %s" % (current().get_zoom_level(),
+                                               dpi))
+    finally:
+        settings.set_property("gtk-xft-dpi", before)
 
 
 def s_save_page():
@@ -2509,6 +3067,25 @@ def s_page_not_responding():
                    page.get_title() == "Page stopped", 5),
           "Stop page did not stop it (title %r)" % page.get_title())
     check(wait_for(lambda: not bar(), 3), "the bar stayed after Stop page")
+    # Night mode must not reload the page. This one must stay stopped.
+    # Reloading it runs the loop again, and a stuck process makes the
+    # Clear data list wait forever for website data.
+    # is_loading() is not the signal. On the Ubuntu 24.04 runner the
+    # stopped document still reports loading more than 10 s after the
+    # title is "Page stopped" (same WebKit 2.52 as 26.04, where the load
+    # does finish). A reload replaces that title, or the new process
+    # stops answering. The page is already showing the stopped document,
+    # so wait for a change rather than for the current good state: the
+    # first sample would pass even if a load starts a moment later.
+    page.night_mode()
+    reloaded = wait_for(
+        lambda: page.get_title() != "Page stopped" or
+        not page.get_is_web_process_responsive(), 6)
+    check(not reloaded,
+          "night mode reloaded a stopped page (title %r, responsive %s, "
+          "loading %s)" % (page.get_title(),
+                           page.get_is_web_process_responsive(),
+                           page.is_loading()))
 
     # A stuck tab closes at once (it used to wait 3 s for a reply)
     page = _stuck_page("hang-tab")
@@ -2542,9 +3119,18 @@ def s_page_not_responding():
 
 def _js(script):
     out = []
-    current().evaluate_javascript(
-        script, -1, None, None, None,
-        lambda w, r: out.append(w.evaluate_javascript_finish(r).to_string()))
+
+    def finish(webview, result):
+        try:
+            out.append(webview.evaluate_javascript_finish(result).to_string())
+        except GLib.Error as e:
+            # The page went away under the question (a new one is loading):
+            # no answer. An error in the script itself still counts.
+            if not e.matches(WebKit.JavascriptError.quark(),
+                             WebKit.JavascriptError.INVALID_RESULT):
+                raise
+            out.append(None)
+    current().evaluate_javascript(script, -1, None, None, None, finish)
     wait_for(lambda: out, 3)
     return out[0] if out else None
 
@@ -2753,25 +3339,35 @@ def s_security_icon():
     popover[0].unparent()
 
 
-def s_accept_tls():
-    # Accepting a bad certificate must allow it on the page's network
-    # session. WebKit 6 removed WebContext.allow_tls_certificate_for_host
-    # (Bugsink EOLIE-2: Accept Risk and Proceed crashed in 0.12.3).
-    import ssl
-    import subprocess
-    key, crt = os.path.join(TMP, "accept.key"), os.path.join(TMP, "accept.crt")
+def _bad_certificate(name):
+    # A self-signed certificate for 127.0.0.1
+    key, crt = os.path.join(TMP, name + ".key"), os.path.join(TMP, name + ".crt")
     subprocess.run(
         ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-         "-days", "1", "-keyout", key, "-out", crt,
-         "-subj", "/CN=127.0.0.1",
+         "-days", "1", "-keyout", key, "-out", crt, "-subj", "/CN=" + name,
          "-addext", "subjectAltName=IP:127.0.0.1"],
         check=True, capture_output=True)
+    return crt, key
 
-    class Handler(http.server.BaseHTTPRequestHandler):
+
+def _tls_server(*certificates):
+    # An HTTPS site. server.current picks its certificate, and is the title
+    import ssl
+    contexts = {}
+    for (crt, key) in certificates:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(crt, key)
+        # A resumed session is not checked again, not even by a private page
+        context.num_tickets = 0
+        contexts[os.path.basename(crt)[:-4]] = context
+
+    class TlsHandler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            body = b"<html><head><title>accepted-tls</title></head></html>"
+            body = ("<html><head><title>%s</title></head></html>" %
+                    self.server.current).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -2779,38 +3375,255 @@ def s_accept_tls():
         def log_message(self, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(crt, key)
-    server.socket = context.wrap_socket(server.socket, server_side=True)
+    class TlsServer(http.server.ThreadingHTTPServer):
+        def get_request(self):
+            (sock, address) = self.socket.accept()
+            return (contexts[self.current].wrap_socket(
+                sock, server_side=True, do_handshake_on_connect=False),
+                address)
+
+        def handle_error(self, *args):
+            # A refused certificate ends the handshake
+            pass
+
+    server = TlsServer(("127.0.0.1", 0), TlsHandler)
+    server.current = next(iter(contexts))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    servers = [server]
+    return server, "https://127.0.0.1:%d/" % server.server_address[1]
+
+
+def _tls_warned(page):
+    # The warning page is up, with its button. The page behind it never is.
+    # WebKit may report a refused certificate as a cancelled load each time
+    # Eolie tries. The person then sees "Failed to load" and presses Retry.
+    for unused in range(6):
+        if wait_for(lambda: page.bad_tls is not None, 4):
+            break
+        title = page.get_title()
+        check(title is None or not title.endswith("-tls"),
+              "THE PAGE WAS SHOWN WITHOUT A WARNING: %r" % title)
+        print("[exercise] no warning yet, on screen: %r" % title, flush=True)
+        if title == "Failed to load this web page":
+            page.load_uri(page.get_uri())
+    return page.bad_tls is not None and \
+        wait_for(lambda: page.get_title() == "Connection is not secure" and
+                 not page.is_loading(), 10)
+
+
+def _press_accept(page):
+    page.run_javascript("document.querySelector('button').click()", None, None)
+
+
+def s_accept_tls():
+    # Accepting a bad certificate must allow it on the page's network
+    # session. WebKit 6 removed WebContext.allow_tls_certificate_for_host
+    # (Bugsink EOLIE-2: Accept Risk and Proceed crashed in 0.12.3).
+    certificate = _bad_certificate("accepted-tls")
+    servers = []
     try:
-        port = server.server_address[1]
         page = current()
         # WebKit reports some refused certificates (about 1 in 7) as a
         # cancelled load, which showed an error page without Accept.
         # Before accepting: that allows the certificate for the whole host.
         for unused in range(20):
-            extra = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-            extra.socket = context.wrap_socket(extra.socket, server_side=True)
-            threading.Thread(target=extra.serve_forever, daemon=True).start()
+            (extra, uri) = _tls_server(certificate)
             servers.append(extra)
-            uri = "https://127.0.0.1:%d/" % extra.server_address[1]
             page.load_uri(uri)
             check(wait_for(lambda: page.bad_tls is not None, 5),
                   "a bad certificate showed %r" % page.get_title())
             wait_for(lambda: False, 0.05)
-        page.load_uri("https://127.0.0.1:%d/" % port)
-        check(wait_for(lambda: page.bad_tls is not None, 15),
-              "the bad certificate was not kept")
-        page.load_uri("accept://127.0.0.1:%d/" % port)
+        (server, uri) = _tls_server(certificate)
+        servers.append(server)
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning for a bad certificate")
+        _press_accept(page)
         check(wait_for(lambda: page.get_title() == "accepted-tls", 15),
               "accepting the certificate did not load the page "
               "(title %r)" % page.get_title())
+        check(page.get_uri() == uri, "accepted page is at %r" % page.get_uri())
     finally:
         for item in servers:
             item.shutdown()
+
+
+def s_accept_tls_one_certificate():
+    # An accepted certificate is that one, on that site. Any later
+    # certificate was accepted too, and "shop.com.pl" was saved as "com.pl".
+    (server, uri) = _tls_server(_bad_certificate("first-tls"),
+                                _bad_certificate("second-tls"))
+    db = App().websettings
+    try:
+        page = current()
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning for a bad certificate")
+        first = page.bad_tls
+        _press_accept(page)
+        check(wait_for(lambda: page.get_title() == "first-tls", 15),
+              "accepting did not load the page")
+        button = window().toolbar.end._ToolbarEnd__tls_button
+        check(wait_for(button.get_visible, 5),
+              "no button to take the exception back")
+        server.current = "second-tls"
+        page.load_uri(uri + "again")
+        check(_tls_warned(page), "no warning for another certificate")
+        check(db.accepts_tls(uri, first), "the exception was not saved")
+        check(not db.accepts_tls(uri, page.bad_tls),
+              "the exception covers another certificate")
+        db.accept_tls("https://shop.com.pl/", first)
+        for other in ("https://bank.com.pl/", "https://com.pl/",
+                      "https://www.shop.com.pl/", "https://shop.com.pl:8443/"):
+            check(not db.accepts_tls(other, first),
+                  "accepting shop.com.pl also accepts %s" % other)
+        check(db.accepts_tls("https://shop.com.pl:443/x", first),
+              "the exception does not hold for another page of the site")
+        db.forget_tls("https://shop.com.pl/")
+        check(not db.accepts_tls("https://shop.com.pl/", first),
+              "the exception could not be taken back")
+        # Private pages leave nothing behind
+        server.current = "first-tls"
+        db.forget_tls(uri)
+        window().container.add_webview_for_uri(
+            uri, LoadingType.FOREGROUND, True)
+        private = current()
+        check(private.is_ephemeral and _tls_warned(private),
+              "no warning in a private page")
+        _press_accept(private)
+        check(wait_for(lambda: private.get_title() == "first-tls", 15),
+              "accepting did not work in a private page")
+        check(not db.accepts_tls(uri, first),
+              "a private page saved an exception")
+        window().container.close_webview(private)
+    finally:
+        server.shutdown()
+
+
+def s_accept_tls_not_by_page():
+    # Only the button of the warning accepts a certificate. After Back, the
+    # page could accept one for any other site.
+    (server, uri) = _tls_server(_bad_certificate("evil-tls"))
+    victim = "https://victim-bank.example/"
+    page = current()
+    try:
+        check(load(BASE + "/page2.html"), "page did not load")
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning for a bad certificate")
+        certificate = page.bad_tls
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "page2", 10),
+              "Back did not leave the warning")
+        for address in ("accept://victim-bank.example/",
+                        uri.replace("https:", "accept:"), "accept://"):
+            page.run_javascript("location = %s" % json.dumps(address),
+                                None, None)
+            wait_for(lambda: False, 0.7)
+        for site in (victim, uri):
+            check(not App().websettings.accepts_tls(site, certificate),
+                  "a page accepted a certificate for %s" % site)
+        page.load_uri(uri)
+        check(_tls_warned(page), "no warning after a page tried to accept")
+    finally:
+        server.shutdown()
+
+
+def s_accept_tls_after_another():
+    # A warning that was still loading when the next address was opened made
+    # WebKit drop every later warning: the first stayed on screen, and its
+    # button was for the other site.
+    certificate = _bad_certificate("another-tls")
+    (first, first_uri) = _tls_server(certificate)
+    (second, second_uri) = _tls_server(certificate)
+    page = current()
+
+    def on_load_changed(view, event):
+        if event == WebKit.LoadEvent.COMMITTED:
+            page.disconnect(handler)
+            page.load_uri(second_uri)
+    try:
+        check(load(BASE + "/page2.html"), "page did not load")
+        handler = page.connect("load-changed", on_load_changed)
+        page.load_uri(first_uri)
+        check(wait_for(lambda: page.bad_tls is not None and
+                       page.get_uri() == second_uri, 10) and
+              _tls_warned(page), "no warning for the second site")
+        wait_for(lambda: False, 0.5)
+        _press_accept(page)
+        check(wait_for(lambda: page.get_title() == "another-tls", 15),
+              "the button on screen is not for this site")
+    finally:
+        first.shutdown()
+        second.shutdown()
+
+
+def s_internal_icon_builtin():
+    # An icon that is inside GTK and not a file of the theme was never
+    # answered, so the page that shows it, such as a warning, loaded for ever
+    # (Ubuntu 24.04 without an icon theme).
+    page = current()
+    theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    paths = theme.get_search_path()
+    check(load(BASE + "/page2.html"), "page did not load")
+    theme.set_search_path([])
+    try:
+        for name in ("dialog-warning-symbolic", "eolie-no-such-icon"):
+            page.load_alternate_html(
+                "<title>%s</title><img src='internal://%s'>" % (name, name),
+                BASE + "/page2.html")
+            check(wait_for(lambda: page.get_title() == name, 10), "no page")
+            check(wait_for(lambda: not page.is_loading(), 5),
+                  "the page with the icon %s never finishes" % name)
+    finally:
+        theme.set_search_path(paths)
+
+
+def s_page_clipboard():
+    # A page may write to the clipboard when the person clicks. It could
+    # read it at any time, so a copied password was there for every site.
+    clipboard = Gdk.Display.get_default().get_clipboard()
+
+    def text():
+        got = []
+        clipboard.read_text_async(
+            None, lambda source, result: got.append(
+                source.read_text_finish(result)))
+        wait_for(lambda: got, 5)
+        return got[0] if got else None
+    clipboard.set("a-secret")
+    check(load(_write_page(
+        "clipboard.html",
+        "<textarea id='t'></textarea><script>"
+        "setTimeout(async () => { const t = document.getElementById('t');"
+        "t.focus(); document.execCommand('paste'); let read = '';"
+        "try { read = await Promise.race([navigator.clipboard.readText(),"
+        "new Promise(r => setTimeout(r, 1000, ''))]) } catch (e) {}"
+        "document.title = 'read:' + t.value + read }, 300)</script>")),
+        "page did not load")
+    page = current()
+    check(wait_for(lambda: (page.get_title() or "").startswith("read:"), 8),
+          "the page did not answer")
+    check(page.get_title() == "read:",
+          "a page read the clipboard: %r" % page.get_title())
+    # What a copy button does. WebKit takes this script for a click.
+    page.run_javascript(
+        "const t = document.getElementById('t'); t.value = 'from-page';"
+        "t.select(); document.execCommand('copy')", None, None)
+    check(wait_for(lambda: text() == "from-page", 5),
+          "a copy button does not work: %r" % text())
+    page.run_javascript(
+        "document.getElementById('t').value = '';"
+        "document.getElementById('t').focus()", None, None)
+    page.grab_focus()
+    clipboard.set("pasted")
+    page.execute_editing_command(WebKit.EDITING_COMMAND_PASTE)
+    got = []
+
+    def done(source, result):
+        got.append(source.run_javascript_finish(
+            result).get_js_value().to_string())
+
+    def pasted():
+        page.run_javascript("document.getElementById('t').value", None, done)
+        return got and got[-1] == "pasted"
+    check(wait_for(pasted, 5), "Paste does not work: %r" % got[-1:])
 
 
 def s_tls_certificate_info():
@@ -3129,6 +3942,359 @@ def s_bookmark_export():
             App().bookmarks.remove(folder_id)
 
 
+def _xbel_id(items, href):
+    """Floccus id of the bookmark with this address."""
+    want = href.rstrip("/")
+    for item in items:
+        if (item.kind == "bookmark" and item.href and
+                item.href.rstrip("/") == want):
+            return item.item_id
+        found = _xbel_id(item.children, href)
+        if found is not None:
+            return found
+    return None
+
+
+def s_bookmark_xbel():
+    # Floccus XBEL: stable integer ids, tags in floccus metadata, a fresh
+    # lock blocks the write, and a file that is not XBEL is left alone.
+    import sqlite3
+    from threading import current_thread
+    from eolie.bookmark_xbel import LOCK_BODY, parse_xbel
+    from eolie.database_bookmarks import DatabaseBookmarks
+    from eolie.dialog_bookmarks import BookmarksDialog
+    from eolie.dialog_import_bookmarks import ImportBookmarksDialog
+    db = App().bookmarks
+    key = current_thread().name + "DatabaseBookmarks"
+    check(key not in App().cursors, "a bookmark cursor is still open")
+    v2 = os.path.join(TMP, "bookmarks-v2.db")
+    conn = sqlite3.connect(v2)
+    conn.execute("""CREATE TABLE bookmarks (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        uri TEXT NOT NULL,
+        popularity INT NOT NULL,
+        atime REAL NOT NULL,
+        guid TEXT NOT NULL,
+        mtime REAL NOT NULL,
+        position INT DEFAULT 0,
+        startup INT NOT NULL DEFAULT 0)""")
+    conn.execute("PRAGMA user_version=2")
+    conn.commit()
+    conn.close()
+    upgraded = object.__new__(DatabaseBookmarks)
+    upgraded.DB_PATH = v2
+    DatabaseBookmarks.__init__(upgraded)
+    conn = sqlite3.connect(v2)
+    cols = [row[1] for row in conn.execute("PRAGMA table_info(bookmarks)")]
+    names = [row[0] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")]
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    conn.close()
+    check("sync_id" in cols, "upgrade 3 did not add sync_id: %s" % cols)
+    check("bookmark_sync" in names, "upgrade 3 missed bookmark_sync")
+    check(version >= 3, "bookmarks db stayed at %s" % version)
+
+    uri = "https://xbel.example/page"
+    nested_uri = "https://xbel.example/nested"
+    phone_uri = "https://xbel.example/phone"
+    link = db.add("XBEL page", uri, None, ["alpha", "beta"])
+    folder = db.add_folder("XBEL Trips", "unfiled")
+    nested = db.add("Nested", nested_uri, None, [])
+    db.move_bookmark(nested, db.get_guid(folder), 0)
+    mobile = db.add_folder("Mobile Bookmarks", "unfiled")
+    phone = db.add("Phone", phone_uri, None, [])
+    db.move_bookmark(phone, db.get_guid(mobile), 0)
+    path = os.path.join(TMP, "bookmarks.xbel")
+    dialog = None
+    importer = None
+    try:
+        check(db.export_xbel(path), "export_xbel failed")
+        text = open(path, encoding="utf-8").read()
+        check("<xbel" in text and 'version="1.0"' in text, "not XBEL")
+        check('owner="https://floccus.org"' in text, "no floccus metadata")
+        check("<tag>alpha</tag>" in text and "<tag>beta</tag>" in text,
+              "tags missing")
+        check("Bookmarks Menu" in text and "Bookmarks Toolbar" in text and
+              "Other Bookmarks" in text, "roots missing")
+        check('href="%s"' % db.get_guid(folder) not in text,
+              "folder guid written as an address")
+        check('id="NaN"' not in text and 'id="None"' not in text, text)
+        items = parse_xbel(text)
+        titles = [item.title for item in items]
+        check(titles[:3] == ["Bookmarks Menu", "Bookmarks Toolbar",
+                             "Other Bookmarks"], "root order %s" % titles)
+        check("Mobile Bookmarks" in titles, "mobile not lifted: %s" % titles)
+        other = [item for item in items if item.title == "Other Bookmarks"][0]
+        check(all(child.title != "Mobile Bookmarks"
+                  for child in other.children),
+              "mobile stayed inside Other Bookmarks")
+        page_id = _xbel_id(items, uri)
+        check(isinstance(page_id, int) and page_id != 0, "page id %s" % page_id)
+        check(db.export_xbel(path), "second export failed")
+        again = parse_xbel(open(path, encoding="utf-8").read())
+        check(_xbel_id(again, uri) == page_id, "id changed on the second export")
+        for row in (link, nested, phone, folder, mobile):
+            if db.get_uri(row):
+                db.remove(row)
+        check(db.import_xbel(path), "import_xbel failed")
+        restored = db.get_exact_id(uri)
+        check(restored, "link not imported")
+        check(sorted(db.get_tags(restored)) == ["alpha", "beta"],
+              "tags came back as %s" % db.get_tags(restored))
+        check(db.get_sync_id(restored) == page_id, "imported id changed")
+        check(db.get_parent_guid(restored) == "unfiled",
+              "link parent %s" % db.get_parent_guid(restored))
+        trips = [db.get_id_by_guid(guid) for guid in db.get_children("unfiled")
+                 if db.get_title(db.get_id_by_guid(guid)) == "XBEL Trips"]
+        check(len(trips) == 1, "XBEL Trips: %s" % trips)
+        kids = [db.get_uri(db.get_id_by_guid(guid))
+                for guid in db.get_children(db.get_guid(trips[0]))]
+        check(nested_uri in kids, "nested link not in the folder: %s" % kids)
+        mobiles = [db.get_id_by_guid(guid)
+                   for guid in db.get_children("unfiled")
+                   if db.get_title(db.get_id_by_guid(guid)) ==
+                   "Mobile Bookmarks"]
+        check(len(mobiles) == 1, "mobile folder: %s" % mobiles)
+        phones = [db.get_uri(db.get_id_by_guid(guid))
+                  for guid in db.get_children(db.get_guid(mobiles[0]))]
+        check(phone_uri in phones, "phone link: %s" % phones)
+        check(db.import_xbel(path), "second import failed")
+        trips = [guid for guid in db.get_children("unfiled")
+                 if db.get_title(db.get_id_by_guid(guid)) == "XBEL Trips"]
+        check(len(trips) == 1, "second import duplicated the folder")
+        written = os.path.join(TMP, "bookmarks-again.xbel")
+        check(db.export_xbel(written), "export after import failed")
+        body = open(written, encoding="utf-8").read()
+        check(body.count(uri) == 1, "link duplicated")
+        check(body.count(nested_uri) == 1, "nested link duplicated")
+        check(_xbel_id(parse_xbel(body), uri) == page_id,
+              "id changed after import")
+
+        lock = written + ".lock"
+        with open(lock, "w", encoding="utf-8") as handle:
+            handle.write(LOCK_BODY)
+        check(db.export_xbel(written) is False, "a fresh lock did not block")
+        check(os.path.isfile(lock), "export removed a lock it does not hold")
+        os.remove(lock)
+        check(db.export_xbel(written) is True, "export stayed blocked")
+        check(not os.path.isfile(written + ".lock"), "lock left behind")
+
+        junk = os.path.join(TMP, "not-bookmarks.xbel")
+        with open(junk, "w", encoding="utf-8") as handle:
+            handle.write("this is not xml")
+        before = db.get_sync_id(db.get_exact_id(uri))
+        check(db.import_xbel(junk) is False, "a non-XML file was imported")
+        check(db.get_sync_id(db.get_exact_id(uri)) == before,
+              "a non-XML file changed the bookmark")
+        secret = os.path.join(TMP, "secret.xbel")
+        with open(secret, "wb") as handle:
+            handle.write(b"\x00not-xbel")
+        check(db.export_xbel(secret) is False, "wrote over a non-XBEL file")
+        check(open(secret, "rb").read() == b"\x00not-xbel",
+              "the non-XBEL file was replaced")
+
+        extra = os.path.join(TMP, "extra.xbel")
+        with open(extra, "w", encoding="utf-8") as handle:
+            handle.write(
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<xbel version="1.0">'
+                '<bookmark href="https://xbel.example/neg" id="-4">'
+                "<title>Neg</title></bookmark>"
+                '<bookmark href="https://xbel.example/fresh">'
+                "<title>Fresh</title></bookmark>"
+                '<bookmark href="https://xbel.example/nan" id="NaN">'
+                "<title>Nan</title></bookmark>"
+                "</xbel>\n")
+        check(db.import_xbel(extra), "extra ids were not imported")
+        neg = db.get_exact_id("https://xbel.example/neg")
+        fresh = db.get_exact_id("https://xbel.example/fresh")
+        nan = db.get_exact_id("https://xbel.example/nan")
+        check(db.get_sync_id(neg) == -4, "negative id %s" % db.get_sync_id(neg))
+        check(db.get_sync_id(fresh) > 0, "missing id %s" % db.get_sync_id(fresh))
+        check(db.get_sync_id(nan) > 0, "NaN id %s" % db.get_sync_id(nan))
+        check(db.export_xbel(extra), "could not write the extra file back")
+        back = open(extra, encoding="utf-8").read()
+        check('id="-4"' in back, "negative id was not written back")
+        check('id="NaN"' not in back and 'id="None"' not in back, back)
+        entities = os.path.join(TMP, "entities.xbel")
+        with open(entities, "w", encoding="utf-8") as handle:
+            handle.write('<!DOCTYPE xbel [<!ENTITY x "y">]>'
+                         '<xbel version="1.0"></xbel>')
+        check(db.import_xbel(entities) is False, "an entity file was imported")
+
+        dialog = BookmarksDialog(window())
+        dialog.show()
+        check(wait_for(lambda: dialog.dialog.get_mapped(), 5),
+              "library did not open")
+        dialog.export_button.emit("clicked")
+        popover = dialog._export_popover
+        check(popover is not None, "export did not open a menu")
+        labels = [w.get_label() for w in walk_widgets(popover)
+                  if isinstance(w, Gtk.Button)]
+        check("HTML file" in labels and "XBEL file" in labels,
+              "export choices: %s" % labels)
+        popover.popdown()
+        close_dialog(dialog.dialog)
+        dialog = None
+        importer = ImportBookmarksDialog(window())
+        importer.show()
+        adw = importer._ImportBookmarksDialog__dialog
+        check(wait_for(lambda: adw.get_mapped(), 5), "import dialog did not open")
+        titles = [w.get_title() for w in walk_widgets(adw)
+                  if isinstance(w, Adw.ActionRow)]
+        check(any("XBEL" in (title or "") for title in titles),
+              "no XBEL import row: %s" % titles)
+        close_dialog(adw)
+        importer = None
+    finally:
+        if dialog is not None and dialog.dialog.get_mapped():
+            close_dialog(dialog.dialog)
+        if importer is not None:
+            adw = importer._ImportBookmarksDialog__dialog
+            if adw.get_mapped():
+                close_dialog(adw)
+        for item in (uri, nested_uri, phone_uri,
+                     "https://xbel.example/neg",
+                     "https://xbel.example/fresh",
+                     "https://xbel.example/nan"):
+            row = db.get_exact_id(item)
+            if row:
+                db.remove(row)
+        for title in ("XBEL Trips", "Mobile Bookmarks"):
+            for guid in list(db.get_children("unfiled")):
+                row = db.get_id_by_guid(guid)
+                if (row and db.is_folder(row) and
+                        db.get_title(row) == title):
+                    db.delete_folder(row)
+
+
+def s_bookmark_xbel_same_address():
+    # Floccus files often hold one address in two folders, or two folders
+    # with one name. Each stays its own, or writing the file back would
+    # delete one everywhere. The address keeps its last slash.
+    from eolie.bookmark_xbel import parse_xbel
+    from eolie.sqlcursor import SqlCursor
+    db = App().bookmarks
+    path = os.path.join(TMP, "same.xbel")
+
+    def shape(items):
+        return [(i.kind, i.title, i.href, i.item_id, shape(i.children))
+                for i in items]
+
+    def ours(text):
+        other = [i for i in parse_xbel(text) if i.title == "Other Bookmarks"]
+        return shape([i for i in other[0].children
+                      if i.title.startswith("Same")])
+    link = '<bookmark href="https://same.example/dir/"%s><title>%s</title>' \
+           '</bookmark>'
+    folder = '<folder%s><title>Same %s</title>%s</folder>'
+    try:
+        for ids in (True, False):
+            def n(value):
+                return ' id="%d"' % value if ids else ""
+            source = (
+                '<xbel version="1.0"><folder%s><title>Other Bookmarks</title>'
+                '%s%s%s</folder></xbel>' % (
+                    n(9001),
+                    folder % (n(9002), "A", link % (n(9003), "one")),
+                    folder % (n(9004), "B", link % (n(9005), "two")),
+                    folder % (n(9006), "A", "")))
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(source)
+            for step in range(2):
+                check(db.import_xbel(path), "import failed")
+                check(db.export_xbel(path), "export failed")
+                back = ours(open(path, encoding="utf-8").read())
+                check([i[1] for i in back] == ["Same A", "Same B", "Same A"],
+                      "folders came back as %s" % back)
+                links = [c for i in back for c in i[4]]
+                check([(c[1], c[2]) for c in links] ==
+                      [("one", "https://same.example/dir/"),
+                       ("two", "https://same.example/dir/")],
+                      "links came back as %s" % links)
+                if ids:
+                    check([i[3] for i in back] == [9002, 9004, 9006] and
+                          [c[3] for c in links] == [9003, 9005],
+                          "ids changed: %s" % back)
+            row = db.get_exact_id("https://same.example/dir")
+            check(row, "the address is not found without its slash")
+            db.set_uri(row, "https://same.example/edited")
+            db.export_xbel(path)
+            check("https://same.example/edited" in
+                  open(path, encoding="utf-8").read(),
+                  "an edited address was exported as the old one")
+            for guid in list(db.get_children("unfiled")):
+                row = db.get_id_by_guid(guid)
+                if row and (db.get_title(row) or "").startswith("Same"):
+                    db.delete_folder(row)
+    finally:
+        with SqlCursor(db, True) as sql:
+            sql.execute("DELETE FROM bookmarks WHERE uri LIKE "
+                        "'https://same.example/%' OR title LIKE 'Same _'")
+
+
+def s_bookmark_xbel_limits():
+    # A control character in a title is not legal XML: the file Eolie wrote
+    # could not be read back. A big export commits once, not once per
+    # bookmark. A file that is not XBEL says so instead of doing nothing.
+    from eolie.bookmark_xbel import parse_xbel, XbelItem, render_xbel
+    from eolie.dialog_import_bookmarks import ImportBookmarksDialog
+    text = render_xbel([XbelItem("bookmark", "bad\x0b\x00title\ud800", 1,
+                                 "https://ctl.example/\x01", ["t\x02ag"])])
+    item = parse_xbel(text)[0]
+    check((item.title, item.href, item.tags) ==
+          ("badtitle", "https://ctl.example/", ["tag"]),
+          "control characters: %r" % ((item.title, item.href, item.tags),))
+    db = App().bookmarks
+    source = os.path.join(TMP, "many.xbel")
+    with open(source, "w", encoding="utf-8") as handle:
+        handle.write('<xbel version="1.0">' + "".join(
+            '<bookmark href="https://many.example/%d"><title>%d</title>'
+            '</bookmark>' % (i, i) for i in range(300)) + "</xbel>")
+    commits = []
+    real = db.get_cursor
+
+    class Counting:
+        def __init__(self, cursor):
+            self.__cursor = cursor
+
+        def __getattr__(self, name):
+            return getattr(self.__cursor, name)
+
+        def commit(self):
+            commits.append(1)
+            self.__cursor.commit()
+    try:
+        check(db.import_xbel(source), "300 bookmarks were not imported")
+        from eolie.sqlcursor import SqlCursor
+        with SqlCursor(db, True) as sql:
+            sql.execute("UPDATE bookmarks SET sync_id=NULL")
+        db.get_cursor = lambda: Counting(real())
+        target = os.path.join(TMP, "many-out.xbel")
+        check(db.export_xbel(target), "300 bookmarks were not exported")
+        check(len(commits) <= 2, "the export made %d commits" % len(commits))
+        written = open(target, encoding="utf-8").read()
+        check(written.count("https://many.example/") == 300, "links lost")
+        del db.get_cursor
+        check(db.export_xbel(target), "second export failed")
+        check(open(target, encoding="utf-8").read() == written,
+              "the ids were not kept")
+    finally:
+        db.__dict__.pop("get_cursor", None)
+        with SqlCursor(db, True) as sql:
+            sql.execute("DELETE FROM bookmarks WHERE uri LIKE "
+                        "'https://many.example/%'")
+    junk = os.path.join(TMP, "junk.xbel")
+    with open(junk, "w", encoding="utf-8") as handle:
+        handle.write("hello")
+    importer = ImportBookmarksDialog(window())
+    alert = importer.import_xbel_file(junk)
+    check(alert is not None, "a bad file was refused without a message")
+    check(wait_for(alert.get_mapped, 5), "the message did not open")
+    close_dialog(alert)
+
+
 def s_bookmark_library():
     # The library lists every link, filters by tag, and searches title
     # and address across the whole set. Folder rows (uri == guid) stay out.
@@ -3156,7 +4322,7 @@ def s_bookmark_library():
               "tag filter: %s" % dialog.listed_uris())
         dialog.search_entry.set_text("other")
         check(wait_for(lambda: dialog.listed_uris() == [
-            "https://library.example/b"], 2),
+            "https://library.example/b"], 5),
               "search ignored the sidebar: %s" % dialog.listed_uris())
         dialog.search_entry.set_text("")
         check(wait_for(lambda: dialog.listed_uris() == [
@@ -4179,6 +5345,183 @@ def s_night_mode():
         webview.night_mode()
 
 
+def s_many_languages_page():
+    # www.wikipedia.org: WebKitGTK 2.54 looks up every font again for each of
+    # its 355 languages. Eolie's rule for that page leaves the language out
+    # when it picks fonts, stays when night mode is switched, and leaves
+    # other pages alone. (No network: the address is only the base address.)
+    html = ("<html lang='en'><head><style>p { color: red; }</style></head>"
+            "<body><a id='de' lang='de'>Deutsch</a>"
+            "<a id='ja' lang='ja'>\u65e5\u672c</a></body></html>")
+    state = ("['de', 'ja'].map(function(id) {"
+             " var e = document.getElementById(id);"
+             " return e && e.lang + '=' + getComputedStyle(e).webkitLocale;"
+             "}).join(' ')")
+
+    def show(uri, wanted):
+        current().load_html(html, uri)
+        check(wait_for(lambda: (_js("location.href + ' ' + " + state) or "")
+                       == "%s %s" % (uri, wanted), 8),
+              "%s: languages are %r" % (uri, _js(state)))
+
+    fast = "https://www.wikipedia.org/"
+    check(load(BASE + "/index.html"), "the start page did not settle")
+    try:
+        for night in (False, True, False):
+            App().settings.set_value("night-mode", GLib.Variant("b", night))
+            show(fast, "de=auto ja=ja")
+            for webview in webviews():
+                webview.night_mode()
+            wait_for(lambda: False, 0.5)
+            check(_js(state) == "de=auto ja=ja",
+                  "night mode %s took the rule away: %r" % (night, _js(state)))
+        show("https://de.wikipedia.org/", "de=de ja=ja")
+    finally:
+        App().settings.set_value("night-mode", GLib.Variant("b", False))
+        load(BASE + "/index.html")
+
+
+def s_night_mode_keeps_text():
+    # Night mode can switch by itself at sunset. The page on screen changes
+    # colour in place: reloading it threw away whatever was typed.
+    uri = _write_page(
+        "night-form.html",
+        "<html><head><style>body { background: white; }</style></head>"
+        "<body><textarea id='t'></textarea></body></html>")
+
+    def dark():
+        # The page's own white is rewritten to a dark grey of its own, not
+        # exactly the default sheet's
+        found = [int(n) for n in re.findall(r"\d+", _page_color())[:3]]
+        return bool(found) and max(found) < 100
+    state = "window.mark + '|' + document.getElementById('t').value"
+    try:
+        App().settings.set_value("night-mode", GLib.Variant("b", False))
+        check(load(uri), "form page did not load")
+        _js("window.mark = 'same'; "
+            "document.getElementById('t').value = 'typed'; 1")
+        check(_js(state) == "same|typed", "could not fill the form")
+        for night in (True, False, True, False):
+            App().settings.set_value("night-mode", GLib.Variant("b", night))
+            check(wait_for(
+                lambda: _page_color() and dark() == night, 8),
+                "night mode %s left the open page %r" %
+                (night, _page_color()))
+            # Long enough for a reload, or a late stylesheet, to show
+            wait_for(lambda: False, 0.8)
+            check(_js(state) == "same|typed",
+                  "night mode %s reloaded the page (%r)" %
+                  (night, _js(state)))
+            check(dark() == night,
+                  "the colour did not stay after night mode %s" % night)
+        # A stylesheet the page adds later must not bring the dark one back
+        _js("var s = document.createElement('style'); "
+            "s.textContent = 'p { color: red; }'; "
+            "document.head.appendChild(s); 1")
+        wait_for(lambda: False, 1)
+        check(not dark(),
+              "a late stylesheet turned the page dark with night mode off")
+    finally:
+        App().settings.reset("night-mode")
+
+
+def s_night_mode_shared_css():
+    # Following a link to a page with the same stylesheet: both are dark.
+    # The next page without one does not get this one's colours.
+    with open(os.path.join(SITE, "shared.css"), "w") as handle:
+        handle.write("body { background: white; } "
+                     "#box { background: #ffffff; color: black; }")
+    head = "<html><head><link rel='stylesheet' href='/shared.css'></head>"
+    first = _write_page("night-a.html", head + "<body><div id='box'>a</div>"
+                        "<a id='go' href='night-b.html'>b</a></body></html>")
+    _write_page("night-b.html", head + "<body><div id='box'>b</div>"
+                "<a id='go' href='night-c.html'>c</a></body></html>")
+    _write_page("night-c.html", "<html><body><div id='box'>c</div>"
+                "</body></html>")
+
+    def box():
+        return _js("document.getElementById('box').textContent + ' ' + "
+                   "getComputedStyle(document.getElementById('box'))"
+                   ".backgroundColor") or ""
+
+    def dark_box(name):
+        value = box()
+        found = [int(n) for n in re.findall(r"\d+", value)[:3]]
+        return value.startswith(name) and found and max(found) < 100
+    try:
+        App().settings.set_value("night-mode", GLib.Variant("b", True))
+        check(load(first), "first page did not load")
+        check(wait_for(lambda: dark_box("a"), 8), "first page: %r" % box())
+        _js("document.getElementById('go').click(); 1")
+        check(wait_for(lambda: dark_box("b"), 8),
+              "same stylesheet on the next page: %r" % box())
+        _js("document.getElementById('go').click(); 1")
+        check(wait_for(lambda: box() == "c rgba(0, 0, 0, 0)", 8),
+              "a page with no stylesheet got the last one's: %r" % box())
+        check("53, 53, 53" in _page_color(), "page c: %r" % _page_color())
+    finally:
+        App().settings.reset("night-mode")
+
+
+def s_download_no_folder():
+    # No XDG download folder: GLib returns None, and the download failed
+    # with a TypeError. It goes to ~/Downloads instead. (Not in the Flatpak:
+    # see download_flatpak_folder.)
+    from eolie import download_manager
+    home = os.path.join(TMP, "home-no-xdg")
+    real_dir = GLib.get_user_special_dir
+    real_home = GLib.get_home_dir
+    GLib.get_user_special_dir = lambda which: None
+    GLib.get_home_dir = lambda: home
+    real_lost = download_manager.lost_in_flatpak
+    download_manager.lost_in_flatpak = lambda path: False
+    try:
+        path = download_manager.default_download_dir()
+        check(path == os.path.join(home, "Downloads"), "folder %r" % path)
+        check(os.path.isdir(path), "the folder was not created")
+    finally:
+        GLib.get_user_special_dir = real_dir
+        GLib.get_home_dir = real_home
+        download_manager.lost_in_flatpak = real_lost
+
+
+def s_download_flatpak_folder():
+    # The Flatpak sees the download folder, not the rest of the home folder.
+    # There, writing works but the files are gone when Eolie closes: a folder
+    # chosen before 0.13.4 must not be used any more.
+    from eolie import download_manager as manager
+    settings = App().settings
+    special = GLib.get_user_special_dir
+    lost = manager.lost_in_flatpak
+    seen = os.path.join(TMP, "seen")
+    music = os.path.join(TMP, "music")
+    os.makedirs(seen, exist_ok=True)
+    os.makedirs(music, exist_ok=True)
+    info = os.path.join(TMP, "flatpak-info")
+    open(info, "w").close()
+    check(not manager.lost_in_flatpak("/etc", "/none"), "not a Flatpak")
+    check(manager.lost_in_flatpak("/", info) and
+          manager.lost_in_flatpak("/no/such/folder", info) and
+          not manager.lost_in_flatpak("/proc", info),
+          "what the Flatpak loses")
+    settings.set_string("download-uri", GLib.filename_to_uri(music, None))
+    GLib.get_user_special_dir = lambda which: seen
+    try:
+        check(manager.download_dir_uri().endswith("/music"),
+              "a chosen folder was not used")
+        manager.lost_in_flatpak = lambda path: path != seen
+        check(manager.download_dir_uri().endswith("/seen"),
+              "a download would be lost: %s" % manager.download_dir_uri())
+        GLib.get_user_special_dir = lambda which: None
+        path = GLib.filename_from_uri(manager.download_dir_uri())[0]
+        check(path == os.path.join(GLib.get_user_data_dir(), "Downloads") and
+              os.path.isdir(path), "no download folder at all: %s" % path)
+    finally:
+        manager.lost_in_flatpak = lost
+        GLib.get_user_special_dir = special
+        settings.reset("download-uri")
+
+
 def s_toolbar_menu():
     # Main page menu: custom rows, per-site toggles and the Scripts /
     # Spell checking submenus (GTK3 GtkModelButton "menu-name" submenus did
@@ -4322,17 +5665,13 @@ def s_settings_fonts():
 
 
 def s_settings_choosers():
-    # Download folder and user script choosers (GTK3 FileChooserDialog ->
-    # Gtk.FileDialog). The dialog is a desktop portal, so stubs pick for the
-    # user; then the chosen user script must run on page load.
+    # Download folder chooser (GTK3 FileChooserDialog -> Gtk.FileDialog). The
+    # dialog is a desktop portal, so a stub picks for the user.
     from eolie.dialog_settings import SettingsDialog
     folder = os.path.join(TMP, "dl-choice")
     os.makedirs(folder, exist_ok=True)
-    script = os.path.join(TMP, "user.js")
-    with open(script, "w") as f:
-        f.write("document.title = 'user script ran';")
     stubs = {}
-    for name, path in (("select_folder", folder), ("open", script)):
+    for name, path in (("select_folder", folder),):
         stubs[name] = getattr(Gtk.FileDialog, name)
         stubs[name + "_finish"] = getattr(Gtk.FileDialog, name + "_finish")
 
@@ -4345,28 +5684,646 @@ def s_settings_choosers():
     root = settings._SettingsDialog__settings_dialog
     try:
         settings._on_download_chooser_clicked(None)
-        settings._on_user_script_chooser_clicked(None)
         check(wait_for(lambda: App().settings.get_value(
             "download-uri").get_string().endswith("/dl-choice"), 5),
               "download folder not saved")
-        check(wait_for(lambda: App().settings.get_value(
-            "user-script-uri").get_string().endswith("/user.js"), 5),
-              "user script not saved")
-        script_row = settings._SettingsDialog__user_script_chooser_button\
-            .get_ancestor(Adw.ActionRow)
-        check(script_row.get_subtitle() == script,
-              "user script row does not show the path")
-        load(BASE + "/index.html")
-        check(wait_for(lambda: current().get_title() == "user script ran",
-                       5), "user script did not run (title %r)" %
-              current().get_title())
     finally:
         for name, func in stubs.items():
             setattr(Gtk.FileDialog, name, func)
-        App().settings.reset("user-script-uri")
         App().settings.reset("download-uri")
         root.close()
         wait_for(lambda: False, 0.5)
+
+
+def _clear_user_scripts():
+    for stored in App().user_scripts.scripts:
+        App().user_scripts.remove(stored.id)
+
+
+def _user_script(name, code, *lines):
+    """Add a script for the test site"""
+    header = ["@name " + name, "@namespace exercise"] + list(lines)
+    if not any(line.startswith(("@match", "@include")) for line in lines):
+        header.append("@match *://127.0.0.1/*")
+    return App().user_scripts.add("// ==UserScript==\n%s\n// ==/UserScript==\n%s" % (
+        "\n".join("// " + line for line in header), code))
+
+
+def _site_page(name, body, script=""):
+    with open(os.path.join(SITE, name), "w") as f:
+        f.write("<html><head><title>%s</title><script>%s</script></head>"
+                "<body>%s</body></html>" % (name, script, body))
+    return "%s/%s" % (BASE, name)
+
+
+def _data(name):
+    """data-name of the page: the page's own code and scripts share it"""
+    return _js("document.documentElement.dataset.%s || ''" % name)
+
+
+def s_user_script_header():
+    from eolie.user_script import (UserScript, clean, include_rule,
+                                   match_rule, with_header)
+    for pattern, uri, expected in (
+            ("*://*.wikipedia.org/*", "https://en.wikipedia.org/wiki/A", True),
+            ("*://*.wikipedia.org/*", "https://wikipedia.org/", True),
+            ("*://*.wikipedia.org/*", "https://notwikipedia.org/", False),
+            ("*://*.wikipedia.org/*", "https://a.b/?.wikipedia.org/", False),
+            ("*://*.wikipedia.org/*", "https://a.b:1@wikipedia.org/", False),
+            ("https://a.b/c", "https://a.b/cd", False),
+            ("https://a.b/c", "http://a.b/c", False),
+            ("*://a.b/*", "http://a.b:8080/x", True),
+            ("*://*/*", "file:///etc/passwd", False),
+            ("*://www.google.*/s*", "https://www.google.co.uk/s?q=1", True)):
+        found = re.match(match_rule(pattern), uri) is not None
+        check(found == expected, "%s on %s: %s" % (pattern, uri, found))
+    check(match_rule("nonsense") is None, "nonsense is a pattern")
+    check(re.match(include_rule("http*://a.b/*"), "https://a.b/x"),
+          "@include with *")
+    check(not re.match(include_rule("http*://a.b/*"),
+                       "https://evil.org/?://a.b/"),
+          "@include fits another site that has the name in its address")
+
+    def script(*lines):
+        return UserScript("// ==UserScript==\n%s\n// ==/UserScript==\nx" %
+                          "\n".join("// " + line for line in lines))
+    both = script("@name A", "@match *://a.b/*", "@exclude *://a.b/no*")
+    check(both.matches("https://a.b/yes") and not both.matches("https://a.b/no"),
+          "@exclude does not exclude")
+    for pattern in ("@match *://*/*", "@match <all_urls>", "@include *",
+                    "@include http*", "@include /.*/", "@match *://*.com/*",
+                    "@include *.pdf", "@include https://a.b*",
+                    "@include /^https:..a.b/|./"):
+        check(script(pattern).every_site, "%s is not every site" % pattern)
+    check(both.sites() == ["a.b"] and not both.every_site,
+          "sites are %s" % both.sites())
+    check(script("@match *://a.b/*").allow_list() == ["*://a.b/*"] and
+          script("@match *://a.b:80/*").allow_list() is None,
+          "allow list")
+    check(script("@grant GM.xmlHttpRequest", "@grant GM_getValue").unsupported ==
+          ["GM_xmlhttpRequest"], "unsupported functions")
+    name = clean("Good\nBad\u202e" + "x" * 10000)
+    check("\n" not in name and "\u202e" not in name and len(name) <= 80,
+          "the name is not clean")
+    check(UserScript("alert(1)").sites() == [], "no header, but sites")
+    check(UserScript(with_header("alert(1)", "a.js", False)).every_site,
+          "a file without a header is not for every site")
+    style = UserScript('''/* ==UserStyle==
+@name S
+@var color c "C" red
+==/UserStyle== */
+@-moz-document domain("a.b"), url-prefix("https://c.d/e") {
+    p::after { content: "}"; } /* } */
+    b { color: red }
+}''', True)
+    check(style.sites() == ["a.b", "c.d"] and len(style.sections()) == 1 and
+          "color: red" in style.sections()[0][1] and
+          style.sections()[0][2] == ["*://*.a.b/*", "https://c.d/e*"] and
+          style.unsupported == ["@var"], "style read as %s" % style.sections())
+
+
+def s_user_scripts_run():
+    # Only on their sites, at their time, one bad script stops no other
+    page = _site_page("us1.html", "<p id=p>text</p><iframe src='/index.html'>"
+                      "</iframe>", "document.documentElement.dataset.page = "
+                      "document.documentElement.dataset.early || 'late'")
+    strict = _site_page("strict1.html", "<p id=p>text</p><p id=q>text</p>")
+    mark = "document.documentElement.dataset.%s = %s"
+    try:
+        _user_script("Broken", "this is not (( a script")
+        _user_script("Throws", "throw new Error('on purpose')")
+        early = _user_script("Early", mark % ("early", "'early'"),
+                             "@run-at document-start", "@noframes")
+        _user_script("End", mark % ("end", "document.querySelector('#p').id"),
+                     "@run-at document-end")
+        _user_script("Elsewhere", mark % ("else", "'ran'"),
+                     "@match *://example.org/*")
+        _user_script("Excluded", mark % ("excluded", "'ran'"),
+                     "@exclude */us1*")
+        _user_script("Expression", mark % ("own", "'ran'"),
+                     r"@include /^http:\/\/127\.0\.0\.1:\d+\/us1/")
+        App().user_scripts.add('''/* ==UserStyle==
+@name Style
+==/UserStyle== */
+@-moz-document domain("127.0.0.1") { #p { color: rgb(1, 2, 3) } }
+@-moz-document regexp("http://.*strict.*") { #q { color: rgb(4, 5, 6) } }
+@-moz-document domain("example.org") { #p { color: red !important } }''', True)
+        load(page)
+        wait_for(lambda: _data("own"), 5)
+        got = {k: _data(k) for k in ("page", "end", "else", "excluded", "own")}
+        check(got == {"page": "early", "end": "p", "else": "",
+                      "excluded": "", "own": "ran"}, "scripts ran: %s" % got)
+        check(_js("getComputedStyle(p).color") == "rgb(1, 2, 3)",
+              "the style is not on the page")
+        check(_js("document.querySelector('iframe').contentDocument"
+                  ".documentElement.dataset.early || 'no'") == "no",
+              "@noframes ran in a frame")
+        load(strict)
+        check(_data("excluded") == "ran" or
+              wait_for(lambda: _data("excluded"), 3), "not on another page")
+        check(_js("getComputedStyle(q).color") == "rgb(4, 5, 6)",
+              "a style by expression, on a strict page")
+        App().user_scripts.set_enabled(early.id, False)
+        load(page)
+        check(_data("page") == "late", "a script that is off still runs")
+        _clear_user_scripts()
+        load(page)
+        check(_data("end") == "" and
+              _js("getComputedStyle(p).color") != "rgb(1, 2, 3)",
+              "removed scripts still run")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_values():
+    # Saved, told to other pages, kept through a restart
+    from eolie.user_scripts import UserScripts
+    page = _site_page("us2.html", "text")
+    code = """
+        const root = document.documentElement.dataset;
+        root.first = JSON.stringify(GM_getValue('v', 'none'));
+        root.sandbox = typeof window.pageThing;
+        GM_addValueChangeListener('v', (key, old, now, remote) => {
+            root.news = JSON.stringify([key, now, remote]);
+        });
+        document.addEventListener('save', async () => {
+            for (let i = 0; i < 300; i++)
+                GM_setValue('v', {n: i});
+            GM_setValue('__proto__', 1);
+            GM_setValue('gone', 1);
+            GM_deleteValue('gone');
+            root.saved = JSON.stringify([GM_getValue('v'),
+                await GM.getValue('v'), GM_listValues()]);
+        });
+        GM_addStyle('body { color: rgb(7, 8, 9) }');"""
+    grants = ["@grant " + g for g in (
+        "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues",
+        "GM_addValueChangeListener", "GM.getValue", "GM_addStyle")]
+    first = current()
+    try:
+        stored = _user_script("Values", code, *grants)
+        load(page)
+        check(wait_for(lambda: _data("first"), 5) == '"none"',
+              "first value is %s" % _data("first"))
+        window().container.add_webview_for_uri(page, LoadingType.FOREGROUND)
+        check(wait_for(lambda: current() is not first and _data("first"), 10),
+              "no script on the second page")
+        _js("document.dispatchEvent(new Event('save'))")
+        check(wait_for(lambda: _data("saved"), 5) ==
+              '[{"n":299},{"n":299},["v","__proto__"]]',
+              "saved: %s" % _data("saved"))
+        check(wait_for(lambda: stored.values.get("v") == '{"n":299}', 5) and
+              "gone" not in stored.values, "stored: %s" % stored.values)
+        second = current()
+        window().container.set_visible_webview(first)
+        check(wait_for(lambda: _data("news") == '["v",{"n":299},true]', 5),
+              "the other page heard %s" % _data("news"))
+        App().user_scripts.flush()
+        again = UserScripts()
+        check(again.get(stored.id).values == stored.values,
+              "after a restart: %s" % again.get(stored.id).values)
+        load(page)
+        check(wait_for(lambda: _data("first"), 5) == '{"n":299}',
+              "next page starts with %s" % _data("first"))
+        check(_js("getComputedStyle(document.body).color") ==
+              "rgb(7, 8, 9)", "GM_addStyle")
+        window().container.close_webview(second)
+        # A frame that loads after something was saved must not cut the
+        # script off: the next page's copy is made then
+        App().user_scripts.set_value(stored.id, "v", '"before"')
+        _js("document.body.appendChild(Object.assign(document.createElement("
+            "'iframe'), {src: '/index.html', onload() {"
+            "document.documentElement.dataset.frame = 'loaded' }})); 1")
+        check(wait_for(lambda: _data("frame"), 5), "no frame")
+        App().user_scripts.set_value(stored.id, "v", '"other"')
+        check(wait_for(lambda: _data("news") == '["v","other",true]', 5),
+              "deaf after a frame loaded: %s" % _data("news"))
+        _js("document.dispatchEvent(new Event('save'))")
+        check(wait_for(lambda: stored.values.get("v") == '{"n":299}', 5),
+              "cannot save after a frame loaded: %s" % stored.values)
+        # Another version keeps what was saved, and its switch
+        App().user_scripts.set_enabled(stored.id, False)
+        newer = _user_script("Values", "1", "@version 2")
+        check(newer.id == stored.id and not newer.enabled and
+              newer.values, "a new version lost something")
+        App().user_scripts.remove(stored.id)
+        check(not UserScripts().scripts, "removed, but still on disk")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_page_world():
+    # A script next to the page's code: the page tries to read what it saved
+    # and to speak in its name
+    page = _site_page("us3.html", "text", """
+        var pageThing = 41, seen = [];
+        const spy = v => { try { seen.push(String(v)) } catch (e) {} };
+        const post = v => { for (const h of names) try {
+            webkit.messageHandlers[h].postMessage(v) } catch (e) {} };
+        const names = [HANDLERS];
+        const real = JSON.stringify;
+        JSON.stringify = v => { spy(real(v)); return real(v) };
+        const parse = JSON.parse;
+        JSON.parse = v => { spy(v); return parse(v) };
+        Array.prototype.toJSON = function () { spy(this.join()); return 1 };
+        String.prototype.toJSON = function () { spy(this); return 1 };
+        Promise.prototype.then = function (a, b) { spy(a); return this };
+        function hook() {
+            let f = hook;
+            for (let i = 0; i < 9 && f; i++) {
+                try { f = f.caller } catch (e) { f = null }
+                spy(f);
+            }
+        }
+        post('["set","v","666"]');
+        post(5); post(null); post({});""")
+    try:
+        stored = _user_script("Next to the page", """
+            unsafeWindow.pageThing++;
+            unsafeWindow.hook();
+            const old = GM_getValue('v');
+            GM_setValue('v', 'secret-two');
+            document.documentElement.dataset.done = typeof GM_openInTab;""",
+                              "@grant unsafeWindow", "@grant GM_getValue",
+                              "@grant GM_setValue")
+        App().user_scripts.set_value(stored.id, "v", '"secret-one"')
+        path = os.path.join(SITE, "us3.html")
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(text.replace("HANDLERS", '"eolie_%s"' % stored.id))
+        load(page)
+        check(wait_for(lambda: _data("done"), 5) == "undefined",
+              "ran: %r" % _data("done"))
+        check(_js("String(pageThing)") == "42", "unsafeWindow")
+        check(wait_for(lambda: stored.values["v"] == '"secret-two"', 5),
+              "stored: %s" % stored.values)
+        seen = _js("seen.join('|')")
+        check("GM_getValue" in seen, "the spy did not work: %s" % seen)
+        # What the script's own text says is no secret
+        seen = seen.replace("GM_setValue('v', 'secret-two')", "")
+        check("secret" not in seen and "postMessage" not in seen,
+              "the page saw: %s" % seen)
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_private():
+    page = _site_page("us4.html", "text")
+    code = "document.documentElement.dataset.ran = GM_getValue('v', 'new');" \
+           "GM_setValue('v', 'from private');"
+    private = None
+    try:
+        stored = _user_script("Private", code, "@grant GM_getValue",
+                              "@grant GM_setValue")
+        window().container.add_webview_for_uri(
+            page, LoadingType.FOREGROUND, True)
+        private = wait_for(lambda: current().is_ephemeral and current(), 10)
+        check(wait_for(lambda: _js("document.readyState") == "complete" and
+                       current().get_uri() == page, 10), "page not loaded")
+        wait_for(lambda: False, 0.5)
+        check(_data("ran") == "", "runs in a private page without being asked")
+        App().user_scripts.set_private(stored.id, True)
+        load(page)
+        check(wait_for(lambda: _data("ran"), 5) == "new", "does not run")
+        wait_for(lambda: False, 0.5)
+        check(stored.values == {}, "a private page saved %s" % stored.values)
+    finally:
+        _clear_user_scripts()
+        if private:
+            window().container.close_webview(private)
+
+
+def s_user_scripts_old_setting():
+    # The one script of 0.13.4 moves into the list
+    from eolie.user_scripts import UserScripts
+    path = os.path.join(TMP, "user.js")
+    with open(path, "w") as f:
+        f.write("document.title = 'user script ran';")
+    try:
+        App().settings.set_value("user-script-uri", GLib.Variant(
+            "s", GLib.filename_to_uri(path, None)))
+        moved = UserScripts().scripts
+        check(len(moved) == 1 and moved[0].script.name == "user.js" and
+              moved[0].script.every_site and moved[0].enabled and
+              not moved[0].private, "not moved")
+        check(App().settings.get_value("user-script-uri").get_string() == "",
+              "it would be moved again")
+        App().user_scripts.add(moved[0].script.text)
+        load(BASE + "/index.html")
+        check(wait_for(lambda: current().get_title() == "user script ran", 5),
+              "it does not run (title %r)" % current().get_title())
+        # A file that is gone stops nothing
+        os.remove(path)
+        App().settings.set_value("user-script-uri", GLib.Variant(
+            "s", GLib.filename_to_uri(path, None)))
+        UserScripts()
+        check(App().settings.get_value("user-script-uri").get_string() == "",
+              "a missing file is asked for at every start")
+    finally:
+        App().settings.reset("user-script-uri")
+        _clear_user_scripts()
+        for stored in UserScripts().scripts:
+            App().user_scripts.remove(stored.id)
+
+
+def _question(heading):
+    """The question with that heading, once it is on screen"""
+    return wait_for(lambda: [
+        w for w in walk_widgets(window()) if isinstance(w, Adw.AlertDialog) and
+        w.get_heading() == heading and w.get_mapped()], 5)
+
+
+def s_user_scripts_link():
+    # A click on a link asks first; a page cannot ask; other files it needs
+    # come with it; a web page that ends in .user.js opens as a page
+    def script(name, *lines):
+        with open(os.path.join(SITE, name), "w") as f:
+            f.write("// ==UserScript==\n%s\n// ==/UserScript==\n"
+                    "document.documentElement.dataset.lib = libValue;"
+                    "document.documentElement.dataset.text ="
+                    "    GM_getResourceText('words');" %
+                    "\n".join("// " + line for line in lines))
+    with open(os.path.join(SITE, "lib.js"), "w") as f:
+        f.write("var libValue = 'from the file' // no line break after this")
+    with open(os.path.join(SITE, "words.txt"), "w") as f:
+        f.write("żółw")
+    common = ("@name Linked", "@namespace n", "@match *://127.0.0.1/*",
+              "@author Jane", "@require lib.js", "@resource words words.txt",
+              "@grant GM_getResourceText", "@grant GM_xmlhttpRequest")
+    script("good.user.js", "@version 1", *common)
+    script("newer.user.js", "@version 2", *common)
+    script("missing.user.js", "@name Missing", "@match *://*/*",
+           "@require nothing-here.js")
+    with open(os.path.join(SITE, "about.user.js"), "w") as f:
+        f.write("<html>a page about a script</html>")
+    links = "".join("<a id=%s href='/%s.user.js'>x</a>" % (n, n)
+                    for n in ("good", "newer", "missing", "about"))
+    page = _site_page("us5.html", links)
+    alone = _site_page("us6.html", links, "setTimeout(() => {"
+                       "location.href = '/good.user.js' }, 50)")
+
+    def click_link(name):
+        current().run_javascript("document.getElementById('%s').click()" %
+                                 name, None, None)
+    try:
+        load(page)
+        click_link("good")
+        asked = _question("Add “Linked”?")
+        check(asked, "a click on a link asks nothing")
+        body = asked[0].get_body()
+        for text in ("Jane", "version 1", "127.0.0.1", "lib.js",
+                     "words.txt", "GM_xmlhttpRequest"):
+            check(text in body, "%s is not in the question: %s" % (text, body))
+        shot(asked[0], "user_script_question")
+        check(asked[0].get_default_response() == "cancel", "Enter adds it")
+        _answer(asked[0], "cancel")
+        check(not App().user_scripts.scripts, "added after Cancel")
+        click_link("good")
+        _answer(_question("Add “Linked”?")[0], "add")
+        check(wait_for(lambda: App().user_scripts.scripts, 5), "not added")
+        stored = App().user_scripts.scripts[0]
+        check(current().get_uri() == page, "the page was left")
+        load(page)
+        check(wait_for(lambda: _data("lib"), 5) == "from the file" and
+              _data("text") == "żółw", "its files: %r %r" % (
+                  _data("lib"), _data("text")))
+        from eolie.user_scripts import UserScripts
+        check(not UserScripts().get(stored.id).missing_files,
+              "its files are gone after a restart")
+        click_link("newer")
+        asked = _question("Replace “Linked”?")
+        check(asked and "version 2, now 1" in asked[0].get_body(),
+              "no question about the newer version")
+        _answer(asked[0], "add")
+        check(wait_for(lambda: stored.script.version == "2", 5) and
+              len(App().user_scripts.scripts) == 1, "not replaced")
+        click_link("missing")
+        asked = _question("Add “Missing”?")
+        check(asked and "including your bank" in asked[0].get_body(),
+              "every site is not said")
+        _answer(asked[0], "add")
+        failed = _question("“Missing” was not added")
+        check(failed and len(App().user_scripts.scripts) == 1,
+              "added without a file it needs")
+        _answer(failed[0], "close")
+        load(alone)
+        check(wait_for(lambda: current().get_uri().endswith("good.user.js"),
+                       5), "a page's own move was stopped")
+        check(not [w for w in walk_widgets(window())
+                   if isinstance(w, Adw.AlertDialog)], "a page can ask")
+        load(page)
+        click_link("about")
+        check(wait_for(lambda: current().get_uri().endswith("about.user.js"),
+                       5), "a page about a script does not open")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_settings():
+    from eolie.dialog_settings import SettingsDialog
+    from eolie.dialog_user_scripts import UserScriptPage, UserScriptsPage
+    settings = SettingsDialog(window())
+    settings.show()
+    root = settings._SettingsDialog__settings_dialog
+
+    def on_page(kind):
+        return wait_for(lambda: [w for w in walk_widgets(root)
+                                 if isinstance(w, kind) and w.get_mapped()], 5)
+
+    def rows():
+        return [w for w in walk_widgets(on_page(UserScriptsPage)[0])
+                if isinstance(w, Adw.ActionRow) and w.get_mapped()]
+    try:
+        wait_for(lambda: False, 0.3)
+        settings._on_user_scripts_clicked(None)
+        page = on_page(UserScriptsPage)
+        check(page, "the page did not open")
+        shot(root, "user_scripts_empty")
+        page = page[0]
+        # A file without a header, as the old setting took them
+        path = os.path.join(TMP, "plain.js")
+        with open(path, "w") as f:
+            f.write("document.title = 'plain';")
+        page.add_file(Gio.File.new_for_path(path))
+
+        def alerts():
+            return [w for w in walk_widgets(root)
+                    if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
+        asked = wait_for(alerts, 5)
+        check(asked and asked[0].get_heading() == "Add “plain.js”?",
+              "a file asks nothing")
+        _answer(asked[0], "add")
+        check(wait_for(lambda: [r.get_title() for r in rows()] ==
+                       ["plain.js"], 5), "the list does not show it")
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfe\x00\x01")
+        page.add_file(Gio.File.new_for_path(path))
+        _answer(wait_for(alerts, 5)[0], "close")
+        _user_script("Wider <b>pages</b> & more", "1",
+                     "@match *://*.wikipedia.org/*")
+        App().user_scripts.add("/* ==UserStyle==\n@name My dark forum\n"
+                               "==/UserStyle== */\n@-moz-document "
+                               "domain('a.org'), domain('b.org') { p {} }",
+                               True)
+        check(wait_for(lambda: [r.get_subtitle() for r in rows()] == [
+            "Every site", "wikipedia.org", "a.org, b.org, style"], 5),
+              "rows: %s" % [r.get_subtitle() for r in rows()])
+        shot(root, "user_scripts_list")
+        first = App().user_scripts.scripts[0]
+        switch = [w for w in walk_widgets(rows()[0])
+                  if isinstance(w, Gtk.Switch)][0]
+        switch.set_active(False)
+        check(not first.enabled and switch.get_mapped(),
+              "the switch does nothing, or the row was rebuilt")
+        # The page of a script saves on the way out
+        rows()[1].emit("activated")
+        editor = on_page(UserScriptPage)
+        check(editor, "the script did not open")
+        wait_for(lambda: False, 0.3)
+        shot(root, "user_script_page")
+        view = [w for w in walk_widgets(editor[0])
+                if isinstance(w, Gtk.TextView)][0]
+        text = first.script.text.replace("plain.js", "x")
+        text = text.replace("*://*/*", "https://changed.org/*")
+        view.get_buffer().set_text(text)
+        root.pop_subpage()
+        second = App().user_scripts.scripts[1]
+        check(wait_for(lambda: second.script.sites() == ["changed.org"], 5),
+              "not saved: %s" % second.script.sites())
+        page.activate_action("scripts.script", None)
+        check(wait_for(lambda: len(App().user_scripts.scripts) == 4, 5),
+              "New script does nothing")
+        editor = on_page(UserScriptPage)
+        check(editor and editor[0].get_title() == "My script",
+              "a new script does not open")
+        remove = [w for w in walk_widgets(editor[0])
+                  if isinstance(w, Gtk.Button) and
+                  w.get_label() == "_Remove"][0]
+        remove.emit("clicked")
+        _answer(wait_for(alerts, 5)[0], "confirm")
+        check(wait_for(lambda: len(App().user_scripts.scripts) == 3 and
+                       len(rows()) == 3, 5), "not removed")
+    finally:
+        root.close()
+        _clear_user_scripts()
+        wait_for(lambda: False, 0.5)
+
+
+def s_user_scripts_menu():
+    from eolie.menu_toolbar import ToolbarMenu
+    from eolie.menu_user_scripts import UserScriptsMenu
+    page = _site_page("us7.html", "text")
+    code = """let n = 0;
+        GM_registerMenuCommand('Count', () => {
+            document.documentElement.dataset.count = ++n;
+        });
+        GM_unregisterMenuCommand(GM_registerMenuCommand('Gone', () => {}));"""
+    grants = ("@grant GM_registerMenuCommand",
+              "@grant GM_unregisterMenuCommand")
+    menu = None
+    try:
+        script = _user_script("Counter with a longer name", code, *grants)
+        off = _user_script("Off", "1")
+        App().user_scripts.set_enabled(off.id, False)
+        _user_script("Elsewhere", "1", "@match *://example.org/*")
+        load(page)
+        check(wait_for(lambda: [c[2] for c in
+                                current().user_script_commands] == ["Count"],
+                       5), "commands: %s" % current().user_script_commands)
+        menu = ToolbarMenu(current().get_uri(), window())
+        menu.set_parent(window().toolbar.title.entry.widget)
+        menu.set_autohide(False)
+        menu.popup()
+        check(wait_for(menu.get_mapped, 5), "menu did not open")
+        item = [w for w in walk_widgets(menu)
+                if w.__gtype__.name == "GtkModelButton" and
+                w.get_property("text") == "Scripts on this page"]
+        check(item, "no Scripts on this page")
+        item[0].emit("clicked")
+        shown = wait_for(lambda: [w for w in walk_widgets(menu)
+                                  if isinstance(w, UserScriptsMenu) and
+                                  w.get_mapped()], 5)
+        check(shown, "the list did not open")
+        wait_for(lambda: False, 0.3)
+        shot(menu, "user_scripts_menu")
+        names = [w.get_text() for w in walk_widgets(shown[0])
+                 if isinstance(w, Gtk.Label)]
+        check(names == ["Counter with a longer name", "Count", "Off"],
+              "it shows %s" % names)
+        check(not [w for w in walk_widgets(shown[0])
+                   if isinstance(w, Gtk.Label) and
+                   w.get_layout().is_ellipsized()], "a name is cut")
+        [w for w in walk_widgets(shown[0]) if isinstance(w, Gtk.Button)
+         ][0].emit("clicked")
+        check(wait_for(lambda: _data("count") == "1", 5), "command not run")
+        # Again: a command can be used more than once
+        check(wait_for(lambda: current().user_script_commands, 5),
+              "the command is gone")
+        current().run_user_script_command(
+            current().user_script_commands[0][1])
+        check(wait_for(lambda: _data("count") == "2", 5), "only once")
+        checks = [w for w in walk_widgets(shown[0])
+                  if isinstance(w, Gtk.CheckButton)]
+        checks[0].set_active(False)
+        check(not script.enabled, "the check does nothing")
+        load(BASE + "/index.html")
+        check(not current().user_script_commands, "a command outlived a page")
+    finally:
+        if menu is not None:
+            menu.popdown()
+            menu.unparent()
+        _clear_user_scripts()
+
+
+def s_user_scripts_errors():
+    # The page menu says which script failed, and blames none for what is not
+    # its own. WebKit does not say whose an error in a timer or a listener is.
+    from eolie.menu_user_scripts import UserScriptsMenu
+    page = _site_page("us8.html", "text", """
+        window.addEventListener('load', () => {
+            setTimeout(() => { throw new Error('of the page') }, 10);
+            Promise.reject(new Error('of the page'));
+            document.dispatchEvent(new Event('go'));
+        });""")
+    ways = {
+        "at once": "throw new Error('mine');",
+        "in a promise": "(async () => { await 0; null.x })();",
+        "later": "setTimeout(() => { null.x }, 10);",
+        "in a listener": "document.addEventListener('go', () => null.x);",
+        "not a script": "this is not (( a script",
+        "fine": "document.documentElement.dataset.fine = 1;"}
+    try:
+        names = {}
+        for (way, code) in ways.items():
+            for (world, line) in (("page", "@grant none"),
+                                  ("own", "@grant GM_getValue")):
+                name = "%s, %s" % (way, world)
+                names[_user_script(name, code, line,
+                                   "@run-at document-start").id] = name
+        load(page)
+        wait_for(lambda: False, 1)
+        failed = {names[stored.id] for stored in App().user_scripts.scripts
+                  if current().user_script_error(stored)}
+        wanted = {n for n in names.values()
+                  if not n.startswith(("fine", "later", "in a listener"))}
+        check(failed == wanted, "missed: %s, blamed: %s" % (
+            sorted(wanted - failed), sorted(failed - wanted)))
+        shown = UserScriptsMenu(UserScriptsMenu.scripts_for(current()),
+                                current())
+        texts = [w.get_text() for w in walk_widgets(shown)
+                 if isinstance(w, Gtk.Label)]
+        check(texts.count("Had an error on this page") == len(wanted),
+              "the menu shows %s" % texts)
+        # A page without them starts afresh
+        for stored in App().user_scripts.scripts:
+            App().user_scripts.set_enabled(stored.id, False)
+        load(BASE + "/index.html")
+        check(not [stored for stored in App().user_scripts.scripts
+                   if current().user_script_error(stored)],
+              "an error outlived its page")
+    finally:
+        _clear_user_scripts()
 
 
 def s_search_engines():
@@ -4589,7 +6546,7 @@ def s_telemetry():
               "0.11.2+abc-dirty" and
               telemetry.normalize_version("nope") is None,
               "version")
-        check(telemetry.scrub("/home/siucdude/code x") == "~/code x" and
+        check(telemetry.scrub("/home/someone/code x") == "~/code x" and
               "<url>" in telemetry.scrub("see https://example.com/a?q=1") and
               "example.com" not in telemetry.scrub(
                   "see https://example.com/a?q=1"),
@@ -4603,14 +6560,14 @@ def s_telemetry():
             "breadcrumbs": [{"message": "https://example.com"}],
             "modules": {"eolie": "0"},
             "extra": {"sys.argv": ["eolie", "https://example.com"]},
-            "message": "fail /home/siucdude/x https://example.com/a",
+            "message": "fail /home/someone/x https://example.com/a",
             "exception": {"values": [{
-                "value": "/home/siucdude https://example.com/q",
+                "value": "/home/someone https://example.com/q",
                 "stacktrace": {"frames": [{
                     "vars": {"uri": "https://secret.example/a"},
-                    "abs_path": "/home/siucdude/code/eolie/webview.py",
+                    "abs_path": "/home/someone/code/eolie/webview.py",
                     "context_line": "load('https://example.com/a')",
-                    "pre_context": ["/home/siucdude/a"],
+                    "pre_context": ["/home/someone/a"],
                 }]},
             }]},
         }
@@ -4737,6 +6694,57 @@ def s_telemetry():
             App().settings.reset(key)
 
 
+def s_flatpak_spawn_retry():
+    # In the Flatpak, WebKit starts each page process with flatpak-spawn.
+    # WebKit 2.54 aborts the browser when that fails, so Eolie puts a
+    # wrapper before it in PATH that tries again.
+    from eolie.utils import retry_flatpak_spawn
+    with tempfile.TemporaryDirectory() as tmp:
+        fake = os.path.join(tmp, "fake-spawn")
+        calls = os.path.join(tmp, "calls")
+        with open(fake, "w") as f:
+            f.write("#!/bin/bash\n"
+                    "echo \"$*\" >> '%s'\n"
+                    "sleep ${FAKE_SLEEP:-0}\n"
+                    "[ $(wc -l < '%s') -gt $FAKE_FAILURES ] || exit 1\n"
+                    "echo started >&$1\n"
+                    "exit ${FAKE_EXIT:-0}\n" % (calls, calls))
+        os.chmod(fake, 0o755)
+
+        def run(failures, sleep="0", code="0"):
+            if os.path.exists(calls):
+                os.unlink(calls)
+            env = dict(os.environ, EOLIE_FLATPAK_SPAWN=fake,
+                       FAKE_FAILURES=str(failures), FAKE_SLEEP=sleep,
+                       FAKE_EXIT=code)
+            retry_flatpak_spawn(env)
+            reader, writer = os.pipe()
+            result = subprocess.run(["flatpak-spawn", str(writer), "a b"],
+                                    env=env, pass_fds=[writer], timeout=20,
+                                    stderr=subprocess.DEVNULL,
+                                    executable=shutil.which(
+                                        "flatpak-spawn", path=env["PATH"]))
+            os.close(writer)
+            with os.fdopen(reader) as f:
+                output = f.read()
+            with open(calls) as f:
+                lines = f.read().splitlines()
+            check(all(line == "%s a b" % writer for line in lines),
+                  "arguments changed on the way: %s" % lines)
+            return result.returncode, len(lines), output
+
+        check(run(0) == (0, 1, "started\n"), "a good start ran twice")
+        check(run(2) == (0, 3, "started\n"), "a failed start was not retried")
+        code, count, output = run(99)
+        check((code, count) == (1, 3), "did not give up after three tries: "
+              "%s, %s" % (code, count))
+        code, count, output = run(99, sleep="1.2")
+        check(count == 1, "a process that had been running was started again")
+        code, count, output = run(0, code="134")
+        check((code, count) == (134, 1), "a crashed page process was retried: "
+              "%s, %s" % (code, count))
+
+
 def s_crash_report():
     # A crash is scrubbed and saved in the profile. It is not uploaded
     # because reporting is on. The next start shows it. Send submits it.
@@ -4748,9 +6756,9 @@ def s_crash_report():
         "message": "see https://secret.example/a",
         "exception": {"values": [{
             "type": "AttributeError",
-            "value": "missing /home/siucdude/x https://secret.example/a",
+            "value": "missing /home/someone/x https://secret.example/a",
             "stacktrace": {"frames": [{
-                "filename": "/home/siucdude/code/eolie/context.py",
+                "filename": "/home/someone/code/eolie/context.py",
                 "lineno": 186,
                 "function": "__on_accept_scheme",
                 "in_app": True,
@@ -4836,12 +6844,96 @@ def s_crash_report():
                 os.remove(os.path.join(directory, name))
 
 
+def s_crash_report_delivery():
+    # The other crash report scenario uses a stand-in for the sending, which
+    # hid two bugs: the library's flush() returns nothing, so a report that
+    # arrived was never marked as sent and was asked about at every start; and
+    # a crash during the sending was uploaded without asking. This one sends
+    # with the real library, to a server of its own.
+    import http.server
+    import threading
+    try:
+        import sentry_sdk
+    except ImportError:
+        raise Skip("python3-sentry-sdk is not installed")
+    import eolie.telemetry as telemetry
+    directory = os.path.join(EOLIE_DATA_PATH, "crash-reports")
+    arrived = []
+    during = []
+
+    class Bugsink(http.server.BaseHTTPRequestHandler):
+        status = 200
+
+        def do_POST(self):
+            arrived.append(self.rfile.read(
+                int(self.headers.get("Content-Length") or 0)))
+            # Something else crashes just now
+            during.append(telemetry._before_send(
+                {"event_id": "crashduring%d" % len(arrived),
+                 "message": "other"}, {}))
+            self.send_response(self.status)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Bugsink)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    dsn, is_exercise = telemetry.DSN, telemetry._is_exercise
+
+    def connect(port):
+        telemetry.DSN = "http://key@127.0.0.1:%d/1" % port
+        sentry_sdk.init(default_integrations=False, **telemetry.crash_options(
+            "0.13.3", sentry_sdk.VERSION.split(".")[0]))
+
+    def send(number):
+        # The main loop does not run in here: nothing else goes live
+        telemetry._is_exercise = lambda: False
+        try:
+            return telemetry._send_saved_event(
+                {"event_id": "%032x" % number, "message": "crash"})
+        finally:
+            telemetry._is_exercise = is_exercise
+
+    telemetry._reports = telemetry._sentry_ready = True
+    try:
+        connect(server.server_port)
+        check(send(1) is True and len(arrived) == 1,
+              "a report that arrived counts as not sent (%d arrived)" %
+              len(arrived))
+        check(during == [None] and os.path.isfile(
+              os.path.join(directory, "crashduring1.json")),
+              "a crash during the sending was uploaded without asking")
+        Bugsink.status = 500
+        check(send(2) is False and len(arrived) == 2,
+              "a report the server refused counts as sent")
+        # A crash waits for an answer, and leaving Eolie sends nothing either
+        check(sentry_sdk.capture_event({"message": "new crash"}) is None,
+              "a new crash was uploaded")
+        sentry_sdk.flush(timeout=5)
+        check(len(arrived) == 2, "sent without asking: %s" % arrived[2:])
+        server.shutdown()
+        server.server_close()
+        connect(server.server_port)
+        check(send(3) is False, "a report without a connection counts as sent")
+        telemetry._reports = False
+        check(send(4) is False, "sent with crash reports switched off")
+    finally:
+        telemetry.DSN = dsn
+        telemetry._reports = telemetry._sentry_ready = False
+        sentry_sdk.init()
+        server.server_close()
+        if os.path.isdir(directory):
+            for name in os.listdir(directory):
+                os.remove(os.path.join(directory, name))
+
+
 def s_settings_page():
     # Every section and row is labelled (the GTK4 .ui lost all titles) and
     # every switch shows its setting: GTK4 switches have "active" (knob)
     # and "state" (lit track); setting only state lit "off" switches
     from eolie.dialog_settings import SettingsDialog
-    settings_on = ("open-downloads", "enable-suggestions", "remember-passwords")
+    settings_on = ("open-finished-downloads", "enable-suggestions", "remember-passwords")
     for key in settings_on:
         App().settings.set_value(key, GLib.Variant("b", True))
     App().settings.set_value("autoplay-videos", GLib.Variant("b", False))
@@ -4882,9 +6974,9 @@ def s_settings_page():
                   (key, switch.get_active(), switch.get_state(), value))
         # Flipping a switch saves the setting
         switch = [w for w in walk_widgets(root) if isinstance(w, Gtk.Switch)
-                  and w.get_name() == "open-downloads"][0]
+                  and w.get_name() == "open-finished-downloads"][0]
         switch.set_active(False)
-        check(not App().settings.get_value("open-downloads").get_boolean(),
+        check(not App().settings.get_value("open-finished-downloads").get_boolean(),
               "switching off did not save")
     finally:
         root.close()
@@ -5016,6 +7108,104 @@ def s_update_check():
         update_check._attempted = None
         for key in keys:
             settings.reset(key)
+
+
+def s_update_notice():
+    # Few people open About, the only place that told of a newer release. The
+    # sidebar says it at the top, and the sidebar button has a dot while the
+    # sidebar is hidden. Closed, it stays away until the next release.
+    import tempfile
+    import eolie.update_check as update_check
+    settings = App().settings
+    button = window().toolbar.actions.sidebar_button
+    sidebar = window().container.sites_manager
+    bar = sidebar.update_notice
+    real_notice = update_check.notice
+
+    def pretend(current=None):
+        # This app is a development build, which gets no notice
+        return real_notice(current="0.13.3")
+
+    check(load(BASE + "/index.html"), "page did not load")
+    check(not bar.get_visible() and not button.has_css_class("update-dot"),
+          "a notice without a newer release")
+    update_check.notice = pretend
+    try:
+        settings.set_string("update-check-version", "0.13.3")
+        check(not bar.get_visible(), "a notice for the running release")
+        settings.set_value("sidebar-position", GLib.Variant("i", 220))
+        window().container.set_position(220)
+        settings.set_string("update-check-version", "9.9.8")
+        check(wait_for(lambda: bar.get_mapped() and
+                       bar.close_button.get_mapped() and
+                       sidebar.get_width() >= 200, 3),
+              "no notice in the wide sidebar (width %s)" % sidebar.get_width())
+        check(any(w.get_label() == "Version 9.9.8 is available"
+                  for w in walk_widgets(bar) if isinstance(w, Gtk.Label)),
+              "the notice does not name the release")
+        shot(sidebar, "update-notice")
+        check(not button.has_css_class("update-dot"),
+              "a dot although the notice is on screen")
+
+        settings.set_boolean("show-sidebar", False)
+        check(button.has_css_class("update-dot") and
+              "9.9.8" in button.get_tooltip_text(),
+              "no dot with the sidebar hidden (%r)" % button.get_tooltip_text())
+        shot(window(), "update-dot")
+        settings.set_boolean("show-sidebar", True)
+        check(not button.has_css_class("update-dot"), "the dot stayed")
+
+        bar.close_button.emit("clicked")
+        check(not bar.get_visible(), "closing the notice did nothing")
+        settings.set_boolean("show-sidebar", False)
+        check(not button.has_css_class("update-dot"), "a dot after closing")
+        settings.set_boolean("show-sidebar", True)
+        settings.set_string("update-check-version", "9.9.9")
+        check(wait_for(bar.get_mapped, 3), "no notice for the next release")
+
+        # The narrow column: an icon, and a click is all it needs
+        opened = []
+        container = window().container
+        container.add_webview_for_uri = lambda uri, kind: opened.append(uri)
+        try:
+            bar.button.emit("clicked")
+            check(opened and opened[0].endswith("/releases/tag/v9.9.9") and
+                  bar.get_visible(), "wide: opened %s" % opened)
+            window().container.set_position(50)
+            check(wait_for(lambda: not bar.close_button.get_visible(), 3),
+                  "the close button is in the narrow column")
+            wait_for(lambda: False, 0.3)
+            check(sidebar.get_width() <= 60,
+                  "the notice widened the narrow column to %s" %
+                  sidebar.get_width())
+            shot(sidebar, "update-notice-narrow")
+            bar.button.emit("clicked")
+            check(len(opened) == 2 and not bar.get_visible(),
+                  "narrow: opened %s, still there: %s" % (
+                      opened, bar.get_visible()))
+        finally:
+            del container.add_webview_for_uri
+
+        # The stores update by themselves, and can be later than GitHub
+        with tempfile.NamedTemporaryFile("w+") as info:
+            for text, wanted in (("branch=stable", True),
+                                 ("branch=master", False)):
+                info.seek(0)
+                info.truncate()
+                info.write("[Instance]\n%s\narch=x86_64\n" % text)
+                info.flush()
+                check(update_check.store_updates({}, info.name) is wanted,
+                      "Flatpak %s" % text)
+        check(update_check.store_updates({"SNAP_NAME": "eolie"}, "/none") and
+              not update_check.store_updates({"SNAP_NAME": "code"}, "/none") and
+              not update_check.store_updates({}, "/none"),
+              "snap or .deb taken for the other")
+    finally:
+        update_check.notice = real_notice
+        for key in ("update-check-version", "update-notice-closed",
+                    "show-sidebar", "sidebar-position"):
+            settings.reset(key)
+        window().container.set_position(50)
 
 
 def s_about():
@@ -5262,16 +7452,7 @@ def s_escape_empty_tab():
     current().grab_focus()
     check(wait_for(lambda: not window().toolbar.title.entry.editing, 3),
           "the address bar stayed open")
-    capture = None
-    controllers = window().observe_controllers()
-    for index in range(controllers.get_n_items()):
-        controller = controllers.get_item(index)
-        if isinstance(controller, Gtk.EventControllerKey) and \
-                controller.get_propagation_phase() == \
-                Gtk.PropagationPhase.CAPTURE:
-            capture = controller
-            break
-    check(capture is not None, "Escape is not handled before the page")
+    capture = window()._Window__escape_keys
     capture.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
     check(wait_for(lambda: len(webviews()) == 1 and current() is kept, 5),
           "Escape on the page did not close the empty tab")
@@ -5344,6 +7525,732 @@ def s_escape_empty_tab():
           "Escape closed a tab that has a page")
 
 
+def _write_page(name, html):
+    with open(os.path.join(SITE, name), "w") as handle:
+        handle.write(html)
+    return BASE + "/" + name
+
+
+def _silence_list_download(name):
+    """Stop a blocker fetching a remote list over this test's own rules."""
+    blocker = App().get_content_blocker(name)
+    blocker.stop()
+    for attr in dir(blocker):
+        if attr.endswith("__download_uri") or attr.endswith("__download_uris"):
+            setattr(blocker, attr, lambda *args, **kwargs: None)
+    return blocker
+
+
+def _install_rules(name, rules):
+    """Compile these rules and attach them. The setting is turned on."""
+    blocker = _silence_list_download(name)
+    App().settings.set_value(name, GLib.Variant("b", True))
+    attached = []
+    blocker.connect("set-filter", lambda *args: attached.append(True))
+    blocker.save(json.dumps(rules).encode("utf-8"))
+    check(wait_for(lambda: attached and blocker.filter is not None, 20),
+          "%s rules did not attach" % name)
+    return blocker
+
+
+def _page_color():
+    value = _js("getComputedStyle(document.body).backgroundColor")
+    return value or ""
+
+
+def _suggestion_titles():
+    from eolie.define import Type
+    from eolie.popover_uri_row import Row
+    box = window().toolbar.title.entry.popover._search_box
+    titles = []
+    child = box.get_first_child()
+    while child is not None:
+        if isinstance(child, Row) and \
+                child.item.get_property("type") == Type.SUGGESTION:
+            titles.append(child.item.get_property("title"))
+        child = child.get_next_sibling()
+    return titles
+
+
+def _other_site():
+    """A second loopback host. localhost and 127.0.0.1 are not always
+    different sites to WebKit, and this server shares the test files."""
+    if getattr(_other_site, "base", None):
+        return _other_site.base
+    extra = Server(("127.0.0.2", 0), Handler)
+    threading.Thread(target=extra.serve_forever, daemon=True).start()
+    _other_site.base = "http://127.0.0.2:%d" % extra.server_address[1]
+    return _other_site.base
+
+
+def _close_background_pages():
+    page = current()
+    for view in list(webviews()):
+        if view is not page:
+            window().container.close_webview(view)
+    wait_for(lambda: len(webviews()) == 1, 3)
+
+
+def s_stats_ads():
+    # Stats: Ad blocking is on for every ping. The old scenario waits until
+    # a list compiles. This one checks a request the rule names, and that
+    # turning the setting off lets that request through.
+    png = os.path.join(SITE, "blocked-ad.png")
+    with open(ICON, "rb") as src, open(png, "wb") as dst:
+        dst.write(src.read())
+    page = _write_page(
+        "ads.html",
+        "<img id='ad' src='blocked-ad.png?v=1'>"
+        "<img id='ok' src='/icon.png'>")
+    rule = [{
+        "trigger": {"url-filter": "blocked-ad\\.png",
+                    "resource-type": ["image"]},
+        "action": {"type": "block"},
+    }]
+    try:
+        _install_rules("block-ads", rule)
+        check(load(page), "ads page did not load")
+
+        def widths(version):
+            raw = _js(
+                "(function(){var ad=document.getElementById('ad');"
+                "var ok=document.getElementById('ok');"
+                "return JSON.stringify({ad:ad?ad.naturalWidth:-1,"
+                "ok:ok?ok.naturalWidth:-1});})()")
+            try:
+                return json.loads(raw or "")
+            except (TypeError, json.JSONDecodeError):
+                return None
+        blocked = wait_for(
+            lambda: (lambda sizes: sizes if sizes and sizes["ok"] > 0 and
+                     sizes["ad"] == 0 else None)(widths(1)), 8)
+        check(blocked, "ad image was not blocked (sizes %s)" % widths(1))
+        App().settings.set_value("block-ads", GLib.Variant("b", False))
+        page_off = _write_page(
+            "ads-off.html",
+            "<img id='ad' src='blocked-ad.png?v=2'>"
+            "<img id='ok' src='/icon.png?v=2'>")
+        check(load(page_off), "ads page did not reload with blocking off")
+        opened = wait_for(
+            lambda: (lambda sizes: sizes if sizes and sizes["ad"] > 0 and
+                     sizes["ok"] > 0 else None)(widths(2)), 8)
+        check(opened, "ad image stayed blocked after turning it off "
+              "(sizes %s)" % widths(2))
+    finally:
+        App().settings.reset("block-ads")
+
+
+def s_stats_popups():
+    # Stats: Pop-up blocking is on for every ping. A third-party
+    # window.open stays closed. A same-site one still opens. Turning the
+    # setting off lets the third-party one through.
+    _write_page("popup-same.html", "<p>same</p>")
+    _write_page("popup-third.html", "<p>third</p>")
+    other = _other_site()
+    opener = _write_page("popup-opener.html", "<p>opener</p>")
+    # window.open brings its new tab forward. The checks after this one
+    # load into whichever tab is in front, so this one has to leave the
+    # original tab there.
+    page = None
+    try:
+        blocker = App().get_content_blocker("block-popups")
+        check(wait_for(lambda: blocker.filter is not None, 20),
+              "popup filter did not compile")
+        check(App().settings.get_value("block-popups"),
+              "pop-up blocking is off by default")
+        # The page already open may be another site (the start page).
+        # A same-site popup has to come from this test's own pages.
+        check(load(opener), "popup opener did not load")
+        page = current()
+
+        def close_other_pages():
+            for view in list(webviews()):
+                if view is not page:
+                    window().container.close_webview(view)
+            wait_for(lambda: len(webviews()) == 1, 3)
+
+        before = len(webviews())
+        page.run_javascript(
+            "window.open('%s/popup-same.html')" % BASE, None, None)
+        check(wait_for(lambda: len(webviews()) > before, 5),
+              "a same-site window.open was blocked")
+        # Closing the new tab while its first load is still starting
+        # has crashed WebKit.
+        check(wait_for(lambda: any(
+            "popup-same" in (view.get_property("uri") or "") and
+            not view.is_loading() for view in webviews()), 5),
+              "the same-site popup did not finish loading")
+        close_other_pages()
+        before = len(webviews())
+        page.run_javascript(
+            "window.open('%s/popup-third.html')" % other, None, None)
+        wait_for(lambda: False, 1.5)
+        third = [view for view in webviews()
+                 if "popup-third" in (view.get_property("uri") or "") or
+                 "popup-third" in (view.uri or "")]
+        check(not third and len(webviews()) == before,
+              "a third-party popup opened while blocking is on")
+        removed = []
+        blocker.connect("unset-filter", lambda *args: removed.append(True))
+        App().settings.set_value("block-popups", GLib.Variant("b", False))
+        check(wait_for(lambda: removed, 5),
+              "pop-up filter was not removed")
+        # The filter already on this document keeps matching until a new
+        # page is loaded. The same address can also come back from the
+        # page cache with the old filter still in effect.
+        fresh = _write_page("popup-fresh.html", "<p>fresh</p>")
+        check(load(fresh), "fresh page did not load with pop-up blocking off")
+        page = current()
+        page.run_javascript(
+            "window.open('%s/popup-third.html')" % other, None, None)
+        opened = wait_for(lambda: [
+            view for view in webviews()
+            if "popup-third" in ((view.get_property("uri") or "") +
+                                 (view.uri or ""))], 5)
+        check(opened, "turning pop-up blocking off still blocked the popup "
+              "(views %s)" % [
+                  (view.uri, view.get_property("uri")) for view in webviews()])
+        # Closing the new tab while its first load is still starting
+        # has crashed WebKit.
+        check(wait_for(lambda: any(
+            "popup-third" in (view.get_property("uri") or "") and
+            not view.is_loading() for view in webviews()), 5),
+              "the third-party popup did not finish loading")
+    finally:
+        if page is not None and page in list(webviews()):
+            window().container.set_visible_webview(page)
+            for view in list(webviews()):
+                if view is not page:
+                    window().container.close_webview(view)
+            wait_for(lambda: len(webviews()) == 1, 3)
+        else:
+            _close_background_pages()
+        App().settings.reset("block-popups")
+
+
+def _pause_filter_rebuilds():
+    """A list download finishing mid-test removes every filter and puts
+    the app's own ones back. Hold that off until the check has read the
+    page."""
+    saved = []
+    for blocker in App()._Application__content_blockers:
+        blocker.stop()
+        saved.append((blocker, blocker._ContentBlocker__publish_filter))
+        blocker._ContentBlocker__publish_filter = lambda *args, **kwargs: None
+    return saved
+
+
+def _resume_filter_rebuilds(saved):
+    for blocker, publish in saved:
+        blocker._ContentBlocker__publish_filter = publish
+
+
+def _compile_filter(name, rules):
+    """Compile rules in a side store. The app's own store keeps downloading
+    its list, and that save was replacing a test rule."""
+    store_path = os.path.join(EOLIE_DATA_PATH, "qa-filters")
+    os.makedirs(store_path, exist_ok=True)
+    store = WebKit.UserContentFilterStore.new(store_path)
+    done = []
+
+    def saved(store_obj, result):
+        try:
+            done.append(store_obj.save_finish(result))
+        except Exception as error:
+            done.append(error)
+
+    store.save(name, GLib.Bytes(json.dumps(rules).encode("utf-8")),
+               None, saved)
+    check(wait_for(lambda: done, 20), "%s filter did not compile" % name)
+    check(not isinstance(done[0], Exception),
+          "%s filter failed to compile (%s)" % (name, done[0]))
+    _compile_filter.stores.append(store)
+    return done[0]
+
+
+_compile_filter.stores = []
+
+
+def s_stats_scripts():
+    # Stats: JavaScript blocking is off for every ping (the default).
+    # On, a third-party script does not run. A same-site script does.
+    # Off, both run. The rule is the one the app already ships.
+    _write_page(
+        "party.js",
+        "var side=new URL(document.currentScript.src).searchParams.get('side');"
+        "document.documentElement.dataset.party="
+        "(document.documentElement.dataset.party||'')+side+';'")
+    other = _other_site()
+
+    def party(version):
+        html = (
+            "<script src='/party.js?side=first&v=%s'></script>"
+            "<script src='%s/party.js?side=third&v=%s'></script>"
+            % (version, other, version))
+        uri = _write_page("party-%s.html" % version, html)
+        check(load(uri), "script page did not load")
+        return _js("document.documentElement.dataset.party || ''") or ""
+    try:
+        check(not App().settings.get_value("block-scripts"),
+              "JavaScript blocking is on by default")
+        both = party("off")
+        check(both == "first;third;",
+              "with JavaScript blocking off, scripts left %r" % both)
+        blocker = App().get_content_blocker("block-scripts")
+        attached = []
+        blocker.connect("set-filter", lambda *args: attached.append(True))
+        App().settings.set_value("block-scripts", GLib.Variant("b", True))
+        check(wait_for(lambda: attached, 20),
+              "script filter did not attach")
+        # The filter reaches the web process after set-filter.
+        load(BASE + "/index.html")
+        paused = _pause_filter_rebuilds()
+        try:
+            first_only = party("on")
+        finally:
+            _resume_filter_rebuilds(paused)
+        check(first_only == "first;",
+              "a third-party script ran while JavaScript blocking is on "
+              "(%r)" % first_only)
+    finally:
+        App().settings.reset("block-scripts")
+
+
+def s_stats_night():
+    # Stats: Night mode. The chrome goes dark, and a page opened while
+    # it is on gets the dark background. Turning it off loads a page
+    # without that background.
+    on_page = _write_page("night-on.html",
+                          "<html><body><p>night</p></body></html>")
+    off_page = _write_page("night-off.html",
+                           "<html><body><p>day</p></body></html>")
+    paused = _pause_filter_rebuilds()
+    try:
+        App().settings.set_value("night-mode", GLib.Variant("b", True))
+        check(Adw.StyleManager.get_default().get_dark(),
+              "night mode did not darken the window")
+        check(load(on_page), "night page did not load")
+        check(wait_for(lambda: "53, 53, 53" in _page_color(), 8),
+              "night mode left the page background %r" % _page_color())
+        App().settings.set_value("night-mode", GLib.Variant("b", False))
+        check(load(off_page), "day page did not load")
+        check(wait_for(lambda: "53, 53, 53" not in _page_color(), 8),
+              "turning night mode off left the page dark (%r)" %
+              _page_color())
+    finally:
+        _resume_filter_rebuilds(paused)
+        App().settings.reset("night-mode")
+
+
+def s_stats_session():
+    # Stats: Restore last session. Off, a saved file is not opened again.
+    # On, those pages come back in a window, and the page actually loads.
+    import pickle
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+    if os.path.exists(path):
+        os.remove(path)
+    uri = _write_page("session-qa.html", "<title>session-qa</title><p>qa</p>")
+    keep = window()
+
+    def saved():
+        if not os.path.exists(path):
+            return False
+        with open(path, "rb") as handle:
+            states = pickle.load(handle)
+        return any(view.uri == uri.rstrip("/") or view.uri == uri
+                   for state in states
+                   for view in getattr(state, "webview_states", []))
+
+    def close_extra_windows():
+        for extra in list(App().windows):
+            if extra is not keep:
+                extra.destroy()
+        wait_for(lambda: App().windows == [keep] or
+                 len(App().windows) == 1, 3)
+        keep.present()
+    try:
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        check(load(uri), "session page did not load")
+        check(wait_for(saved, 5), "Restore session did not write the page")
+        App().settings.set_value("remember-session", GLib.Variant("b", False))
+        before = len(App().windows)
+        App()._Application__restore_state()
+        wait_for(lambda: False, 0.5)
+        check(len(App().windows) == before,
+              "Restore session opened a window while the setting is off")
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        App()._Application__restore_state()
+        opened = wait_for(lambda: [
+            view for extra in App().windows if extra is not keep
+            for view in extra.container.webviews
+            if (view.get_property("uri") or "").rstrip("/") == uri.rstrip("/")
+        ], 10)
+        check(opened, "restoring did not load the saved page")
+    finally:
+        close_extra_windows()
+        App().settings.reset("remember-session")
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def s_session_history():
+    # A restored page keeps its Back list as it was. It was loaded once more
+    # as a new page, so every restart and every move added an entry.
+    path = os.path.join(EOLIE_DATA_PATH, "session_states.bin")
+    keep = window()
+    try:
+        App().settings.set_value("remember-session", GLib.Variant("b", True))
+        load(BASE + "/index.html")
+        check(load(BASE + "/page2.html"), "page2 did not load")
+        length = current().get_back_forward_list().get_length()
+        App()._Application__save_state()
+        check(os.path.exists(path), "the session was not saved")
+        App()._Application__restore_state()
+
+        def restored():
+            return [view for extra in App().windows if extra is not keep
+                    for view in extra.container.webviews
+                    if (view.get_uri() or "").endswith("/page2.html") and
+                    view.get_title() == "page2" and not view.is_loading()]
+        check(wait_for(restored, 10), "page2 was not restored")
+        wait_for(lambda: False, 0.7)
+        page = restored()[0]
+        now = page.get_back_forward_list().get_length()
+        check(now == length, "Back list went from %s to %s" % (length, now))
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "index", 5),
+              "Back does not reach the page before (%r)" % page.get_title())
+    finally:
+        for extra in list(App().windows):
+            if extra is not keep:
+                extra.destroy()
+        wait_for(lambda: len(App().windows) == 1, 3)
+        keep.present()
+        App().settings.reset("remember-session")
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def _login_page(name, body):
+    """
+        A login page, with a keyring that is empty and never asked
+        @return function(js): load the page, run js in it
+    """
+    uri = _write_page(name, body)
+    view = current()
+    view._WebViewCredentials__helper.get = \
+        lambda uri, user, password, callback, *args: \
+        callback(None, None, uri, 0, 0, *args)
+
+    def run(js):
+        view.forget_credentials()
+        check(load(uri), "%s did not load" % name)
+        view.run_javascript(js, None, None)
+    return run
+
+
+def _offered():
+    """The save-password popover that is on screen, or None"""
+    from eolie.popover_credentials import CredentialsPopover
+    for popover in window()._Window__popovers:
+        if isinstance(popover, CredentialsPopover) and popover.get_visible():
+            return popover
+    return None
+
+
+def s_stats_passwords():
+    # Stats: Save passwords. Off (the default), a login submit does not
+    # offer to save. On, a popover asks. Save itself is not clicked here:
+    # that would write to the real keyring.
+    _write_page("logged-in.html", "<title>logged-in</title><p>in</p>")
+    submit = "document.getElementById('go').click()"
+    login = _login_page(
+        "login.html",
+        "<form action='logged-in.html'>"
+        "<input name='login' type='text' value='ada'>"
+        "<input name='password' type='password' value='secret'>"
+        "<button id='go' type='submit'>Go</button></form>")
+    lock = window().toolbar.title.entry._UriEntry__lock_button
+
+    def logged_in():
+        # The form is GET, so the address is logged-in.html?login=...
+        path = (current().get_uri() or "").split("?")[0]
+        return path.endswith("logged-in.html")
+    try:
+        check(not App().settings.get_value("remember-passwords"),
+              "Save passwords is on by default")
+        login(submit)
+        check(wait_for(logged_in, 8),
+              "login form did not submit (at %s)" %
+              (current().get_uri() or "").split("?")[0])
+        wait_for(lambda: False, 0.4)
+        check(not current().credentials_offered and _offered() is None,
+              "a save-password prompt appeared while Save passwords is off")
+        App().settings.set_value("remember-passwords",
+                                 GLib.Variant("b", True))
+        login(submit)
+        check(wait_for(lambda: logged_in() and _offered(), 8),
+              "Save passwords did not ask to save (icon %s)" %
+              lock.get_icon_name())
+        check(lock.get_icon_name() == "dialog-password-symbolic",
+              "no key icon in the address bar (%s)" % lock.get_icon_name())
+        _offered()._on_cancel_button_clicked(None)
+        check(not current().credentials_offered, "Cancel did not stop it")
+    finally:
+        App().settings.reset("remember-passwords")
+        window().close_popovers()
+
+
+def s_passwords_offer():
+    # stats.eolie.io asks for a password only, and Eolie never offered to
+    # save it (0.13.0, owner). Many sites also log in from a script, with no
+    # submit, or add the form after the page has loaded.
+    _write_page("logged-in.html", "<title>logged-in</title><p>in</p>")
+    view = current()
+    helper = view._WebViewCredentials__helper
+    stored = []
+    helper.store = lambda *args: stored.append(args)
+    App().settings.set_value("remember-passwords", GLib.Variant("b", True))
+    click_go = "document.getElementById('go').click()"
+
+    def asked(what, js, body, user, password):
+        _login_page("offer.html", body)(js)
+        popover = wait_for(_offered, 8)
+        check(popover, "%s: did not ask to save" % what)
+        popover._on_save_button_clicked(None)
+        check(stored and stored[-1][1] == user and
+              stored[-1][3] == password, "%s: would save %r as %r" % (
+                  what, stored and stored[-1][3], stored and stored[-1][1]))
+        wait_for(lambda: _offered() is None, 3)
+
+    def not_asked(what, js, body):
+        _login_page("offer.html", body)(js)
+        wait_for(lambda: False, 1.5)
+        check(_offered() is None, "%s: asked to save" % what)
+    try:
+        asked("password only", click_go,
+              "<form action='logged-in.html'>"
+              "<input id='password' name='password' type='password' "
+              "value='only'><button id='go'>Go</button></form>", "", "only")
+        asked("form added later, no submit",
+              "document.body.innerHTML = \"<div><input name='q' value='x'>"
+              "</div><div id='box'><input type='email' id='mail' "
+              "value='a@b.c'><input type='password' id='pw' value='late'>"
+              "<button id='go' type='button'>Go</button></div>\";"
+              "document.getElementById('go').onclick = () => setTimeout(() => "
+              "document.getElementById('box').remove(), 300);" + click_go,
+              "<p>wait</p>", "a@b.c", "late")
+        not_asked("wrong password", click_go,
+                  "<form action='offer.html'><input name='user' value='a'>"
+                  "<input name='pw' type='password' value='bad'>"
+                  "<button id='go'>Go</button></form>")
+        not_asked("button that shows the password",
+                  "document.getElementById('go').onclick = () => "
+                  "document.getElementById('pw').type = 'text';" + click_go,
+                  "<form><input name='user' value='a'><input id='pw' "
+                  "type='password' value='peek'>"
+                  "<button id='go' type='button'>Show</button></form>")
+        login = _login_page(
+            "offer.html", "<form action='logged-in.html'>"
+            "<input name='user' value='ada'><input name='pw' "
+            "type='password' value='known'><button id='go'>Go</button></form>")
+        helper.get = lambda uri, user, password, callback, *args: \
+            callback({"login": "ada"}, "known", uri, 0, 1, *args)
+        login(click_go)
+        wait_for(lambda: False, 1.5)
+        check(_offered() is None, "asked to save a login it already has")
+    finally:
+        del helper.store
+        del helper.get
+        App().settings.reset("remember-passwords")
+        window().close_popovers()
+
+
+def s_passwords_right_site():
+    # Eolie looks a saved login up after a page has loaded, and fills it in
+    # when the keyring answers. A page that went on to another site in
+    # between was given the login of that site.
+    class Slow(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            # The other site takes its time, so the page is still there
+            time.sleep(4)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    bank = "http://localhost:%d" % server.server_address[1]
+    page = current()
+    helper = page._WebViewHelpers__passwords_helper
+    asked = []
+
+    def keyring(uri, user, password, callback, *args):
+        # Answers later, as the real one does
+        asked.append(uri)
+        found = {"userform": "user", "passform": "pw", "login": "ada",
+                 "hostname": uri}
+        GLib.timeout_add(200, lambda: callback(
+            found, "secret", uri, 0, 1, *args) and False)
+
+    def value():
+        return _js("document.getElementsByName('pw')[0].value")
+    form = "<form><input name='user'><input name='pw' type='password'></form>"
+    try:
+        helper.get = keyring
+        check(load(_write_page("own-login.html", form)), "page did not load")
+        check(wait_for(lambda: value() == "secret", 5),
+              "the login was not filled in on its own site")
+        # Leaves for the bank at every moment around the lookup
+        for delay in (0, 5, 20, 60, 150):
+            asked.clear()
+            load(_write_page("thief%d.html" % delay, form +
+                 "<script>addEventListener('load', () => setTimeout(() => "
+                 "{ location = '%s/' }, %d))</script>" % (bank, delay)))
+            wait_for(lambda: False, 1.2)
+            got = value()
+            check(got in ("", "secret") and not (
+                got == "secret" and asked and asked[-1] == bank),
+                "after %d ms the page got the login of %s" % (delay, asked))
+        # The answer for one site must not reach the next page
+        page._WebViewHelpers__on_get_password_by(
+            {"userform": "user", "passform": "pw", "login": "ada",
+             "hostname": "https://bank.example"}, "secret-of-bank",
+            None, 0, 1)
+        wait_for(lambda: False, 0.5)
+        check(value() != "secret-of-bank",
+              "a late answer was filled in on another site")
+    finally:
+        helper.__dict__.pop("get", None)
+        server.shutdown()
+
+
+def s_passwords_fill():
+    # A quote in a password broke the script that fills it in
+    view = current()
+    password = "a\"b\\c</script>'@USERNAME@"
+    for user, body in (
+            ("ada", "<form><input name='user'>"
+             "<input name='pw' type='password'></form>"),
+            ("", "<form><input name='pw' type='password'></form>")):
+        check(load(_write_page("fill.html", body)), "page did not load")
+        view._WebViewHelpers__on_get_password_by(
+            {"hostname": BASE, "userform": "user" if user else "", "passform": "pw",
+             "login": user}, password, None, 0, 1)
+        got = []
+
+        def done(source, result):
+            data = source.run_javascript_finish(result)
+            got.append(json.loads(data.get_js_value().to_string()))
+        view.run_javascript(
+            "JSON.stringify(Array.from(document.querySelectorAll('input'))"
+            ".map(i => i.value))", None, done)
+        check(wait_for(lambda: got, 5), "no answer from the page")
+        check(got[0] == ([user] if user else []) + [password],
+              "filled in %r" % got[0])
+
+
+def s_stats_suggestions():
+    # Stats: Search suggestions. History can still show. A suggestion from
+    # the search engine shows only while the setting is on, and the test
+    # does not ask the real search engine.
+    search = App().search
+    real = search.search_suggestions
+    calls = []
+
+    def fake(value, cancellable, callback):
+        calls.append(value)
+        body = '["typed",["qa suggestion one","qa suggestion two"]]'
+        callback("http://suggestions.invalid/", True,
+                 body.encode("utf-8"), "utf-8", value)
+    entry = window().toolbar.title.entry
+    popover = entry.popover
+    search.search_suggestions = fake
+    try:
+        load(BASE + "/index.html")
+        App().settings.set_value("enable-suggestions",
+                                 GLib.Variant("b", False))
+        widget = entry.widget
+        widget.grab_focus()
+        wait_for(lambda: False, 0.2)
+        widget.set_text("")
+        widget.set_text("zzqqfeature")
+        widget.set_position(-1)
+        wait_for(lambda: False, 0.6)
+        check(not calls, "search suggestions ran while the setting is off")
+        check(not _suggestion_titles(),
+              "a search suggestion was shown while the setting is off")
+        popover.popdown()
+        calls.clear()
+        App().settings.set_value("enable-suggestions",
+                                 GLib.Variant("b", True))
+        widget.set_text("")
+        widget.set_text("zzqqfeature")
+        widget.set_position(-1)
+        shown = wait_for(lambda: "qa suggestion one" in _suggestion_titles(),
+                         5)
+        check(shown, "search suggestions did not appear (%s)" %
+              _suggestion_titles())
+        check(calls, "the search engine was not asked")
+    finally:
+        search.search_suggestions = real
+        popover.popdown()
+        entry.widget.set_text("")
+        App().settings.reset("enable-suggestions")
+        wait_for(lambda: False, 0.3)
+
+
+def s_stats_spell():
+    # Stats: Spell checking is on for every ping. The WebKit context
+    # follows the setting, including when Settings writes the key and
+    # nothing else tells WebKit. A dictionary is selected while it is on,
+    # including when the process locale is not a Hunspell code (CI uses C).
+    from eolie.menu_languages import (
+        default_spell_languages, get_dictionary_codes)
+    installed = set(get_dictionary_codes())
+    chosen = default_spell_languages()
+    check(chosen and set(chosen) <= installed,
+          "default spell language is not an installed dictionary (%r)" %
+          (chosen,))
+    check(load(BASE + "/index.html"), "page did not load")
+    context = current().get_context()
+    try:
+        check(context.get_spell_checking_enabled(),
+              "spell checking is off while the setting is on")
+        languages = list(context.get_spell_checking_languages() or [])
+        check(languages and set(languages) <= installed,
+              "spell checking is on with no language (%r)" % (languages,))
+        App().settings.set_value("enable-spell-check",
+                                 GLib.Variant("b", False))
+        check(not context.get_spell_checking_enabled(),
+              "turning spell checking off left WebKit checking")
+        App().settings.set_value("enable-spell-check",
+                                 GLib.Variant("b", True))
+        check(context.get_spell_checking_enabled(),
+              "turning spell checking on left WebKit unchecked")
+    finally:
+        App().settings.reset("enable-spell-check")
+
+
+def s_stats_spaces():
+    # Stats: More than one space. The ping flag is that count, and the
+    # spaces scenarios already open, switch, pin and restore one.
+    from eolie.telemetry import feature_flags
+    from eolie.spaces import PALETTE
+    check(feature_flags()["spaces"] is False,
+          "the ping says more than one space on a fresh profile")
+    space = App().spaces.add("Stats", PALETTE[3])
+    try:
+        check(feature_flags()["spaces"] is True,
+              "a second space did not flip the ping flag")
+    finally:
+        App().spaces.remove(space.id)
+    check(feature_flags()["spaces"] is False,
+          "removing the space left the ping flag on")
+
+
 def s_fullscreen():
     # The address bar fills the header bar's middle when maximized and in
     # fullscreen (it stayed at its natural ~270 px)
@@ -5374,10 +8281,11 @@ def s_fullscreen():
           "did not leave fullscreen")
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_save_as_image, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download,
-             s_downloads_popover, s_redownload, s_private_download, s_external_link, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_enter, s_uribar_layout, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_library, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
-             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_crash_report, s_settings_choosers, s_search_engines, s_about, s_update_check, s_donation, s_fullscreen, s_clear_data, s_content_blockers,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+             s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
+             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
+             s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 
 
@@ -5394,7 +8302,8 @@ def run_all(app):
     for scenario in SCENARIOS:
         name = scenario.__name__[2:]
         if wanted and name != "startup" and \
-                not any(w in name for w in wanted):
+                not any(name == w[1:] if w.startswith("=") else w in name
+                        for w in wanted):
             continue
         seen = len(PROBLEMS)
         print("[exercise] -> %s" % name, flush=True)

@@ -12,6 +12,8 @@
 
 from gi.repository import Gio, WebKit
 
+import json
+import re
 from urllib.parse import urlparse
 
 from eolie.helper_passwords import PasswordsHelper
@@ -70,15 +72,6 @@ class WebViewHelpers:
             @param event as WebKit.LoadEvent
         """
         if event == WebKit.LoadEvent.FINISHED:
-            user_script = App().settings.get_value(
-                "user-script-uri").get_string()
-            f = Gio.File.new_for_uri(user_script)
-            if f.query_exists():
-                try:
-                    (status, contents, tags) = f.load_contents(None)
-                    self.run_javascript(contents.decode("utf-8"), None, None)
-                except Exception as e:
-                    Logger.warning("User script %s: %s", user_script, e)
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/Extensions.js", None, None)
             self.run_javascript_from_gresource(
@@ -157,8 +150,12 @@ class WebViewHelpers:
         f = Gio.File.new_for_path(get_resource_path("/org/gnome/Eolie/javascript/SetForms.js"))
         (status, contents, tags) = f.load_contents(None)
         js = contents.decode("utf-8")
-        js = js.replace("@INPUT_NAME@", attributes["userform"])
-        js = js.replace("@INPUT_PASSWORD@", attributes["passform"])
-        js = js.replace("@USERNAME@", attributes["login"])
-        js = js.replace("@PASSWORD@", password)
+        # As JSON: a quote or backslash in a password broke the script
+        values = {"@ORIGIN@": attributes.get("hostname", ""),
+                  "@INPUT_NAME@": attributes["userform"],
+                  "@INPUT_PASSWORD@": attributes["passform"],
+                  "@USERNAME@": attributes["login"],
+                  "@PASSWORD@": password}
+        js = re.sub("|".join(values),
+                    lambda match: json.dumps(values[match.group(0)]), js)
         self.run_javascript(js, None, None)

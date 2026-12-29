@@ -13,12 +13,38 @@
 from gi.repository import Gio, GObject, GLib, WebKit
 
 import json
+from threading import current_thread, main_thread
 
 from eolie.helper_task import TaskHelper
 from eolie.utils import get_resource_path, emit_signal
 from eolie.define import EOLIE_DATA_PATH, App
 from eolie.content_blocker_exceptions import ContentBlockerExceptions
 from eolie.logger import Logger
+
+
+def remove_old_filter(name):
+    """
+        Remove what a blocker that no longer exists left on the disk
+        @param name as str
+    """
+    def on_removed(store, result):
+        try:
+            store.remove_finish(result)
+        except GLib.Error as e:
+            Logger.warning("remove_old_filter(): %s", e.message)
+
+    found = False
+    for filename in ("%s.json" % name, "exceptions_%s.json" % name):
+        f = Gio.File.new_for_path(
+            "%s/%s" % (ContentBlocker._JSON_PATH, filename))
+        try:
+            found |= f.delete(None)
+        except GLib.Error as e:
+            if not e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.NOT_FOUND):
+                Logger.warning("remove_old_filter(): %s", e.message)
+    if found:
+        store = WebKit.UserContentFilterStore.new(ContentBlocker._DB_PATH)
+        store.remove(name, None, on_removed)
 
 
 class ContentBlocker(GObject.Object):
@@ -66,9 +92,18 @@ class ContentBlocker(GObject.Object):
     def save(self, bytes):
         """
             Save to store
+            @param bytes as bytes
         """
-        self.__store.save(self.__name, GLib.Bytes(bytes), self._cancellable,
-                          self.__on_store_save)
+        # WebKit validates css-display-none selectors on the thread that
+        # calls save(). Off the main thread that check aborts the process
+        # (WebKitGTK 2.55 in the snap). The worker may build the JSON.
+        # The cancellable is this save's own: stop() swaps in a new one, and
+        # an old list must not be saved after it.
+        cancellable = self._cancellable
+        if current_thread() is not main_thread():
+            GLib.idle_add(self.__save_on_main, bytes, cancellable)
+            return
+        self.__save_on_main(bytes, cancellable)
 
     def update(self):
         """
@@ -153,6 +188,17 @@ class ContentBlocker(GObject.Object):
 #######################
 # PRIVATE             #
 #######################
+    def __save_on_main(self, bytes, cancellable):
+        """
+            Compile rules. WebKit runs this on the calling thread.
+            @param bytes as bytes
+            @param cancellable as Gio.Cancellable
+            @return False so an idle source does not repeat
+        """
+        self.__store.save(self.__name, GLib.Bytes(bytes), cancellable,
+                          self.__on_store_save)
+        return False
+
     def __on_store_load(self, store, result):
         """
             Notify for new filter
@@ -161,10 +207,13 @@ class ContentBlocker(GObject.Object):
             @param encoded as str
         """
         try:
-            self.__filter = store.load_finish(result)
-            if self.enabled:
-                emit_signal(self, "set-filter", self.__filter)
+            self.__publish_filter(store.load_finish(result))
         except GLib.Error as e:
+            # The caller cancelled this load to save a different list.
+            # Rebuilding here would put the old rules back, and the
+            # cancel itself is not a failure.
+            if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+                return
             # NOT_FOUND is the normal first-run case: build the filter
             if e.matches(WebKit.UserContentFilterError.quark(),
                          WebKit.UserContentFilterError.NOT_FOUND):
@@ -174,6 +223,20 @@ class ContentBlocker(GObject.Object):
                 Logger.error("ContentBlocker::__on_store_load(): %s", e)
             GLib.idle_add(self.update)
 
+    def __publish_filter(self, content_filter):
+        """
+            Keep one filter on each page. A rebuild used to add another
+            and leave the previous one, so turning the setting off
+            removed only the newest and the old rules kept matching.
+            @param content_filter as WebKit.UserContentFilter
+        """
+        previous = self.__filter
+        self.__filter = content_filter
+        if previous is not None and previous is not content_filter:
+            emit_signal(self, "unset-filter", previous)
+        if self.enabled and content_filter is not None:
+            emit_signal(self, "set-filter", content_filter)
+
     def __on_store_save(self, store, result):
         """
             Notify for new filter
@@ -181,9 +244,11 @@ class ContentBlocker(GObject.Object):
             @param result as Gio.AsyncResult
         """
         try:
-            self.__filter = store.save_finish(result)
-            if self.enabled:
-                emit_signal(self, "set-filter", self.__filter)
+            self.__publish_filter(store.save_finish(result))
+        except GLib.Error as e:
+            if e.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+                return
+            Logger.error("ContentBlocker::__on_store_save(): %s", e)
         except Exception as e:
             Logger.error("ContentBlocker::__on_store_save(): %s", e)
 

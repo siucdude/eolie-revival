@@ -16,7 +16,10 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
 ![Status: testing](https://img.shields.io/badge/status-testing-orange)
 
-<img src="docs/screenshots/eolie.png" alt="Eolie showing a Wikipedia article" width="860">
+<img src="docs/screenshots/store/1-browsing.png" alt="Eolie with the sites sidebar, the bookmarks bar and a Wikipedia article" width="860">
+
+<img src="docs/screenshots/store/2-spaces.png" alt="A space for work, with its own name, colour and sites" width="425">
+<img src="docs/screenshots/store/3-bookmarks.png" alt="The bookmark library, with folders and search" width="425">
 
 </div>
 
@@ -35,13 +38,15 @@ The classic GNOME browser, revived for GTK 4, libadwaita and WebKitGTK 6.0.
 - **Sites sidebar and page overview.** Keep pages grouped by site; see all open pages at a glance (<kbd>Alt</kbd>+<kbd>E</kbd>).
 - **Ad and popup blocking.** Built-in content blocking, adjustable per site.
 - **Per-site control.** Choose per site whether to allow scripts, images, media and popups, or set a custom user agent.
+- **User scripts and styles** (from the release after 0.13.4). Change how a site looks or works. Add one from a link or a file: Eolie first shows which sites it can read and change. Many scripts written for Tampermonkey or Greasemonkey work. Those that need to contact other sites do not yet. Chrome and Firefox extensions do not run.
 - **Reader mode and night mode.** Comfortable reading, day or night.
 - **Private browsing.** Private pages keep no history, cookies or cache (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>).
-- **Bookmarks.** Open the library from the app menu or with Ctrl+B. Folders, tags, and import from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file. The toolbar folder also sits on a bar under the header. Right-click a bookmark to edit or delete it.
+- **Bookmarks.** Open the library from the app menu or with Ctrl+B. Folders, tags, and import from Firefox, Chrome, Brave, Chromium, Vivaldi, Edge or an HTML file (in the Flatpak: an HTML file, since it can't read other browsers). The toolbar folder also sits on a bar under the header. Right-click a bookmark to edit or delete it.
 - **Address bar.** Shows the site until you click it to type.
 - **Tabs.** Mute one tab from its speaker icon, or drag a site off the sidebar into a new window. Settings can also reopen pages that were open if Eolie is killed. That stays off until you turn it on.
 - **Optional statistics.** Off until you turn them on. A release build also notices when a newer version is published and links to it from About. Nothing is downloaded for you.
-- **Password manager.** Saved in your system keyring.
+- **Password manager.** Saved in your system keyring, and filled in only on the site it was saved for.
+- **Careful by default.** Pages can't read your clipboard. Eolie asks before a page opens another app, and leaves finished downloads closed unless you change that in Settings. If you accept a bad certificate, that covers only that certificate on that site.
 - **Downloads, history calendar, spell checking, find in page** and more.
 
 ## 🐧 Requirements
@@ -58,19 +63,34 @@ A Linux desktop with **GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0**:
 
 ## 📦 Installation
 
-Download the package for your system from the
+Ubuntu, Debian and Flatpak have a repository, so new versions come with your
+system's normal updates. For the other systems, download the package from the
 [latest release](https://github.com/siucdude/eolie-revival/releases/latest).
 
-### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `.deb`
+### Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS: `apt`
 
 ```bash
-sudo apt install ./eolie_0.12.6_all.deb
+sudo curl -fsSo /etc/apt/sources.list.d/eolie.sources https://packages.eolie.io/eolie.sources
+sudo apt update
+sudo apt install eolie
+```
+
+If `curl` is missing: `sudo apt install curl`. If you installed the `.deb` file
+before, run the same three commands once. Your tabs, bookmarks and settings stay.
+
+To remove Eolie: `sudo apt remove eolie`, and the repository:
+`sudo rm /etc/apt/sources.list.d/eolie.sources`.
+
+**Without the repository**, download the `.deb` file from the release. It does not
+update by itself:
+
+```bash
+sudo apt install ./eolie_0.13.5_all.deb
 ```
 
 Use `apt`, not `dpkg -i`. `dpkg` does not download dependencies, so the install
-stops on `python3-sentry-sdk` and leaves Eolie unpacked. If that already
-happened, finish it with `sudo apt install -f`. `apt` installs that package
-from Ubuntu's universe archive. To remove Eolie: `sudo apt remove eolie`.
+can stop half-way and leave Eolie unpacked. If that already happened, finish it
+with `sudo apt install -f`.
 
 ### Fedora and Enterprise Linux 10: `.rpm` (new, limited testing)
 
@@ -79,13 +99,13 @@ another. Enterprise Linux needs [EPEL](https://docs.fedoraproject.org/en-US/epel
 and the CRB repository.
 
 ```bash
-sudo dnf install ./eolie-0.12.6-1.fc45.noarch.rpm
+sudo dnf install ./eolie-0.13.5-1.fc45.noarch.rpm
 ```
 
 ### Arch Linux, Manjaro, EndeavourOS, CachyOS (new, limited testing)
 
 ```bash
-sudo pacman -U ./eolie-0.12.6-1-any.pkg.tar.zst
+sudo pacman -U ./eolie-0.13.5-1-any.pkg.tar.zst
 ```
 
 Please [report](https://github.com/siucdude/eolie-revival/issues) what works and
@@ -94,13 +114,30 @@ what doesn't with these new packages.
 ### Any distribution: Flatpak
 
 ```bash
-flatpak install --user eolie-0.12.6.flatpak
+flatpak install --user https://packages.eolie.io/eolie.flatpakref
 flatpak run io.eolie.Eolie
 ```
 
-The GNOME runtime comes from Flathub, which must be set up
+New versions come with `flatpak update`, or with your desktop's app store. This
+Flatpak is for 64-bit Intel and AMD computers (x86_64). The GNOME runtime comes from Flathub, which must be set up
 ([flathub.org/setup](https://flathub.org/setup)). Spell checking comes with
 English and also uses the dictionaries installed on your system.
+
+The Flatpak sees your download folder and the files you pick, not the rest of your
+home folder.
+
+The `.flatpak` file on the release page updates the same way, from the release after 0.13.4 on.
+
+**If you installed the `.flatpak` file of 0.13.4 or older**, it does not update by
+itself. Quit Eolie and switch to the repository once:
+
+```bash
+flatpak uninstall --user io.eolie.Eolie
+flatpak install --user https://packages.eolie.io/eolie.flatpakref
+```
+
+Your tabs, bookmarks, settings and passwords stay. Don't add `--delete-data`, and
+answer No if you are asked to delete the app's data.
 
 **Upgrading from the 0.12.2 Flatpak or older.** The Flatpak was renamed from
 `org.gnome.Eolie` to `io.eolie.Eolie`, so the new one installs as a second app
@@ -126,6 +163,12 @@ Flatpak don't come across: the desktop locks them to the old name. Save them
 again as you sign in. When everything is there, remove the old app with
 `flatpak uninstall --user --delete-data org.gnome.Eolie`. The `.deb` keeps the
 name `org.gnome.Eolie` and is not affected.
+
+### Signatures
+
+The packages in both repositories are signed, and your system refuses one that was
+changed. The key is [`eolie-packages.asc`](packaging/eolie-packages.asc), with the
+fingerprint `0F2B B397 BD77 8F8E BE17  3AEC 8EC5 C966 DC25 E5BA`.
 
 ### From source
 
@@ -169,7 +212,7 @@ sudo pacman -S git meson ninja python-gobject python-cairo \
 ```bash
 git clone https://github.com/siucdude/eolie-revival.git
 cd eolie-revival
-meson setup _build --prefix=$HOME/.local
+meson setup _build --prefix=$HOME/.local -Dapp-id=org.gnome.Eolie
 meson install -C _build
 ```
 

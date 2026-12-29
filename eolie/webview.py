@@ -28,6 +28,7 @@ from eolie.webview_state import WebViewState
 from eolie.webview_credentials import WebViewCredentials
 from eolie.webview_helpers import WebViewHelpers
 from eolie.webview_night_mode import WebViewNightMode
+from eolie.webview_user_scripts import WebViewUserScripts
 from eolie.list import LinkedList
 from eolie.utils import get_resource_path, emit_signal, font_family
 from eolie.logger import Logger
@@ -340,17 +341,18 @@ class WebView(WebKit.WebView):
     def update_spell_checking(self, uri):
         """
             Update spell checking
+            @param uri as str
         """
+        from eolie.menu_languages import default_spell_languages
         context = self.get_context()
         codes = App().websettings.get_languages(uri)
-        # If None, default user language
+        # None: the site has no saved languages. A locale that is not an
+        # installed dictionary would leave WebKit's list empty.
         if codes is None:
-            locales = GLib.get_language_names()
-            try:
-                codes = [locales[0].split(".")[0]]
-            except:
-                codes = None
-        if context.get_spell_checking_languages() != codes:
+            codes = default_spell_languages()
+        if codes is None:
+            return
+        if list(context.get_spell_checking_languages() or []) != list(codes):
             context.set_spell_checking_languages(codes)
 
     def add_text_entry(self, text):
@@ -472,6 +474,7 @@ class WebView(WebKit.WebView):
             Stop loading webview
         """
         self._loading_state = LoadingState.STOPPED
+        self.cancel_pending_load()
         WebKit.WebView.stop_loading(self)
 
     @property
@@ -579,6 +582,7 @@ class WebView(WebKit.WebView):
         WebViewSignals.__init__(self)
         WebViewArtwork.__init__(self)
         WebViewCredentials.__init__(self)
+        WebViewUserScripts.__init__(self)
         self.__window = window
         self.__space = resolve_space(space)
         self.__atime = 0
@@ -601,9 +605,6 @@ class WebView(WebKit.WebView):
         if related is None:
             # Set settings
             settings = self.get_settings()
-            # WebKit6: enable-java and enable-plugins removed
-            # settings.set_property("enable-java", ...)
-            # settings.set_property("enable-plugins", ...)
             settings.set_property("minimum-font-size",
                                   App().settings.get_value(
                                       "min-font-size").get_int32())
@@ -642,7 +643,9 @@ class WebView(WebKit.WebView):
                 App().settings.get_value("enable-smooth-scrolling"))
             settings.set_property("enable-webaudio", True)
             settings.set_property("enable-webgl", True)
-            settings.set_property("javascript-can-access-clipboard", True)
+            # True lets every page read the clipboard at any time. Without it
+            # a page can still copy when the person clicks.
+            settings.set_property("javascript-can-access-clipboard", False)
             settings.set_property("javascript-can-open-windows-automatically",
                                   True)
             settings.set_property("media-playback-allows-inline", True)
@@ -727,7 +730,8 @@ class WebView(WebKit.WebView):
 
 class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
                   WebViewSignals, WebViewArtwork, WebViewState,
-                  WebViewCredentials, WebViewHelpers, WebViewNightMode):
+                  WebViewCredentials, WebViewHelpers, WebViewNightMode,
+                  WebViewUserScripts):
 
     def __init__(self):
         pass
@@ -743,6 +747,7 @@ class WebViewMeta(WebViewNavigation, WebView, WebViewErrors,
         """
         if event == WebKit.LoadEvent.STARTED:
             self.clear_audible()
+        WebViewUserScripts._on_load_changed(self, webview, event)
         WebViewCredentials._on_load_changed(self, webview, event)
         WebViewHelpers._on_load_changed(self, webview, event)
         WebViewNavigation._on_load_changed(self, webview, event)

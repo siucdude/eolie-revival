@@ -13,10 +13,65 @@
 from gi.repository import GObject, GLib, Gio, Gtk
 
 from time import time
+import os
 
 from eolie.define import App
 from eolie.utils import get_resource_path, emit_signal
 from eolie.utils import open_uri
+
+
+def lost_in_flatpak(path, info="/.flatpak-info"):
+    """
+        The Flatpak sees the download folder and what the file window gave it,
+        not the rest of the home folder. Writing there works, but in a
+        temporary place on the same file system as /: the files are gone when
+        Eolie closes.
+        @param path as str
+        @param info as str
+        @return bool
+    """
+    if not os.path.exists(info):
+        return False
+    try:
+        return os.stat(path).st_dev == os.stat("/").st_dev
+    except OSError:
+        return True
+
+
+def default_download_dir():
+    """
+        The desktop's download folder, or ~/Downloads when the desktop has
+        none set (GLib then returns None). A Flatpak without access to it
+        keeps downloads with its own data, not in a place that is lost
+        @return str
+    """
+    directory = GLib.get_user_special_dir(
+        GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+    home = GLib.get_home_dir()
+    if lost_in_flatpak(directory or home):
+        directory = GLib.build_filenamev([GLib.get_user_data_dir(),
+                                          "Downloads"])
+        GLib.mkdir_with_parents(directory, 0o755)
+    elif directory is None:
+        directory = GLib.build_filenamev([home, "Downloads"])
+        GLib.mkdir_with_parents(directory, 0o755)
+    return directory
+
+
+def download_dir_uri():
+    """
+        Where downloads go: the folder chosen in Settings, or the default one
+        when none is chosen or the Flatpak can't reach it
+        @return str
+    """
+    uri = App().settings.get_value("download-uri").get_string()
+    if uri:
+        try:
+            if not lost_in_flatpak(GLib.filename_from_uri(uri)[0]):
+                return uri
+        except GLib.Error:
+            pass
+    return GLib.filename_to_uri(default_download_dir(), None)
 
 
 class DownloadManager(GObject.GObject):
@@ -108,11 +163,7 @@ class DownloadManager(GObject.GObject):
             if extension == filename:
                 extension = "avi"
             filename = wanted_filename + "." + extension
-        directory_uri = App().settings.get_value('download-uri').get_string()
-        if not directory_uri:
-            directory = GLib.get_user_special_dir(
-                GLib.UserDirectory.DIRECTORY_DOWNLOAD)
-            directory_uri = GLib.filename_to_uri(directory, None)
+        directory_uri = download_dir_uri()
         destination_uri = "%s/%s" % (directory_uri,
                                      GLib.uri_escape_string(filename,
                                                             None,
@@ -156,7 +207,7 @@ class DownloadManager(GObject.GObject):
         self.remove(download)
         self.__finished.append(download)
         emit_signal(self, "download-finish")
-        if App().settings.get_value("open-downloads"):
+        if App().settings.get_value("open-finished-downloads"):
             # WebKit 6: get_destination() is a path
             f = Gio.File.new_for_path(download.get_destination())
             if f.query_exists():

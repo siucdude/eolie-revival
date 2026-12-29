@@ -1,0 +1,24 @@
+#!/bin/bash
+# WebKitGTK starts every page process of a Flatpak with flatpak-spawn. Now and
+# then that fails at once and says nothing (exit 1 after about 0.2 s), and
+# WebKitGTK 2.54 then aborts the whole browser: "failed to receive
+# credentials". Newer WebKit only logs it. Until the runtime has that, Eolie
+# puts this file first in PATH (eolie/utils.py: retry_flatpak_spawn).
+#
+# Same command, same arguments, same sandbox: it only tries again. This shell
+# keeps WebKit's socket open meanwhile, so WebKit does not see the failed try.
+# Only a quick exit 1 is retried: later, or with another code, a page process
+# has been running.
+spawn=${EOLIE_FLATPAK_SPAWN:-/usr/bin/flatpak-spawn}
+for try in 1 2 3; do
+    start=${EPOCHREALTIME/[.,]/}
+    "$spawn" "$@"
+    code=$?
+    elapsed=$(( ${EPOCHREALTIME/[.,]/} - start ))
+    if [ $code -ne 1 ] || [ $elapsed -gt 1000000 ]; then
+        exit $code
+    fi
+    echo "Eolie: flatpak-spawn failed (try $try of 3)" >&2
+    sleep 0.1
+done
+exit $code

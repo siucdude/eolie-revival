@@ -12,7 +12,77 @@
   <description>
     <p>The web, on a lighter breeze. Eolie is a GNOME web browser built on WebKitGTK. This revival ports it to GTK4, libadwaita and WebKitGTK 6.0.</p>
   </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#d6e6f8</color>
+    <color type="primary" scheme_preference="dark">#1c3d66</color>
+  </branding>
   <releases>
+    <release version="0.13.5" date="2026-12-29" urgency="high">
+      <description>
+        <p>Security fixes. Please update.</p>
+        <ul>
+          <li>Pages can no longer read your clipboard. Copy buttons and Ctrl+V still work.</li>
+          <li>Accepting a bad certificate now covers that one certificate on that one site. Older exceptions are gone, so Eolie asks again.</li>
+          <li>The warning for a bad certificate always shows for the site you opened. Sometimes the warning of an earlier site stayed on screen.</li>
+          <li>Finished downloads stay closed. To have them opened, switch it on in Settings.</li>
+          <li>Eolie asks before a page opens another app.</li>
+          <li>A saved login is only filled in on its own site.</li>
+          <li>The old phishing list, last updated in 2021, is gone.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.13.4" date="2026-12-27">
+      <description>
+        <ul>
+          <li>The top of the sidebar says when a new version is out. With the sidebar hidden, its button has a dot. Copies from an app store leave this to the store.</li>
+          <li>The Flatpak sees your download folder and the files you pick, not your whole home folder. If you had chosen another download folder or a user script, choose it again in Settings. To bring bookmarks from another browser, import an HTML file.</li>
+          <li>A crash report you sent is no longer asked about again at every start, and nothing else is sent with it.</li>
+          <li>The Enable plugins switch is gone from Settings. It did nothing.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.13.3" date="2026-12-27">
+      <description>
+        <ul>
+          <li>The Flatpak no longer closes by itself when the process for a new page fails to start. It tries again.</li>
+          <li>The front page of www.wikipedia.org opens in a few seconds instead of ten or more.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.13.2" date="2026-12-27">
+      <description>
+        <ul>
+          <li>The top of a page is no longer covered by an empty strip until the mouse moves over it.</li>
+          <li>The bookmark library shows its whole title, and no grey box under the folders.</li>
+          <li>The app's store page has new pictures.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.13.1" date="2026-12-26">
+      <description>
+        <ul>
+          <li>With Remember passwords on, Eolie asks to save a login. Before, it only changed an icon in the address bar for a few seconds.</li>
+          <li>This also works on pages that ask for a password only, and on pages that log in without opening a new page.</li>
+          <li>A saved password with a quote or a backslash is filled in correctly.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.13.0" date="2026-12-26">
+      <description>
+        <ul>
+          <li>A button in the header, and F9, hide the sites sidebar and give its width to the page.</li>
+          <li>The bookmark library imports and exports XBEL files, the format the floccus add-on uses.</li>
+          <li>Night mode colours pages that have no stylesheet of their own, and changes open pages in place.</li>
+          <li>Turning off a content blocker, spell checking, saved passwords or session restore now takes effect.</li>
+          <li>Signing in to a site no longer hangs when Eolie looks at the login form.</li>
+          <li>Clicking the address bar no longer crashes when no page is showing.</li>
+          <li>A restored page, or one moved to another space, no longer gets an extra Back entry.</li>
+          <li>Saving a page as an image keeps the whole page on desktops that set no font DPI.</li>
+          <li>A failed download of the phishing list is tried again after a minute, not two hours.</li>
+          <li>Downloads work on a desktop that has no download folder set.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.12.6" date="2026-12-24">
       <description>
         <p>Holiday Version.</p>
@@ -143,11 +213,20 @@
   </releases>
   <screenshots>
     <screenshot type="default">
-      <image>https://gitlab.gnome.org/gnumdk/screenshots/raw/master/eolie.jpg</image>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8070163b2f6fce994f8f92bae5828de4288883c7/docs/screenshots/store/1-browsing.png</image>
+      <caption>A page with the sites sidebar and the bookmarks bar</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8070163b2f6fce994f8f92bae5828de4288883c7/docs/screenshots/store/2-spaces.png</image>
+      <caption>A space for work, with its own sites and logins</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/siucdude/eolie-revival/8070163b2f6fce994f8f92bae5828de4288883c7/docs/screenshots/store/3-bookmarks.png</image>
+      <caption>The bookmark library, with folders and search</caption>
     </screenshot>
   </screenshots>
   <translation type="gettext">eolie</translation>
-  <content_rating type="oars-1.0" />
+  <content_rating type="oars-1.1" />
   <url type="homepage">https://eolie.io</url>
   <url type="bugtracker">https://github.com/siucdude/eolie-revival/issues</url>
   <url type="vcs-browser">https://github.com/siucdude/eolie-revival</url>

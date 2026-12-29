@@ -31,6 +31,14 @@ and we already ship one.
 Eolie is pure Python. A new package is a Meson install plus that distro's
 dependency names. There is no compiled extension.
 
+## Snap Store
+
+Not submitted. The name `eolie` was free on 2026-12-26. A draft recipe and
+the commands the owner runs (register, build, upload to edge, ask for the
+`io.eolie.Eolie` dbus name) are in `snap/snapcraft.yaml` and `packaging/snap/SUBMISSION.md`. Strict confinement. WebKit comes from the `webkitgtk-6-gnome-2404` content snap, not from Ubuntu's packages.
+The `.deb` stays the package for Debian-family desktops until that snap
+has been installed and has opened a page.
+
 ## Target set
 
 Four artifacts. That is the set worth maintaining.
@@ -76,5 +84,5 @@ Fedora version.
 5. Skip apk, xbps, ebuild, nix, and BSD ports. Their packagers can take the
    Meson project. FreeBSD's packaged WebKitGTK 6.0 is below 2.50.
 
-Flathub stays owner-only and not before about 2027-01-21. See `AGENTS.md`.
+Flathub stays owner-only: the owner submits it by hand. See `AGENTS.md`.
 This note is about GitHub release artifacts and COPR, not the Flathub listing.

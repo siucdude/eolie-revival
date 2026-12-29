@@ -364,6 +364,21 @@ def get_resource_path(resource_path):
     return os.path.join(_DATA_DIR, path)
 
 
+def retry_flatpak_spawn(environ):
+    """
+        Put Eolie's flatpak-spawn wrapper first in PATH. WebKit starts page
+        processes with the first flatpak-spawn it finds, and WebKit 2.54
+        aborts the browser when that fails: the wrapper tries again.
+        @param environ as mapping (os.environ inside a Flatpak)
+    """
+    directory = get_resource_path("flatpak")
+    if not os.access(os.path.join(directory, "flatpak-spawn"), os.X_OK):
+        Logger.warning("No flatpak-spawn wrapper in %s", directory)
+        return
+    environ["PATH"] = "%s:%s" % (directory,
+                                 environ.get("PATH", "/app/bin:/usr/bin"))
+
+
 def open_uri(window, uri):
     """
         Open uri (or an absolute file path) with the desktop's default
@@ -471,7 +486,8 @@ def debug_info():
     return "\n".join(lines) + "\n"
 
 
-def ask_confirmation(window, heading, confirm_label, callback, *args):
+def ask_confirmation(window, heading, confirm_label, callback, *args,
+                     body=None, extra_child=None, on_cancel=None):
     """
         Ask before doing something that loses data (GTK3 used a Gtk.Dialog
         from QuitDialog.ui); callback(*args) runs only if the user agrees
@@ -479,18 +495,27 @@ def ask_confirmation(window, heading, confirm_label, callback, *args):
         @param heading as str
         @param confirm_label as str
         @param callback as function
+        @param body as str
+        @param extra_child as Gtk.Widget, under the text
+        @param on_cancel as function
     """
     from gi.repository import Adw
     from gettext import gettext as _
-    dialog = Adw.AlertDialog.new(heading, None)
+    dialog = Adw.AlertDialog.new(heading, body)
+    if extra_child is not None:
+        dialog.set_extra_child(extra_child)
     dialog.add_response("cancel", _("_Cancel"))
     dialog.add_response("confirm", confirm_label)
     dialog.set_response_appearance("confirm",
                                    Adw.ResponseAppearance.DESTRUCTIVE)
     dialog.set_default_response("cancel")
     dialog.set_close_response("cancel")
-    dialog.connect("response",
-                   lambda d, response: callback(*args)
-                   if response == "confirm" else None)
+
+    def on_response(dialog, response):
+        if response == "confirm":
+            callback(*args)
+        elif on_cancel is not None:
+            on_cancel()
+    dialog.connect("response", on_response)
     dialog.present(window)
     return dialog

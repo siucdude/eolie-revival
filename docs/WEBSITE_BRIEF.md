@@ -1,9 +1,107 @@
 # Brief: the eolie.io website
 
 For the agent or person building **https://eolie.io**. Everything here is checked
-against the code and the releases as of **Eolie 0.12.6 (2026-12-24)**. When this file
+against the code and the releases as of **Eolie 0.13.5 (2026-12-29)**. When this file
 and the code disagree, the code wins. Ask the owner before you publish anything that
 isn't covered here.
+
+## Next release: not published yet
+
+Don't put this on the site before the release exists. The news so far:
+
+- User scripts and styles, from a link or a file. Eolie shows the sites first. Many
+  scripts for Tampermonkey or Greasemonkey work, not all. **Don't call them
+  extensions**, and don't say that Chrome or Firefox extensions run.
+- The one "custom script" of older versions moves into the new list. It no longer runs
+  in private pages, unless the person allows it there.
+- After a switch of space the right page shows. Quitting asks once, and only about typed
+  text.
+- The `.flatpak` file from GitHub updates itself.
+- The page menu says when a user script had an error on the page.
+- Not worth a line on the site: a replaced address is no longer asked for.
+
+## Release 0.13.5 (2026-12-29)
+
+A security release: ask people to update. Publish it on https://eolie.io in place of
+0.13.4, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.5
+Same file names, with 0.13.5. Copy the SHA-256 checksums from those notes.
+
+Replace every **0.13.4** on the site with **0.13.5**: the badge, the download
+buttons, the install commands, the checksums and the user-agent example.
+
+What changed:
+
+- Pages can no longer read the clipboard. Copy buttons and Ctrl+V still work.
+- Accepting a bad certificate covers that one certificate on that one site. Older
+  exceptions are gone, so Eolie asks again.
+- The warning for a bad certificate always shows for the site that was opened.
+- Finished downloads stay closed. A switch in Settings opens them.
+- Eolie asks before a page opens another app.
+- A saved login is filled in only on its own site.
+- The old phishing list, last updated in 2021, is gone. **Don't say that Eolie blocks
+  phishing or warns about it.** New protection is planned, with no date.
+
+People who build from source: the build option `-Dapp-id` now defaults to
+`io.eolie.Eolie`. The README's command keeps the old name. The `.deb`, `.rpm` and
+Arch packages keep `org.gnome.Eolie`, so nothing changes for people who update.
+
+Eolie is **not on Flathub** yet: don't say it is, or give a date.
+
+## Release 0.13.4 (2026-12-27)
+
+Publish it on https://eolie.io in place of 0.13.3, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.4
+Same file names, with 0.13.4. Copy the SHA-256 checksums from those notes. The news:
+the sidebar says when a new version is out, the Flatpak sees the download folder
+instead of the whole home folder, and a sent crash report is not asked about again.
+
+## Release 0.13.3 (2026-12-27)
+
+Publish it on https://eolie.io in place of 0.13.2, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.3
+Same file names, with 0.13.3. Copy the SHA-256 checksums from those notes. The news:
+the Flatpak no longer closes by itself when a page process fails to start, and
+www.wikipedia.org opens without a long wait. Plus the 0.13.2 list below.
+
+## Release 0.13.2 (2026-12-27)
+
+Publish it on https://eolie.io in place of 0.13.1, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.2
+Same file names, with 0.13.2. Copy the SHA-256 checksums from those notes. The news:
+no empty strip over the top of a page, and a tidier bookmark library. New pictures of
+the app are in `docs/screenshots/store/`.
+
+## Release 0.13.1 (2026-12-26)
+
+Publish it on https://eolie.io in place of 0.13.0, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.1
+Same file names as 0.13.0 below, with 0.13.1. Copy the SHA-256 checksums from those
+notes. The news is the 0.13.0 list plus: Eolie asks to save a password after a login,
+also on pages that ask for a password only.
+
+## Release 0.13.0 (2026-12-26)
+
+Publish it on https://eolie.io in place of 0.12.6, once the GitHub release exists:
+https://github.com/siucdude/eolie-revival/releases/tag/v0.13.0
+Copy the SHA-256 checksums from those notes. Do not invent them.
+
+Download files, attached to that release:
+
+- `eolie_0.13.0_all.deb`
+- `eolie-0.13.0.flatpak`
+- `eolie-0.13.0-1.fc44.noarch.rpm`, `eolie-0.13.0-1.fc45.noarch.rpm`, `eolie-0.13.0-1.el10.noarch.rpm`
+- `eolie-0.13.0-1-any.pkg.tar.zst` (Arch)
+
+What changed:
+
+- A header button, and F9, hide the sites sidebar.
+- The bookmark library imports and exports floccus XBEL files. This is a file on disk, not sync.
+- Turning off a content blocker, spell checking, saved passwords or session restore takes effect.
+- Night mode colours pages with no stylesheet, and changes open pages in place.
+- Clicking the address bar no longer crashes when no page is showing.
+- A restored page, or one moved to another space, no longer gets an extra Back entry.
+- Not in the Snap Store. Don't say it is.
 
 ## Release 0.12.6 (2026-12-24)
 
@@ -194,7 +292,7 @@ bookmarks. It doesn't.
 
 ## 3. Facts the site may state
 
-### Features (all present in 0.12.5)
+### Features (all present in 0.13.5)
 
 - A bookmark library and a bookmarks toolbar. Bookmarks is in the app menu, and
   Ctrl+B opens the library. Search, edit, folders, drag between folders, and HTML
@@ -203,10 +301,12 @@ bookmarks. It doesn't.
   hide that bar.
   Right-click a bookmark, in the library or on the bar, to open it in a new
   tab, edit it, or delete it.
+- Import and export of floccus XBEL bookmark files. A file on disk, not sync.
+- A header button, and F9, hide the sites sidebar.
 - Mute one tab from its speaker icon. Drag a site off the sidebar to open it in
   a new window.
 - Restore open pages after a kill, from Settings → Startup. Off until turned on.
-- An update notice in About when a newer release exists. Nothing is downloaded.
+- An update notice, in the sidebar and in About, when a newer release exists. Nothing is downloaded.
 - Spaces. Work and personal stay apart, each with its own logins. See "What the
   site may say about Spaces" below for the wording and for how a person creates one.
 - Clean, native design: GTK 4 and libadwaita, so it fits GNOME, COSMIC and other
@@ -218,7 +318,9 @@ bookmarks. It doesn't.
 - Reader mode and night mode.
 - Private browsing (no history, cookies or cache kept), opened with Ctrl+Shift+P.
 - Bookmarks can also be imported from Firefox, Brave, Chromium, Vivaldi or Edge.
-- A password manager that stores passwords in the system keyring.
+- A password manager that stores passwords in the system keyring, and fills one in
+  only on the site it was saved for.
+- Pages can't read the clipboard, and Eolie asks before a page opens another app.
 - Downloads, a history calendar, spell checking and find in page.
 
 ### Requirements
@@ -230,7 +332,7 @@ A Linux desktop with GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0.
 | Ubuntu 24.04+, Zorin OS 18 | Tested |
 | Pop!_OS 26.04 (COSMIC desktop) | Tested |
 | Linux Mint 22, Pop!_OS 24.04, Debian 13 | Should work |
-| Fedora 40+, Arch Linux | Should work, not tested yet |
+| Fedora 44 and 45, Enterprise Linux 10, Arch Linux | New packages, limited testing |
 | Debian 12, Ubuntu 22.04 and older | Too old |
 
 There are no Windows, macOS or mobile versions. Don't suggest there are, or that
@@ -239,25 +341,29 @@ they're coming: `docs/ROADMAP.md` explains why ("Other platforms").
 ### Install
 
 The downloads are attached to each GitHub release: `eolie_<version>_all.deb` and
-`eolie-<version>.flatpak`. The current version is **0.12.6**, the Holiday Version. 0.12.6 also has `.rpm` and Arch files (limited testing).
+`eolie-<version>.flatpak`. The current version is **0.13.5**. It also has `.rpm` and Arch files (limited testing).
 
-**Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb):**
+**The repositories (since 0.13.4) are the main way to install.** Copy the commands
+for apt and Flatpak, and the switch for people who installed a file, from the
+README. New versions then come with the system's updates: Eolie does not update
+itself. https://packages.eolie.io has no home page, so don't link to it.
+
+**Ubuntu, Debian, Zorin OS, Linux Mint, Pop!_OS (.deb file, does not update by itself):**
 
 ```bash
-sudo apt install ./eolie_0.12.6_all.deb
+sudo apt install ./eolie_0.13.5_all.deb
 ```
 
 Tell people to use `apt`, not `dpkg -i`. `dpkg` does not download dependencies,
-so the install stops on `python3-sentry-sdk` and leaves Eolie unpacked. The
-recovery is `sudo apt install -f`. The package is in Ubuntu's universe archive,
-which Pop!_OS and Ubuntu desktops already enable. To update, install the newer
+so the install can stop half-way and leave Eolie unpacked. The recovery is
+`sudo apt install -f`. To update, install the newer
 .deb the same way. To remove Eolie: `sudo apt remove eolie`.
 
-**Any distribution (Flatpak):** Flathub must be set up first
+**Any distribution (Flatpak file; updates by itself from the release after 0.13.4 on, not before):** Flathub must be set up first
 (https://flathub.org/setup).
 
 ```bash
-flatpak install --user eolie-0.12.6.flatpak
+flatpak install --user eolie-0.13.5.flatpak
 flatpak run io.eolie.Eolie
 ```
 
@@ -327,7 +433,7 @@ places than necessary: it changes with every release.
 | App icon (SVG) | `data/icons/hicolor/scalable/apps/org.gnome.Eolie.svg` | Use it as the logo and favicon |
 | App icon (PNG) | `data/icons/hicolor/{16x16,…,512x512}/apps/org.gnome.Eolie.png` | |
 | Monochrome icon | `data/icons/hicolor/scalable/apps/org.gnome.Eolie-symbolic.svg` | For small or one-colour uses |
-| Screenshot | `docs/screenshots/eolie.png` | The only one so far. Ask the owner for more (sidebar, reader mode, dark style) |
+| Screenshots | `docs/screenshots/store/1-browsing.png`, `2-spaces.png`, `3-bookmarks.png` | The current look. The README and the stores use them. `docs/screenshots/eolie.png` is from 0.10 (2026-12-11): don't use it |
 
 Colours taken from the icon (GNOME palette blues):
 
@@ -363,7 +469,7 @@ The app follows the system's light or dark style, so the site can support both.
 ## 8. Keeping the site current
 
 - The latest version is in `meson.build` (`version:`) and on the GitHub releases page.
-  **0.12.6** (2026-12-24), the Holiday Version, is the current release. The user agent says Ubuntu only when WebKitGTK itself does. **0.12.5** (2026-12-24) was the Holiday Version before that. **0.12.4** (2026-12-23) was the Holiday Edition. **0.12.3** (2026-12-21) renamed the Flatpak to
+  **0.13.5** (2026-12-29) is the current release. **0.12.6** (2026-12-24) was the Holiday Version. The user agent says Ubuntu only when WebKitGTK itself does. **0.12.5** (2026-12-24) was the Holiday Version before that. **0.12.4** (2026-12-23) was the Holiday Edition. **0.12.3** (2026-12-21) renamed the Flatpak to
   `io.eolie.Eolie`. **0.12.2** (2026-12-21) kept a full bookmarks bar on the screen. **0.12.1** (2026-12-21) was a bugfix for bookmarks and the
   idle address bar. **0.12.0** (2026-12-20) added a bookmarks toolbar, a quieter
   address bar, tab mute and tear-off, optional restore-after-a-kill, opt-in

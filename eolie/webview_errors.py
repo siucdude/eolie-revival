@@ -13,8 +13,11 @@
 from gi.repository import GLib, Gio, WebKit
 
 from gettext import gettext as _
+from secrets import compare_digest, token_hex
+from urllib.parse import urlparse
 
 from eolie.define import App, LoadingState
+from eolie.logger import Logger
 from eolie.utils import get_resource_path
 
 
@@ -28,7 +31,12 @@ class WebViewErrors:
             Init errors
         """
         self.__bad_tls = None  # Keep invalid TLS certificate
+        self.__bad_tls_uri = None  # The page that has it
+        self.__accept_uri = None  # What the button of the warning opens
+        self.__retried_tls = None  # (uri, certificate) allowed already
         self.__cancelled = (None, 0)  # (uri, loads WebKit cancelled itself)
+        self.__pending_id = None  # Error page or new try, not started yet
+        self.connect("load-changed", self.__on_load_started)
         self.connect("load-failed", self.__on_load_failed)
         self.connect("load-failed-with-tls-errors", self.__on_load_failed_tls)
         # WebKit6: web-process-crashed renamed to web-process-terminated
@@ -36,9 +44,37 @@ class WebViewErrors:
 
     def reset_bad_tls(self):
         """
-            Reset invalid certificate
+            Another address is loading: forget the invalid certificate and
+            what was still to be done for the last address
         """
+        self.cancel_pending_load()
         self.__bad_tls = None
+        self.__bad_tls_uri = None
+        self.__accept_uri = None
+
+    def cancel_pending_load(self):
+        """
+            Do not start the error page or the new try that waits
+        """
+        if self.__pending_id is not None:
+            GLib.source_remove(self.__pending_id)
+            self.__pending_id = None
+
+    def accept_bad_tls(self, accept_uri):
+        """
+            The button of the certificate warning was pressed
+            @param accept_uri as str, what the button opened
+        """
+        if self.__accept_uri is None or \
+                not compare_digest(accept_uri.encode("utf-8"),
+                                   self.__accept_uri.encode("utf-8")):
+            Logger.warning("A page tried to accept a certificate")
+            return
+        (uri, certificate) = (self.__bad_tls_uri, self.__bad_tls)
+        # A private page leaves nothing behind
+        if not self.is_ephemeral:
+            App().websettings.accept_tls(uri, certificate)
+        self.__load_with_certificate(uri, certificate)
 
     @property
     def bad_tls(self):
@@ -55,6 +91,52 @@ class WebViewErrors:
 #######################
 # PRIVATE             #
 #######################
+    def __load_with_certificate(self, uri, certificate):
+        """
+            Load a page although its certificate is bad
+            @param uri as str
+            @param certificate as Gio.TlsCertificate
+        """
+        self.__retried_tls = (uri, certificate)
+        # WebKit 6: TLS exceptions live on the page's NetworkSession.
+        # WebContext no longer has this call (Bugsink EOLIE-2).
+        self.get_network_session().allow_tls_certificate_for_host(
+            certificate, urlparse(uri).hostname)
+        self.load_uri(uri)
+
+    def __show_error_page(self, html, uri):
+        """
+            Show our own page in place of the one that failed, once WebKit is
+            done with the failed load. Started inside its signal, the page is
+            lost if the one before it was stopped while loading, and so are
+            all later ones.
+            @param html as str
+            @param uri as str
+        """
+        def show():
+            self.__pending_id = None
+            self.load_alternate_html(html, uri)
+            return False
+        self.__later(0, show)
+
+    def __later(self, delay, callback):
+        """
+            Run callback after delay, unless another address is opened first
+            @param delay as int, milliseconds
+            @param callback as function
+        """
+        self.cancel_pending_load()
+        self.__pending_id = GLib.timeout_add(delay, callback)
+
+    def __on_load_started(self, view, event):
+        """
+            Another page, for example Back, wins over the one that failed
+            @param view as WebKit.WebView
+            @param event as WebKit.LoadEvent
+        """
+        if event == WebKit.LoadEvent.STARTED:
+            self.cancel_pending_load()
+
     def __check_for_network(self, uri):
         """
             Load uri when network is available
@@ -79,8 +161,13 @@ class WebViewErrors:
             (cancelled_uri, count) = self.__cancelled
             count = count + 1 if cancelled_uri == uri else 1
             self.__cancelled = (uri, count)
-            if count <= 4:
-                self.load_uri(uri)
+            if count <= 6:
+                # At once, WebKit often cancels the next one too
+                def retry():
+                    self.__pending_id = None
+                    self.load_uri(uri)
+                    return False
+                self.__later(50 * count, retry)
                 return True
         self.__cancelled = (None, 0)
         self._loading_state = LoadingState.ERROR
@@ -120,7 +207,7 @@ class WebViewErrors:
                        detail,
                        "suggested-action",
                        _("Retry"))
-        self.load_alternate_html(html, uri)
+        self.__show_error_page(html, uri)
         if not network_available:
             GLib.timeout_add(1000, self.__check_for_network, uri)
         return True
@@ -133,12 +220,19 @@ class WebViewErrors:
             @parma errors as Gio.TlsCertificateFlags
         """
         self._loading_state = LoadingState.ERROR
-        self.__bad_tls = certificate
         self.__cancelled = (None, 0)
-        accept_uri = uri.replace("https://", "accept://")
-        if App().websettings.get("accept_tls", uri):
-            self.load_uri(accept_uri)
+        # Once: if WebKit still refuses it, loading again would never end
+        retried = self.__retried_tls is not None and \
+            self.__retried_tls[0] == uri and \
+            self.__retried_tls[1].is_same(certificate)
+        self.__retried_tls = None
+        if not retried and App().websettings.accepts_tls(uri, certificate):
+            self.__load_with_certificate(uri, certificate)
         else:
+            self.__bad_tls = certificate
+            self.__bad_tls_uri = uri
+            # A page cannot guess it, so it cannot press the button
+            self.__accept_uri = "accept://%s/" % token_hex(16)
             f = Gio.File.new_for_path(get_resource_path("/org/gnome/Eolie/error.css"))
             (status, css_content, tag) = f.load_contents(None)
             css = css_content.decode("utf-8")
@@ -165,7 +259,7 @@ class WebViewErrors:
                 error = _("The identity of this website has not been verified")
             html = html % (_("Connection is not secure"),
                            css,
-                           accept_uri,
+                           self.__accept_uri,
                            "internal://dialog-warning-symbolic",
                            _("Connection is not secure"),
                            error,
@@ -176,7 +270,7 @@ class WebViewErrors:
                              " information, or passwords).") % uri,
                            "destructive-action",
                            _("Accept Risk and Proceed"))
-            self.load_alternate_html(html, uri)
+            self.__show_error_page(html, uri)
         return True
 
     def __on_web_process_crashed(self, webview, reason=None):

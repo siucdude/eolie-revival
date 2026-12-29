@@ -1,17 +1,38 @@
-formsArray = document.querySelectorAll("form");
+// Eolie replaces the words in @ signs with JSON strings
+(function() {
+    // The keyring can answer when another site is open already
+    if (location.origin !== @ORIGIN@) {
+        return;
+    }
+    const user_key = @INPUT_NAME@;
+    const password_key = @INPUT_PASSWORD@;
 
-forms_loop: for (let i = 0; i < formsArray.length; i++) {
-    let form = formsArray[i];
-    let inputsArray = form.querySelectorAll("input");
-    for (let h = 0; h < inputsArray.length; h++) {
-        let input = inputsArray[h];
-        let name = input.getAttribute("name");
-        if (name == "@INPUT_NAME@") {
-            input.value="@USERNAME@";
-        }
-        if (name == "@INPUT_PASSWORD@") {
-            input.value="@PASSWORD@";
-            break forms_loop;
+    function key(input) {
+        return input.getAttribute("name") || input.id || "";
+    }
+
+    function fill(input, value) {
+        input.value = value;
+        // Pages that keep the value in a script only see these
+        input.dispatchEvent(new Event("input", {bubbles: true}));
+        input.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+
+    const inputs = Array.from(document.querySelectorAll("input"));
+    const password = inputs.find(function(input) {
+        return input.type == "password" && key(input) == password_key;
+    });
+    if (password === undefined) {
+        return;
+    }
+    const root = password.closest("form") || document;
+    if (user_key != "") {
+        const user = Array.from(root.querySelectorAll("input")).find(function(input) {
+            return input.type != "password" && key(input) == user_key;
+        });
+        if (user !== undefined) {
+            fill(user, @USERNAME@);
         }
     }
-}
+    fill(password, @PASSWORD@);
+})();

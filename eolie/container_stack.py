@@ -86,7 +86,7 @@ class StackContainer:
         new.show()
         self.add_webview(new, LoadingType.FOREGROUND)
         if session is not None:
-            new.restore_session_state(session)
+            new.restore_history(session)
         self.close_webview(webview)
         # The page the user just moved should be the one on screen.
         if self._window.space != space_id:

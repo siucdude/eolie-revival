@@ -19,6 +19,9 @@ from time import time
 from eolie.define import App, LoadingType, LoadingState, default_user_agent
 from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
+from eolie.external_app import ExternalApp
+from eolie.user_script import UserScript, is_script_uri
+from eolie.user_script_install import Downloader, install, is_safe
 from eolie.utils import open_uri
 
 
@@ -38,10 +41,13 @@ class WebViewNavigation:
             Init navigation
         """
         self.__loaded_uri = None
+        self.__load_id = None
         self.__insecure_content_detected = False
+        self.__external_app = ExternalApp(self)
         self.connect("decide-policy", self.__on_decide_policy)
         self.connect("insecure-content-detected",
                      self.__on_insecure_content_detected)
+        self.__session_restored = False
         self.connect("run-as-modal", self.__on_run_as_modal)
         self.connect("permission_request", self.__on_permission_request)
 
@@ -75,16 +81,46 @@ class WebViewNavigation:
                 uri = GLib.uri_unescape_string(uri, None)
                 self.run_javascript(uri.replace("javascript:", ""), None, None)
             elif parsed.scheme not in ["http", "https", "file",
-                                       "populars", "accept"]:
+                                       "populars"]:
                 uri = "http://" + uri
             # Reset bad tls certificate
-            if parsed.scheme != "accept":
-                self.reset_bad_tls()
-                self.__insecure_content_detected = False
+            self.reset_bad_tls()
+            self.__insecure_content_detected = False
+            if parsed.scheme in ("http", "https"):
+                # The next document only sees filters and the night-mode
+                # sheet that are already on the view when the previous
+                # load is stopped. A change made after stop_loading()
+                # is not the one that page uses.
+                self._apply_document_rules(uri)
             self.stop_loading()
             self.set_uri(uri)
             self.__loaded_uri = self.uri
-            GLib.idle_add(WebKit.WebView.load_uri, self, uri)
+            # Only the newest address: while Eolie starts, an older one can
+            # still be waiting, and WebKit could end up on that
+            if self.__load_id is not None:
+                GLib.source_remove(self.__load_id)
+            self.__load_id = GLib.idle_add(self.__load, uri)
+
+    def restore_history(self, session):
+        """
+            Restore the Back/Forward list. WebKit does not load anything
+            then: the next load_uri() shows the restored page.
+            @param session as WebKit.WebViewSessionState
+        """
+        WebKit.WebView.restore_session_state(self, session)
+        self.__session_restored = True
+
+    def _apply_document_rules(self, uri):
+        """
+            Enabled content blockers, then the night-mode sheet
+            @param uri as str
+        """
+        manager = self.get_user_content_manager()
+        manager.remove_all_filters()
+        for content_filter in App().content_filters:
+            if content_filter is not None:
+                manager.add_filter(content_filter)
+        self.night_style_for_new_page(uri)
 
     @property
     def loaded_uri(self):
@@ -122,6 +158,7 @@ class WebViewNavigation:
         if event == WebKit.LoadEvent.STARTED:
             self._loading_state = LoadingState.LOADING
         elif event == WebKit.LoadEvent.COMMITTED:
+            self.__session_restored = False
             if parsed.scheme in ["http", "https"]:
                 emit_signal(self, "title-changed", webview.uri)
                 self.update_zoom_level()
@@ -152,6 +189,24 @@ class WebViewNavigation:
 #######################
 # PRIVATE             #
 #######################
+    def __load(self, uri):
+        """
+            Load uri. The page a restored list is on is already in it:
+            loading it as a new page would add it a second time.
+            @param uri as str
+            @return False so an idle source does not repeat
+        """
+        self.__load_id = None
+        # Showing a page can ask for it twice, so this holds until it commits
+        if self.__session_restored:
+            item = self.get_back_forward_list().get_current_item()
+            if item is not None and \
+                    (item.get_uri() or "").rstrip("/") == uri.rstrip("/"):
+                self.go_to_back_forward_list_item(item)
+                return False
+        WebKit.WebView.load_uri(self, uri)
+        return False
+
     def __update_bookmark_metadata(self, uri):
         """
             Update bookmark access time/popularity
@@ -160,6 +215,38 @@ class WebViewNavigation:
         if App().bookmarks.get_id(uri) is not None:
             App().bookmarks.set_access_time(uri, round(time(), 2))
             App().bookmarks.set_more_popular(uri)
+
+    def __is_script_link(self, action):
+        """
+            True if the person clicked a link to a user script. A page
+            cannot ask by itself.
+            @param action as WebKit.NavigationAction
+            @return bool
+        """
+        request = action.get_request()
+        return action.is_user_gesture() and not action.is_redirect() and \
+            request.get_http_method() in ("GET", None) and \
+            is_script_uri(request.get_uri()) is not None and \
+            is_safe(request.get_uri())
+
+    def __install_script(self, uri, new_window):
+        """
+            Get a user script and offer to add it
+            @param uri as str
+            @param new_window as bool, the link opens a new page
+        """
+        def on_files(files, failed):
+            is_style = is_script_uri(uri) == "style"
+            text = files[uri][1].decode("utf-8", "replace") \
+                if failed is None else ""
+            if UserScript(text, is_style).has_header:
+                install(self.window, text, is_style, uri)
+            # Not a script: GitHub's page about one has the same ending
+            elif new_window:
+                self.new_page(uri, LoadingType.FOREGROUND)
+            else:
+                self.load_uri(uri)
+        Downloader([uri], on_files)
 
     def __on_run_as_modal(self, webview):
         Logger.info("WebView::__on_run_as_modal(): TODO")
@@ -246,14 +333,27 @@ class WebViewNavigation:
         navigation_uri = navigation_action.get_request().get_uri()
         mouse_button = navigation_action.get_mouse_button()
         parsed_navigation = urlparse(navigation_uri)
-        self.clear_text_entry()
-        if parsed_navigation.scheme not in ["http", "https", "file", "about",
-                                            "populars", "accept"]:
-            try:
-                open_uri(self.window, navigation_uri)
-            except Exception as e:
-                Logger.error("WebViewNavigation::__on_decide_policy(): %s", e)
+        # The button of the certificate warning. Any page can open this
+        # scheme, but only the warning knows the address that is accepted.
+        if parsed_navigation.scheme == "accept":
             decision.ignore()
+            self.accept_bad_tls(navigation_uri)
+            return True
+        # Before the page is asked for: it is given the scripts as they are
+        self.apply_user_scripts()
+        self.clear_text_entry()
+        if self.__is_script_link(navigation_action):
+            self.__install_script(
+                navigation_uri,
+                decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION)
+            decision.ignore()
+            return True
+        if parsed_navigation.scheme not in ["http", "https", "file", "about",
+                                            "populars"]:
+            decision.ignore()
+            self.__external_app.ask(navigation_uri,
+                                    navigation_action.is_user_gesture())
+            return True
         elif mouse_button == 0:
             # Prevent opening empty pages
             if navigation_uri == "about:blank":

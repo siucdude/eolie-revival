@@ -28,6 +28,11 @@ class UriLabelWidget(Gtk.Box):
         self.__label.add_css_class("urilabel")
         self.__label.show()
         self.append(self.__label)
+        # Hidden until there is an address: a GTK4 widget starts visible,
+        # and this one would cover the top of the page
+        self.set_visible(False)
+        self.set_halign(Gtk.Align.END)
+        self.set_valign(Gtk.Align.END)
         motion_ctrl = Gtk.EventControllerMotion.new()
         motion_ctrl.connect("enter", self.__on_enter_notify)
         self.add_controller(motion_ctrl)

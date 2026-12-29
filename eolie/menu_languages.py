@@ -106,6 +106,35 @@ def get_dictionary_codes(directories=None):
     return sorted(codes)
 
 
+def default_spell_languages():
+    """
+        Spell-check language when the site has not chosen one.
+        The process locale when that dictionary is installed. Otherwise
+        a dictionary for the same language, then en_US (the one Eolie
+        ships), then whatever is installed. A locale such as C is not a
+        Hunspell code, and WebKit then reports no language.
+        @return [str] or None
+    """
+    installed = get_dictionary_codes()
+    locales = GLib.get_language_names()
+    code = locales[0].split(".")[0] if locales else ""
+    if code and code in installed:
+        return [code]
+    lang = code.split("_")[0] if code else ""
+    if lang and lang not in ("C", "POSIX"):
+        matches = [item for item in installed
+                   if item == lang or item.startswith(lang + "_")]
+        if "en_US" in matches:
+            return ["en_US"]
+        if matches:
+            return [matches[0]]
+    if "en_US" in installed:
+        return ["en_US"]
+    if installed:
+        return [installed[0]]
+    return None
+
+
 def _inside(path, directory):
     """
         @param path as str
@@ -273,15 +302,12 @@ class LanguageRow(Gtk.ListBoxRow, GesturesHelper):
         grid.append(label)
         self.set_child(grid)
         GesturesHelper.__init__(self, self)
-        user_code = ""
         codes = App().websettings.get_languages(uri)
-        if not codes:
-            codes = []
-            locales = GLib.get_language_names()
-            if locales:
-                user_code = locales[0].split(".")[0]
-                codes = [user_code]
-        self.__check.set_active(codes is not None and code in codes)
+        # None: no saved choice, so the row matches the language WebKit
+        # is given. An empty saved list stays empty.
+        if codes is None:
+            codes = default_spell_languages() or []
+        self.__check.set_active(code in codes)
         self.__check.connect("toggled", self.__on_check_toggled)
 
 #######################

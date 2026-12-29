@@ -38,10 +38,11 @@ from eolie.content_blocker_popups import PopupsContentBlocker
 from eolie.content_blocker_images import ImagesContentBlocker
 from eolie.content_blocker_medias import MediasContentBlocker
 from eolie.content_blocker_scripts import ScriptsContentBlocker
-from eolie.content_blocker_phishing import PhishingContentBlocker
+from eolie.content_blocker import remove_old_filter
 from eolie.database_history import DatabaseHistory
 from eolie.database_bookmarks import DatabaseBookmarks
 from eolie.database_settings import DatabaseSettings
+from eolie.user_scripts import UserScripts
 from eolie.sqlcursor import SqlCursor
 from eolie.search import Search
 from eolie.download_manager import DownloadManager
@@ -51,6 +52,7 @@ from eolie.define import EOLIE_DATA_PATH, TimeSpan, TimeSpanValues, LoadingType
 from eolie.define import StartPage, default_user_agent
 from eolie.utils import get_resource_path, set_data_dir, is_unity
 from eolie.utils import wanted_loading_type, ask_confirmation
+from eolie.utils import retry_flatpak_spawn
 from eolie.logger import Logger
 from eolie.spaces import SpacesManager
 from eolie.webview_state import WebViewState
@@ -78,8 +80,12 @@ class Application(Gtk.Application, NightApplication):
         self.__state_cache = []
         self.__save_state_id = None
         self.__quitting = False
+        # Windows whose pages are being asked before closing
+        self.__closing_windows = []
         self.__data_dir = data_dir
         set_data_dir(data_dir)
+        if os.path.exists("/.flatpak-info"):
+            retry_flatpak_spawn(os.environ)
         # Enchant only sees its own directories. Ship en_US, and inside
         # Flatpak the host's dictionaries, by linking anything it misses.
         try:
@@ -278,6 +284,7 @@ class Application(Gtk.Application, NightApplication):
         self.download_manager.cancel()
         for content_blocker in self.__content_blockers:
             content_blocker.stop()
+        self.user_scripts.flush()
         # Clear history
         clear_to = self.history_clear_time()
         if clear_to is not None:
@@ -379,11 +386,59 @@ class Application(Gtk.Application, NightApplication):
 #######################
 # PRIVATE             #
 #######################
+    def __use_snap_icon_theme(self):
+        """
+            Toolbar icons follow the desktop theme. Pop!_OS asks for
+            Cosmic, and that theme is not in the snap, so buttons whose
+            icons exist only in Adwaita draw blank. Adwaita ships with
+            the GNOME content snap. A settings file does not win: the
+            desktop portal applies Cosmic after it. The desktop itself
+            is unchanged.
+        """
+        if not os.environ.get("SNAP"):
+            return
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        theme = Gtk.IconTheme.get_for_display(display)
+        needed = ("document-new-symbolic", "channel-secure-symbolic",
+                  "view-paged-symbolic")
+        if all(theme.has_icon(name) for name in needed):
+            return
+        settings = Gtk.Settings.get_default()
+        if settings is None:
+            return
+        Logger.info("Snap icon theme: Adwaita (%s is not in the snap)",
+                    theme.get_theme_name())
+        settings.set_property("gtk-icon-theme-name", "Adwaita")
+
+    def __on_font_dpi_changed(self, gtk_settings, *ignore):
+        """
+            A desktop that gives GTK no font DPI leaves it at 0 or -1.
+            WebKit divides the zoom level by it: the zoom is NaN from then
+            on, and a whole page can't be saved as an image. Use GTK's own
+            default, 96 DPI.
+            @param gtk_settings as Gtk.Settings
+        """
+        if gtk_settings.get_property("gtk-xft-dpi") > 0:
+            return
+        gtk_settings.set_property("gtk-xft-dpi", 96 * 1024)
+        # The NaN stays until the zoom is set again
+        for window in self.windows:
+            for webview in window.container.webviews:
+                webview.update_zoom_level()
+
     def __init(self):
         """
             Init main application
         """
         Adw.init()
+        self.__use_snap_icon_theme()
+        gtk_settings = Gtk.Settings.get_default()
+        if gtk_settings is not None:
+            self.__on_font_dpi_changed(gtk_settings)
+            gtk_settings.connect("notify::gtk-xft-dpi",
+                                 self.__on_font_dpi_changed)
         self.settings = Settings.new()
         NightApplication.__init__(self)
 
@@ -405,18 +460,20 @@ class Application(Gtk.Application, NightApplication):
         self.history = DatabaseHistory()
         self.bookmarks = DatabaseBookmarks()
         self.websettings = DatabaseSettings()
+        self.user_scripts = UserScripts()
         for cls in [AdContentBlocker,
                     PopupsContentBlocker,
                     ImagesContentBlocker,
                     MediasContentBlocker,
-                    ScriptsContentBlocker,
-                    PhishingContentBlocker]:
+                    ScriptsContentBlocker]:
             content_blocker = cls()
             content_blocker.connect("set-filter",
                                     self.__on_content_blocker_set_filter)
             content_blocker.connect("unset-filter",
                                     self.__on_content_blocker_unset_filter)
             self.__content_blockers.append(content_blocker)
+        # Its list was last updated in March 2021
+        remove_old_filter("block-phishing")
         self.art = Art()
 
         # Search suggestions send the same user agent as pages
@@ -427,11 +484,6 @@ class Application(Gtk.Application, NightApplication):
         # Before any window: pages take their login store from here
         self.__spaces = SpacesManager()
         self.pages_menu = PagesMenu()
-
-        # Check MOZ_PLUGIN_PATH
-        if self.settings.get_value('enable-plugins') and\
-                not GLib.getenv("MOZ_PLUGIN_PATH"):
-            Logger.info("You need to set MOZ_PLUGIN_PATH to use plugins")
 
         # https://wiki.ubuntu.com/Unity/LauncherAPI
         self.__unity = None
@@ -449,7 +501,8 @@ class Application(Gtk.Application, NightApplication):
         shortcut_action.connect('activate', self.__on_shortcut_action)
         self.add_action(shortcut_action)
         self.set_accels_for_action("win.shortcut::expose", ["<Alt>e"])
-        self.set_accels_for_action("win.shortcut::show_sidebar", ["F9"])
+        # F9 is handled on the window, before the focused page. An
+        # accelerator runs too late: the page takes the key.
         self.set_accels_for_action("win.shortcut::uri", ["<Control>l"])
         self.set_accels_for_action("win.shortcut::bookmarks", ["<Control>b"])
         self.set_accels_for_action("win.shortcut::new_page", ["<Control>t"])
@@ -608,14 +661,26 @@ class Application(Gtk.Application, NightApplication):
             startup_uris = self.bookmarks.get_startup_uris()
             # Add saved webviews
             from eolie.window_state import WindowState, WindowStateStruct
-            # No saved session (first run): still open pinned/startup pages
+            # No saved session (first run): still open pinned/startup pages.
+            # The file is only written while Restore session is on, and it
+            # is left in place when the person turns that off. A later
+            # start must not bring those pages back.
             try:
-                with open(EOLIE_DATA_PATH + "/session_states.bin", "rb") as f:
-                    window_states = load(f)
+                if self.settings.get_boolean("remember-session"):
+                    with open(EOLIE_DATA_PATH + "/session_states.bin",
+                              "rb") as f:
+                        window_states = load(f)
+                else:
+                    window_states = []
             except FileNotFoundError:
                 window_states = []
             from eolie.spaces import DEFAULT_SPACE, resolve_space
             state = WindowStateStruct()
+            # A window is already open when this runs again (the setting
+            # was turned off, or the file was missing). Startup pages
+            # still need a window, and the name has to exist before the
+            # loop that fills it from the file.
+            window = self.active_window
             created = []
             for state in window_states:
                 # If webview to restore
@@ -639,7 +704,7 @@ class Application(Gtk.Application, NightApplication):
                         window.container.add_webview(webview, loading_type)
                         session = WebKit.WebViewSessionState(
                             GLib.Bytes.new(webview_state.session))
-                        webview.restore_session_state(session)
+                        webview.restore_history(session)
                     window.connect("close-request", self.__on_close_request)
                     window.show()
                     created.append(window)
@@ -657,7 +722,10 @@ class Application(Gtk.Application, NightApplication):
             # A pin already open in that space is left as it is.
             # Open it in a window that is already showing that space.
             self.open_pins(self.__window_for_pin)
-            # Add startup webpage
+            # Add startup webpage. Nothing to attach them to if no
+            # window was open and none was restored.
+            if window is None:
+                return
             for uri in startup_uris:
                 webview = window.container.add_webview_for_uri(
                                                      uri,
@@ -765,11 +833,24 @@ class Application(Gtk.Application, NightApplication):
         else:
             self.quit(True)
 
-    def __try_closing(self, window, webviews):
+    def __start_closing(self, window):
         """
-            Try closing all webviews
+            Close window, after one question about all its pages if text
+            typed on them would be lost
             @param window as Window
-            @param webviews as [WebView]
+        """
+        # Closed again while the pages or the person are still being asked
+        if window in self.__closing_windows:
+            return
+        self.__closing_windows.append(window)
+        self.__try_closing(window, window.container.webviews, [])
+
+    def __try_closing(self, window, webviews, typing):
+        """
+            Ask each page if somebody is typing on it, then close
+            @param window as Window
+            @param webviews as [WebView], pages left to ask
+            @param typing as [WebView], pages with typed text
         """
         # A stuck page never answers: stop its process (it would outlive
         # the window) and skip it
@@ -779,64 +860,100 @@ class Application(Gtk.Application, NightApplication):
             webview = webviews.pop(0)
             # One answer per question: the reply or, if it hangs, the timeout
             asked = []
-            webview.run_javascript("document.activeElement.tagName;", None,
-                                   self.__on_get_active_element,
-                                   webviews, window, asked)
-            GLib.timeout_add(1000, self.__on_active_element_timeout,
-                             webview, webviews, window, asked)
+            # Only a box with text: many pages (web searches) put the
+            # cursor in an empty one by themselves
+            webview.run_javascript(
+                "(e => e !== null && e.tagName === 'TEXTAREA' &&"
+                " e.value.trim() !== '')(document.activeElement);", None,
+                self.__on_get_typing, webviews, window, asked, typing)
+            GLib.timeout_add(1000, self.__on_typing_timeout,
+                             webview, webviews, window, asked, typing)
+        elif typing and self.settings.get_boolean("confirm-quit"):
+            self.__ask_closing(window, typing)
         else:
-            self.__close_window(window)
+            self.__finish_closing(window)
 
-    def __on_active_element_timeout(self, webview, webviews, window, asked):
+    def __finish_closing(self, window):
+        """
+            Close window, nothing left to ask
+            @param window as Window
+        """
+        self.__closing_windows.remove(window)
+        self.__close_window(window)
+
+    def __ask_closing(self, window, typing):
+        """
+            One question for the whole window, all its spaces together
+            @param window as Window
+            @param typing as [WebView]
+        """
+        lines = []
+        for webview in typing[:5]:
+            title = webview.title or webview.uri or ""
+            if len(title) > 60:
+                title = title[:60] + "…"
+            space = self.spaces.get(webview.space)
+            if len(self.spaces.spaces) > 1 and space is not None:
+                title = "%s (%s)" % (title, space.name)
+            lines.append("• " + title)
+        if len(typing) > 5:
+            lines.append("…")
+        check = Gtk.CheckButton.new_with_mnemonic(_("_Don't ask again"))
+        check.set_halign(Gtk.Align.CENTER)
+
+        def close():
+            if check.get_active():
+                self.settings.set_boolean("confirm-quit", False)
+            self.__finish_closing(window)
+
+        last = len(self.get_windows()) == 1
+        ask_confirmation(
+            window,
+            _("Do you really want to quit Eolie?") if last
+            else _("Close this window?"),
+            _("_Quit") if last else _("_Close"), close,
+            body=_("Text you typed on these pages will be lost:") +
+            "\n\n" + "\n".join(lines),
+            extra_child=check,
+            on_cancel=lambda: self.__closing_windows.remove(window))
+
+    def __on_typing_timeout(self, webview, webviews, window, asked, typing):
         """
             The page did not answer in time: stop it, go on closing
             @param webview as WebView (the page asked)
             @param webviews as [WebView]
             @param window as Window
             @param asked as [bool]
+            @param typing as [WebView]
         """
         if not asked:
             asked.append(True)
             webview.terminate_web_process()
-            self.__try_closing(window, webviews)
+            self.__try_closing(window, webviews, typing)
         return False
 
-    def __on_get_active_element(self, source, result, webviews, window,
-                                asked):
+    def __on_get_typing(self, source, result, webviews, window, asked,
+                        typing):
         """
-            Ask user to close view, if ok, close view
+            Remember the page if it has typed text, ask the next one
             @param source as GObject.Object
             @param result as Gio.AsyncResult
             @param webviews as [WebView]
             @param window as Window
             @param asked as [bool]
+            @param typing as [WebView]
         """
         if asked:
             return
         asked.append(True)
-
-        def close():
-            if webviews:
-                self.__try_closing(window, webviews)
-            else:
-                self.__close_window(window)
-
         try:
             data = source.run_javascript_finish(result)
-            name = data.get_js_value().to_string()
-            if name == "TEXTAREA":
-                # The user may be typing something
-                ask_confirmation(window,
-                                 _("Do you really want to quit Eolie?"),
-                                 _("_Quit"), close)
-            else:
-                if webviews:
-                    self.__try_closing(window, webviews)
-                else:
-                    self.__close_window(window)
+            if data.get_js_value().to_boolean():
+                typing.append(source)
         except Exception as e:
-            self.__close_window(window)
-            Logger.error("Application::__on_forms_filled(): %s", e)
+            # One page that can't answer must not hide the others
+            Logger.warning("Application::__on_get_typing(): %s", e)
+        self.__try_closing(window, webviews, typing)
 
     def __on_close_request(self, window):
         """
@@ -849,10 +966,9 @@ class Application(Gtk.Application, NightApplication):
                              _("Downloads running,"
                                " are you sure you want quit?"),
                              _("_Quit"),
-                             lambda: self.__try_closing(
-                                 window, window.container.webviews))
+                             lambda: self.__start_closing(window))
         else:
-            self.__try_closing(window, window.container.webviews)
+            self.__start_closing(window)
         return True
 
     def __on_activate(self, application):
@@ -875,16 +991,30 @@ class Application(Gtk.Application, NightApplication):
             window.container.add_webview_for_uri(
                 self.start_page, LoadingType.FOREGROUND)
 
+    def __apply_content_filters(self):
+        """
+            Put exactly the enabled filters on every page. Adding the new
+            one and removing it later left an older copy in place, so
+            turning a blocker off did not stop it.
+        """
+        filters = []
+        for content_blocker in self.__content_blockers:
+            if content_blocker.enabled and content_blocker.filter is not None:
+                filters.append(content_blocker.filter)
+        for window in self.windows:
+            for webview in window.container.webviews:
+                content_manager = webview.get_user_content_manager()
+                content_manager.remove_all_filters()
+                for content_filter in filters:
+                    content_manager.add_filter(content_filter)
+
     def __on_content_blocker_set_filter(self, content_blocker, content_filter):
         """
             Add filter to content manager
             @param content_blocker as ContentBlocker
             @param content_filter as WebKit.UserContentFilter
         """
-        for window in self.windows:
-            for webview in window.container.webviews:
-                content_manager = webview.get_user_content_manager()
-                content_manager.add_filter(content_filter)
+        self.__apply_content_filters()
 
     def __on_content_blocker_unset_filter(self, content_blocker,
                                           content_filter):
@@ -893,7 +1023,4 @@ class Application(Gtk.Application, NightApplication):
             @param content_blocker as ContentBlocker
             @param content_filter as WebKit.UserContentFilter
         """
-        for window in self.windows:
-            for webview in window.container.webviews:
-                content_manager = webview.get_user_content_manager()
-                content_manager.remove_filter(content_filter)
+        self.__apply_content_filters()

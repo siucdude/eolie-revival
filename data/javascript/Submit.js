@@ -1,52 +1,99 @@
-let elementsArraySubmit = document.querySelectorAll("form");
+// Tells Eolie about a login, so that it can offer to save the password.
+// Listens on the document: a form may be added long after the page loaded.
+// Returns "1" while the page shows a password field, "0" otherwise.
+(function() {
+    const user_types = ["text", "email", "search", "tel"];
 
-elementsArraySubmit.forEach(function(elem) {
-    elem.addEventListener("submit", function() {
-        const types = ["text", "email", "search"];
-        const names = ["login", "user", "email"];
-        let form_uri = elem.action
-        let username_input_name;
-        let username_input_value;
-        let password_input_name;
-        let password_input_value;
-        let inputsArray = elem.querySelectorAll("input");
-        for (let i = 0; i < inputsArray.length; i++) {
-            let input = inputsArray[i];
-            let name = input.getAttribute("name");
-            let type = input.getAttribute("type");
-            let valid_type = types.includes(type);
-            let valid_name = false;
-            if (name !== null) {
-                for (let i = 0; i < names.length; i++) {
-                    if (name.search(names[i]) != -1) {
-                        valid_name = true;
-                    }
-                }
-                if (type != "password" && (valid_type || valid_name)) {
-                    username_input_name = input.name;
-                    username_input_value = input.value;
-                }
-                if (type == "password") {
-                    password_input_name = input.name;
-                    password_input_value = input.value;
-                }
-                if (password_input_name !== undefined && username_input_name !== undefined) {
-                    break;
-                }
+    function shown(input) {
+        return input.getClientRects().length > 0 && !input.disabled;
+    }
+
+    function passwords(root) {
+        return Array.from(root.querySelectorAll("input[type='password']")).filter(shown);
+    }
+
+    function key(input) {
+        return input.getAttribute("name") || input.id || "";
+    }
+
+    // The filled password in root and the text field right before it. A form
+    // can ask for a password only: the user name is then empty.
+    function login(root) {
+        const password = passwords(root).find(function(input) {
+            return input.value != "";
+        });
+        if (password === undefined) {
+            return null;
+        }
+        let user = null;
+        for (const input of root.querySelectorAll("input")) {
+            if (input === password) {
+                break;
+            }
+            // input.type is "text" when the attribute is missing
+            if (user_types.includes(input.type) && shown(input)) {
+                user = input;
             }
         }
-        if (password_input_name !== undefined && username_input_name !== undefined) {
-            let message = "@EOLIE_SUBMIT@\n";
-            message += username_input_name;
-            message += "\n";
-            message += username_input_value;
-            message += "\n";
-            message += password_input_name;
-            message += "\n";
-            message += password_input_value;
-            message += "\n";
-            message += form_uri;
-            alert(message);
+        return {user: user, password: password};
+    }
+
+    let reported = "";
+
+    function report(root, action) {
+        const found = login(root);
+        if (found === null) {
+            return;
         }
-    });
-});
+        const message = ["@EOLIE_SUBMIT@",
+                         found.user === null ? "" : key(found.user),
+                         found.user === null ? "" : found.user.value,
+                         key(found.password),
+                         found.password.value,
+                         action || location.href].join("\n");
+        if (message == reported) {
+            return;
+        }
+        reported = message;
+        alert(message);
+        // A login without a new page: its password field goes away
+        let tries = 40;
+        const timer = setInterval(function() {
+            tries -= 1;
+            // Not only "no password field": a button that shows the password
+            // turns the field into a text one
+            if (!(found.password.isConnected && shown(found.password)) &&
+                    passwords(document).length == 0) {
+                clearInterval(timer);
+                reported = "";
+                alert("@EOLIE_LOGGED_IN@");
+            } else if (tries == 0) {
+                clearInterval(timer);
+                reported = "";
+            }
+        }, 250);
+    }
+
+    if (!window.eolie_submit) {
+        window.eolie_submit = true;
+        document.addEventListener("submit", function(event) {
+            // form.action is an input when the form has one named "action"
+            const action = event.target.getAttribute("action") || "";
+            report(event.target, new URL(action, location.href).href);
+        }, true);
+        // Pages that log in from a script, often with no form at all
+        document.addEventListener("click", function(event) {
+            const button = event.target.closest &&
+                event.target.closest("button, input[type='submit'], input[type='button'], [role='button']");
+            if (button) {
+                report(button.closest("form") || document, "");
+            }
+        }, true);
+        document.addEventListener("keydown", function(event) {
+            if (event.key == "Enter" && event.target.type == "password") {
+                report(event.target.closest("form") || document, "");
+            }
+        }, true);
+    }
+    return passwords(document).length > 0 ? "1" : "0";
+})();
