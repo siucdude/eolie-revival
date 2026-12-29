@@ -410,6 +410,16 @@ Before, only the About window told of a newer release, and few people open it.
 - [x] No notice in Snap Store and Flathub copies, in About neither: the store
   updates those, and may get a version later than GitHub. ✅
 
+## Planned for 0.14.0
+
+- [ ] **2FA codes in the password manager** (TOTP). Paste the setup key or scan its
+  QR code. A code is filled on a click, only on the login's own site, and the key
+  stays in the system keyring.
+- [ ] **New phishing protection**, in place of the 2021 list removed in 0.13.5: a
+  list that is updated daily and checked on the computer, and a warning page.
+- [ ] **User scripts**: on `gtk4-migration`, not in 0.13.5. Needs a review by a
+  person first.
+
 ## Later
 
 - [ ] **Copy a link without the tracking**. Strip the known tracking parameters when copying the page address.
