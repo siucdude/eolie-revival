@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eolie sidebar mockup</title>
+<meta name="claude:search" content="Clickable mockup of the Eolie web browser with a new sidebar and settings page. Compare today's layout with the proposal, switch spaces, open history and downloads from the bottom row, and search the settings. Looks like a GNOME desktop window. Also: UI prototype, browser redesign, settings redesign.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#2f6f8f,#0d2733);--win:light-dark(#fafafb,#222226);--side:light-dark(#ebebed,#2e2e32);--card:light-dark(#fff,#36363a);--ink:light-dark(#2b2b30,#f4f4f5);--dim:light-dark(#66666d,#b3b3ba);--line:light-dark(#d9d9dd,#46464c);--btn:light-dark(#e3e3e6,#414147);--hov:light-dark(#dcdce0,#4b4b52);--sp:#3584e4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:15px/1.4 Inter,"Adwaita Sans",Cantarell,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;border-radius:9px}
+:focus-visible{outline:2px solid var(--sp);outline-offset:1px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+h1,h2,h3,p{margin:0}
+#bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 16px;color:#fff;font-size:14px}
+#bar h1{font-size:16px;margin-right:auto}
+.seg{display:flex;align-items:center;gap:8px}.seg div{display:flex;background:#0004;border-radius:10px;padding:3px}
+.seg button{min-height:32px;padding:0 12px;color:#fff}.seg button[aria-pressed=true]{background:#fff;color:#1b3440;font-weight:600}
+#win{position:relative;flex:1;min-height:0;margin:0 16px 16px;background:var(--win);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 40px #0006}
+#top{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+#top button,.ib{width:36px;height:36px;display:grid;place-items:center;flex:none;position:relative}
+#top button:hover,.ib:hover,.ib[aria-expanded=true],.ib.on{background:var(--hov)}
+.grp{display:flex;background:var(--btn);border-radius:10px}
+#url{flex:1;max-width:520px;margin:auto;height:36px;border-radius:10px;background:var(--btn);display:flex;align-items:center;gap:10px;padding:0 12px;font-size:14px}
+#url span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{background:var(--sp);color:#fff;border-radius:18px!important;width:40px!important;font-weight:700}
+#main{flex:1;min-height:0;display:flex}
+#side{width:236px;flex:none;background:var(--side);display:flex;flex-direction:column;padding:8px;gap:6px;border-right:1px solid var(--line)}
+.sp{display:flex;align-items:center;background:var(--card);border-radius:12px;padding:4px;box-shadow:0 1px 2px #0002}
+.sp>button:first-child{flex:1;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 6px;text-align:left}
+.dot{width:30px;height:30px;border-radius:9px;background:var(--c,var(--sp));display:grid;place-items:center;color:#fff;font-weight:700;flex:none;font-size:15px}
+.nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.num{color:var(--dim);font-size:13px}
+#list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;margin:2px -2px;padding:2px}
+.s{display:flex;align-items:center;gap:10px;padding:0 6px 0 9px;min-height:40px;border-radius:10px;position:relative;cursor:pointer;flex:none}
+.s:hover{background:var(--hov)}.s.on{background:var(--card);box-shadow:0 1px 3px #0003;font-weight:600}
+.s.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:4px;border-radius:3px;background:var(--sp)}
+.s>b{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:12px;flex:none}
+.s>button{flex:1;text-align:left;min-height:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;font-weight:inherit}
+.s .x{width:28px;height:28px;min-height:0;flex:none;display:none;place-items:center}.s:hover .x,.s .x:focus{display:grid}.s:hover .num{display:none}.x svg{width:14px;height:14px}.x:hover{background:var(--btn)}
+#foot{display:flex;gap:2px;border-top:1px solid var(--line);padding-top:7px}.gap{flex:1}
+.run::after{content:"";position:absolute;left:7px;bottom:4px;height:3px;width:22px;border-radius:2px;background:linear-gradient(90deg,var(--sp) 62%,var(--line) 62%)}
+.nar #side{width:58px}.nar .nm,.nar .num,.nar .s>button:not(.x),.nar .s .x,.nar .sp .i,.nar .gap{display:none!important}
+.nar .sp{flex-direction:column}.nar .sp>button:first-child{padding:0 2px;min-height:34px}.nar .sp .add,.nar .sp .add .i{display:grid!important;width:34px;height:30px}.nar .sp .add .i{width:18px}
+.nar .s{justify-content:center;padding:0}.nar #foot{flex-direction:column;align-items:center}
+.old #side{background:var(--win);border-left:4px solid var(--sp)}.old .s{flex-direction:column;align-items:flex-start;gap:2px;padding:8px;min-height:60px}.old .s>button{min-height:0;font-size:13px;flex:none;max-width:100%}.old .s .num,.old .s .x{display:none!important}.old .s.on{background:color-mix(in srgb,var(--sp) 22%,transparent);outline:2px solid var(--sp)}.old .s.on::before{display:none}.old.nar .s{align-items:center;min-height:42px}
+.old .sp{background:none;box-shadow:none}.more{background:var(--btn);height:32px;display:grid;place-items:center;flex:none}
+#page{flex:1;overflow:auto;background:light-dark(#fff,#1b1b1e)}
+.art svg{width:100%;height:230px;display:block}.art div{max-width:640px;margin:auto;padding:24px 20px}.art h2{font:600 32px/1.1 Georgia,serif;margin-bottom:12px}.art p{font-size:16px;line-height:1.6;margin-bottom:12px}
+.set{container-type:inline-size;height:100%;background:var(--win)}.set>div{display:flex;height:100%}
+.nav{width:226px;flex:none;border-right:1px solid var(--line);padding:14px 10px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.find{display:flex;align-items:center;gap:8px;background:var(--btn);border-radius:10px;padding:0 10px;margin-bottom:10px;flex:none}.find input{flex:1;border:0;background:none;height:38px;outline:0;font-size:16px}.find:focus-within{outline:2px solid var(--sp)}
+.nav button{display:flex;gap:11px;align-items:center;min-height:40px;padding:0 10px;text-align:left;flex:none}.nav button:hover{background:var(--hov)}.nav button.on{background:color-mix(in srgb,var(--sp) 20%,transparent);font-weight:600}
+.pan{flex:1;overflow:auto;padding:22px 20px 40px}.pan>div{max-width:620px;margin:auto}.pan h2{font-size:24px;line-height:1.1}.pan h2+p{color:var(--dim);margin:6px 0 4px}.pan h3{font-size:15px;margin:22px 0 8px}
+.box{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line)}.r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 14px;min-height:54px;border-top:1px solid var(--line)}.r:first-child{border:0}.r>span{flex:1 1 180px}.r small{display:block;color:var(--dim);font-size:13px}
+.hit{animation:h 2s}@keyframes h{0%,60%{background:color-mix(in srgb,var(--sp) 30%,transparent)}}@media(prefers-reduced-motion:reduce){.hit{animation:none;background:color-mix(in srgb,var(--sp) 25%,transparent)}}
+.tag{font-size:13px;color:light-dark(#7a4b00,#ffd58a);background:light-dark(#ffe9bd,#4e3a10);border-radius:7px;padding:1px 7px;white-space:nowrap;font-weight:500}
+.sw{width:46px;height:26px;border-radius:13px;background:light-dark(#b9b9c0,#5d5d65);position:relative;flex:none}.sw::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}.sw[aria-checked=true]{background:var(--sp)}.sw[aria-checked=true]::after{left:23px}
+.r select,.b{background:var(--btn);border:0;border-radius:9px;min-height:36px;padding:0 12px;max-width:100%}.b:hover{background:var(--hov)}
+.res{width:100%;text-align:left}.res:hover{background:var(--hov)}
+#dlg{position:absolute;inset:0;background:#0006;display:grid;place-items:center;padding:16px;z-index:4}#dlg>div{position:relative;width:min(860px,100%);height:min(620px,100%);background:var(--win);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}.old #dlg>div{width:min(560px,100%)}
+#dlg header{display:flex;justify-content:center;align-items:center;gap:6px;min-height:46px;border-bottom:1px solid var(--line);font-weight:600}#dlg header .ib{position:absolute;right:6px;top:5px}#dlg .set{flex:1;min-height:0}.old header .b[aria-pressed=false]{background:none;font-weight:400}
+#pop{position:absolute;z-index:6;width:290px;max-width:calc(100% - 20px);max-height:80%;overflow:auto;background:var(--card);border-radius:14px;box-shadow:0 6px 28px #0006,0 0 0 1px var(--line);padding:8px}
+#pop h3{font-size:14px;padding:6px 10px}#pop button{width:100%;display:flex;gap:10px;align-items:center;text-align:left;min-height:42px;padding:4px 10px}#pop button:hover{background:var(--hov)}#pop small{display:block;color:var(--dim);font-size:13px}#pop hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+@container(max-width:560px){.set>div{flex-direction:column}.nav{width:auto;border:0;border-bottom:1px solid var(--line);flex-direction:row;flex-wrap:nowrap;padding:8px}.nav .find{width:180px;margin:0 6px 0 0}.nav button{white-space:nowrap}}
+@media(max-width:700px){#win{margin:0 6px 6px}.opt{display:none!important}#bar{gap:8px 12px;padding:8px}#bar h1{width:100%}.seg span{display:none}.seg button{padding:0 9px}#url{padding:0 8px}}
+</style></head><body>
+<div id="bar"><h1>Eolie: sidebar and settings</h1></div>
+<div id="win"></div>
+<script>{
+const I={side:'<rect x="2.5" y="3.5" width="13" height="11" rx="2"/><path d="M6.8 3.5v11"/>',back:'<path d="M11 4 6 9l5 5"/>',fwd:'<path d="m7 4 5 5-5 5"/>',plus:'<path d="M9 3.5v11M3.5 9h11"/>',pages:'<rect x="5.5" y="5.5" width="10" height="10" rx="2"/><path d="M12.500 3H5a2 2 0 0 0-2 2v7.500"/>',bin:'<path d="M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10"/>',menu:'<path d="M3 5h12M3 9h12M3 13h12"/>',dots:'<path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="3"/>',lock:'<rect x="4" y="8" width="10" height="7" rx="1.500"/><path d="M6 8V6a3 3 0 0 1 6 0v2"/>',star:'<path d="m9 2.500 2 4.300 4.600.5-3.400 3.200.9 4.600L9 12.800l-4.100 2.300.9-4.600L2.400 7.300 7 6.800z"/>',home:'<path d="m3 8.500 6-5.500 6 5.500V15h-4v-4H7v4H3z"/>',x:'<path d="m5 5 8 8M13 5l-8 8"/>',down:'<path d="m5 7 4 4 4-4"/>',clock:'<circle cx="9" cy="9" r="6.300"/><path d="M9 5.500V9l2.500 1.700"/>',dl:'<path d="M9 2.500v8.500M5.500 7.700 9 11.200l3.500-3.500M3 12.500V15h12v-2.500"/>',undo:'<path d="M6.500 3 3 6.500 6.500 10M3 6.500h7.500a4 4 0 0 1 0 8H6"/>',gear:'<circle cx="9" cy="9" r="2.300"/><path d="M13.9 7.7L16.1 7.8L16.1 10.2L13.9 10.3L13.4 11.6L14.9 13.2L13.2 14.9L11.6 13.4L10.3 13.9L10.2 16.1L7.8 16.1L7.7 13.9L6.4 13.4L4.8 14.9L3.1 13.2L4.6 11.6L4.1 10.3L1.9 10.2L1.9 7.8L4.1 7.7L4.6 6.4L3.1 4.8L4.8 3.1L6.4 4.6L7.7 4.1L7.8 1.9L10.2 1.9L10.3 4.1L11.6 4.6L13.2 3.1L14.9 4.8L13.4 6.4z"/>',find:'<circle cx="8" cy="8" r="4.800"/><path d="m11.600 11.600 3.600 3.600"/>',paint:'<path d="M9 2.500a6.500 6.500 0 1 0 0 13c1.500 0 1.500-1.200 1-2-.6-1 0-2 1.200-2H13a2.500 2.500 0 0 0 2.500-2.600C15.500 5.300 12.600 2.500 9 2.500z"/><path d="M6 7h.01M9.500 5.500h.01M12.500 7.500h.01" stroke-width="2.200"/>',shield:'<path d="M9 2.500 14.500 4.500V9c0 3-2.300 5.300-5.500 6.500C5.800 14.300 3.500 12 3.500 9V4.500z"/>',key:'<circle cx="6" cy="12" r="3"/><path d="m8.200 9.800 6.300-6.300M12 6l2 2"/>',sync:'<path d="M15 5v3.500h-3.500M3 13V9.500h3.500M14.500 8.500A6 6 0 0 0 4 6M3.500 9.500A6 6 0 0 0 14 12"/>',globe:'<circle cx="9" cy="9" r="6.300"/><path d="M2.700 9h12.600M9 2.700c4 4 4 8.600 0 12.600-4-4-4-8.600 0-12.600"/>',info:'<circle cx="9" cy="9" r="6.300"/><path d="M9 8.500v4M9 5.700h.01"/>'};
+const i=n=>`<svg class="i" viewBox="0 0 18 18" aria-hidden="true">${I[n]}</svg>`;
+const C=[['General','gear','Start, quit and downloads'],['Appearance','paint','Night mode, zoom and fonts'],['Start page','home','What a new page shows'],['Tabs & Sidebar','side','Sidebar, bookmarks toolbar and spaces'],['Search','find','Search engines and suggestions'],['Privacy','shield','Tracking, cookies and stored data'],['Passwords','key','Saved logins and 2FA codes'],['Sync','sync','The same bookmarks on every computer'],['Websites','globe','What sites may do'],['About','info','Version and updates']];
+// title, subtitle, control, category, group, today's page, today's group, tag, extra search words
+const R=[
+['Restore session','Show previously opened pages on startup',1,'General','Startup','General','Startup'],
+['Ask before quitting','When text you typed on a page would be lost',1,'General','Startup','General','Startup','','close exit'],
+['Download folder','',['Downloads','Choose…'],'General','Downloads','General','Downloads','','save files'],
+['Automatically open downloaded files','',0,'General','Downloads','General','Downloads'],
+['Auto switch to night mode','',0,'Appearance','Pages','General','Appearance','','dark theme'],
+['Default zoom level','',['100 %','110 %','125 %'],'Appearance','Pages','General','Others','','size bigger'],
+['Use system fonts','',1,'Appearance','Fonts','General','Appearance'],
+['Minimum font size','',['5','9','12'],'Appearance','Fonts','General','Appearance','','text small'],
+['Start page','',['Popular pages','Search engine','Popular bookmarks','Blank page','Custom'],'Start page','New pages','General','Startup','','homepage new tab'],
+['Shown bookmarks','How many bookmarks on the start page',['12','24','48'],'Start page','New pages','General','Startup'],
+['Show the sidebar','',1,'Tabs & Sidebar','Sidebar','','','New','tabs left panel hide'],
+['Show site names','Off: only the icons',1,'Tabs & Sidebar','Sidebar','','','New','narrow wide labels'],
+['Bookmarks toolbar','',1,'Tabs & Sidebar','Toolbar','General','Appearance','','bar'],
+['Spaces','Names, colours and order','Manage…','Tabs & Sidebar','Spaces','','','New','projects workspaces logins'],
+['Search engines','Default: DuckDuckGo','Edit…','Search','Search','General','Search','','google brave'],
+['Suggestions','Show suggestions from search engines',0,'Search','Search','General','Search'],
+['Tell websites I do not want to be tracked','',1,'Privacy','Tracking','Privacy','Tracking'],
+['Accept cookies','',['Only from visited sites','Always accept','Never accept'],'Privacy','Tracking','Privacy','Tracking'],
+['Warn about phishing pages','The list is updated every day and checked on this computer',1,'Privacy','Protection','','','0.14','scam fake dangerous'],
+['Keep navigation data','',['Four weeks','One day','One week','A year','Forever','Do not keep'],'Privacy','Stored data','Privacy','Data','','history'],
+['Clear personal data','History, cookies and cache','Clear…','Privacy','Stored data','Privacy','Data','','delete history'],
+['Send anonymous statistics and crash reports','',0,'Privacy','Help improve Eolie','Privacy','Help improve Eolie','','telemetry'],
+['Remember passwords','Autocomplete credentials',1,'Passwords','Logins','Privacy','Data'],
+['Saved passwords','Kept in the system keyring','Show…','Passwords','Logins','Privacy','Data','','accounts'],
+['2FA codes','Fill a code with a click, only on the login’s own site','Add…','Passwords','Two-step login','','','0.14','totp authenticator otp'],
+['Bookmark sync','One file on your own WebDAV server','Set up…','Sync','Bookmarks','','','0.15','floccus computers brave'],
+['Sync now','Last sync: never','Sync now','Sync','Bookmarks','','','0.15'],
+['Autoplay videos','',0,'Websites','Pages','Privacy','Tracking','','sound media'],
+['Notifications','Sites allowed to notify you','Edit…','Websites','Pages','General','Others'],
+['User scripts','Small programs and styles for the sites you choose','Edit…','Websites','For the curious','General','Others','','css javascript'],
+['Developer tools','',0,'Websites','For the curious','General','Others','','inspector'],
+['Eolie 0.13.5','The web, on a lighter breeze.','Release notes','About','This version','','','','version'],
+['Report a problem','','Open GitHub','About','This version','','','','bug help']];
+const site=(n,c,t,k=1)=>({n,c,t,k});
+let S={ver:'new',nar:innerWidth<700,where:'page',hid:false,cat:'General',old:'General',q:'',set:false,sp:0,v:{},spaces:[
+{n:'Personal',c:'#3584e4',e:'P',on:0,l:[site('wikipedia.org','#54595d','Aeolian Islands',3),site('gnome.org','#3584e4','GNOME'),site('openstreetmap.org','#5b9a45','Map of Lipari',2),site('wikivoyage.org','#b0413e','Travel guide'),site('eolie.io','#1c5f9e','Eolie')]},
+{n:'Work',c:'#1f8f5c',e:'💼',on:0,l:[site('nextcloud.com','#0082c9','Files',2),site('libreoffice.org','#3b7d23','Report'),site('github.com','#3a3f47','Issues',4)]},
+{n:'Travel',c:'#c65a00',e:'✈️',on:0,l:[site('wikivoyage.org','#b0413e','Sicily'),site('openstreetmap.org','#5b9a45','Ferry ports')]}]};
+let pop=null,hit=null;
+const $=q=>document.querySelector(q),old=()=>S.ver==='old',sp=()=>S.spaces[S.sp],cnt=s=>s.l.reduce((a,b)=>a+b.k,0);
+const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const seg=(l,k,o,c='')=>`<div class="seg ${c}"><span>${l}</span><div>${o.map(([v,t])=>`<button data-a="opt" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k])===v}">${t}</button>`).join('')}</div></div>`;
+const ib=(n,t,a,x='',c='')=>`<button class="ib ${c}" title="${t}" aria-label="${t}" data-a="${a}" ${x}>${i(n)}</button>`;
+function ctl(r){const n=R.indexOf(r),c=r[2],v=S.v[n];
+ if(c===0||c===1)return `<button class="sw" role="switch" aria-label="${esc(r[0])}" aria-checked="${v===undefined?!!c:v}" data-a="sw" data-n="${n}"></button>`;
+ if(Array.isArray(c))return `<select id="s${n}" data-n="${n}" aria-label="${esc(r[0])}">${c.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}</select>`;
+ return `<button class="b" data-a="none">${c}</button>`}
+const row=r=>`<div class="r" id="r${R.indexOf(r)}"><span>${esc(r[0])} ${r[7]?`<b class="tag">${r[7]==='New'?'New':'Planned for '+r[7]}</b>`:''}${r[1]?`<small>${esc(r[1])}</small>`:''}</span>${ctl(r)}</div>`;
+const groups=(l,g)=>[...new Set(l.map(r=>r[g]))].map(t=>`<h3>${t}</h3><div class="box">${l.filter(r=>r[g]===t).map(row).join('')}</div>`).join('');
+function panel(){
+ if(old())return groups(R.filter(r=>r[5]===S.old),6);
+ const q=S.q.trim().toLowerCase();
+ if(q){const l=R.filter(r=>q.split(/\s+/).every(w=>[r[0],r[1],r[3],r[4],r[8]].join(' ').toLowerCase().includes(w)));
+  return `<h2>${l.length?l.length+(l.length>1?' settings':' setting'):'Nothing found'}</h2><p>${l.length?'Select one to go to it.':'Try another word, such as “dark” or “history”.'}</p>${l.length?`<div class="box">${l.map(r=>`<button class="r res" data-a="go" data-n="${R.indexOf(r)}"><span>${esc(r[0])}<small>${r[3]} › ${r[4]}</small></span>${i('fwd')}</button>`).join('')}</div>`:''}`}
+ const c=C.find(c=>c[0]===S.cat);return `<h2>${c[0].replace('&','&amp;')}</h2><p>${c[2]}</p>`+groups(R.filter(r=>r[3]===S.cat),4)}
+const nav=()=>C.map(c=>`<button data-a="cat" data-c="${esc(c[0])}" class="${!S.q&&c[0]===S.cat?'on':''}">${i(c[1])}${esc(c[0])}</button>`).join('');
+const settings=()=>`<div class="set"><div>${old()?'':`<nav class="nav" aria-label="Settings"><label class="find">${i('find')}<input id="q" placeholder="Find a setting" aria-label="Find a setting" value="${esc(S.q)}"></label><div id="nav" style="display:contents">${nav()}</div></nav>`}<div class="pan"><div id="pan">${panel()}</div></div></div></div>`;
+const art=t=>`<article class="art"><svg viewBox="0 0 900 230" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A volcanic island in the sea"><defs><linearGradient id="k" x2="0" y2="1"><stop stop-color="#79b9d6"/><stop offset="1" stop-color="#f7d9b5"/></linearGradient><linearGradient id="w" x2="0" y2="1"><stop stop-color="#2f86a6"/><stop offset="1" stop-color="#15506e"/></linearGradient></defs><path fill="url(#k)" d="M0 0h900v230H0z"/><path fill="#fff" opacity=".75" d="M452 62c-14-20 12-30 4-50 30 6 60-2 74 14-22 0-44 8-52 38z"/><path fill="#8fa9b4" d="M40 160c50-10 80-42 120-42s70 34 130 42z"/><path fill="#4d5a55" d="M270 165C370 145 420 62 452 62h28c34 0 90 88 190 103z"/><path fill="#37423f" d="M480 62c34 0 90 88 190 103H500c10-40-4-70-20-103z"/><path fill="url(#w)" d="M0 158h900v72H0z"/><path stroke="#bfe0ea" stroke-width="3" stroke-linecap="round" d="M90 185h90M330 200h130M620 182h80M740 208h100"/></svg><div><h2>${esc(t)}</h2><p>The Aeolian Islands lie in the Tyrrhenian Sea, north of Sicily. They are named after Aeolus, the keeper of the winds. In Italian they are the Isole Eolie.</p><p>Stromboli, one of the seven, is among the most active volcanoes in Europe.</p></div></article>`;
+function draw(){
+ const s=sp(),o=old(),cur=s.l[s.on],inPage=S.set&&!o&&S.where==='page',dlg=S.set&&!inPage,scr=$('#list')?.scrollTop;
+ document.documentElement.style.setProperty('--sp',s.c);
+ $('#bar').innerHTML='<h1>Eolie: sidebar and settings</h1>'+seg('Layout','ver',[['old','Today'],['new','Proposed']])+seg('Sidebar','nar',[['false','Wide'],['true','Narrow']])+(o?'':seg('Settings open','where',[['page','In the page'],['win','In a window']]));
+ const w=$('#win');w.className=(o?'old ':'')+(S.nar?'nar':'');
+ w.innerHTML=`<div id="top">${ib('side','Hide or show the sidebar','hide')}<div class="grp opt">${ib('back','Back','none')}${ib('fwd','Forward','none')}</div><div class="grp">${ib('plus','New page','new')}${ib('pages','All pages','none','','opt')}${ib('bin','Close page','close','','opt')}${ib('menu','Menu','pop','data-p="menu"')}</div>${o||S.hid?`<button class="badge" data-a="pop" data-p="spaces" aria-label="Space: ${esc(s.n)}">${s.e}</button>`:''}<div id="url">${i(inPage?'gear':'lock')}<span>${inPage?'Settings':cur?'https://'+esc(cur.n):'Search or enter an address'}</span>${i('star')}</div>${o?'<span class="opt">'+ib('dl','Downloads: only here while the list has entries','pop','data-p="dl"','run')+'</span>':''}${ib('home','Start page','none','','opt')}${ib('x','Close the window','none','','opt')}</div>
+ <div id="main">${S.hid?'':`<aside id="side" aria-label="Sidebar"><div class="sp"><button data-a="pop" data-p="spaces" title="Switch space">${o?'':`<span class="dot">${s.e}</span>`}<span class="nm">${o&&s.e.length>1?s.e+' ':''}${esc(s.n)}</span>${o?'':`<span class="num">${cnt(s)}</span>`}${i('down')}</button>${o?'':ib('plus','New page in '+esc(s.n),'new','','add')}</div>
+ <div id="list">${s.l.map((p,n)=>`<div class="s ${n===s.on&&!inPage?'on':''}" data-a="site" data-n="${n}" title="${esc(p.n)}"><b style="background:${p.c}">${esc(p.n[0].toUpperCase())}</b><button data-a="site" data-n="${n}">${esc(p.n)}</button>${p.k>1?`<span class="num">${p.k}</span>`:''}<button class="x" data-a="close" data-n="${n}" aria-label="Close ${esc(p.n)}">${i('x')}</button></div>`).join('')}</div>
+ ${o?`<button class="more" data-a="pop" data-p="closed" title="Closed pages">${i('dots')}</button>`:`<div id="foot">${ib('clock','History','pop','data-p="hist"')}${ib('dl','Downloads: 1 running','pop','data-p="dl"','run')}${ib('undo','Closed pages','pop','data-p="closed"')}<span class="gap"></span>${ib('gear','Settings','set','',S.set?'on':'')}</div>`}</aside>`}
+ <main id="page">${inPage?settings():cur?art(cur.t):art('New page')}</main></div>
+ ${dlg?`<div id="dlg"><div role="dialog" aria-label="Settings"><header>${o?['General','Privacy'].map(t=>`<button class="b" data-a="oldp" data-v="${t}" aria-pressed="${S.old===t}">${t}</button>`).join(''):'Settings'}${ib('x','Close settings','set')}</header>${settings()}</div></div>`:''}`;
+ if(scr)$('#list')&&($('#list').scrollTop=scr);
+ if(hit!==null){const e=$('#r'+hit);hit=null;e?.classList.add('hit');e?.scrollIntoView({block:'center'})}}
+const line=(ic,t,s,a='none',x='')=>`<button data-a="${a}" ${x}>${ic}<span>${esc(t)}${s?`<small>${esc(s)}</small>`:''}</span></button>`;
+const P={spaces:()=>'<h3>Spaces</h3>'+S.spaces.map((s,n)=>line(`<span class="dot" style="--c:${s.c}">${s.e}</span>`,s.n,cnt(s)+' pages, own logins','sp',`data-n="${n}"`)).join('')+'<hr>'+line(i('plus'),'New space…','')+line(i('gear'),'Manage spaces','','jump','data-c="Tabs &amp; Sidebar"'),
+ hist:()=>'<h3>History</h3>'+line(i('globe'),'Aeolian Islands','wikipedia.org, 5 minutes ago')+line(i('globe'),'Map of Lipari','openstreetmap.org, 20 minutes ago')+line(i('globe'),'Sicily','wikivoyage.org, yesterday')+'<hr>'+line(i('clock'),'All history','')+line(i('bin'),'Clear personal data…','','jump','data-c="Privacy"'),
+ dl:()=>'<h3>Downloads</h3>'+line(i('dl'),'ferry-timetable.pdf','62 %, 3 seconds left')+line(i('dl'),'lipari-map.png','Done, open')+'<hr>'+line(i('pages'),'Open the folder','')+(old()?'':line(i('gear'),'Download settings','','jump','data-c="General"')),
+ closed:()=>'<h3>Closed pages</h3>'+line(i('undo'),'Stromboli','wikipedia.org')+line(i('undo'),'Hiking boots','example.org')+'<hr>'+line(i('undo'),'Open all pages',''),
+ menu:()=>line(i('plus'),'New window','')+line(i('lock'),'New private page','')+(old()?line(i('clock'),'History',''):'')+line(i('gear'),'Preferences','','set')+line(i('info'),'About Eolie','')};
+function shut(){$('#pop')?.remove();pop=null}
+function open(b,p){const was=pop;shut();if(was===p)return;pop=p;const e=document.createElement('div');e.id='pop';e.innerHTML=P[p]();$('#win').append(e);const W=$('#win').getBoundingClientRect(),r=b.getBoundingClientRect();
+ e.style.left=Math.max(10,Math.min(r.left-W.left,W.width-e.offsetWidth-10))+'px';const y=r.bottom-W.top+6;e.style.top=(y+e.offsetHeight<W.height?y:Math.max(8,r.top-W.top-e.offsetHeight-6))+'px';b.setAttribute('aria-expanded',true)}
+addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b){if(!ev.target.closest('#pop')){shut();if(ev.target.id==='dlg'){S.set=false;draw()}}return}
+ const d=b.dataset,a=d.a,s=sp();if(a==='pop')return open(b,d.p);
+ if(a==='sw'){const v=b.getAttribute('aria-checked')!=='true';S.v[d.n]=v;b.setAttribute('aria-checked',v);const t=R[d.n][0];if(t==='Show site names'){S.nar=!v;draw()}if(t==='Show the sidebar'){S.hid=!v;draw()}return}
+ shut();if(a==='none')return;
+ if(a==='opt'){S[d.k]=d.k==='nar'?d.v==='true':d.v;S.hid=false}
+ if(a==='hide')S.hid=!S.hid;if(a==='set'){S.set=!S.set;S.q=''}if(a==='oldp')S.old=d.v;
+ if(a==='cat'||a==='jump'){S.cat=d.c;S.q='';if(a==='jump')S.set=true}
+ if(a==='go'){S.cat=R[d.n][3];S.q='';hit=+d.n}
+ if(a==='sp'){S.sp=+d.n;if(S.where==='page')S.set=false}
+ if(a==='site'){s.on=+d.n;S.set=false}
+ if(a==='new'){s.l.push(site('New page','#77767b','New page'));s.on=s.l.length-1;S.set=false}
+ if(a==='close'){const n=d.n===undefined?s.on:+d.n;s.l.splice(n,1);if(n<s.on||s.on>=s.l.length)s.on=Math.max(0,s.on-1)}
+ const names=R.findIndex(r=>r[0]==='Show site names'),show=R.findIndex(r=>r[0]==='Show the sidebar');S.v[names]=!S.nar;S.v[show]=!S.hid;draw()});
+addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;$('#pan').innerHTML=panel();$('#nav').innerHTML=nav()}else if(e.target.dataset.n)S.v[e.target.dataset.n]=e.target.value});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(pop)shut();else if(S.set){if(S.q)S.q='';else S.set=false;draw()}}});
+const start=d=>{if(d?.spaces)S=d;draw()};const h=window.claude?.hot;h?.snapshot?.(()=>S);h?.ready?h.ready(start):start(h?.data)
+}</script></body></html>
