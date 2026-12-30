@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Generated with glade 3.38.2 -->
 <interface>
   <requires lib="gtk+" version="4.0"/>
   <requires lib="libadwaita" version="1.0"/>
@@ -21,68 +20,129 @@
     <property name="step-increment">1</property>
     <property name="page-increment">10</property>
   </object>
-  <object class="AdwViewStack" id="settings_pages">
+  <object class="GtkStack" id="settings_pages">
     <property name="hexpand">True</property>
     <property name="vexpand">True</property>
     <child>
-      <object class="AdwViewStackPage">
+      <object class="GtkStackPage">
         <property name="name">general</property>
-        <property name="title" translatable="yes">General</property>
-        <property name="icon-name">applications-system-symbolic</property>
         <property name="child">
-      <object class="AdwPreferencesPage">
-        <property name="title" translatable="yes">General</property>
-        <property name="visible">True</property>
-        <property name="icon-name">applications-system-symbolic</property>        <child>
-          <object class="AdwPreferencesGroup">
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">General</property>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Startup</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Restore session</property>
+                    <property name="activatable-widget">remember-session_boolean</property>
+                    <property name="subtitle" translatable="yes">Show previously opened pages on startup</property>
+                    <child>
+                      <object class="GtkSwitch" id="remember-session_boolean">
+                        <property name="name">remember-session</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Ask before quitting</property>
+                    <property name="activatable-widget">confirm-quit_boolean</property>
+                    <property name="subtitle" translatable="yes">When text you typed on a page would be lost</property>
+                    <child>
+                      <object class="GtkSwitch" id="confirm-quit_boolean">
+                        <property name="name">confirm-quit</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Downloads</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Folder</property>
+                    <property name="activatable-widget">download_chooser</property>
+                    <child>
+                      <object class="GtkButton" id="download_chooser">
+                        <property name="halign">end</property>
+                        <property name="valign">center</property>
+                        <property name="label" translatable="yes">Select folder…</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Automatically open downloaded files</property>
+                    <property name="activatable-widget">open-finished-downloads_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="open-finished-downloads_boolean">
+                        <property name="name">open-finished-downloads</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">appearance</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
             <property name="title" translatable="yes">Appearance</property>
-            <property name="visible">True</property>
             <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Auto switch to night mode</property>
-                <property name="visible">True</property>
-                <property name="can-focus">False</property>                <property name="activatable-widget">night-mode_boolean</property>
-                <property name="subtitle" translatable="yes">Follow system settings</property>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Pages</property>
                 <child>
-                  <object class="GtkSwitch" id="night-mode_boolean">
-                    <property name="name">night-mode</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Auto switch to night mode</property>
+                    <property name="activatable-widget">night-mode_boolean</property>
+                    <property name="subtitle" translatable="yes">Follow system settings</property>
+                    <child>
+                      <object class="GtkSwitch" id="night-mode_boolean">
+                        <property name="name">night-mode</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Default zoom level</property>
+                    <property name="subtitle" translatable="yes">Zoom level for current screen</property>
+                    <child>
+                      <object class="GtkSpinButton" id="default_zoom_level">
+                        <property name="name">default-zoom-level</property>
+                        <property name="valign">center</property>
+                        <property name="width-chars">5</property>
+                        <property name="adjustment">adjustment2</property>
+                        <property name="value">30</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>
             </child>
             <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Bookmarks toolbar</property>
-                <property name="visible">True</property>
-                <property name="can-focus">False</property>                <property name="activatable-widget">show-bookmarks-bar_boolean</property>
-                <property name="subtitle" translatable="yes">Show the bookmarks bar under the header</property>
-                <child>
-                  <object class="GtkSwitch" id="show-bookmarks-bar_boolean">
-                    <property name="name">show-bookmarks-bar</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwExpanderRow">
+              <object class="AdwPreferencesGroup">
                 <property name="title" translatable="yes">Fonts</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <child>
+                <child>
                   <object class="AdwActionRow">
                     <property name="title" translatable="yes">Use system fonts</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>                    <property name="activatable-widget">use-system-fonts_boolean</property>
+                    <property name="activatable-widget">use-system-fonts_boolean</property>
                     <child>
                       <object class="GtkSwitch" id="use-system-fonts_boolean">
                         <property name="name">use-system-fonts</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
                         <property name="valign">center</property>
                       </object>
                     </child>
@@ -91,8 +151,7 @@
                 <child>
                   <object class="AdwActionRow" id="sans-serif_row">
                     <property name="title" translatable="yes">Sans-serif font</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-sans-serif_button</property>
+                    <property name="activatable-widget">font-sans-serif_button</property>
                     <child>
                       <object class="GtkFontDialogButton" id="font-sans-serif_button">
                         <property name="halign">end</property>
@@ -110,8 +169,7 @@
                 <child>
                   <object class="AdwActionRow" id="serif_row">
                     <property name="title" translatable="yes">Serif font</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-serif_button</property>
+                    <property name="activatable-widget">font-serif_button</property>
                     <child>
                       <object class="GtkFontDialogButton" id="font-serif_button">
                         <property name="halign">end</property>
@@ -129,8 +187,7 @@
                 <child>
                   <object class="AdwActionRow" id="monospace_row">
                     <property name="title" translatable="yes">Monospaced font</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>                    <property name="activatable-widget">font-monospace_button</property>
+                    <property name="activatable-widget">font-monospace_button</property>
                     <child>
                       <object class="GtkFontDialogButton" id="font-monospace_button">
                         <property name="halign">end</property>
@@ -148,12 +205,9 @@
                 <child>
                   <object class="AdwActionRow">
                     <property name="title" translatable="yes">Minimum font size</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>                    <child>
+                    <child>
                       <object class="GtkSpinButton" id="min-font-size_range">
                         <property name="name">min-font-size</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
                         <property name="valign">center</property>
                         <property name="adjustment">adjustment1</property>
                       </object>
@@ -163,484 +217,432 @@
               </object>
             </child>
           </object>
-        </child>
-        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Startup</property>
-            <property name="visible">True</property>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Restore session</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">remember-session_boolean</property>
-                <property name="subtitle" translatable="yes">Show previously opened pages on startup</property>
-                <child>
-                  <object class="GtkSwitch" id="remember-session_boolean">
-                    <property name="name">remember-session</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Ask before quitting</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="activatable-widget">confirm-quit_boolean</property>
-                <property name="subtitle" translatable="yes">When text you typed on a page would be lost</property>
-                <child>
-                  <object class="GtkSwitch" id="confirm-quit_boolean">
-                    <property name="name">confirm-quit</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Start page</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <child>
-                  <!-- n-columns=1 n-rows=2 -->
-                  <object class="GtkGrid">
-                    <property name="visible">True</property>
-                    <property name="margin-top">5</property>
-                    <property name="margin-bottom">5</property>
-                    <property name="row-spacing">5</property>
-                    <property name="column-spacing">5</property>
-                    <child>
-                      <object class="GtkDropDown" id="start-page_combo">
-                        <property name="name">start-page</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">False</property>
-                        <property name="halign">end</property>
-                        <property name="valign">center</property>
-                        <property name="model">
-                          <object class="GtkStringList">
-                            <items>
-                              <item translatable="yes">Search engine</item>
-                              <item translatable="yes">Popular pages</item>
-                              <item translatable="yes">Popular bookmarks</item>
-                              <item translatable="yes">Blank page</item>
-                              <item translatable="yes">Custom</item>
-                            </items>
-                          </object>
-                        </property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkEntry" id="start-page-custom_entry">
-        <property name="visible">False</property>
-                        <property name="name">start-page-custom</property>
-                        <property name="can-focus">True</property>
-                        <property name="placeholder-text">https://gitlab.gnome.org/World/eolie</property>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Shown bookmarks</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">How many bookmarks on startup page</property>
-                <child>
-                  <object class="GtkSpinButton" id="max-popular-items_range">
-                    <property name="name">max-popular-items</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                    <property name="adjustment">adjustment3</property>
-                    <property name="value">5</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <placeholder/>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Downloads</property>
-            <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Folder</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">download_chooser</property>
-                <child>
-                  <object class="GtkButton" id="download_chooser">
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="halign">end</property>
-                    <property name="valign">center</property>
-                    <property name="label" translatable="yes">Select folder…</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Automatically open downloaded files</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">open-finished-downloads_boolean</property>
-                <child>
-                  <object class="GtkSwitch" id="open-finished-downloads_boolean">
-                    <property name="name">open-finished-downloads</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <placeholder/>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Search</property>
-            <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Search engines</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">search_engines_button</property>
-                <child>
-                  <object class="GtkButton" id="search_engines_button">
-                    <property name="name">open-downloads</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="receives-default">False</property>
-                    <property name="valign">center</property>
-                    <property name="icon-name">emblem-system-symbolic</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Suggestions</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">enable-suggestions_boolean</property>
-                <property name="subtitle" translatable="yes">Show suggestions from search engines</property>
-                <child>
-                  <object class="GtkSwitch" id="enable-suggestions_boolean">
-                    <property name="name">enable-suggestions</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <placeholder/>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Others</property>
-            <property name="visible">True</property>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Default zoom level</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">Zoom level for current screen</property>
-                <child>
-                  <object class="GtkSpinButton" id="default_zoom_level">
-                    <property name="name">default-zoom-level</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                    <property name="width-chars">5</property>
-                    <property name="adjustment">adjustment2</property>
-                    <property name="value">30</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Enable developer tools</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">developer-extras_boolean</property>
-                <child>
-                  <object class="GtkSwitch" id="developer-extras_boolean">
-                    <property name="name">developer-extras</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Notifications</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">notifications_button</property>
-                <property name="subtitle" translatable="yes">Sites allowed to notify you</property>
-                <child>
-                  <object class="GtkButton" id="notifications_button">
-                    <property name="name">open-downloads</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="receives-default">False</property>
-                    <property name="valign">center</property>
-                    <property name="icon-name">emblem-system-symbolic</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">User scripts</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="activatable-widget">user_scripts_button</property>
-                <property name="subtitle" translatable="yes">Small programs and styles for the sites you choose</property>
-                <child>
-                  <object class="GtkButton" id="user_scripts_button">
-                    <property name="name">open-downloads</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="receives-default">False</property>
-                    <property name="valign">center</property>
-                    <property name="icon-name">emblem-system-symbolic</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <placeholder/>
-            </child>
-          </object>
-        </child>
-      </object>
         </property>
       </object>
     </child>
     <child>
-      <object class="AdwViewStackPage">
-        <property name="name">privacy</property>
-        <property name="title" translatable="yes">Privacy</property>
-        <property name="icon-name">security-high-symbolic</property>
+      <object class="GtkStackPage">
+        <property name="name">start</property>
         <property name="child">
-      <object class="AdwPreferencesPage">
-        <property name="title" translatable="yes">Privacy</property>
-        <property name="visible">True</property>
-        <property name="can-focus">False</property>
-        <property name="icon-name">security-high-symbolic</property>        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Tracking</property>
-            <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
-              <object class="AdwActionRow" id="phishing-protection_row">
-                <property name="title" translatable="yes">Warn about phishing sites</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="activatable-widget">phishing-protection_boolean</property>
-                <child>
-                  <object class="GtkSwitch" id="phishing-protection_boolean">
-                    <property name="name">phishing-protection</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">Start page</property>
             <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Tell websites I do not want to be tracked</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">do-not-track_boolean</property>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">New pages</property>
                 <child>
-                  <object class="GtkSwitch" id="do-not-track_boolean">
-                    <property name="name">do-not-track</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Autoplay videos</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="activatable-widget">autoplay-videos_boolean</property>
-                <child>
-                  <object class="GtkSwitch" id="autoplay-videos_boolean">
-                    <property name="name">autoplay-videos</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Accept cookies</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <child>
-                  <!-- n-columns=1 n-rows=1 -->
-                  <object class="GtkGrid">
-                    <property name="visible">True</property>
-                    <property name="can-focus">False</property>
-                    <property name="valign">center</property>
-                    <property name="row-spacing">5</property>
-                    <property name="column-spacing">5</property>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Start page</property>
                     <child>
-                      <object class="GtkDropDown" id="cookie-storage_combo">
-                        <property name="name">cookie-storage</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">False</property>
-                        <property name="halign">end</property>
-                        <property name="valign">center</property>
-                        <property name="model">
-                          <object class="GtkStringList">
-                            <items>
-                              <item translatable="yes">Always accept</item>
-                              <item translatable="yes">Never accept</item>
-                              <item translatable="yes">Only from visited sites</item>
-                            </items>
+                      <object class="GtkGrid">
+                        <property name="margin-top">5</property>
+                        <property name="margin-bottom">5</property>
+                        <property name="row-spacing">5</property>
+                        <property name="column-spacing">5</property>
+                        <child>
+                          <object class="GtkDropDown" id="start-page_combo">
+                            <property name="name">start-page</property>
+                            <property name="halign">end</property>
+                            <property name="valign">center</property>
+                            <property name="model">
+                              <object class="GtkStringList">
+                                <items>
+                                  <item translatable="yes">Search engine</item>
+                                  <item translatable="yes">Popular pages</item>
+                                  <item translatable="yes">Popular bookmarks</item>
+                                  <item translatable="yes">Blank page</item>
+                                  <item translatable="yes">Custom</item>
+                                </items>
+                              </object>
+                            </property>
                           </object>
-                        </property>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwPreferencesGroup">
-            <property name="title" translatable="yes">Data</property>
-            <property name="visible">True</property>
-            <property name="can-focus">False</property>            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Remember passwords</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">Autocomplete credentials</property>
-                <child>
-                  <!-- n-columns=2 n-rows=1 -->
-                  <object class="GtkGrid">
-                    <property name="visible">True</property>
-                    <property name="can-focus">False</property>
-                    <property name="valign">center</property>
-                    <property name="row-spacing">5</property>
-                    <property name="column-spacing">5</property>
-                    <child>
-                      <object class="GtkButton" id="open-downloads_button3">
-                        <property name="name">open-downloads</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
-                        <property name="receives-default">False</property>
-                        <property name="valign">center</property>
-                        <property name="icon-name">emblem-system-symbolic</property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkSwitch" id="remember-passwords_boolean">
-                        <property name="name">remember-passwords</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
-                        <property name="valign">center</property>
-                      </object>
-                    </child>
-                  </object>
-                </child>
-              </object>
-            </child>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Navigation data</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>                <property name="subtitle" translatable="yes">How much time we keep it?</property>
-                <child>
-                  <!-- n-columns=2 n-rows=1 -->
-                  <object class="GtkGrid">
-                    <property name="visible">True</property>
-                    <property name="can-focus">False</property>
-                    <property name="valign">center</property>
-                    <property name="row-spacing">5</property>
-                    <property name="column-spacing">5</property>
-                    <child>
-                      <object class="GtkDropDown" id="history-storage_combo">
-                        <property name="name">history-storage</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">False</property>
-                        <property name="halign">end</property>
-                        <property name="valign">center</property>
-                        <property name="model">
-                          <object class="GtkStringList">
-                            <items>
-                              <item translatable="yes">One day</item>
-                              <item translatable="yes">One week</item>
-                              <item translatable="yes">Four weeks</item>
-                              <item translatable="yes">A year</item>
-                              <item translatable="yes">Forever</item>
-                              <item translatable="yes">Do not keep</item>
-                            </items>
+                        </child>
+                        <child>
+                          <object class="GtkEntry" id="start-page-custom_entry">
+                            <property name="visible">False</property>
+                            <property name="name">start-page-custom</property>
+                            <property name="placeholder-text">https://gitlab.gnome.org/World/eolie</property>
                           </object>
-                        </property>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkButton" id="open-downloads_button4">
-                        <property name="name">open-downloads</property>
-                        <property name="visible">True</property>
-                        <property name="can-focus">True</property>
-                        <property name="receives-default">False</property>
-                        <property name="valign">center</property>
-                        <property name="icon-name">emblem-system-symbolic</property>
+                        </child>
                       </object>
                     </child>
                   </object>
                 </child>
-              </object>
-            </child>
-          </object>
-        </child>
-        <child>
-          <object class="AdwPreferencesGroup" id="telemetry_group">
-            <property name="title" translatable="yes">Help improve Eolie</property>
-            <property name="visible">True</property>
-            <property name="can-focus">False</property>
-            <child>
-              <object class="AdwActionRow">
-                <property name="title" translatable="yes">Send anonymous statistics and crash reports</property>
-                <property name="visible">True</property>
-                <property name="can-focus">True</property>
-                <property name="activatable-widget">telemetry_boolean</property>
                 <child>
-                  <object class="GtkSwitch" id="telemetry_boolean">
-                    <property name="name">telemetry</property>
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="valign">center</property>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Shown bookmarks</property>
+                    <property name="subtitle" translatable="yes">How many bookmarks on startup page</property>
+                    <child>
+                      <object class="GtkSpinButton" id="max-popular-items_range">
+                        <property name="name">max-popular-items</property>
+                        <property name="valign">center</property>
+                        <property name="adjustment">adjustment3</property>
+                        <property name="value">5</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>
             </child>
           </object>
-        </child>
+        </property>
       </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">tabs</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">Tabs &amp; Sidebar</property>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Sidebar</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Show the sidebar</property>
+                    <property name="activatable-widget">show-sidebar_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="show-sidebar_boolean">
+                        <property name="name">show-sidebar</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Show site names</property>
+                    <property name="activatable-widget">show-site-names_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="show-site-names_boolean">
+                        <property name="name">show-site-names</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Toolbar</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Bookmarks toolbar</property>
+                    <property name="activatable-widget">show-bookmarks-bar_boolean</property>
+                    <property name="subtitle" translatable="yes">Show the bookmarks bar under the header</property>
+                    <child>
+                      <object class="GtkSwitch" id="show-bookmarks-bar_boolean">
+                        <property name="name">show-bookmarks-bar</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup" id="spaces_group">
+                <property name="title" translatable="yes">Spaces</property>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">search</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">Search</property>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Search</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Search engines</property>
+                    <property name="activatable-widget">search_engines_button</property>
+                    <child>
+                      <object class="GtkButton" id="search_engines_button">
+                        <property name="name">open-downloads</property>
+                        <property name="receives-default">False</property>
+                        <property name="valign">center</property>
+                        <property name="icon-name">emblem-system-symbolic</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Suggestions</property>
+                    <property name="activatable-widget">enable-suggestions_boolean</property>
+                    <property name="subtitle" translatable="yes">Show suggestions from search engines</property>
+                    <child>
+                      <object class="GtkSwitch" id="enable-suggestions_boolean">
+                        <property name="name">enable-suggestions</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">privacy</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">Privacy</property>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Tracking</property>
+                <child>
+                  <object class="AdwActionRow" id="phishing-protection_row">
+                    <property name="title" translatable="yes">Warn about phishing sites</property>
+                    <property name="activatable-widget">phishing-protection_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="phishing-protection_boolean">
+                        <property name="name">phishing-protection</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Tell websites I do not want to be tracked</property>
+                    <property name="activatable-widget">do-not-track_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="do-not-track_boolean">
+                        <property name="name">do-not-track</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Accept cookies</property>
+                    <child>
+                      <object class="GtkGrid">
+                        <property name="valign">center</property>
+                        <property name="row-spacing">5</property>
+                        <property name="column-spacing">5</property>
+                        <child>
+                          <object class="GtkDropDown" id="cookie-storage_combo">
+                            <property name="name">cookie-storage</property>
+                            <property name="halign">end</property>
+                            <property name="valign">center</property>
+                            <property name="model">
+                              <object class="GtkStringList">
+                                <items>
+                                  <item translatable="yes">Always accept</item>
+                                  <item translatable="yes">Never accept</item>
+                                  <item translatable="yes">Only from visited sites</item>
+                                </items>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Stored data</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Navigation data</property>
+                    <property name="subtitle" translatable="yes">How much time we keep it?</property>
+                    <child>
+                      <object class="GtkGrid">
+                        <property name="valign">center</property>
+                        <property name="row-spacing">5</property>
+                        <property name="column-spacing">5</property>
+                        <child>
+                          <object class="GtkDropDown" id="history-storage_combo">
+                            <property name="name">history-storage</property>
+                            <property name="halign">end</property>
+                            <property name="valign">center</property>
+                            <property name="model">
+                              <object class="GtkStringList">
+                                <items>
+                                  <item translatable="yes">One day</item>
+                                  <item translatable="yes">One week</item>
+                                  <item translatable="yes">Four weeks</item>
+                                  <item translatable="yes">A year</item>
+                                  <item translatable="yes">Forever</item>
+                                  <item translatable="yes">Do not keep</item>
+                                </items>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="open-downloads_button4">
+                            <property name="name">open-downloads</property>
+                            <property name="receives-default">False</property>
+                            <property name="valign">center</property>
+                            <property name="icon-name">emblem-system-symbolic</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup" id="telemetry_group">
+                <property name="title" translatable="yes">Help improve Eolie</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Send anonymous statistics and crash reports</property>
+                    <property name="activatable-widget">telemetry_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="telemetry_boolean">
+                        <property name="name">telemetry</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">passwords</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">Passwords</property>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Passwords</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Remember passwords</property>
+                    <property name="subtitle" translatable="yes">Autocomplete credentials</property>
+                    <child>
+                      <object class="GtkGrid">
+                        <property name="valign">center</property>
+                        <property name="row-spacing">5</property>
+                        <property name="column-spacing">5</property>
+                        <child>
+                          <object class="GtkButton" id="open-downloads_button3">
+                            <property name="name">open-downloads</property>
+                            <property name="receives-default">False</property>
+                            <property name="valign">center</property>
+                            <property name="icon-name">emblem-system-symbolic</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkSwitch" id="remember-passwords_boolean">
+                            <property name="name">remember-passwords</property>
+                            <property name="valign">center</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">websites</property>
+        <property name="child">
+          <object class="AdwPreferencesPage">
+            <property name="title" translatable="yes">Websites</property>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">Pages</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Autoplay videos</property>
+                    <property name="activatable-widget">autoplay-videos_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="autoplay-videos_boolean">
+                        <property name="name">autoplay-videos</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Notifications</property>
+                    <property name="activatable-widget">notifications_button</property>
+                    <property name="subtitle" translatable="yes">Sites allowed to notify you</property>
+                    <child>
+                      <object class="GtkButton" id="notifications_button">
+                        <property name="name">open-downloads</property>
+                        <property name="receives-default">False</property>
+                        <property name="valign">center</property>
+                        <property name="icon-name">emblem-system-symbolic</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title" translatable="yes">For the curious</property>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">User scripts</property>
+                    <property name="activatable-widget">user_scripts_button</property>
+                    <property name="subtitle" translatable="yes">Small programs and styles for the sites you choose</property>
+                    <child>
+                      <object class="GtkButton" id="user_scripts_button">
+                        <property name="name">open-downloads</property>
+                        <property name="receives-default">False</property>
+                        <property name="valign">center</property>
+                        <property name="icon-name">emblem-system-symbolic</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title" translatable="yes">Enable developer tools</property>
+                    <property name="activatable-widget">developer-extras_boolean</property>
+                    <child>
+                      <object class="GtkSwitch" id="developer-extras_boolean">
+                        <property name="name">developer-extras</property>
+                        <property name="valign">center</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkStackPage">
+        <property name="name">about</property>
+        <property name="child">
+          <object class="AdwPreferencesPage" id="about_page">
+            <property name="title" translatable="yes">About</property>
+          </object>
         </property>
       </object>
     </child>

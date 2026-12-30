@@ -48,6 +48,28 @@ class SidebarContainer:
         self.__apply_sidebar()
         App().settings.connect("changed::show-sidebar",
                                self.__on_show_sidebar_changed)
+        App().settings.connect("changed::sidebar-position",
+                               self.__on_sidebar_position_changed)
+
+    def set_sidebar_wide(self, wide):
+        """
+            Site names at 220 px, or icons only at 50. One write: the
+            separator moves while the save is ignored, then the key is set.
+            @param wide as bool
+        """
+        position = 220 if wide else self.__MIN_POSITION
+        self.__wanted_position = position
+        self.__applying_position = True
+        try:
+            shown = (self.get_mapped() and not self._window.is_fullscreen and
+                     App().settings.get_boolean("show-sidebar"))
+            if shown and self.get_position() != position:
+                self.set_position(position)
+            self.__sites_manager.show_labels(position > 60)
+            App().settings.set_value("sidebar-position",
+                                     GLib.Variant("i", position))
+        finally:
+            self.__applying_position = False
 
     @property
     def sites_manager(self):
@@ -67,6 +89,30 @@ class SidebarContainer:
         self.__applying_position = True
         self.set_position(self.__wanted_position)
         self.__applying_position = False
+        self.__sites_manager.show_labels(self.__wanted_position > 60)
+
+    def __on_sidebar_position_changed(self, settings, key):
+        """
+            Another window saved a width. A stored 0 stays 0: GTK 4.22
+            treats that as unset, and rewriting it would collapse the
+            column on the next start.
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        saved = settings.get_int("sidebar-position")
+        if saved < self.__MIN_POSITION:
+            return
+        self.__wanted_position = saved
+        if self.__applying_position or not self.get_mapped() or \
+                self.in_destruction():
+            return
+        self.__sites_manager.show_labels(saved > 60)
+        if self._window.is_fullscreen or \
+                not settings.get_boolean("show-sidebar"):
+            return
+        if self.get_position() == saved:
+            return
+        self.__apply_position()
 
     def __on_map(self, paned):
         """

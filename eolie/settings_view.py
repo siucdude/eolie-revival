@@ -14,12 +14,14 @@ from gi.repository import Gtk, GLib, Gio, Pango, Adw
 
 from gettext import gettext as _
 
-from eolie.utils import get_resource_path, get_current_monitor_model
+from eolie.utils import (get_resource_path, get_current_monitor_model,
+                        open_uri)
 from eolie.helper_passwords import PasswordsHelper
 from eolie.logger import Logger
 from eolie.download_manager import download_dir_uri
-from eolie.define import App
+from eolie.define import App, REVIVAL_URL
 from eolie.telemetry import HELP_TEXT
+import eolie.update_check as update_check
 
 
 class SettingsView(Adw.Bin):
@@ -27,7 +29,8 @@ class SettingsView(Adw.Bin):
         Settings shown in the place of the page
     """
 
-    __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
+    __BOOLEAN = ["night-mode", "show-bookmarks-bar", "show-sidebar",
+                 "use-system-fonts",
                  "remember-session", "confirm-quit",
                  "open-finished-downloads", "developer-extras", "do-not-track", "autoplay-videos",
                  "phishing-protection",
@@ -55,6 +58,20 @@ class SettingsView(Adw.Bin):
         self.__category = ""
         self.__key = ""
         self.__locked = []
+        self.__applying = False
+        self.__selecting = False
+        self.__switches = {}
+        self.__setting_ids = []
+        self.__spaces_id = 0
+        self.__space_rows = []
+        self.__rows = []
+        self.__categories = ()
+        self.__site_names = None
+        self.__zoom = None
+        self.__split = None
+        self.__list = None
+        self.__content_page = None
+        self.__spaces_group = None
         self.__passwords_helper = PasswordsHelper()
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path(
@@ -105,6 +122,25 @@ class SettingsView(Adw.Bin):
             button.set_active(value)
             self.__lock_for_boolean(setting, value)
             button.connect("state-set", self._on_boolean_state_set)
+            self.__switches[setting] = button
+        self.__site_names = builder.get_object("show-site-names_boolean")
+        # Width over 60 shows names. The saved width, not the 0 used while
+        # the column is hidden. Before the signal: opening must not save.
+        self.__site_names.set_active(
+            App().settings.get_int("sidebar-position") > 60)
+        self.__site_names.connect("state-set", self.__on_site_names_state_set)
+        for setting in self.__BOOLEAN:
+            self.__setting_ids.append(App().settings.connect(
+                "changed::%s" % setting, self.__on_boolean_changed))
+        self.__setting_ids.append(App().settings.connect(
+            "changed::default-zoom-level", self.__on_zoom_setting_changed))
+        self.__setting_ids.append(App().settings.connect(
+            "changed::sidebar-position", self.__on_sidebar_width_changed))
+        self.__spaces_group = builder.get_object("spaces_group")
+        self.__fill_spaces()
+        self.__spaces_id = App().spaces.connect(
+            "changed", self.__on_spaces_changed)
+        self.__build_about(builder.get_object("about_page"))
         for setting in self.__ENTRY:
             entry = builder.get_object("%s_entry" % setting)
             entry.connect("changed", self._on_entry_changed)
@@ -122,48 +158,35 @@ class SettingsView(Adw.Bin):
             widget.connect("notify::selected", self._on_combo_changed)
         self.__start_page_custom_entry.set_visible(
             App().settings.get_enum("start-page") == 4)
-        # The two pages stay as they are. Task 5 places the nine categories.
         self.__pages = builder.get_object("settings_pages")
-        switcher = Adw.ViewSwitcher()
-        switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
-        switcher.set_stack(self.__pages)
-        switcher.set_halign(Gtk.Align.CENTER)
-        body = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
-        body.append(switcher)
-        body.append(self.__pages)
-        self.__pages.set_vexpand(True)
-        root = Adw.NavigationPage.new(body, _("Settings"))
-        self.__nav = Adw.NavigationView()
-        self.__nav.add(root)
-        self.__nav.set_pop_on_escape(False)
-        self.__nav.set_vexpand(True)
-        self.__search = Gtk.SearchEntry()
-        self.__search.set_placeholder_text(_("Search"))
-        self.__search.set_hexpand(True)
-        self.__search.set_margin_top(6)
-        self.__search.set_margin_bottom(6)
-        self.__search.set_margin_start(12)
-        self.__search.set_margin_end(12)
-        outer = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
-        outer.append(self.__search)
-        outer.append(self.__nav)
-        self.set_child(outer)
-        self.set_hexpand(True)
-        self.set_vexpand(True)
+        self.__build_shell()
 
     def show_category(self, name, key=""):
         """
-            Show one category. Task 5 moves the rows; privacy and passwords
-            stay on the Privacy page until then.
+            Show one category. The choice is not saved.
             @param name as str
             @param key as str
         """
-        names = ("general", "appearance", "start", "tabs", "search",
-                 "privacy", "passwords", "websites", "about")
-        self.__category = name if name in names else ""
+        names = [cid for cid, title in self.__categories]
+        if name not in names:
+            name = "general"
+        self.__category = name
         self.__key = key or ""
-        page = "privacy" if name in ("privacy", "passwords") else "general"
-        self.__pages.set_visible_child_name(page)
+        title = dict(self.__categories)[name]
+        self.__pages.set_visible_child_name(name)
+        self.__content_page.set_title(title)
+        self.__selecting = True
+        try:
+            for row in self.__rows:
+                if row.get_name() == name:
+                    self.__list.select_row(row)
+                    break
+        finally:
+            self.__selecting = False
+        # Narrow: the list is its own page. A click, including the row
+        # that is already selected, comes back to this category.
+        if self.__split.get_collapsed():
+            self.__split.set_show_content(True)
 
     def push_subpage(self, page):
         """
@@ -184,11 +207,26 @@ class SettingsView(Adw.Bin):
             Drop the widgets. Their signal handlers keep this view alive,
             so closing has to let go of them or every open stays in memory.
         """
+        for handler_id in self.__setting_ids:
+            App().settings.disconnect(handler_id)
+        self.__setting_ids = []
+        if self.__spaces_id:
+            App().spaces.disconnect(self.__spaces_id)
+            self.__spaces_id = 0
         self.set_child(None)
         self.__pages = None
         self.__nav = None
         self.__search = None
         self.__locked = []
+        self.__switches = {}
+        self.__rows = []
+        self.__space_rows = []
+        self.__site_names = None
+        self.__zoom = None
+        self.__split = None
+        self.__list = None
+        self.__content_page = None
+        self.__spaces_group = None
         self.__phishing_row = None
         self.__start_page_custom_entry = None
         self.__download_chooser_button = None
@@ -208,14 +246,27 @@ class SettingsView(Adw.Bin):
 #######################
     def _on_boolean_state_set(self, widget, state):
         """
-            Save setting
+            Save setting. A change that arrived from GSettings must not
+            be written back, or two open windows save it twice.
             @param widget as Gtk.Switch
             @param state as bool
+            @return bool
         """
+        if self.__applying:
+            return False
         setting = widget.get_name()
-        App().settings.set_value(setting,
-                                 GLib.Variant("b", state))
-        self.__lock_for_boolean(setting, state)
+        if setting not in self.__switches:
+            return False
+        if App().settings.get_boolean(setting) == state:
+            self.__lock_for_boolean(setting, state)
+            return False
+        self.__applying = True
+        try:
+            App().settings.set_value(setting, GLib.Variant("b", state))
+            self.__lock_for_boolean(setting, state)
+        finally:
+            self.__applying = False
+        return False
 
     def _on_range_changed(self, widget):
         """
@@ -310,6 +361,291 @@ class SettingsView(Adw.Bin):
 #######################
 # PRIVATE             #
 #######################
+    def __categories_for_list(self):
+        """
+            Category id and the name shown in the list and the header
+            @return [(str, str)]
+        """
+        return (
+            ("general", _("General")),
+            ("appearance", _("Appearance")),
+            ("start", _("Start page")),
+            ("tabs", _("Tabs & Sidebar")),
+            ("search", _("Search")),
+            ("privacy", _("Privacy")),
+            ("passwords", _("Passwords")),
+            ("websites", _("Websites")),
+            ("about", _("About")))
+
+    def __build_shell(self):
+        """
+            Category list beside the pages. Below 600 px the list is its
+            own page and the header grows a back button.
+        """
+        self.__categories = self.__categories_for_list()
+        self.__list = Gtk.ListBox()
+        self.__list.add_css_class("navigation-sidebar")
+        self.__list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        for cid, title in self.__categories:
+            row = Gtk.ListBoxRow()
+            row.set_name(cid)
+            label = Gtk.Label.new(title)
+            label.set_xalign(0)
+            label.set_margin_top(10)
+            label.set_margin_bottom(10)
+            label.set_margin_start(12)
+            label.set_margin_end(12)
+            row.set_child(label)
+            self.__list.append(row)
+            self.__rows.append(row)
+        self.__list.connect("row-selected", self.__on_category_selected)
+        self.__list.connect("row-activated", self.__on_category_activated)
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_child(self.__list)
+        scrolled.set_vexpand(True)
+        side_header = self.__header()
+        side_view = Adw.ToolbarView()
+        side_view.add_top_bar(side_header)
+        side_view.set_content(scrolled)
+        side_page = Adw.NavigationPage.new(side_view, _("Settings"))
+        self.__pages.set_vexpand(True)
+        content_view = Adw.ToolbarView()
+        content_view.add_top_bar(self.__header())
+        content_view.set_content(self.__pages)
+        self.__content_page = Adw.NavigationPage.new(
+            content_view, _("General"))
+        self.__split = Adw.NavigationSplitView()
+        self.__split.set_sidebar(side_page)
+        self.__split.set_content(self.__content_page)
+        self.__split.set_show_content(True)
+        self.__split.set_hexpand(True)
+        self.__split.set_vexpand(True)
+        breakpoint_bin = Adw.BreakpointBin()
+        # Without a request the bin warns, and it still has to shrink
+        # below 600 px so the list can take the whole page.
+        breakpoint_bin.set_size_request(360, 200)
+        breakpoint_bin.set_hexpand(True)
+        breakpoint_bin.set_vexpand(True)
+        breakpoint_bin.set_child(self.__split)
+        breakpoint = Adw.Breakpoint.new(
+            Adw.BreakpointCondition.parse("max-width: 600px"))
+        breakpoint.add_setter(self.__split, "collapsed", True)
+        breakpoint_bin.add_breakpoint(breakpoint)
+        root = Adw.NavigationPage.new(breakpoint_bin, _("Settings"))
+        self.__nav = Adw.NavigationView()
+        self.__nav.add(root)
+        self.__nav.set_pop_on_escape(False)
+        self.__nav.set_vexpand(True)
+        self.__search = Gtk.SearchEntry()
+        self.__search.set_placeholder_text(_("Search"))
+        self.__search.set_hexpand(True)
+        self.__search.set_margin_top(6)
+        self.__search.set_margin_bottom(6)
+        self.__search.set_margin_start(12)
+        self.__search.set_margin_end(12)
+        outer = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
+        outer.append(self.__search)
+        outer.append(self.__nav)
+        self.set_child(outer)
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+        self.show_category("general")
+
+    def __header(self):
+        """
+            A header with no window buttons. The split view puts Back here
+            when the list and the page cannot sit side by side.
+            @return Adw.HeaderBar
+        """
+        header = Adw.HeaderBar()
+        header.set_show_start_title_buttons(False)
+        header.set_show_end_title_buttons(False)
+        return header
+
+    def __on_category_selected(self, box, row):
+        """
+            @param box as Gtk.ListBox
+            @param row as Gtk.ListBoxRow
+        """
+        if self.__selecting or row is None:
+            return
+        self.show_category(row.get_name())
+
+    def __on_category_activated(self, box, row):
+        """
+            A click on the row that is already selected. row-selected
+            does not fire again, and the narrow list still has to open it.
+            @param box as Gtk.ListBox
+            @param row as Gtk.ListBoxRow
+        """
+        if row is None:
+            return
+        self.show_category(row.get_name())
+
+    def __on_boolean_changed(self, settings, key):
+        """
+            The menu, F9 or the other window saved a switch
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        if self.__applying:
+            return
+        button = self.__switches.get(key)
+        if button is None:
+            return
+        value = settings.get_boolean(key)
+        if button.get_active() == value:
+            self.__lock_for_boolean(key, value)
+            return
+        self.__applying = True
+        try:
+            button.set_active(value)
+            self.__lock_for_boolean(key, value)
+        finally:
+            self.__applying = False
+
+    def __on_site_names_state_set(self, widget, state):
+        """
+            Show names or only icons
+            @param widget as Gtk.Switch
+            @param state as bool
+            @return bool
+        """
+        if self.__applying or self.__window is None:
+            return False
+        wide = App().settings.get_int("sidebar-position") > 60
+        if wide == bool(state):
+            return False
+        self.__applying = True
+        try:
+            self.__window.container.set_sidebar_wide(bool(state))
+        finally:
+            self.__applying = False
+        return False
+
+    def __on_sidebar_width_changed(self, settings, key):
+        """
+            The saved width changed. The switch follows that, not the 0
+            a hidden column uses on screen.
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        if self.__applying or self.__site_names is None:
+            return
+        wide = settings.get_int("sidebar-position") > 60
+        if self.__site_names.get_active() == wide:
+            return
+        self.__applying = True
+        try:
+            self.__site_names.set_active(wide)
+        finally:
+            self.__applying = False
+
+    def __on_zoom_setting_changed(self, settings, key):
+        """
+            The other window saved a default zoom
+            @param settings as Gio.Settings
+            @param key as str
+        """
+        if self.__applying or self.__zoom is None or self.__window is None:
+            return
+        percent = self.__zoom_percent()
+        if int(self.__zoom.get_value()) == percent:
+            return
+        self.__applying = True
+        try:
+            self.__zoom.set_value(percent)
+            self.__zoom.set_text("{} %".format(percent))
+        finally:
+            self.__applying = False
+
+    def __fill_spaces(self):
+        """
+            One row per space, then New space…
+        """
+        for row in self.__space_rows:
+            self.__spaces_group.remove(row)
+        self.__space_rows = []
+        for space in App().spaces.spaces:
+            row = Adw.ActionRow()
+            row.set_title(space.name)
+            row.set_activatable(True)
+            row.connect("activated", self.__on_space_activated, space.id)
+            self.__spaces_group.add(row)
+            self.__space_rows.append(row)
+        new = Adw.ActionRow()
+        new.set_title(_("New space…"))
+        new.set_activatable(True)
+        new.connect("activated", self.__on_space_activated, None)
+        self.__spaces_group.add(new)
+        self.__space_rows.append(new)
+
+    def __on_spaces_changed(self, manager):
+        """
+            @param manager as SpacesManager
+        """
+        if self.__spaces_group is None:
+            return
+        self.__fill_spaces()
+
+    def __on_space_activated(self, row, space_id):
+        """
+            Edit that space, or start a new one
+            @param row as Adw.ActionRow
+            @param space_id as str or None
+        """
+        if self.__window is None:
+            return
+        from eolie.dialog_space import SpaceDialog
+        space = None
+        if space_id is not None:
+            space = App().spaces.get(space_id)
+            if space is None:
+                return
+        SpaceDialog(self.__window, space).present()
+
+    def __build_about(self, page):
+        """
+            Version, release notes, a problem report, and a newer release
+            when one is known
+            @param page as Adw.PreferencesPage
+        """
+        group = Adw.PreferencesGroup()
+        group.set_title(_("About"))
+        version = Adw.ActionRow()
+        version.set_title(_("Version"))
+        version.set_subtitle(App().version or "")
+        group.add(version)
+        self.__about_link(group, _("Release notes"),
+                          REVIVAL_URL + "/releases")
+        self.__about_link(group, _("Report a problem"),
+                          REVIVAL_URL + "/issues")
+        notice = update_check.notice()
+        if notice is not None:
+            title, url = notice
+            self.__about_link(group, title, url)
+        page.add(group)
+
+    def __about_link(self, group, title, url):
+        """
+            @param group as Adw.PreferencesGroup
+            @param title as str
+            @param url as str
+        """
+        row = Adw.ActionRow()
+        row.set_title(title)
+        row.set_activatable(True)
+        row.connect("activated", self.__on_about_link, url)
+        group.add(row)
+
+    def __on_about_link(self, row, url):
+        """
+            @param row as Adw.ActionRow
+            @param url as str
+        """
+        open_uri(self.__window, url)
+
     def __describe_phishing_list(self):
         """
             Say how old the list is: an old one protects less
@@ -355,6 +691,17 @@ class SettingsView(Adw.Bin):
             Set default zoom level
             @param widget as Gtk.SpinButton
         """
+        self.__zoom = widget
+        percent_zoom = self.__zoom_percent()
+        widget.set_value(percent_zoom)
+        widget.set_text("{} %".format(percent_zoom))
+        widget.connect("value-changed", self.__on_default_zoom_changed)
+
+    def __zoom_percent(self):
+        """
+            Saved zoom for this screen, as a percent
+            @return int
+        """
         monitor_model = get_current_monitor_model(self.__window)
         zoom_levels = App().settings.get_value("default-zoom-level")
         wanted_zoom_level = 1.0
@@ -365,19 +712,19 @@ class SettingsView(Adw.Bin):
                     wanted_zoom_level = float(zoom_splited[1])
         except (IndexError, ValueError):
             pass   # malformed "model@zoom" entry: keep 100%
-        percent_zoom = int(wanted_zoom_level * 100)
-        widget.set_value(percent_zoom)
-        widget.set_text("{} %".format(percent_zoom))
-        widget.connect("value-changed", self.__on_default_zoom_changed)
+        return int(wanted_zoom_level * 100)
 
     def __on_default_zoom_changed(self, button):
         """
             Save size
             @param button as Gtk.SpinButton
         """
-        button.set_text("{} %".format(int(button.get_value())))
-        monitor_model = get_current_monitor_model(self.__window)
+        if self.__applying:
+            return
+        self.__applying = True
         try:
+            button.set_text("{} %".format(int(button.get_value())))
+            monitor_model = get_current_monitor_model(self.__window)
             # Add current value less monitor model
             zoom_levels = []
             for zoom_level in App().settings.get_value("default-zoom-level"):
@@ -396,6 +743,8 @@ class SettingsView(Adw.Bin):
                 window.update_zoom_level(True)
         except Exception as e:
             Logger.error("SettingsView::__on_default_zoom_changed(): %s", e)
+        finally:
+            self.__applying = False
 
     def __on_file_chosen(self, dialog, result, key, button):
         """

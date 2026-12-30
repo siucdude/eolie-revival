@@ -9051,9 +9051,9 @@ def s_settings_page():
         wait_for(lambda: False, 0.5)
         pages = [w for w in walk_widgets(root)
                  if isinstance(w, Adw.PreferencesPage) and
-                 isinstance(w.get_parent(), Adw.ViewStack)]
-        # General, Web (the Firefox Sync page was removed)
-        check(len(pages) == 2, "%d Settings pages, not 2" % len(pages))
+                 isinstance(w.get_parent(), Gtk.Stack)]
+        # One preferences page per category
+        check(len(pages) == 9, "%d Settings pages, not 9" % len(pages))
         check(pages and all(p.get_title() for p in pages),
               "Settings pages without a title")
         groups = [w for p in pages for w in walk_widgets(p)
@@ -11900,10 +11900,603 @@ def s_totp_qr():
             close_dialog(dialog)
 
 
+def _settings_view_of(win):
+    from eolie.settings_view import SettingsView
+    return next((w for w in walk_widgets(win)
+                 if isinstance(w, SettingsView) and w.get_mapped()), None)
+
+
+def _settings_stack_pages(root):
+    return [w for w in walk_widgets(root)
+            if isinstance(w, Adw.PreferencesPage) and
+            isinstance(w.get_parent(), Gtk.Stack)]
+
+
+def _stack_page_name(page):
+    parent = page.get_parent()
+    if not isinstance(parent, Gtk.Stack):
+        return ""
+    return parent.get_page(page).get_name() or ""
+
+
+def _category_heading(split):
+    """The content page's header title, not a row title (those use .title too)."""
+    page = split.get_content()
+    if page is None:
+        return ""
+    for bar in walk_widgets(page):
+        if not isinstance(bar, Adw.HeaderBar) or not bar.get_mapped():
+            continue
+        labels = [w for w in walk_widgets(bar)
+                  if isinstance(w, Gtk.Label) and w.get_mapped() and
+                  w.has_css_class("title")]
+        if labels:
+            return labels[0].get_text()
+    return ""
+
+
+def _mapped_dialogs():
+    found = []
+    seen = set()
+    tops = [window()] + list(Gtk.Window.list_toplevels())
+    for top in tops:
+        if top is None:
+            continue
+        for widget in walk_widgets(top):
+            if isinstance(widget, Adw.Dialog) and widget.get_mapped() and \
+                    widget not in seen:
+                seen.add(widget)
+                found.append(widget)
+    return found
+
+
+def s_settings_categories():
+    # Nine categories. Every id from the two-page file is still there once,
+    # in the category it belongs to. The last category is not remembered.
+    # Below 600 px the list is its own page, with a back button.
+    from gettext import gettext as _
+    import eolie.update_check as update_check
+    from eolie.define import REVIVAL_URL
+    from eolie.spaces import PALETTE
+
+    ui = open(os.path.join(ROOT, "data", "SettingsView.ui")).read()
+    # Ids of the two-page SettingsView. Adjustments and the stack are not
+    # inside one category; every other id is a widget that moves.
+    file_ids = (
+        "adjustment1", "adjustment2", "adjustment3", "settings_pages",
+        "night-mode_boolean", "show-bookmarks-bar_boolean",
+        "use-system-fonts_boolean", "sans-serif_row", "font-sans-serif_button",
+        "serif_row", "font-serif_button", "monospace_row",
+        "font-monospace_button", "min-font-size_range",
+        "remember-session_boolean", "confirm-quit_boolean", "start-page_combo",
+        "start-page-custom_entry", "max-popular-items_range",
+        "download_chooser", "open-finished-downloads_boolean",
+        "search_engines_button", "enable-suggestions_boolean",
+        "default_zoom_level", "developer-extras_boolean",
+        "notifications_button", "user_scripts_button",
+        "phishing-protection_row", "phishing-protection_boolean",
+        "do-not-track_boolean", "autoplay-videos_boolean",
+        "cookie-storage_combo", "open-downloads_button3",
+        "remember-passwords_boolean", "history-storage_combo",
+        "open-downloads_button4", "telemetry_group", "telemetry_boolean")
+    placed = {
+        "general": ("remember-session_boolean", "confirm-quit_boolean",
+                    "download_chooser", "open-finished-downloads_boolean"),
+        "appearance": ("night-mode_boolean", "default_zoom_level",
+                       "use-system-fonts_boolean", "sans-serif_row",
+                       "font-sans-serif_button", "serif_row",
+                       "font-serif_button", "monospace_row",
+                       "font-monospace_button", "min-font-size_range"),
+        "start": ("start-page_combo", "start-page-custom_entry",
+                  "max-popular-items_range"),
+        "tabs": ("show-bookmarks-bar_boolean",),
+        "search": ("search_engines_button", "enable-suggestions_boolean"),
+        "privacy": ("do-not-track_boolean", "cookie-storage_combo",
+                    "phishing-protection_row", "phishing-protection_boolean",
+                    "history-storage_combo", "open-downloads_button4",
+                    "telemetry_group", "telemetry_boolean"),
+        "passwords": ("remember-passwords_boolean", "open-downloads_button3"),
+        "websites": ("autoplay-videos_boolean", "notifications_button",
+                     "user_scripts_button", "developer-extras_boolean"),
+    }
+    categories = (
+        ("general", _("General")),
+        ("appearance", _("Appearance")),
+        ("start", _("Start page")),
+        ("tabs", _("Tabs & Sidebar")),
+        ("search", _("Search")),
+        ("privacy", _("Privacy")),
+        ("passwords", _("Passwords")),
+        ("websites", _("Websites")),
+        ("about", _("About")),
+    )
+    groups = {
+        "general": (_("Startup"), _("Downloads")),
+        "appearance": (_("Pages"), _("Fonts")),
+        "start": (_("New pages"),),
+        "tabs": (_("Sidebar"), _("Toolbar"), _("Spaces")),
+        "search": (_("Search"),),
+        "privacy": (_("Tracking"), _("Stored data"), _("Help improve Eolie")),
+        "passwords": (_("Passwords"),),
+        "websites": (_("Pages"), _("For the curious")),
+        "about": (_("About"),),
+    }
+    for oid in file_ids:
+        count = ui.count('id="%s"' % oid)
+        check(count == 1, "%s is in SettingsView.ui %d times" % (oid, count))
+    cred = open(os.path.join(ROOT, "data", "DialogCredentials.ui")).read()
+    for oid in ("listbox", "remove_button", "back_button", "search_button",
+                "widget"):
+        check('id="%s"' % oid in cred,
+              "DialogCredentials.ui lost %s" % oid)
+    schema = set(App().settings.props.settings_schema.list_keys())
+    for banned in ("settings-category", "last-category", "settings-page",
+                   "show-site-names"):
+        check(banned not in schema, "settings grew a %s key" % banned)
+    check("show-sidebar" in schema and "sidebar-position" in schema,
+          "sidebar keys are gone")
+
+    App().settings.reset("sidebar-position")
+    App().settings.reset("show-sidebar")
+    extra = None
+    real_notice = update_check.notice
+    try:
+        view, root = _open_settings()
+        check(hasattr(window().container, "set_sidebar_wide"),
+              "Container.set_sidebar_wide is missing")
+        pages = _settings_stack_pages(root)
+        check(len(pages) == 9,
+              "%d category pages in a Gtk.Stack, not 9" % len(pages))
+        names = sorted(_stack_page_name(page) for page in pages)
+        check(names == sorted(cid for cid, _title in categories),
+              "category pages are %s" % names)
+        boxes = [w for w in walk_widgets(root)
+                 if isinstance(w, Gtk.ListBox) and
+                 w.has_css_class("navigation-sidebar")]
+        check(len(boxes) == 1, "%d category lists" % len(boxes))
+        splits = [w for w in walk_widgets(root)
+                  if isinstance(w, Adw.NavigationSplitView)]
+        check(len(splits) == 1, "%d navigation split views" % len(splits))
+        bins = [w for w in walk_widgets(root)
+                if isinstance(w, Adw.BreakpointBin)]
+        check(len(bins) == 1, "%d breakpoint bins" % len(bins))
+        box, split, breakpoint_bin = boxes[0], splits[0], bins[0]
+        check(wait_for(lambda: window().get_width() > 700 and
+                       breakpoint_bin.get_width() > 600 and
+                       not split.get_collapsed(), 3),
+              "settings started collapsed (window %s, bin %s)" %
+              (window().get_width(), breakpoint_bin.get_width()))
+
+        def page_named(cid):
+            return next(page for page in pages
+                        if _stack_page_name(page) == cid)
+
+        def show(cid, title):
+            row = next(item for item in _rows(box) if item.get_name() == cid)
+            box.emit("row-activated", row)
+            stack = page_named("general").get_parent()
+
+            def ready():
+                child = stack.get_visible_child()
+                return (child is not None and
+                        _stack_page_name(child) == cid and
+                        child.get_mapped() and
+                        _category_heading(split) == title)
+            check(wait_for(ready, 3),
+                  "%s did not show (heading %r)" %
+                  (cid, _category_heading(split)))
+            check(any(isinstance(w, Gtk.Label) and w.get_text() == title
+                      for w in walk_widgets(row)),
+                  "category row %s is not labelled %s" % (cid, title))
+
+        for cid, title in categories:
+            show(cid, title)
+            page = page_named(cid)
+            got = [w.get_title() for w in walk_widgets(page)
+                   if isinstance(w, Adw.PreferencesGroup)]
+            for title_wanted in groups[cid]:
+                check(title_wanted in got,
+                      "%s is missing the %s group (%s)" %
+                      (cid, title_wanted, got))
+        for cid, ids in placed.items():
+            page = page_named(cid)
+            for oid in ids:
+                widgets = [w for w in walk_widgets(page)
+                           if w.get_buildable_id() == oid]
+                check(len(widgets) == 1,
+                      "%s is not in %s (%d)" % (oid, cid, len(widgets)))
+        phishing = next(w for w in walk_widgets(root)
+                        if w.get_buildable_id() == "phishing-protection_row")
+        group = phishing.get_ancestor(Adw.PreferencesGroup)
+        check(group is not None and group.get_title() == _("Tracking"),
+              "phishing is not under Tracking")
+        titles = []
+        for widget in walk_widgets(root):
+            if isinstance(widget, (Adw.PreferencesRow, Adw.PreferencesGroup,
+                                   Adw.PreferencesPage, Gtk.Label)):
+                text = widget.get_title() if not isinstance(
+                    widget, Gtk.Label) else widget.get_text()
+                if text:
+                    titles.append(text)
+        check(not any(text == "Sync" or text.startswith("Sync ")
+                      for text in titles),
+              "a Sync row is shown")
+        sidebar = next(w for w in walk_widgets(page_named("tabs"))
+                       if isinstance(w, Gtk.Switch) and
+                       w.get_name() == "show-sidebar")
+        names_switch = next(w for w in walk_widgets(page_named("tabs"))
+                            if isinstance(w, Gtk.Switch) and
+                            w.get_name() == "show-site-names")
+        check(sidebar.get_active() == App().settings.get_boolean(
+            "show-sidebar"), "show the sidebar does not follow its setting")
+        check(names_switch.get_active() is False,
+              "show site names is on at the icon width")
+
+        writes = []
+        settings = App().settings
+        real_value = settings.set_value
+
+        def counting(key, variant):
+            writes.append(key)
+            return real_value(key, variant)
+        settings.set_value = counting
+        try:
+            settings.set_value("sidebar-position", GLib.Variant("i", 220))
+            check(wait_for(lambda: names_switch.get_active() and
+                           window().container.get_position() == 220, 3),
+                  "a wider sidebar did not turn on site names")
+            check(writes == ["sidebar-position"],
+                  "sidebar-position written %s" % writes)
+            writes.clear()
+            names_switch.set_active(False)
+            check(wait_for(lambda: settings.get_int("sidebar-position") == 50
+                           and window().container.get_position() == 50 and
+                           not names_switch.get_active(), 3),
+                  "site names off did not return the sidebar to 50")
+            check(writes == ["sidebar-position"],
+                  "turning site names off wrote %s" % writes)
+        finally:
+            del settings.set_value
+
+        tabs = page_named("tabs")
+        default_row = next(w for w in walk_widgets(tabs)
+                           if isinstance(w, Adw.ActionRow) and
+                           w.get_title() == _("Default"))
+        default_row.emit("activated")
+        dialog = wait_for(lambda: [w for w in _mapped_dialogs()
+                                   if w.get_title() == _("Edit space")], 3)
+        check(dialog, "a space row did not open Edit space")
+        close_dialog(dialog[0])
+        new_row = next(w for w in walk_widgets(tabs)
+                       if isinstance(w, Adw.ActionRow) and
+                       w.get_title() == _("New space…"))
+        new_row.emit("activated")
+        dialog = wait_for(lambda: [w for w in _mapped_dialogs()
+                                   if w.get_title() == _("New space")], 3)
+        check(dialog, "New space… did not open")
+        close_dialog(dialog[0])
+        check(window().space == "default",
+              "opening New space switched the window")
+        extra = App().spaces.add("Work", PALETTE[1])
+        check(wait_for(lambda: any(
+            isinstance(w, Adw.ActionRow) and w.get_title() == "Work"
+            for w in walk_widgets(tabs)), 3),
+              "a new space did not appear")
+        App().spaces.remove(extra.id)
+        extra = None
+        check(wait_for(lambda: not any(
+            isinstance(w, Adw.ActionRow) and w.get_title() == "Work"
+            for w in walk_widgets(tabs)), 3),
+              "a removed space stayed in the list")
+
+        button = next(w for w in walk_widgets(page_named("passwords"))
+                      if w.get_buildable_id() == "open-downloads_button3")
+        button.emit("clicked")
+        passwords = wait_for(lambda: [
+            w for w in walk_widgets(root)
+            if w.get_buildable_id() == "listbox" and w.get_mapped()], 5)
+        check(passwords, "saved passwords did not open")
+        totp = wait_for(lambda: [
+            w for w in walk_widgets(root)
+            if isinstance(w, Adw.PreferencesGroup) and w.get_mapped() and
+            w.get_title() == _("2FA codes")], 3)
+        check(totp, "saved passwords have no 2FA codes")
+        back = [w for w in walk_widgets(root)
+                if w.get_buildable_id() == "back_button" and w.get_mapped()]
+        check(back, "passwords page has no back button")
+        back[0].emit("clicked")
+        check(wait_for(lambda: not back[0].get_mapped(), 5),
+              "passwords back button did not return")
+
+        show("about", _("About"))
+        about = page_named("about")
+
+        def about_row(title):
+            return next(w for w in walk_widgets(about)
+                        if isinstance(w, Adw.ActionRow) and
+                        w.get_title() == title)
+        version = about_row(_("Version"))
+        check(version.get_subtitle() == App().version,
+              "version says %r" % version.get_subtitle())
+        check(not any(isinstance(w, Adw.ActionRow) and
+                      "is available" in (w.get_title() or "")
+                      for w in walk_widgets(about)),
+              "an update notice with nothing to update")
+        LAUNCHED.clear()
+        about_row(_("Release notes")).emit("activated")
+        check(wait_for(lambda: REVIVAL_URL + "/releases" in LAUNCHED, 3),
+              "release notes opened %s" % LAUNCHED)
+        LAUNCHED.clear()
+        about_row(_("Report a problem")).emit("activated")
+        check(wait_for(lambda: REVIVAL_URL + "/issues" in LAUNCHED, 3),
+              "report a problem opened %s" % LAUNCHED)
+
+        view.show_category("privacy")
+        check(wait_for(lambda: page_named("privacy").get_mapped() and
+                       _category_heading(split) == _("Privacy"), 3),
+              "show_category('privacy') did not open Privacy")
+        _leave_settings()
+        view, root = _open_settings()
+        pages = _settings_stack_pages(root)
+        splits = [w for w in walk_widgets(root)
+                  if isinstance(w, Adw.NavigationSplitView)]
+        bins = [w for w in walk_widgets(root)
+                if isinstance(w, Adw.BreakpointBin)]
+        split, breakpoint_bin = splits[0], bins[0]
+        boxes = [w for w in walk_widgets(root)
+                 if isinstance(w, Gtk.ListBox) and
+                 w.has_css_class("navigation-sidebar")]
+        general = next(page for page in pages
+                       if _stack_page_name(page) == "general")
+        check(general.get_mapped() and
+              _category_heading(split) == _("General"),
+              "settings remembered the last category")
+
+        # The page area, not the window: raise the sites column until the
+        # settings bin is under 600 px. set_default_size on a window that
+        # is already open does not resize it.
+        target = max(50, window().get_width() - 480)
+        window().container.set_position(target)
+        check(wait_for(lambda: breakpoint_bin.get_width() < 600 and
+                       split.get_collapsed(), 3),
+              "under 600 px the list stayed beside the page "
+              "(bin %s, collapsed %s)" %
+              (breakpoint_bin.get_width(), split.get_collapsed()))
+
+        def back_buttons():
+            content = split.get_content()
+            if content is None:
+                return []
+            return [w for w in walk_widgets(content)
+                    if isinstance(w, Gtk.Button) and w.get_mapped() and
+                    w.get_icon_name() == "go-previous-symbolic"]
+        check(split.get_show_content() and back_buttons(),
+              "the narrow category page has no back button")
+        back_buttons()[0].emit("clicked")
+        sidebar_page = split.get_sidebar()
+        check(wait_for(lambda: sidebar_page.get_mapped() and
+                       not split.get_show_content() and
+                       not split.get_content().get_mapped(), 3),
+              "back did not show the category list on its own page")
+        # The same row is still selected. A click has to open it again.
+        again = next(item for item in _rows(boxes[0])
+                     if item.get_name() == "general")
+        boxes[0].emit("row-activated", again)
+        check(wait_for(lambda: split.get_show_content() and
+                       general.get_mapped() and back_buttons() and
+                       _category_heading(split) == _("General"), 3),
+              "choosing the selected category did not return to it")
+
+        _leave_settings()
+        # A disposed view must not follow a later space change.
+        extra = App().spaces.add("After", PALETTE[3])
+        App().spaces.remove(extra.id)
+        extra = None
+
+        update_check.notice = lambda current=None: (
+            _("Version %s is available") % "9.9.9",
+            REVIVAL_URL + "/releases/tag/v9.9.9")
+        view, root = _open_settings()
+        pages = _settings_stack_pages(root)
+        about = next(page for page in pages
+                     if _stack_page_name(page) == "about")
+        splits = [w for w in walk_widgets(root)
+                  if isinstance(w, Adw.NavigationSplitView)]
+        boxes = [w for w in walk_widgets(root)
+                 if isinstance(w, Gtk.ListBox) and
+                 w.has_css_class("navigation-sidebar")]
+        row = next(item for item in _rows(boxes[0])
+                   if item.get_name() == "about")
+        boxes[0].emit("row-activated", row)
+        notice = _("Version %s is available") % "9.9.9"
+        row = wait_for(lambda: [
+            w for w in walk_widgets(about)
+            if isinstance(w, Adw.ActionRow) and w.get_title() == notice], 3)
+        check(row, "the update notice is missing")
+        LAUNCHED.clear()
+        row[0].emit("activated")
+        check(wait_for(lambda: REVIVAL_URL + "/releases/tag/v9.9.9"
+                       in LAUNCHED, 3),
+              "the update notice opened %s" % LAUNCHED)
+    finally:
+        update_check.notice = real_notice
+        try:
+            del App().settings.set_value
+        except Exception:
+            pass
+        if extra is not None and App().spaces.get(extra.id) is not None:
+            App().spaces.remove(extra.id)
+        for dialog in list(_mapped_dialogs()):
+            if dialog.get_title() in (_("Edit space"), _("New space")):
+                close_dialog(dialog)
+        if getattr(window().container, "in_settings", False):
+            _leave_settings()
+        App().settings.reset("sidebar-position")
+        App().settings.reset("show-sidebar")
+        window().present()
+
+
+def s_settings_live():
+    # Two windows with settings open. The menu, F9 and the other window
+    # move the switch once, in both, and a closed view does not write again.
+    first = window()
+    second = None
+    settings = App().settings
+    writes = []
+    real_value = settings.set_value
+    real_bool = settings.set_boolean
+
+    def counting_value(key, variant):
+        writes.append(key)
+        return real_value(key, variant)
+
+    def counting_bool(key, value):
+        writes.append(key)
+        return real_bool(key, value)
+
+    def switch(view, name):
+        found = [w for w in walk_widgets(view)
+                 if isinstance(w, Gtk.Switch) and w.get_name() == name]
+        check(len(found) == 1, "%s switch missing" % name)
+        return found[0]
+
+    def zoom(view):
+        found = [w for w in walk_widgets(view)
+                 if isinstance(w, Gtk.SpinButton) and
+                 w.get_name() == "default-zoom-level"]
+        check(len(found) == 1, "default zoom missing")
+        return found[0]
+
+    def once(key):
+        check(writes.count(key) == 1,
+              "%s was written %d times (%s)" % (key, writes.count(key),
+                                                writes))
+
+    try:
+        for key in ("night-mode", "show-bookmarks-bar", "show-sidebar"):
+            settings.reset(key)
+        settings.reset("sidebar-position")
+        settings.reset("default-zoom-level")
+        first.present()
+        first.lookup_action("shortcut").activate(
+            GLib.Variant("s", "settings"))
+        view1 = wait_for(lambda: _settings_view_of(first), 5)
+        check(view1 is not None, "settings did not open")
+        second = App().get_new_window()
+        second.present()
+        second.lookup_action("shortcut").activate(
+            GLib.Variant("s", "settings"))
+        view2 = wait_for(lambda: _settings_view_of(second), 5)
+        check(view2 is not None, "the second window's settings did not open")
+        # The menu builds these actions when it opens. A second menu
+        # would add the same actions again.
+        if App().lookup_action("night-mode") is None:
+            from eolie.menu_application import ApplicationMenu
+            ApplicationMenu(first)
+        for name in ("night-mode", "show-bookmarks-bar", "show-sidebar",
+                     "show-site-names"):
+            switch(view1, name)
+            switch(view2, name)
+        settings.set_value = counting_value
+        settings.set_boolean = counting_bool
+
+        action = App().lookup_action("night-mode")
+        wanted = not action.get_state().get_boolean()
+        writes.clear()
+        action.change_state(GLib.Variant.new_boolean(wanted))
+        once("night-mode")
+        check(switch(view1, "night-mode").get_active() is wanted and
+              switch(view2, "night-mode").get_active() is wanted,
+              "night mode did not follow the menu in both windows")
+
+        wanted = not switch(view2, "show-bookmarks-bar").get_active()
+        writes.clear()
+        switch(view2, "show-bookmarks-bar").set_active(wanted)
+        once("show-bookmarks-bar")
+        check(switch(view1, "show-bookmarks-bar").get_active() is wanted,
+              "the bookmarks toolbar did not follow the other window")
+
+        action = App().lookup_action("sidebar")
+        wanted = not action.get_state().get_boolean()
+        writes.clear()
+        action.change_state(GLib.Variant.new_boolean(wanted))
+        once("show-sidebar")
+        check(switch(view1, "show-sidebar").get_active() is wanted and
+              switch(view2, "show-sidebar").get_active() is wanted,
+              "the sidebar switch did not follow the menu")
+
+        wanted = not settings.get_boolean("show-sidebar")
+        writes.clear()
+        first._Window__sidebar_keys.emit(
+            "key-released", Gdk.KEY_F9, 0, 0)
+        once("show-sidebar")
+        check(settings.get_boolean("show-sidebar") is wanted and
+              switch(view1, "show-sidebar").get_active() is wanted and
+              switch(view2, "show-sidebar").get_active() is wanted,
+              "F9 did not move the sidebar switch in both windows")
+
+        spin = zoom(view2)
+        target = 150 if int(spin.get_value()) != 150 else 125
+        writes.clear()
+        spin.set_value(target)
+        once("default-zoom-level")
+        check(int(zoom(view1).get_value()) == target and
+              int(zoom(view2).get_value()) == target,
+              "default zoom did not follow the other window")
+
+        wanted = not settings.get_int("sidebar-position") > 60
+        writes.clear()
+        switch(view2, "show-site-names").set_active(wanted)
+        once("sidebar-position")
+        check(switch(view1, "show-site-names").get_active() is wanted and
+              (settings.get_int("sidebar-position") > 60) is wanted,
+              "site names did not follow the other window")
+
+        first.container.leave_settings()
+        check(wait_for(lambda: not first.container.in_settings, 3),
+              "the first settings view stayed open")
+        action = App().lookup_action("night-mode")
+        wanted = not action.get_state().get_boolean()
+        writes.clear()
+        action.change_state(GLib.Variant.new_boolean(wanted))
+        once("night-mode")
+        check(switch(view2, "night-mode").get_active() is wanted,
+              "the window that stayed open missed the change")
+    finally:
+        try:
+            del settings.set_value
+        except Exception:
+            pass
+        try:
+            del settings.set_boolean
+        except Exception:
+            pass
+        if second is not None:
+            if getattr(second.container, "in_settings", False):
+                second.container.leave_settings()
+            second.destroy()
+            wait_for(lambda: second not in App().get_windows(), 3)
+        wins = App().get_windows()
+        if wins:
+            if getattr(wins[0].container, "in_settings", False):
+                wins[0].container.leave_settings()
+            wins[0].present()
+        for key in ("night-mode", "show-bookmarks-bar", "show-sidebar",
+                    "sidebar-position", "default-zoom-level"):
+            App().settings.reset(key)
+        for name, key in (("night-mode", "night-mode"),
+                          ("bookmarks-bar", "show-bookmarks-bar"),
+                          ("sidebar", "show-sidebar")):
+            action = App().lookup_action(name)
+            if action is not None:
+                action.set_state(GLib.Variant.new_boolean(
+                    App().settings.get_boolean(key)))
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_space_card, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_sidebar_footer, s_sidebar_downloads, s_history_popover, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_in_page, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_categories, s_settings_live, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 

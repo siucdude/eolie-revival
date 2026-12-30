@@ -274,7 +274,7 @@ Widgets keep their ids. Only their place changes:
 | Websites | Pages: Autoplay videos, Notifications. For the curious: User scripts, Developer tools |
 | About | Version, Release notes, Report a problem, and the update notice's link when there is one |
 
-- [ ] **Step 1:** scenarios:
+- [x] **Step 1:** scenarios:
   - `s_settings_categories`: every id of the old file is there once, and in the category
     of this table; clicking each category shows it, with its name as the heading.
     `show_category("privacy")` opens there. The last category is not remembered.
@@ -282,13 +282,13 @@ Widgets keep their ids. Only their place changes:
   - `s_settings_live`: two windows with settings open. Changing the sidebar, bookmarks
     toolbar, night mode or default zoom from the menu, F9 or the other window changes
     the switch in both, and no value is written twice.
-- [ ] **Step 2:** they fail.
-- [ ] **Step 3:** an `Adw.NavigationSplitView` in an `Adw.BreakpointBin` (collapsed below
+- [x] **Step 2:** they fail.
+- [x] **Step 3:** an `Adw.NavigationSplitView` in an `Adw.BreakpointBin` (collapsed below
   600 px), a `Gtk.ListBox` with `navigation-sidebar`, and one `Adw.PreferencesPage` per
   category in a `Gtk.Stack`. Switches follow `changed::KEY`; disconnect when the view is
   left. "Show site names" sets the pane to 220 or 50 through a new
   `Container.set_sidebar_wide(wide: bool)`.
-- [ ] **Step 4:** they pass, and all `settings` scenarios.
+- [x] **Step 4:** they pass, and all `settings` scenarios.
   `python3 tools/gtk4_audit.py` reports 0 (section 10: text fields that ignore typing).
   **Step 5:** commit: `feat: settings in nine categories`.
 
