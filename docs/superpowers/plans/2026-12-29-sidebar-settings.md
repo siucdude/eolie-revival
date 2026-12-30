@@ -320,8 +320,10 @@ Widgets keep their ids. Only their place changes:
 
 ### Task 7: Finish
 
-- [x] The whole suite, once per 4 scenarios at a time at most; `tools/ci-docker.sh`, or
+- [ ] The whole suite, once per 4 scenarios at a time at most; `tools/ci-docker.sh`, or
   GitHub's run after the owner allows the push. Smoke test: exit 124.
+  The desktop suite ran four scenarios at a time, and the headless pointer run is still
+  waiting because Docker is not installed and the branch has not been pushed.
 - [x] Pictures with `EXERCISE_SHOTS`: sidebar wide and narrow, each category, light and
   dark, a right-to-left language. Compare with the mockup.
 - [x] `docs/ROADMAP.md`, `docs/WEBSITE_BRIEF.md` (texts about spaces and settings),
