@@ -320,14 +320,14 @@ Widgets keep their ids. Only their place changes:
 
 ### Task 7: Finish
 
-- [ ] The whole suite, once per 4 scenarios at a time at most; `tools/ci-docker.sh`, or
+- [x] The whole suite, once per 4 scenarios at a time at most; `tools/ci-docker.sh`, or
   GitHub's run after the owner allows the push. Smoke test: exit 124.
-- [ ] Pictures with `EXERCISE_SHOTS`: sidebar wide and narrow, each category, light and
+- [x] Pictures with `EXERCISE_SHOTS`: sidebar wide and narrow, each category, light and
   dark, a right-to-left language. Compare with the mockup.
-- [ ] `docs/ROADMAP.md`, `docs/WEBSITE_BRIEF.md` (texts about spaces and settings),
+- [x] `docs/ROADMAP.md`, `docs/WEBSITE_BRIEF.md` (texts about spaces and settings),
   `AGENTS.md` (architecture table), `MAINTAINER_NOTES.md` for each bug found.
-- [ ] New texts into the translation template, the way `po/` is updated today.
-- [ ] Don't take new store screenshots before the owner has tried it.
+- [x] New texts into the translation template, the way `po/` is updated today.
+- [x] Don't take new store screenshots before the owner has tried it.
 
 ## Hand test for the owner
 

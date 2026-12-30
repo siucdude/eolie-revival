@@ -228,7 +228,7 @@ second rewrite.
 | Reader mode (Readability) | 🤖 | `reader_mode` |
 | Night mode | 🤖 | `night_mode` darkens the window. `stats_night`: a page opened while it is on gets the dark background, and turning it off loads a page without that background. `night_mode_keeps_text`: the page on screen changes colour in place, and typed text stays. `night_mode_shared_css`: the next page keeps or drops the last one's stylesheet correctly |
 | Find in page | 🤖 | `find_in_page` |
-| Settings dialog | 🤖 | `settings_dialog` (opens). Individual settings ❓ |
+| Settings dialog | 🤖 | `settings_dialog` (opens). 0.14.0 still opens that dialog. The page that replaces it is planned for 0.15.0 and is not in that release |
 | Zoom | 🤖 | `zoom`: in/out/default, saved per site, menu label after changing site (NaN on 26.04, #61) |
 | Fullscreen | 🤖 | `fullscreen` |
 | Spell-check languages | 🤖 | `spell_languages`: lists Hunspell dictionaries. `stats_spell`: the WebKit flag follows the setting, and an installed dictionary is selected (a `C` locale uses `en_US`). Underlining in pages ❓ |
@@ -261,7 +261,7 @@ Done in session 1 (2026-12-10), each fix with a scenario in `tools/exercise.py`:
 Still to do:
 
 - [x] ✅ **Language dictionary**: Eolie ships `en_US` (SCOWL, see `data/hunspell/COPYING`). Enchant already sees a system dictionary of the same code. Otherwise the pair is linked into Enchant's user directory. The Flatpak has `host-os`, so host dictionaries under `/run/host/usr/share` are linked the same way. Tried by hand 2026-12-28
-- [x] ✅ **Translations**: upstream catalogs (27 languages) are in `po/` and installed. A string still in the app translates. Strings added since 0.9.101 stay English. Tried by hand 2026-12-28
+- [x] ✅ **Translations**: upstream catalogs (27 languages) are in `po/` and installed. A string still in the app translates. Strings added since 0.9.101 stay English. The new sidebar and settings strings are not in the template either, because nothing in the tree updates `po/`. Tried by hand 2026-12-28
 - [x] **Hand checks**: the owner reported them all passing on 2026-12-28. A row that still
       says 🤖 was not named one by one
 - [x] ✅ Passwords: save and fill a login by hand (real keyring)
@@ -442,6 +442,17 @@ Before, only the About window told of a newer release, and few people open it.
   packages.eolie.io (`docs/PACKAGING.md`). Without it Eolie has no list.
 - [ ] **User scripts**: on `gtk4-migration`, not in 0.13.5. Needs a review by a
   person first.
+
+## Planned for 0.15.0
+
+Not in 0.14.0. Not tried by hand. 🤖 means the scenarios named on that line passed on this desktop. `sidebar_menu` and `spaces_ui` skip here (real pointer). `spaces_switch` skips here (real keyboard). Nobody has clicked through it.
+
+- [x] 🤖 **One line per site** (`sidebar_rows`, and `sites_sidebar`, `sidebar_reorder`, `tab_mute_tearoff`, `hide_sidebar`). Icon, name and page count on one line. The close button follows the pointer and is absent at 50 px. A long name is cut, and the tooltip keeps the port.
+- [x] 🤖 **Space card** (`space_card`, with `spaces_last_page`, `spaces_move_pin`). Colour, name, page count and "+" for a new page in this space. Narrow: the square and "+" only. The header badge stays hidden while the sidebar is shown, and still only from the second space.
+- [x] 🤖 **Bottom row** (`sidebar_footer`, `sidebar_downloads`, `history_popover`, `download`, `downloads_popover`, `private_download`). History, downloads, closed pages and settings. Downloads leave the header while the sidebar is shown, and the header button returns when it is hidden. At 50 px the row is a column.
+- [x] 🤖 **Settings in the page** (`settings_in_page`, `settings_dialog`). The gear, the menu and Ctrl+, open `SettingsView` where the page was. The sidebar stays. Escape, Ctrl+W, a site, a new page, another space, the overview or an address leave it, and the page behind is not reloaded.
+- [x] 🤖 **Nine categories** (`settings_categories`, `settings_live`, `settings_fonts`, `settings_dropdowns`, `settings_subpages`, `settings_page`, `settings_choosers`). General, Appearance, Start page, Tabs & Sidebar, Search, Privacy, Passwords, Websites, About. No Sync row. Phishing stays under Tracking. Below 600 px the list is its own page, with a back button. A switch moved from the menu, F9 or another window follows in both.
+- [x] 🤖 **Find a setting** (`settings_search`, `settings_search_page`). Every word must match, in any order. A click or Enter opens that category and marks the row. "zzz" says nothing was found.
 
 ## Later
 

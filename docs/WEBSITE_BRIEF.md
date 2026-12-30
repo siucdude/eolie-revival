@@ -31,6 +31,8 @@ exists. The news so far:
 - The page menu says when a user script had an error on the page.
 - Not worth a line on the site: a replaced address is no longer asked for.
 
+Not in 0.14.0, so not in this news: one-line site rows, the space card, the bottom row, and settings in the page (nine categories, search). Those are planned for 0.15.0. The Spaces how-to below is still how 0.14.0 works.
+
 ## Release 0.13.5 (2026-12-29)
 
 A security release: ask people to update. Publish it on https://eolie.io in place of
@@ -274,6 +276,20 @@ Clear browsing data can clear the space on screen, or all spaces.
 
 Don't say Spaces syncs between computers, and don't say it separates history or
 bookmarks. It doesn't.
+
+### Planned for 0.15.0 (not in the current release)
+
+Do not publish this as if it were in 0.14.0, and do not rewrite the how-to above.
+The button at the top of the sidebar is still how a person switches space in the
+current release.
+
+Planned for 0.15.0, and not in the current release: one-line site rows (icon, name,
+page count, a close button on the row), a space card (colour, name, page count, and
+"+" for a new page in that space), a bottom row (history, downloads, closed pages,
+settings), and settings in the page instead of a dialog (nine categories — General,
+Appearance, Start page, Tabs & Sidebar, Search, Privacy, Passwords, Websites, About —
+and a search). There is no Sync category. The header space badge stays only while
+the sidebar is hidden.
 
 ## 1. What Eolie is
 
