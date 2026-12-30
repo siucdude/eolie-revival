@@ -15,9 +15,10 @@ from gi.repository import Gtk, Gdk, GLib, WebKit
 from eolie.sites_manager_child import SitesManagerChild
 from eolie.widget_space_card import SpaceCard
 from eolie.widget_update_notice import UpdateNotice
-from eolie.define import App, LoadingType, MARGIN_SMALL
+from eolie.define import App, LoadingType
 from eolie.spaces import PALETTE, DEFAULT_SPACE
-from eolie.utils import get_resource_path, get_safe_netloc, update_popover_internals, widget_forall
+from eolie.utils import get_resource_path, get_safe_netloc
+from eolie.widget_sidebar_footer import SidebarFooter
 
 
 def _get_listbox_rows(listbox):
@@ -77,28 +78,18 @@ class SitesManager(Gtk.Box):
         viewport.set_property("valign", Gtk.Align.START)
         viewport.set_child(self.__box)
 
-        menu_button = Gtk.Button.new_from_icon_name(
-            "view-more-horizontal-symbolic")
-        menu_button.show()
-        menu_button.add_css_class("overlay-button")
-        menu_button.set_margin_start(MARGIN_SMALL)
-
-        menu_button.set_margin_end(MARGIN_SMALL)
-
-        menu_button.set_margin_top(MARGIN_SMALL)
-
-        menu_button.set_margin_bottom(MARGIN_SMALL)
-        menu_button.connect("clicked", self.__on_menu_button_clicked)
-
         self.__card = SpaceCard(window)
         self.__card.show()
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         column.set_hexpand(True)
+        column.set_vexpand(True)
         self.__update_notice = UpdateNotice(window)
+        self.__footer = SidebarFooter(window)
+        self.__footer.show()
         column.append(self.__update_notice)
         column.append(self.__card)
         column.append(self.__scrolled)
-        column.append(menu_button)
+        column.append(self.__footer)
         self.append(column)
         self.update_space()
         swipe = Gtk.EventControllerScroll.new(
@@ -252,6 +243,7 @@ class SitesManager(Gtk.Box):
             child.show_label(show)
         self.__card.set_compact(not show)
         self.__update_notice.set_compact(not show)
+        self.__footer.set_compact(not show)
 
     @property
     def update_notice(self):
@@ -472,15 +464,3 @@ class SitesManager(Gtk.Box):
             popover.set_position(Gtk.PositionType.RIGHT)
             popover.set_child(widget)
             popover.popup()
-
-    def __on_menu_button_clicked(self, button):
-        """
-            Show pages menu
-            @param button as Gtk.Button
-        """
-        self.__window.close_popovers()
-        popover = Gtk.PopoverMenu.new_from_model(App().pages_menu)
-        popover.set_parent(button)
-        self.__window.register(popover)
-        widget_forall(popover, update_popover_internals)
-        popover.popup()

@@ -66,6 +66,7 @@ class Toolbar:
         """
         self.__toolbar_title.release()
         self.__toolbar_actions.release()
+        self.__toolbar_end.release()
 
     @property
     def headerbar(self):

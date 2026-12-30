@@ -478,6 +478,27 @@ class DatabaseHistory:
             sql.execute("UPDATE history\
                          SET mtime=? where rowid=?", (mtime, history_id))
 
+    def get_recent(self, limit):
+        """
+            Newest distinct addresses, by last visit
+            @param limit as int
+            @return [(id, title, uri)] as [(int, str, str)]
+        """
+        items = []
+        with SqlCursor(self) as sql:
+            try:
+                result = sql.execute(
+                    "SELECT h.rowid, h.title, h.uri FROM history AS h "
+                    "JOIN (SELECT history_id, MAX(atime) AS last_visit "
+                    "FROM history_atime GROUP BY history_id) AS v "
+                    "ON v.history_id = h.rowid "
+                    "GROUP BY h.uri "
+                    "ORDER BY MAX(v.last_visit) DESC LIMIT ?", (limit,))
+                items = [(row[0], row[1], row[2]) for row in result]
+            except Exception as e:
+                Logger.error("DatabaseHistory::get_recent(): %s", e)
+        return items
+
     def search(self, search, limit):
         """
             Search string in db (uri and title)

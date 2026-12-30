@@ -334,7 +334,7 @@ class DownloadsPopover(Gtk.Popover):
         """
         self.popdown()
         if len(App().download_manager.get()) == 0:
-            self.__window.toolbar.end.download_button.hide()
+            App().download_manager.hide_header_buttons(self.__window)
         for download in App().download_manager.get_finished():
             App().download_manager.remove(download)
 

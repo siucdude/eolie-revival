@@ -10,29 +10,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, WebKit, Pango
+from gi.repository import Gtk, GLib, WebKit
 
 from gettext import gettext as _
 
 from eolie.define import App
 from eolie.utils import get_resource_path
-from eolie.popover_downloads import DownloadsPopover
-
-
-class ProgressBar(Gtk.ProgressBar):
-    """
-        Simple progress bar with width contraint
-    """
-
-    def __init__(self):
-        Gtk.ProgressBar.__init__(self)
-        self.set_property("valign", Gtk.Align.END)
-        self.add_css_class("progressbar-button")
-
-    def do_measure(self, orientation, for_size):
-        if orientation == Gtk.Orientation.HORIZONTAL:
-            return (24, 24, -1, -1)
-        return Gtk.ProgressBar.do_measure(self, orientation, for_size)
+from eolie.widget_download_button import DownloadButton
 
 
 class ToolbarEnd(Gtk.Box):
@@ -48,14 +32,13 @@ class ToolbarEnd(Gtk.Box):
         """
         Gtk.Box.__init__(self)
         self.__window = window
-        self.__timeout_id = None
         self.__image_change_state_id = None
+        self.__sidebar_id = None
         self.set_hexpand(True)
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path("/org/gnome/Eolie/ToolbarEnd.ui"))
         self.__home_button = builder.get_object("home_button")
         self.__menu_button = builder.get_object("menu_button")
-        self.__download_button = builder.get_object("download_button")
         self.__tls_button = builder.get_object("tls_button")
         fullscreen_button = builder.get_object("fullscreen_button")
         if fullscreen:
@@ -64,17 +47,19 @@ class ToolbarEnd(Gtk.Box):
         self.__tls_button.connect("clicked", self._on_tls_button_clicked)
         self.__menu_button.connect("toggled", self._on_menu_button_toggled)
         self.__home_button.connect("clicked", self._on_home_button_clicked)
-        self.__download_button.connect("toggled", self._on_download_button_toggled)
-        self.__progress = ProgressBar()
-        if App().download_manager.get():
-            self.__progress.show()
-        App().download_manager.connect("download-start",
-                                       self.__on_download)
-        App().download_manager.connect("download-finish",
-                                       self.__on_download)
-        overlay = builder.get_object("overlay")
-        overlay.add_overlay(self.__progress)
         self.append(builder.get_object("end"))
+        # Hidden until a download, and only while the sidebar is not
+        # showing. The sidebar has its own button.
+        self.__downloads = DownloadButton(window)
+        self.__download_button = self.__downloads.button
+        self.__download_button.set_visible(False)
+        self.append(self.__downloads)
+        manager = App().download_manager
+        self.__download_ids = (
+            manager.connect("download-start", self.__sync_header),
+            manager.connect("download-finish", self.__sync_header),
+        )
+        self.connect("map", self.__on_map)
 
     def show_tls_button(self, show):
         """
@@ -86,43 +71,18 @@ class ToolbarEnd(Gtk.Box):
         else:
             self.__tls_button.hide()
 
-    def show_download(self, download):
+    def release(self):
         """
-            Notify user about download
-            @param download as WebKit.Download
+            Drop download handlers before this toolbar is discarded
         """
-        header = Gtk.Label.new()
-        header.set_markup("<b>" + _("Downloading:") + "</b>")
-        header.set_ellipsize(Pango.EllipsizeMode.END)
-        header.show()
-        destination = download.get_destination()
-        try:
-            uri = Gtk.Label.new(destination.split("/")[-1])
-        except:
-            uri = Gtk.Label.new(download.get_destination())
-        uri.set_max_width_chars(30)
-        uri.set_ellipsize(Pango.EllipsizeMode.END)
-        uri.show()
-        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        grid.set_margin_start(5)
-        grid.set_margin_end(5)
-        grid.set_margin_top(5)
-        grid.set_margin_bottom(5)
-        grid.show()
-        grid.append(header)
-        grid.append(uri)
-        popover = Gtk.Popover.new()
-        # Download notice: opens by itself, must not grab focus
-        popover.set_autohide(False)
-        popover.add_css_class("dark")
-        popover.set_child(grid)
-        popover.set_parent(self.__download_button)
-        popover.popup()
-
-        def close_notice():
-            popover.popdown()
-            popover.unparent()
-        GLib.timeout_add(2000, close_notice)
+        if self.__sidebar_id is not None:
+            self.__window.container.sites_manager.disconnect(self.__sidebar_id)
+            self.__sidebar_id = None
+        manager = App().download_manager
+        for ident in self.__download_ids:
+            manager.disconnect(ident)
+        self.__download_ids = ()
+        self.__downloads.release()
 
     def save_page(self):
         """
@@ -164,21 +124,6 @@ class ToolbarEnd(Gtk.Box):
 #######################
 # PROTECTED           #
 #######################
-    def _on_download_button_toggled(self, button):
-        """
-            Show download popover
-            @param button as Gtk.Button
-        """
-        self.__window.close_popovers()
-        if button == self.__download_button and not button.get_active():
-            return
-        popover = DownloadsPopover(self.__window)
-        # We are relative to toolbar button, button can be in menu
-        popover.set_parent(button)
-        popover.connect("closed", self.__on_popover_closed, button)
-        self.__window.register(popover)
-        popover.popup()
-
     def _on_tls_button_clicked(self, button):
         """
             Accept no bad certificate for this site any more
@@ -223,27 +168,33 @@ class ToolbarEnd(Gtk.Box):
 #######################
 # PRIVATE             #
 #######################
-    def __hide_progress(self):
+    def __on_map(self, _widget):
         """
-            Hide progress if needed
+            The sites column does not exist when the toolbar is built
         """
-        if self.__timeout_id is None:
-            self.__progress.hide()
+        if self.__sidebar_id is not None:
+            return
+        sidebar = self.__window.container.sites_manager
+        self.__sidebar_id = sidebar.connect("notify::visible",
+                                            self.__sync_header)
+        self.__sync_header()
 
-    def __update_progress(self, download_manager):
+    def __sync_header(self, *_args):
         """
-            Update progress
+            The header button shows during a download only while the
+            sidebar is hidden, and stays until the list is cleared.
         """
-        fraction = 0.0
-        nb_downloads = 0
-        for download in download_manager.get():
-            nb_downloads += 1
-            fraction += download.get_estimated_progress()
-        if nb_downloads:
-            value = fraction / nb_downloads
-            self.__progress.set_fraction(value)
-            App().update_unity_badge(value)
-        return True
+        container = self.__window.container
+        sidebar_visible = (container is not None and
+                           container.sites_manager.get_visible())
+        manager = App().download_manager
+        show = (not sidebar_visible and
+                self.__home_button.get_visible() and
+                bool(manager.get() or manager.get_finished()))
+        if show:
+            self.__download_button.show()
+        else:
+            self.__download_button.hide()
 
     def __on_save_chosen(self, dialog, result):
         """
@@ -258,30 +209,6 @@ class ToolbarEnd(Gtk.Box):
         if f is not None:
             self.__window.container.webview.save_to_file(
                 f, WebKit.SaveMode.MHTML, None, None)
-
-    def __on_download(self, download_manager, name=""):
-        """
-            Update progress bar
-            @param download_manager as DownloadManager
-            @param name as str (do not use this)
-        """
-        if download_manager.active:
-            # Show button if needed
-            if not self.__download_button.is_visible() and\
-                    self.__home_button.is_visible():
-                self.__download_button.show()
-            if self.__timeout_id is None:
-                self.__progress.show()
-                self.__timeout_id = GLib.timeout_add(1000,
-                                                     self.__update_progress,
-                                                     download_manager)
-        elif self.__timeout_id is not None:
-            self.__progress.set_fraction(1.0)
-            App().update_unity_badge(1.0)
-            GLib.timeout_add(1000, self.__hide_progress)
-            GLib.source_remove(self.__timeout_id)
-            self.__timeout_id = None
-            self.__download_button.add_css_class("selected")
 
     def __on_popover_closed(self, popover, button):
         """

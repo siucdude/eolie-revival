@@ -188,7 +188,7 @@ and `new_page_button -> Gtk.Button`. `Container.update_page_count()` calls
 
 Tooltips: "History", "Downloads", "Closed pages", "Preferences".
 
-- [ ] **Step 1:** scenarios:
+- [x] **Step 1:** scenarios:
   - `s_sidebar_footer`: four buttons in a row; compact: in a column, 50 px wide, and the
     site list still scrolls in a window 400 px high. "Closed pages" opens
     `App().pages_menu` after a page was closed. The settings button activates
@@ -201,14 +201,14 @@ Tooltips: "History", "Downloads", "Closed pages", "Preferences".
     site. A click loads the page in the current tab, a middle click in a new one.
     "All history" does what Ctrl+H does. Private pages are not in it. Empty history: "No
     history yet".
-- [ ] **Step 2:** they fail.
-- [ ] **Step 3:** write them. One `DownloadButton` in the footer, one in `ToolbarEnd`;
+- [x] **Step 2:** they fail.
+- [x] **Step 3:** write them. One `DownloadButton` in the footer, one in `ToolbarEnd`;
   `App().download_manager` tells both. `App().update_unity_badge()` must be called once
   per tick, not twice: move it out of the button into `DownloadManager`. The "Clear"
   button of the popover hides only the header's. History comes from a
   new `DatabaseHistory.get_recent(self, limit: int) -> [(int, str, str)]` (id, title,
   uri), by last visit: `search()` sorts by the length of the address.
-- [ ] **Step 4:** they pass, and `download`, `downloads_popover`, `private_download`,
+- [x] **Step 4:** they pass, and `download`, `downloads_popover`, `private_download`,
   `history`, `fullscreen`. **Step 5:** commit:
   `feat: history, downloads, closed pages and settings below the sites`.
 

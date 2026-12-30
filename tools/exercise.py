@@ -148,6 +148,30 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        # A normal file finishes before a scenario can see download
+        # progress. This one keeps sending so the bar stays up.
+        if self.path.split("?", 1)[0] != "/slow.bin":
+            return super().do_GET()
+        length = 2 * 1024 * 1024
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(length))
+        self.send_header("Content-Disposition",
+                         "attachment; filename=slow.bin")
+        self.send_header("Cache-Control", "no-store")
+        http.server.SimpleHTTPRequestHandler.end_headers(self)
+        chunk = b"x" * 8192
+        sent = 0
+        while sent < length:
+            try:
+                self.wfile.write(chunk)
+                self.wfile.flush()
+            except Exception:
+                return
+            sent += len(chunk)
+            time.sleep(0.03)
+
 
 class Server(http.server.ThreadingHTTPServer):
     def handle_error(self, request, client_address):
@@ -2605,6 +2629,549 @@ def s_sidebar_rows():
             window().container.set_position(50)
             forget_site_history()
             window().present()
+
+
+def _footer():
+    """The sites column's bottom row, or a failed check."""
+    from eolie.widget_sidebar_footer import SidebarFooter
+    found = [w for w in walk_widgets(window().container.sites_manager)
+             if isinstance(w, SidebarFooter)]
+    check(len(found) == 1, "sidebar footers: %d" % len(found))
+    return found[0]
+
+
+def _footer_buttons(footer):
+    return [footer.history_button, footer.download_button,
+            footer.closed_button, footer.settings_button]
+
+
+def _at(widget, origin):
+    ok, point = widget.compute_point(origin, Graphene.Point().init(0, 0))
+    check(ok, "could not place a %s" % type(widget).__name__)
+    return point.x, point.y
+
+
+def _allocate_sidebar(position, width, height):
+    """Resize, then let this desktop draw. The frame clock stays still
+    until the window is shown again, so a new pane width would not land."""
+    win = window()
+    # is_fullscreen is a property. Calling it raises TypeError.
+    if win.is_fullscreen:
+        win.unfullscreen()
+        wait_for(lambda: not win.is_fullscreen, 3)
+    if win.is_maximized():
+        win.unmaximize()
+        wait_for(lambda: not win.is_maximized(), 3)
+    win.container.set_position(position)
+    win.set_default_size(width, height)
+    win.set_visible(False)
+    hidden = wait_for(lambda: not win.get_mapped(), 2)
+    win.present()
+    return hidden and wait_for(lambda: win.get_mapped(), 2)
+
+
+def _popover_from(button, kind):
+    """A popover the button just opened. Autohide stays off: Wayland
+    drops a grab that no real click asked for."""
+    found = [w for w in walk_widgets(button) if isinstance(w, kind)]
+    check(found, "nothing opened")
+    popover = found[-1]
+    # set_autohide() on a showing popover unrealizes it and leaves the
+    # visible flag set. A later present then has no popup surface, and a
+    # grab opened without a real click is dismissed at once. Hide, then
+    # present again without the grab.
+    if popover.get_autohide():
+        popover.set_autohide(False)
+        popover.set_visible(False)
+    if not popover.get_mapped():
+        popover.popup()
+    check(wait_for(lambda: popover.get_mapped(), 3), "popover did not open")
+    return popover
+
+
+def _click_row(row, button):
+    model = row.observe_controllers()
+    for index in range(model.get_n_items()):
+        gesture = model.get_item(index)
+        if (isinstance(gesture, Gtk.GestureClick) and
+                gesture.get_button() == button):
+            gesture.emit("released", 1, 1.0, 1.0)
+            return True
+    return False
+
+
+def _row_named(popover, text):
+    for label in walk_widgets(popover):
+        if not isinstance(label, Gtk.Label):
+            continue
+        if text not in (label.get_text() or ""):
+            continue
+        row = label.get_ancestor(Gtk.ListBoxRow)
+        if row is not None:
+            return row
+    return None
+
+
+def s_sidebar_footer():
+    # History, downloads, closed pages and settings under the sites.
+    # Narrow, the four stack, and the list still scrolls: the card is
+    # already in that 400 px column, so the footer cannot take its room.
+    try:
+        from eolie.widget_sidebar_footer import SidebarFooter  # noqa: F401
+    except ImportError:
+        check(False, "no sidebar footer")
+    from eolie.widget_space_card import SpaceCard
+    win = window()
+    manager = win.container.sites_manager
+    saved = win.get_default_size()
+    servers = []
+    opened = []
+    action = win.lookup_action("shortcut")
+    seen = []
+    handler = None
+    try:
+        check(_allocate_sidebar(220, max(saved[0], 900), max(saved[1], 700)),
+              "window did not come back wide")
+        check(wait_for(lambda: win.container.get_position() >= 200 and
+                       manager.get_width() >= 200, 3),
+              "wide sidebar did not open (position %s)" %
+              win.container.get_position())
+        footer = _footer()
+        buttons = _footer_buttons(footer)
+        check(wait_for(lambda: all(b.get_width() > 0 and b.get_height() > 0
+                                   for b in buttons), 3),
+              "footer buttons were not allocated")
+        tips = [b.get_tooltip_text() for b in buttons]
+        check(tips == ["History", "Downloads", "Closed pages", "Preferences"],
+              "tooltips %s" % tips)
+        check(footer.get_orientation() == Gtk.Orientation.HORIZONTAL,
+              "wide footer is not a row")
+        places = [_at(b, footer) for b in buttons]
+        for left, right in zip(places, places[1:]):
+            overlap = min(left[1] + buttons[places.index(left)].get_height(),
+                          right[1] + buttons[places.index(right)].get_height()
+                          ) - max(left[1], right[1])
+            check(right[0] > left[0] and overlap > 0,
+                  "buttons are not in a row (%s)" % places)
+
+        other = BASE.replace("127.0.0.1", "localhost") + "/page2.html"
+        page = win.container.add_webview_for_uri(
+            other, LoadingType.FOREGROUND)
+        opened.append(page)
+        check(wait_for(lambda: page.get_title() and not page.is_loading(),
+                       10),
+              "page to close did not load")
+        title = page.title
+        win.container.close_webview(page)
+        opened.remove(page)
+        labels = _menu_labels(App().pages_menu)
+        check(any((title or "")[:32] in label for label in labels),
+              "closed page missing from the menu (%r, %s)" % (title, labels))
+        footer.closed_button.emit("clicked")
+        menu = _popover_from(footer.closed_button, Gtk.PopoverMenu)
+        check(menu.get_menu_model() is App().pages_menu,
+              "Closed pages did not open the closed-pages menu")
+        shown = [w.get_property("text") for w in walk_widgets(menu)
+                 if w.__gtype__.name == "GtkModelButton"]
+        check(any((title or "")[:32] in (text or "") for text in shown),
+              "the menu does not list the closed page (%s)" % shown)
+        menu.popdown()
+
+        handler = action.connect(
+            "activate",
+            lambda _action, param: seen.append(
+                None if param is None else param.get_string()))
+        footer.settings_button.emit("clicked")
+        check(seen == ["settings"], "settings activated %s" % seen)
+        for dialog in Gtk.Window.list_toplevels():
+            if isinstance(dialog, Adw.PreferencesWindow):
+                dialog.close()
+        check(wait_for(lambda: not any(
+            isinstance(w, Adw.PreferencesWindow) and w.get_visible()
+            for w in Gtk.Window.list_toplevels()), 3),
+              "settings stayed open")
+
+        before = len(sidebar_rows())
+        for number in range(2, 10):
+            try:
+                server = Server(("127.0.0.%d" % number, 0), Handler)
+            except OSError:
+                continue
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            servers.append(server)
+            host, port = server.server_address
+            opened.append(win.container.add_webview_for_uri(
+                "http://%s:%d/index.html" % (host, port),
+                LoadingType.BACKGROUND))
+        check(len(servers) >= 6, "could not open extra sites (%d)" %
+              len(servers))
+        check(wait_for(lambda: len(sidebar_rows()) >= before + 6, 20),
+              "sites did not get rows (%d, wanted %d)" %
+              (len(sidebar_rows()), before + 6))
+        check(_allocate_sidebar(50, 900, 400),
+              "window did not come back at 400 px")
+        check(wait_for(lambda: win.container.get_position() == 50 and
+                       abs(win.get_height() - 400) <= 40, 3),
+              "not a 50 px column in a 400 px window "
+              "(position %s, window %sx%s)" %
+              (win.container.get_position(), win.get_width(),
+               win.get_height()))
+        footer = _footer()
+        buttons = _footer_buttons(footer)
+        check(wait_for(lambda: footer.get_orientation() ==
+                       Gtk.Orientation.VERTICAL and
+                       all(b.get_height() > 0 for b in buttons), 3),
+              "compact footer is not a column")
+        places = [_at(b, footer) for b in buttons]
+        for upper, lower in zip(places, places[1:]):
+            overlap = min(upper[0] + buttons[places.index(upper)].get_width(),
+                          lower[0] + buttons[places.index(lower)].get_width()
+                          ) - max(upper[0], lower[0])
+            check(lower[1] > upper[1] and overlap > 0,
+                  "buttons are not in a column (%s)" % places)
+        check(footer.get_width() <= 50 and
+              all(b.get_width() <= 50 for b in buttons),
+              "footer asks for more than 50 px (footer %s, buttons %s)" %
+              (footer.get_width(), [b.get_width() for b in buttons]))
+        # The space menu's popover also has a scrolled window, and it
+        # sits above the site list. The list is the one around the rows.
+        scroller = None
+        for box in walk_widgets(manager):
+            if isinstance(box, Gtk.ListBox):
+                scroller = box.get_ancestor(Gtk.ScrolledWindow)
+                if scroller is not None:
+                    break
+        check(scroller is not None, "the site list has no scrolled window")
+        adjust = scroller.get_vadjustment()
+        cards = [w for w in walk_widgets(manager) if isinstance(w, SpaceCard)]
+        check(scroller.get_height() > 30 and adjust is not None and
+              adjust.get_upper() > adjust.get_page_size() + 8,
+              "the site list does not scroll (list %s, upper %s, page %s, "
+              "window %s, sidebar %s, card %s, footer %s)" %
+              (scroller.get_height(),
+               None if adjust is None else adjust.get_upper(),
+               None if adjust is None else adjust.get_page_size(),
+               win.get_height(), manager.get_height(),
+               cards[0].get_height() if cards else None,
+               footer.get_height()))
+        check(cards, "the space card is gone")
+        card_y = _at(cards[0], manager)[1]
+        list_y = _at(scroller, manager)[1]
+        foot_y = _at(footer, manager)[1]
+        check(card_y < list_y and
+              foot_y + 1 >= list_y + scroller.get_height() - 2,
+              "footer is not below the list (card %s, list %s, footer %s)" %
+              (card_y, list_y, foot_y))
+        wait_for(lambda: False, 0.3)
+        check(win.container.get_position() == 50,
+              "the pane grew to %s" % win.container.get_position())
+    finally:
+        if handler is not None:
+            action.disconnect(handler)
+        for dialog in Gtk.Window.list_toplevels():
+            if isinstance(dialog, Adw.PreferencesWindow) and dialog.get_visible():
+                dialog.close()
+        win.close_popovers()
+        for page in opened:
+            if page in list(win.container.webviews):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(win.container.webviews):
+                    win.container.close_webview(page)
+        for server in servers:
+            server.shutdown()
+            server.server_close()
+        App().settings.reset("sidebar-position")
+        if win.get_mapped():
+            win.container.set_position(50)
+        win.set_default_size(saved[0], saved[1])
+        win.present()
+
+
+def s_sidebar_downloads():
+    # The bottom-row button is always there. The header one shows only
+    # while the sidebar is hidden, and Clear hides that one alone.
+    try:
+        from eolie.widget_download_button import DownloadButton
+        from eolie.popover_downloads import DownloadsPopover
+    except ImportError:
+        check(False, "no sidebar download button")
+    App().settings.set_value("download-uri", GLib.Variant(
+        "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
+    win = window()
+    sidebar = win.container.sites_manager
+    if not App().settings.get_boolean("show-sidebar"):
+        App().settings.set_boolean("show-sidebar", True)
+    check(wait_for(lambda: sidebar.get_visible(), 3), "sidebar is hidden")
+    footer = _footer()
+    header = win.toolbar.end.download_button
+    app = App()
+    real_badge = app.update_unity_badge
+    badge_at = []
+
+    def wrapped(fraction=None):
+        if fraction is not None:
+            badge_at.append(time.monotonic())
+        return real_badge(fraction)
+
+    def mapped_buttons():
+        found = []
+        for extra in App().windows:
+            for widget in walk_widgets(extra):
+                if (isinstance(widget, DownloadButton) and
+                        widget.button.get_mapped()):
+                    found.append(widget)
+        return found
+
+    def progress_of(button):
+        overlay = button.get_parent()
+        bars = [w for w in walk_widgets(overlay)
+                if isinstance(w, Gtk.ProgressBar)]
+        return bars[0] if bars else None
+
+    def notice_on(button):
+        for popover in walk_widgets(button):
+            if not isinstance(popover, Gtk.Popover):
+                continue
+            if isinstance(popover, DownloadsPopover):
+                continue
+            if "Downloading" in _widget_text(popover):
+                return popover
+        return None
+
+    download = None
+    try:
+        check(footer.download_button.get_visible() and
+              footer.download_button.get_mapped(),
+              "the download button is missing with nothing downloading")
+        check(not header.get_visible(),
+              "the header button shows while the sidebar is open")
+        check(len(mapped_buttons()) == 1,
+              "both download buttons show with nothing downloading")
+        app.update_unity_badge = wrapped
+        download = current().get_network_session().download_uri(
+            BASE + "/slow.bin")
+        bar = wait_for(lambda: progress_of(footer.download_button)
+                       if progress_of(footer.download_button) is not None and
+                       progress_of(footer.download_button).get_visible() and
+                       progress_of(footer.download_button).get_fraction() > 0
+                       else None, 8)
+        check(bar, "progress is not on the sidebar button")
+        note = wait_for(lambda: notice_on(footer.download_button), 3)
+        check(note is not None and note.get_parent() is footer.download_button,
+              "the Downloading notice does not point at the sidebar button")
+        check(not header.get_visible() and len(mapped_buttons()) == 1,
+              "the header button showed while the sidebar is open")
+        started = time.monotonic()
+        wait_for(lambda: time.monotonic() > started + 2.4, 4)
+        spaced = list(badge_at)
+        check(len(spaced) >= 1, "the download did not update the badge")
+        for earlier, later in zip(spaced, spaced[1:]):
+            check(later - earlier >= 0.5,
+                  "unity badge ran twice per tick (%s)" %
+                  [round(t - spaced[0], 3) for t in spaced])
+        download.cancel()
+        download = None
+        check(wait_for(lambda: not App().download_manager.active, 8),
+              "the download did not stop")
+        footer.download_button.set_active(True)
+        popover = _popover_from(footer.download_button, DownloadsPopover)
+        clear = [w for w in walk_widgets(popover)
+                 if isinstance(w, Gtk.Button) and
+                 w.get_buildable_id() == "clear_button"]
+        check(clear, "no Clear button")
+        clear[0].emit("clicked")
+        check(footer.download_button.get_visible(),
+              "Clear removed the sidebar button")
+        check(not header.get_visible(),
+              "Clear had nothing to hide in the header, and it showed")
+        App().settings.set_boolean("show-sidebar", False)
+        check(wait_for(lambda: not sidebar.get_visible() and
+                       not footer.download_button.get_mapped(), 3),
+              "hiding the sidebar left its button on screen")
+        download = current().get_network_session().download_uri(
+            BASE + "/file.bin")
+        check(wait_for(lambda: header.get_visible() and header.get_mapped(),
+                       8),
+              "the header button stayed hidden during a download")
+        check(len(mapped_buttons()) == 1,
+              "both download buttons show with the sidebar hidden")
+        note = wait_for(lambda: notice_on(header), 3)
+        check(note is not None and note.get_parent() is header,
+              "the Downloading notice does not point at the header button")
+        check(wait_for(lambda: not App().download_manager.active and
+                       App().download_manager.get_finished(), 15),
+              "the header's download did not finish")
+        download = None
+        header.set_active(True)
+        popover = _popover_from(header, DownloadsPopover)
+        clear = [w for w in walk_widgets(popover)
+                 if isinstance(w, Gtk.Button) and
+                 w.get_buildable_id() == "clear_button"]
+        check(clear, "no Clear button on the header popover")
+        clear[0].emit("clicked")
+        check(wait_for(lambda: not header.get_visible(), 3),
+              "Clear left the header button showing")
+        check(footer.download_button.get_visible(),
+              "Clear hid the sidebar button")
+        check(not mapped_buttons(),
+              "a download button stayed mapped after Clear")
+    finally:
+        app.update_unity_badge = real_badge
+        win.close_popovers()
+        if download is not None:
+            download.cancel()
+        wait_for(lambda: not App().download_manager.active, 5)
+        for item in list(App().download_manager.get_finished()):
+            App().download_manager.remove(item)
+        if header.get_visible():
+            header.hide()
+        App().settings.reset("show-sidebar")
+        wait_for(lambda: sidebar.get_visible(), 3)
+        win.present()
+
+
+def s_history_popover():
+    # Ten newest different addresses, newest first. A click loads this
+    # tab, a middle click a new one. Private pages stay out.
+    try:
+        from eolie.popover_history import HistoryPopover  # noqa: F401
+    except ImportError:
+        check(False, "no history popover")
+    check(hasattr(App().history, "get_recent"), "history has no get_recent")
+    win = window()
+    footer = _footer()
+    host = urlparse(BASE).netloc
+    private = None
+    extra = []
+
+    def open_history():
+        footer.history_button.emit("clicked")
+        return _popover_from(footer.history_button, Gtk.Popover)
+
+    def titles(popover):
+        rows = []
+        row = None
+        # ListBox order, not the walk order of nested labels.
+        boxes = [w for w in walk_widgets(popover) if isinstance(w, Gtk.ListBox)]
+        check(boxes, "history has no list")
+        item = boxes[0].get_row_at_index(0)
+        index = 0
+        while item is not None:
+            rows.append(_widget_text(item))
+            index += 1
+            item = boxes[0].get_row_at_index(index)
+        return rows
+
+    try:
+        App().history.clear_from(0)
+        popover = open_history()
+        check(not titles(popover), "empty history listed %s" % titles(popover))
+        check(any(isinstance(w, Gtk.Label) and w.get_visible() and
+                  w.get_text() == "No history yet"
+                  for w in walk_widgets(popover)),
+              "empty history does not say 'No history yet' (%r)" %
+              _widget_text(popover))
+        check(any(isinstance(w, Gtk.Button) and w.get_label() == "All history"
+                  for w in walk_widgets(popover)),
+              "All history is missing when history is empty")
+        popover.popdown()
+        now = time.time()
+        uris = []
+        for number in range(12):
+            uri = "%s/p%s.html" % (BASE, "x" * (number + 1))
+            App().history.add("Title %02d" % number, uri, now + number)
+            uris.append(uri.rstrip("/"))
+        recent = App().history.get_recent(10)
+        check(len(recent) == 10, "get_recent returned %d" % len(recent))
+        check([item[1] for item in recent] ==
+              ["Title %02d" % number for number in range(11, 1, -1)],
+              "not newest first (%s)" % [item[1] for item in recent])
+        check(all(item[2] == uris[11 - index]
+                  for index, item in enumerate(recent)),
+              "addresses are not the newest ones")
+        # search() would have put the shortest address first.
+        check(len(recent[0][2]) > len(recent[-1][2]),
+              "sorted by address length, not last visit")
+        popover = open_history()
+        listed = titles(popover)
+        check(len(listed) == 10, "popover lists %d: %s" % (len(listed), listed))
+        check(listed[0].startswith("Title 11") or "Title 11" in listed[0],
+              "first row is %r" % listed[0])
+        check(all("Title %02d" % number in text
+                  for number, text in zip(range(11, 1, -1), listed)),
+              "popover order %s" % listed)
+        check(all(host in text for text in listed),
+              "a row has no site (%s)" % listed)
+        check("Title 00" not in " ".join(listed) and
+              "Title 01" not in " ".join(listed),
+              "the oldest addresses are in the ten")
+        row = _row_named(popover, "Title 05")
+        check(row, "Title 05 is not a row")
+        check(_click_row(row, 1), "a row has no click")
+        wanted = uris[5]
+        check(wait_for(lambda: (current().get_uri() or "").rstrip("/") ==
+                       wanted, 10),
+              "click did not load this tab (%s, now %s)" %
+              (wanted, current().get_uri()))
+        popover = open_history()
+        stayed = current()
+        stayed_uri = (stayed.get_uri() or "").rstrip("/")
+        row = _row_named(popover, "Title 06")
+        check(row and _click_row(row, 2), "a row has no middle click")
+
+        def opened_new():
+            for page in win.container.webviews:
+                if page is not stayed and \
+                        (page.get_uri() or "").rstrip("/") == uris[6]:
+                    return page
+            return None
+        opened = wait_for(opened_new, 10)
+        check(opened, "middle click did not open a new tab")
+        check((stayed.get_uri() or "").rstrip("/") == stayed_uri,
+              "middle click loaded the page in the current tab")
+        extra.append(opened)
+        popover = open_history()
+        all_history = [w for w in walk_widgets(popover)
+                       if isinstance(w, Gtk.Button) and
+                       w.get_label() == "All history"]
+        check(all_history, "no All history button")
+        all_history[0].emit("clicked")
+        entry = win.toolbar.title.entry
+        check(wait_for(lambda: entry.popover.get_visible() and
+                       entry.popover._stack.get_visible_child_name() ==
+                       "history", 5),
+              "All history did not open history (visible %s, page %s)" %
+              (entry.popover.get_visible(),
+               entry.popover._stack.get_visible_child_name()))
+        entry.popover.popdown()
+        with open(os.path.join(SITE, "private-secret.html"), "w") as handle:
+            handle.write("<title>Private secret</title><p>no</p>")
+        private = win.container.add_webview_for_uri(
+            BASE + "/private-secret.html", LoadingType.FOREGROUND, True)
+        check(wait_for(lambda: not private.is_loading() and
+                       (private.get_uri() or "").endswith(
+                           "private-secret.html"), 10),
+              "private page did not load")
+        check(App().history.get_id(BASE + "/private-secret.html") is None,
+              "the private page was stored")
+        fresh = App().history.get_recent(20)
+        check(all("private-secret" not in item[2] for item in fresh),
+              "get_recent includes the private page")
+        popover = open_history()
+        check("Private secret" not in _widget_text(popover),
+              "the private page is in history (%r)" % _widget_text(popover))
+        popover.popdown()
+    finally:
+        win.close_popovers()
+        if win.toolbar.title.entry.popover.get_visible():
+            win.toolbar.title.entry.popover.popdown()
+        for page in [private] + extra:
+            if page is not None and page in list(win.container.webviews):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(win.container.webviews):
+                    win.container.close_webview(page)
+        App().history.clear_from(0)
+        win.present()
 
 
 def s_download():
@@ -10816,7 +11383,7 @@ def s_totp_qr():
             close_dialog(dialog)
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_space_card, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_space_card, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_sidebar_footer, s_sidebar_downloads, s_history_popover, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,

@@ -80,7 +80,9 @@ class DownloadManager(GObject.GObject):
     """
     __gsignals__ = {
         "download-start": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
-        "download-finish": (GObject.SignalFlags.RUN_FIRST, None, ())
+        "download-finish": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "progress": (GObject.SignalFlags.RUN_FIRST, None,
+                     (GObject.TYPE_DOUBLE,))
     }
 
     def __init__(self):
@@ -90,6 +92,8 @@ class DownloadManager(GObject.GObject):
         GObject.GObject.__init__(self)
         self.__downloads = []
         self.__finished = []
+        self.__watched = []
+        self.__timeout_id = None
 
     def add(self, download, filename=None):
         """
@@ -134,6 +138,32 @@ class DownloadManager(GObject.GObject):
         """
         for download in self.__downloads:
             download.cancel()
+
+    def watch(self, button):
+        """
+            A button that shows this manager's progress
+            @param button as DownloadButton
+        """
+        if button not in self.__watched:
+            self.__watched.append(button)
+
+    def unwatch(self, button):
+        """
+            Drop a button that is going away
+            @param button as DownloadButton
+        """
+        if button in self.__watched:
+            self.__watched.remove(button)
+
+    def hide_header_buttons(self, window):
+        """
+            Hide the header download buttons. The sidebar one stays.
+            @param window as Window
+        """
+        for button in list(self.__watched):
+            if button.in_sidebar() or button.window is not window:
+                continue
+            button.button.hide()
 
     @property
     def active(self):
@@ -195,18 +225,19 @@ class DownloadManager(GObject.GObject):
         # WebKit 6: set_destination() takes an absolute path, not a URI
         download.set_destination(GLib.filename_from_uri(destination_uri)[0])
         emit_signal(self, "download-start", str(download))
-        # Notify user about download
-        window = App().active_window
-        if window is not None:
-            window.toolbar.end.show_download(download)
+        self.__ensure_timer()
+        self.__notify(download)
 
     def __on_finished(self, download):
         """
             @param download as WebKit.Download
         """
+        was_timing = self.__timeout_id is not None
         self.remove(download)
         self.__finished.append(download)
         emit_signal(self, "download-finish")
+        if not self.active:
+            self.__stop_timer(was_timing)
         if App().settings.get_value("open-finished-downloads"):
             # WebKit 6: get_destination() is a path
             f = Gio.File.new_for_path(download.get_destination())
@@ -220,3 +251,57 @@ class DownloadManager(GObject.GObject):
         """
         self.remove(download)
         self.__finished.append(download)
+        if not self.active:
+            self.__stop_timer(False)
+
+    def __ensure_timer(self):
+        """
+            One tick for every running download. The badge is updated
+            here, so two buttons cannot each call it.
+        """
+        if self.__timeout_id is None and self.active:
+            self.__timeout_id = GLib.timeout_add(1000, self.__on_tick)
+
+    def __stop_timer(self, finished):
+        """
+            Stop the tick. A real finish reports a full bar once.
+            @param finished as bool
+        """
+        if self.__timeout_id is not None:
+            GLib.source_remove(self.__timeout_id)
+            self.__timeout_id = None
+        if finished:
+            App().update_unity_badge(1.0)
+            self.emit("progress", 1.0)
+
+    def __on_tick(self):
+        """
+            Average progress of the running downloads
+            @return bool
+        """
+        if not self.active:
+            self.__timeout_id = None
+            return False
+        fraction = 0.0
+        count = 0
+        for download in self.__downloads:
+            count += 1
+            fraction += download.get_estimated_progress()
+        if count:
+            value = fraction / count
+            App().update_unity_badge(value)
+            self.emit("progress", value)
+        return True
+
+    def __notify(self, download):
+        """
+            Point the "Downloading" notice at the button on screen
+            @param download as WebKit.Download
+        """
+        window = App().active_window
+        if window is None:
+            return
+        for button in self.__watched:
+            if button.window is window and button.wants_notice():
+                button.show_download(download)
+                return
