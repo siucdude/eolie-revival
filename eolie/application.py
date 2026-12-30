@@ -429,6 +429,51 @@ class Application(Gtk.Application, NightApplication):
             for webview in window.container.webviews:
                 webview.update_zoom_level()
 
+    def __css_for_scheme(self, css, dark):
+        """
+            Keep the card colours for this scheme. Both blocks are in the
+            file so a later `.site-mark` rule stays more specific than the
+            mark's own colour. Loading both would let the dark block win.
+            @param css as str
+            @param dark as bool
+            @return str
+        """
+        want = "dark" if dark else "light"
+        kept = []
+        skipping = False
+        for line in css.splitlines(keepends=True):
+            stripped = line.strip()
+            if (stripped.startswith("/* @eolie-card ") and
+                    stripped.endswith("*/")):
+                which = stripped[len("/* @eolie-card "):-2].strip()
+                if which == "end":
+                    skipping = False
+                else:
+                    skipping = which != want
+                continue
+            if not skipping:
+                kept.append(line)
+        return "".join(kept)
+
+    def __reload_application_css(self):
+        """
+            Parse application.css for the scheme that is on now
+        """
+        path = get_resource_path("/org/gnome/Eolie/application.css")
+        css_file = Gio.File.new_for_path(path)
+        css = css_file.load_contents(None)[1].decode("utf-8")
+        dark = Adw.StyleManager.get_default().get_dark()
+        styled = self.__css_for_scheme(css, dark)
+        self.__css_provider.load_from_data(styled.encode("utf-8"))
+
+    def __on_dark_changed(self, style_manager, pspec):
+        """
+            The card colours were parsed for the previous scheme
+            @param style_manager as Adw.StyleManager
+            @param pspec as GObject.ParamSpec
+        """
+        self.__reload_application_css()
+
     def __init(self):
         """
             Init main application
@@ -443,13 +488,13 @@ class Application(Gtk.Application, NightApplication):
         self.settings = Settings.new()
         NightApplication.__init__(self)
 
-        cssProviderFile = Gio.File.new_for_path(
-            get_resource_path("/org/gnome/Eolie/application.css"))
-        cssProvider = Gtk.CssProvider()
-        cssProvider.load_from_file(cssProviderFile)
+        self.__css_provider = Gtk.CssProvider()
+        self.__reload_application_css()
         display = Gdk.Display.get_default()
-        Gtk.StyleContext.add_provider_for_display(display, cssProvider,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.StyleContext.add_provider_for_display(
+            display, self.__css_provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Adw.StyleManager.get_default().connect(
+            "notify::dark", self.__on_dark_changed)
         # Devel version, load devel theme
         if self.__app_id is None:
             css = ".progressbar progress { background-color: red; }"

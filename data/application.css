@@ -157,17 +157,28 @@
     margin: 0;
 }
 
+/* Literal card colours. Application keeps one block and reloads this
+   provider when the scheme changes. @card_bg_color is fixed at the first
+   parse, and a user provider's prefers-color-scheme query stays on light. */
+/* @eolie-card light */
+@define-color eolie_card_bg_color #ffffff;
+@define-color eolie_card_fg_color rgba(0, 0, 0, 0.8);
+/* @eolie-card dark */
+@define-color eolie_card_bg_color rgba(255, 255, 255, 0.08);
+@define-color eolie_card_fg_color white;
+/* @eolie-card end */
+
 .site-row:visited,
 .site-row:visited:hover {
-    background-color: @card_bg_color;
-    color: @card_fg_color;
+    background-color: @eolie_card_bg_color;
+    color: @eolie_card_fg_color;
     box-shadow: 0 1px 2px alpha(black, 0.25);
 }
 
 /* Same colour as the card's text, so the mark stays visible on it.
    Not the desktop accent: a space colour overrides this later. */
 .site-mark {
-    background-color: @card_fg_color;
+    background-color: @eolie_card_fg_color;
     border-radius: 3px;
     min-width: 4px;
     min-height: 16px;

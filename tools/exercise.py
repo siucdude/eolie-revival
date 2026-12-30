@@ -2003,7 +2003,7 @@ def s_sidebar_rows():
         # These are real visits. s_phishing_warning checks that the
         # warning itself did not store localhost/page2.html.
         uris = [host + "/page2.html", host + "/page3.html",
-                BASE + "/typing.html"]
+                BASE + "/typing.html", BASE + "/index.html?pair=1"]
         uris.extend(host + "/index.html?row=%d" % number
                     for number in range(12))
         for uri in uris:
@@ -2070,6 +2070,36 @@ def s_sidebar_rows():
         name.set_text(saved)
         _shoot_sidebar("sidebar-rows")
 
+        def card_color(row):
+            color = row.get_color()
+            return (round(color.red, 3), round(color.green, 3),
+                    round(color.blue, 3), round(color.alpha, 3))
+
+        def far_from(left, right):
+            return max(abs(left[i] - right[i]) for i in range(4)) > 0.2
+
+        scheme = Adw.StyleManager.get_default()
+        scheme_before = scheme.get_color_scheme()
+        try:
+            scheme.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
+            light = wait_for(lambda: card_color(local)
+                             if card_color(local)[0] < 0.2 else None, 2)
+            check(light, "the light card colour did not settle (%s)" %
+                  (card_color(local),))
+            scheme.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+            dark = wait_for(lambda: card_color(local)
+                            if far_from(card_color(local), light) else None, 2)
+            check(dark, "dark left the card on the light colour %s" %
+                  (light,))
+            scheme.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
+            back = wait_for(lambda: card_color(local)
+                            if not far_from(card_color(local), light)
+                            else None, 2)
+            check(back, "light did not restore the card colour (now %s, "
+                  "was %s)" % (card_color(local), light))
+        finally:
+            scheme.set_color_scheme(scheme_before)
+
         button = getattr(local, "close_button", None)
         check(isinstance(button, Gtk.Button), "row has no close button")
         check(not button.get_visible(),
@@ -2116,6 +2146,35 @@ def s_sidebar_rows():
         check(wait_for(lambda: typing not in webviews(), 5),
               "confirmed close did not close the page")
 
+        # Two pages, one of them a textarea. The row closes every page.
+        # Cancel has to win, including after the 3 s close timeout.
+        check(load(BASE + "/typing.html"),
+              "the paired typing page did not load")
+        typed = current()
+        window().container.add_webview_for_uri(
+            BASE + "/index.html?pair=1", LoadingType.BACKGROUND)
+        pair = wait_for(lambda: [r for r in sidebar_rows()
+                                 if typed in r.webviews and
+                                 len(r.webviews) == 2], 10)
+        check(pair, "no two-page row for the typed page")
+        pair = pair[0]
+        window().container.set_visible_webview(typed)
+        typed.run_javascript(
+            "document.getElementById('t').focus();", None, None)
+        wait_for(lambda: False, 0.3)
+        _row_motion(pair).emit("enter", 1.0, 1.0)
+        check(wait_for(pair.close_button.get_visible, 2),
+              "the paired row did not show its close button")
+        pair.close_button.emit("clicked")
+        alert = wait_for(lambda: _alert(window()), 5)
+        check(alert is not None, "closing a two-page row did not ask")
+        _answer(alert, "cancel")
+        check(typed in webviews(), "Cancel closed the typed page")
+        check(wait_for(lambda: typed not in webviews(), 3.5) is None,
+              "the typed page closed after Cancel")
+        check(typed in webviews(),
+              "the typed page is gone after the close timeout")
+
         for number in range(12):
             window().container.add_webview_for_uri(
                 host + "/index.html?row=%d" % number, LoadingType.BACKGROUND)
@@ -2158,7 +2217,7 @@ def s_sidebar_rows():
             for page in list(window().container.webviews):
                 uri = page.get_uri() or ""
                 if ("localhost" in uri or uri.endswith("typing.html") or
-                        "row=" in uri):
+                        "row=" in uri or "pair=" in uri):
                     wait_for(lambda page=page: not page.is_loading(), 8)
                     if page in list(window().container.webviews):
                         window().container.close_webview(page)

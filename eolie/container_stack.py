@@ -31,7 +31,11 @@ class StackContainer:
         """
             Init container
         """
-        self.__close_timeout_id = None
+        # One id for the whole container is not enough: closing a row
+        # starts a timeout per page, and the first script result used to
+        # cancel whichever id was stored last. The other timeout then
+        # closed a page after Cancel.
+        self.__close_timeout_ids = {}
         self._stack = Stack()
         self._stack.set_hexpand(True)
         self._stack.set_vexpand(True)
@@ -170,11 +174,11 @@ class StackContainer:
             webview.terminate_web_process()
             self.close_webview(webview)
             return
+        self.__drop_close_timeout(webview)
         webview.run_javascript("document.activeElement.tagName;", None,
                                self.__on_get_active_element, webview)
-        self.__close_timeout_id = GLib.timeout_add(3000,
-                                                   self.close_webview,
-                                                   webview)
+        self.__close_timeout_ids[webview] = GLib.timeout_add(
+            3000, self.__on_close_timeout, webview)
 
     def close_webview(self, webview):
         """
@@ -182,11 +186,11 @@ class StackContainer:
             @param view as View
             @param animate as bool
         """
-        self.__close_timeout_id = None
+        self.__drop_close_timeout(webview)
         # Get children less view
         webviews = list(self._stack.get_children())
         if webview not in webviews:
-            return
+            return False
         webviews.remove(webview)
         App().history.set_page_state(webview.uri)
         # Needed to unfocus titlebar
@@ -311,9 +315,9 @@ class StackContainer:
             @param webview as WebView
         """
         try:
-            if self.__close_timeout_id is not None:
-                GLib.source_remove(self.__close_timeout_id)
-                self.__close_timeout_id = None
+            # Only this page's timeout. Another page of the same row has
+            # its own, and Cancel must leave this one armed-off.
+            self.__drop_close_timeout(webview)
             data = source.run_javascript_finish(result)
             name = data.get_js_value().to_string()
             if name == "TEXTAREA":
@@ -326,3 +330,23 @@ class StackContainer:
         except Exception as e:
             Logger.error("StackContainer::__on_forms_filled(): %s", e)
             self.close_webview(webview)
+
+    def __drop_close_timeout(self, webview):
+        """
+            Stop the close timeout for this page, if it is still waiting
+            @param webview as WebView
+        """
+        timeout_id = self.__close_timeout_ids.pop(webview, None)
+        if timeout_id is not None:
+            GLib.source_remove(timeout_id)
+
+    def __on_close_timeout(self, webview):
+        """
+            The script never answered. Close this page only.
+            @param webview as WebView
+            @return False
+        """
+        # The source is running. Drop the id without source_remove.
+        self.__close_timeout_ids.pop(webview, None)
+        self.close_webview(webview)
+        return False
