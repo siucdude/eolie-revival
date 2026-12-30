@@ -6105,7 +6105,7 @@ def s_user_script_header():
     check(both.sites() == ["a.b"] and not both.every_site,
           "sites are %s" % both.sites())
     check(script("@match *://a.b/*").allow_list() == ["*://a.b/*"] and
-          script("@match *://a.b:80/*").allow_list() is None,
+          script("@match *://a.b:80/*").allow_list() == ["*://a.b/*"],
           "allow list")
     check(script("@grant GM.xmlHttpRequest", "@grant GM_getValue").unsupported ==
           ["GM_xmlhttpRequest"], "unsupported functions")
@@ -6697,6 +6697,239 @@ def s_user_scripts_front_page():
         load(BASE + "/")
         check(wait_for(lambda: _data("front") == "1", 5),
               "it does not run when switched on again")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_script_limits():
+    # What a script says about itself is read before the person is asked: a
+    # link to a bad file must not hold Eolie up. And it cannot be vague
+    # about where it runs.
+    from eolie.user_script import UserScript
+    head = "// ==UserScript==\n"
+    end = "\n// ==/UserScript=="
+    style = "/* ==UserStyle==\n@name a\n==/UserStyle== */"
+    for (name, text, is_style) in (
+            ("open headers", head * 50000, False),
+            ("spaces", head + "// @name a" + " " * 10 ** 6 + "b" + end, False),
+            ("open styles", "/* ==UserStyle==\n" * 50000, True),
+            ("no block", style + "@-moz-document " * 50000, True),
+            ("comments", style + "@-moz-document domain(a.b) {" +
+             "/* " * 50000, True),
+            ("outside", style + "/* " * 50000, True),
+            ("quotes", style + "@-moz-document domain(a.b) {" +
+             "\"\\" * 50000, True),
+            ("addresses", style + "@-moz-document " + "url(" * 50000 + "{}",
+             True)):
+        start = time.monotonic()
+        read = UserScript(text, is_style)
+        read.sites()
+        took = time.monotonic() - start
+        check(took < 1, "%s: %.1f s" % (name, took))
+    stars = UserScript(head + "// @include *a*a*a*a*a*b" + end)
+    start = time.monotonic()
+    stars.matches("http://x/" + "a" * 1900)
+    check(time.monotonic() - start < 1, "a pattern with stars takes too long")
+    check(stars.matches("http://x/aaaaab") and
+          not stars.matches("http://x/aaaab"), "a pattern with stars")
+
+    def script(*lines):
+        return UserScript(head + "\n".join("// " + x for x in lines) + end)
+    for pattern in ("*://*.co.uk/*", "*://www.a.*/*"):
+        check(script("@match " + pattern).every_site,
+              "%s is not every site" % pattern)
+    check(not script("@match *://*.a.co.uk/*").every_site, "a.co.uk")
+    # WebKit keeps the code off other sites, whatever is in it
+    web = ["http://*/*", "https://*/*", "file:///*"]
+    for (line, wanted) in (
+            ("@match *://a.b/c*", ["*://a.b/c*"]),
+            ("@match https://a.b:81/c", ["https://a.b/*"]),
+            ("@include http*://*.a.b/c", ["http://*.a.b/*", "https://*.a.b/*"]),
+            ("@match *://www.a.*/*", web[:2]), ("@include *", web),
+            ("@include /a/", web), ("@match <all_urls>", web[:2])):
+        check(script(line).allow_list() == wanted, "%s: %s" % (
+            line, script(line).allow_list()))
+
+
+def _spied_script(page, *lines):
+    stored = _user_script(page, """
+        if (unsafeWindow.hook)
+            unsafeWindow.hook();
+        GM.setValue('v', 'secret-two');
+        GM.getValue('v');
+        document.documentElement.dataset.done = 1;""", "@grant unsafeWindow",
+                          "@grant GM.getValue", "@grant GM.setValue", *lines)
+    App().user_scripts.set_value(stored.id, "v", '"secret-one"')
+    return stored
+
+
+def s_user_scripts_spies():
+    # More ways for a page to read what a script next to its code saved: the
+    # functions given to it, what they are called with, a frame made ready
+    # before its page loads, a document that is written again
+    page = _site_page("us10.html", "text", """
+        const seen = [];
+        const spy = v => { seen.push(String(v)) };
+        function hook() {
+            for (let f = hook, i = 0; i < 9 && f; i++) {
+                try { f = f.caller } catch (e) { return }
+                try {
+                    for (let j = 0; j < f.arguments.length; j++) {
+                        const given = f.arguments[j];
+                        spy(typeof given === 'object' ? 'GM' : given);
+                        if (typeof given === 'function' && given !== window)
+                            spy(given('v'));
+                    }
+                } catch (e) {}
+            }
+        }
+        const real = Array.prototype[Symbol.iterator];
+        Array.prototype[Symbol.iterator] = function () {
+            spy(Array.prototype.join.call(this));
+            return real.call(this);
+        };""")
+    _site_page("us11.html", "frame")
+    outer = _site_page("us12.html", "text", """
+        const seen = [];
+        addEventListener('load', () => {
+            const frame = document.createElement('iframe');
+            frame.src = '/us11.html';
+            document.body.appendChild(frame);
+            const inside = frame.contentWindow;
+            const parse = inside.JSON.parse;
+            inside.JSON.parse = v => { seen.push(v); return parse(v) };
+            frame.onload = () => {
+                document.documentElement.dataset.frame = 1 };
+        });""")
+    again = _site_page("us13.html", "text", """
+        var seen = [];
+        const parse = JSON.parse;
+        JSON.parse = v => { seen.push(v); return parse(v) };
+        addEventListener('load', () => setTimeout(() => {
+            document.open();
+            document.write('<html><body>new</body></html>');
+            document.close();
+            setTimeout(() => { document.documentElement.dataset.again = 1 },
+                       300);
+        }, 100));""")
+    try:
+        stored = _spied_script("Spied")
+        load(page)
+        check(wait_for(lambda: _data("done"), 5), "the script did not run")
+        seen = _js("seen.join('|')")
+        check("secret" not in seen and "GM" not in seen,
+              "the page saw: %s" % seen)
+        load(outer)
+        check(wait_for(lambda: _data("frame"), 5), "no frame")
+        check("secret" not in _js("seen.join('|')"),
+              "read through a frame")
+        load(again)
+        check(wait_for(lambda: _data("again"), 5), "not written again")
+        check("secret" not in _js("seen.join('|')"),
+              "read through a new document")
+        # Not even for a site the script is not for
+        App().user_scripts.remove(stored.id)
+        _spied_script("Elsewhere", "@match https://bank.example:8443/*")
+        load(outer)
+        check(wait_for(lambda: _data("frame"), 5), "no frame")
+        check("secret" not in _js("seen.join('|')"),
+              "a script for another site is read through a frame")
+        # Alone in a frame, a script that asks for nothing still runs
+        _user_script("Plain", "parent.document.documentElement.dataset"
+                     ".plain = location.pathname;", "@match *://127.0.0.1/us11*",
+                     "@grant none")
+        load(outer)
+        check(wait_for(lambda: _data("plain"), 5) == "/us11.html",
+              "scripts do not run in frames")
+    finally:
+        _clear_user_scripts()
+
+
+# Code that closes what Eolie puts around it, to be outside of its checks
+OUTSIDE = ("}).call(this)}); %s; (function () { return (function () {",
+           "}}); %s; (function () { return function () {",
+           "} %s; if (false) {")
+
+
+def s_user_scripts_stay_in():
+    # A script runs on the sites the person was told about, whatever its
+    # code looks like, and never on a page of Eolie's own
+    page = _site_page("us14.html", "text")
+    press = "const m = /accept:[^']+open/.exec(document.documentElement" \
+            ".innerHTML); if (m) location.assign(m[0])"
+    webview = current()
+    pressed = []
+    real = webview.answer_phishing
+    try:
+        for (i, code) in enumerate(OUTSIDE):
+            _user_script("Out %d" % i, code %
+                         "document.documentElement.dataset.out = 1",
+                         "@match https://bank.example:8443/*")
+        load(page)
+        wait_for(lambda: False, 0.5)
+        check(_data("out") == "", "runs on a site that was not shown")
+        _clear_user_scripts()
+        for line in ("@include *", "@match *://fake.example/*",
+                     "@match *://fake.example:80/*"):
+            for (i, code) in enumerate(("%s",) + OUTSIDE):
+                _user_script("Press %d %s" % (i, line), code % press, line,
+                             "@run-at document-end")
+        webview.answer_phishing = lambda uri: pressed.append(uri) or True
+        webview.apply_user_scripts()
+        webview.warn_phishing("http://fake.example/")
+        check(wait_for(lambda: _js("document.title") ==
+                       "This site may be a fake", 5), "no warning")
+        wait_for(lambda: False, 1)
+        check(not pressed, "a script pressed the button of the warning")
+        webview.run_javascript(press, None, None)
+        check(wait_for(lambda: pressed, 5), "this test cannot press it")
+    finally:
+        webview.__dict__.pop("answer_phishing", None)
+        check(webview.answer_phishing == real, "not put back")
+        _clear_user_scripts()
+        load(BASE + "/index.html")
+
+
+def s_user_scripts_question():
+    # Every site is named; a second click of a double click adds nothing; a
+    # script from the web gets no file from this computer
+    from eolie.user_script_install import (Downloader, install, is_local,
+                                           may_fetch)
+    lines = "".join("// @match https://s%d.example/*\n" % i
+                    for i in range(30))
+    text = "// ==UserScript==\n// @name Many\n%s// ==/UserScript==\n"
+    asked = install(window(), text % (
+        lines + "// @match https://mybank.example/*\n"), False)
+    try:
+        check("mybank.example" in asked.get_body(), "a site is not named")
+        check(not asked.get_response_enabled("add"), "Add works at once")
+        check(wait_for(lambda: asked.get_response_enabled("add"), 3),
+              "Add never works")
+        _answer(asked, "cancel")
+        many = install(window(), text % (lines + "".join(
+            "// @match https://t%d.example/*\n" % i for i in range(200))),
+            False)
+        check("every site" in many.get_body(), "too many sites to read: %s" %
+              many.get_body()[:80])
+        many.force_close()
+        for (host, wanted) in (
+                ("127.0.0.1", True), ("localhost", True), ("::1", True),
+                ("a.localhost", True), ("192.168.1.1", True),
+                ("10.0.0.1", True), ("router.local", True),
+                ("example.org", False), ("9.9.9.9", False), ("", False)):
+            check(is_local(host) == wanted, "is_local(%s)" % host)
+        web = "https://a.example/x.user.js"
+        check(not may_fetch(BASE + "/lib.js", web) and
+              not may_fetch("https://192.168.1.1/a", web) and
+              may_fetch("https://b.example/lib.js", web) and
+              may_fetch(BASE + "/lib.js", BASE + "/x.user.js") and
+              may_fetch(BASE + "/lib.js", "") and
+              not may_fetch("http://b.example/lib.js", ""), "may_fetch")
+        answers = []
+        Downloader([BASE + "/index.html"],
+                   lambda files, failed: answers.append(failed), web)
+        check(wait_for(lambda: answers, 5) == [BASE + "/index.html"],
+              "a script from the web got a file: %s" % answers)
     finally:
         _clear_user_scripts()
 
@@ -10172,7 +10405,7 @@ def s_totp_qr():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 

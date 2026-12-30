@@ -38,7 +38,7 @@ GRANTS = {"set": {"GM_setValue"},
 
 # A style whose sites WebKit cannot check by itself
 STYLE_JS = """(function (rules, css) {
-    if (!rules.some(rule => {
+    if (!/^(https?|file):/.test(location.href) || !rules.some(rule => {
             try {
                 return new RegExp(rule, "i").test(location.href.split("#")[0]);
             } catch (e) {
@@ -81,6 +81,7 @@ class WebViewUserScripts:
         """
         wanted = {stored.id: stored for stored in App().user_scripts.scripts
                   if stored.enabled and stored.script.has_header and
+                  stored.script.patterns and
                   not stored.missing_files and
                   (stored.private or not self.is_ephemeral)}
         for script_id in list(self.__applied):
@@ -161,9 +162,31 @@ class WebViewUserScripts:
                     script_id in self.__running or \
                     not stored.script.matches(uri):
                 continue
+            # A warning of Eolie's has the site's address for WebKit, and
+            # code can get out of the brackets below
+            self.evaluate_javascript(
+                "/^(https?|file):/.test(location.href)", -1,
+                applied["world"], None, None, self.__on_address_checked,
+                stored)
+
+    def __on_address_checked(self, webview, result, stored):
+        """
+            Check a script, unless the page is one of Eolie's own
+            @param webview as WebView
+            @param result as Gio.AsyncResult
+            @param stored as StoredScript
+        """
+        try:
+            if not webview.evaluate_javascript_finish(result).to_boolean():
+                return
+        except GLib.Error:
+            # The page is gone
+            return
+        applied = self.__applied.get(stored.id)
+        if applied is not None and applied["handler"] is not None:
             self.evaluate_javascript(
                 "if (false) {%s\n}" % self.__source(stored, "", ""), -1,
-                applied["world"], None, None, self.__on_checked, script_id)
+                applied["world"], None, None, self.__on_checked, stored.id)
 
     def __on_checked(self, webview, result, script_id):
         """
@@ -250,8 +273,11 @@ class WebViewUserScripts:
             manager.register_script_message_handler_with_reply(
                 applied["handler"], world)
         source = self.__source(stored, applied["handler"], applied["token"])
+        # A page can get a frame's window ready before the script starts
+        # there, and would be given what the script saved
         frames = WebKit.UserContentInjectedFrames.TOP_FRAME \
-            if script.noframes else WebKit.UserContentInjectedFrames.ALL_FRAMES
+            if script.noframes or self.__is_exposed(script) \
+            else WebKit.UserContentInjectedFrames.ALL_FRAMES
         args = (source, frames, WebKit.UserScriptInjectionTime.START)
         allow_list = script.allow_list()
         if world is None:
@@ -299,6 +325,17 @@ class WebViewUserScripts:
         manager.unregister_script_message_handler(applied["handler"],
                                                   applied["world"])
         applied["handler"] = None
+
+    @staticmethod
+    def __is_exposed(script):
+        """
+            True if a script runs next to the page's code and can ask for
+            something the page may not have
+            @param script as UserScript
+            @return bool
+        """
+        return script.page_world and \
+            any(script.grants & names for names in GRANTS.values())
 
     @classmethod
     def __source(cls, stored, handler, token):
@@ -358,10 +395,13 @@ class WebViewUserScripts:
         # The parts in one go: the code can hold these marks too
         (start, rest) = cls.__TEMPLATE.split("@DATA@", 1)
         (after_data, rest) = rest.split("@TOKEN@", 1)
-        (after_token, rest) = rest.split("@NAMES@", 1)
+        (after_token, rest) = rest.split("@ONCE@", 1)
+        (after_once, rest) = rest.split("@NAMES@", 1)
         (after_names, end) = rest.split("@CODE@", 1)
         return "".join([start, dumps(json.dumps(data)), after_data,
-                        dumps(token), after_token, ", ".join(names),
+                        dumps(token), after_token,
+                        dumps(handler + "_ran" if cls.__is_exposed(script)
+                              else ""), after_once, ", ".join(names),
                         after_names, code, end])
 
     @staticmethod

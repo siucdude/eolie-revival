@@ -12,6 +12,7 @@
 
 from gettext import gettext as _
 from gettext import ngettext
+from ipaddress import ip_address
 from urllib.parse import unquote, urlparse
 
 import gi
@@ -24,7 +25,40 @@ from eolie.user_script import UserScript, clean
 
 # One file a script needs, or the script itself
 MAX_FILE = 5 * 1024 * 1024
-SITES_SHOWN = 8
+# More than anybody reads: such a script is said to be for every site
+SITES_SHOWN = 100
+# Add works after this, in ms: a page that asks for a double click would have
+# the second one land on the button
+ADD_DELAY = 1000
+
+
+def is_local(host):
+    """
+        True if host is this computer or its own network
+        @param host as str
+        @return bool
+    """
+    host = (host or "").rstrip(".").lower()
+    try:
+        return not ip_address(host.partition("%")[0]).is_global
+    except ValueError:
+        return host == "localhost" or host.endswith((".localhost", ".local"))
+
+
+def may_fetch(uri, script_uri):
+    """
+        True if a script may be given the file. One from the web could read
+        what other programs on this computer, or a router, say to it.
+        @param uri as str
+        @param script_uri as str, where the script came from, empty for a file
+        @return bool
+    """
+    try:
+        return is_safe(uri) and (
+            not script_uri or is_local(urlparse(script_uri).hostname) or
+            not is_local(urlparse(uri).hostname))
+    except ValueError:
+        return False
 
 
 def is_safe(uri):
@@ -47,13 +81,16 @@ class Downloader:
         Downloads files one after the other. No cookies are sent.
     """
 
-    def __init__(self, uris, callback):
+    def __init__(self, uris, callback, script_uri):
         """
             Start
             @param uris as [str]
             @param callback as function(files, failed), with
                    {uri: (mime type, bytes)} and the uri that failed or None
+            @param script_uri as str, where the script came from, empty for
+                   a file
         """
+        self.__script_uri = script_uri
         self.__uris = list(uris)
         self.__callback = callback
         self.__files = {}
@@ -75,7 +112,8 @@ class Downloader:
             self.__callback(self.__files, None)
             return
         uri = self.__uris[0]
-        message = Soup.Message.new("GET", uri) if is_safe(uri) else None
+        message = Soup.Message.new("GET", uri) if may_fetch(
+            uri, self.__script_uri) else None
         if message is None:
             self.__fail("not a safe address")
             return
@@ -99,7 +137,7 @@ class Downloader:
             Stop at an address that is not safe
             @param message as Soup.Message
         """
-        if not is_safe(message.get_uri().to_string()):
+        if not may_fetch(message.get_uri().to_string(), self.__script_uri):
             self.__cancellable.cancel()
 
     def __on_sent(self, session, result, message):
@@ -205,13 +243,11 @@ def question(script, replaced):
         about.append(_("version %s") % script.version)
     if about:
         lines.append(", ".join(about))
-    if script.every_site:
+    names = script.sites()
+    if script.every_site or len(names) > SITES_SHOWN:
         sites = _("every site you visit, including your bank and mail")
     else:
-        names = script.sites()
-        sites = ", ".join(names[:SITES_SHOWN])
-        if len(names) > SITES_SHOWN:
-            sites = _("%s and %d more") % (sites, len(names) - SITES_SHOWN)
+        sites = ", ".join(names)
     if script.is_style:
         lines.append(_("It changes how these look: %s") % sites)
     else:
@@ -264,7 +300,13 @@ def install(window, text, is_style, uri=None, callback=None):
 
     def on_response(_dialog, response):
         if response == "add":
-            Downloader(script.files, on_files)
+            Downloader(script.files, on_files, uri or "")
+
+    def on_delay():
+        dialog.set_response_enabled("add", True)
+        return GLib.SOURCE_REMOVE
+    dialog.set_response_enabled("add", False)
     dialog.connect("response", on_response)
+    GLib.timeout_add(ADD_DELAY, on_delay)
     dialog.present(window)
     return dialog

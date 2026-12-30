@@ -252,7 +252,7 @@ class WebViewNavigation:
                 self.new_page(uri, LoadingType.FOREGROUND)
             else:
                 self.load_uri(uri)
-        Downloader([uri], on_files)
+        Downloader([uri], on_files, uri)
 
     def __on_run_as_modal(self, webview):
         Logger.info("WebView::__on_run_as_modal(): TODO")

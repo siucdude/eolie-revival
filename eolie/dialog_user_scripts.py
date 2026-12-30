@@ -120,7 +120,7 @@ class UserScriptPage(Adw.NavigationPage):
                 # The list says so if one is still missing
                 if App().user_scripts.get(script_id) is not None:
                     App().user_scripts.set_text(script_id, text, files)
-            Downloader(missing, on_files)
+            Downloader(missing, on_files, stored.script.uri)
 
 #######################
 # PRIVATE             #

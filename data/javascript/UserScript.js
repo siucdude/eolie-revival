@@ -4,9 +4,19 @@
 // page's reach: this function starts before the page does, keeps its own
 // copies of what it calls later, and the script's code is not inside it (from
 // inside, a page could read this function's text, and the token, with
-// "caller"). It is strict for the same reason.
-(function (text, token, run) {
+// "caller"). It is strict for the same reason. The code is a function of its
+// own that is given nothing: a page that the script calls can read what the
+// functions below it were called with.
+(function (text, token, once, run) {
     "use strict";
+    // A page that writes its document again keeps its window, with all it
+    // changed there, and WebKit starts the script again. Nothing may be
+    // called before this: the page cannot take the mark away.
+    if (once) {
+        if (window[once])
+            return;
+        Reflect.defineProperty(window, once, {__proto__: null, value: true});
+    }
     const {parse, stringify} = JSON;
     const {keys, create} = Object;
     const {apply, defineProperty} = Reflect;
@@ -25,6 +35,9 @@
     if (data.noframes && !top)
         return;
     const address = location.href;
+    // Eolie's own pages, and its warnings, which are about:blank here
+    if (!/^(https?|file):/.test(address))
+        return;
     const plain = address.split("#")[0];
     const fits = rules => rules.some(([rule, own]) => {
         try {
@@ -204,7 +217,7 @@
         GM_setClipboard: text => {
             say("clipboard", "" + text);
         },
-        GM_log: (...args) => log(...args),
+        GM_log: (...args) => apply(log, undefined, args),
         GM_registerMenuCommand: (name, call) => {
             const id = ++command_id;
             commands[id] = {name: "" + name, call};
@@ -234,7 +247,9 @@
         if (!name.startsWith("GM_") || typeof call !== "function")
             continue;
         const modern = name.slice(3);
-        GM[modern] = (...args) => resolved(call(...args));
+        // Not call(...args): a page can change what "..." does, and would
+        // be handed what the script saves
+        GM[modern] = (...args) => resolved(apply(call, undefined, args));
         if (modern === "getResourceURL")
             GM.getResourceUrl = GM[modern];
     }
@@ -265,7 +280,7 @@
             }, 500);
         }
         try {
-            apply(run, window, given);
+            apply(apply(run, window, given), window, []);
         } catch (e) {
             fail(e);
             throw e;
@@ -310,8 +325,8 @@
         else
             ready();
     }
-})(@DATA@, @TOKEN@, function (@NAMES@) {
-return (function () {
+})(@DATA@, @TOKEN@, @ONCE@, function (@NAMES@) {
+return function () {
 @CODE@
-}).call(this);
+};
 });

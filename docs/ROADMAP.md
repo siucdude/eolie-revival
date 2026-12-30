@@ -440,8 +440,11 @@ Before, only the About window told of a newer release, and few people open it.
   `phishing_setting`). Settings says how old the list is.
 - [x] ✅ `tools/phishing_list.py` runs by itself on packages.eolie.io
   (`docs/PACKAGING.md`), seen 2026-12-30. Without it Eolie has no list.
-- [ ] **User scripts**: on `gtk4-migration`, not in 0.13.5. Needs a review by a
-  person first.
+- [x] ✅ **User scripts**: tried by hand 2026-12-30. A security review of the
+  code with an AI tool the same day found eight problems, all fixed
+  (`MAINTAINER_NOTES.md` 120–124; `user_script_limits`, `user_scripts_spies`,
+  `user_scripts_stay_in`, `user_scripts_question`).
+- [ ] **User scripts, code review by people**: asked for, not done yet.
 
 ## Later
 

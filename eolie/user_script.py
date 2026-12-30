@@ -14,11 +14,24 @@ import re
 import unicodedata
 from urllib.parse import urljoin, urlparse
 
-SCRIPT_HEADER = re.compile(
-    r"^[ \t]*//[ \t]*==UserScript==[ \t]*\r?$(.*?)"
-    r"^[ \t]*//[ \t]*==/UserScript==", re.M | re.S)
-STYLE_HEADER = re.compile(
-    r"/\*[ \t]*==UserStyle==(.*?)==/UserStyle==[ \t]*\*/", re.S)
+import gi
+gi.require_version("Soup", "3.0")
+from gi.repository import Soup
+
+# The first and the last line of a header. A file is read before the person is
+# asked anything, so nothing here may take long, whatever is in it: no pattern
+# looks for its end again and again.
+SCRIPT_HEADER = (
+    re.compile(r"^[ \t]*//[ \t]*==UserScript==[ \t]*\r?$", re.M),
+    re.compile(r"^[ \t]*//[ \t]*==/UserScript==", re.M))
+STYLE_HEADER = (
+    re.compile(r"/\*[ \t]*==UserStyle=="),
+    re.compile(r"==/UserStyle==[ \t]*\*/"))
+MAX_HEADER = 256 * 1024
+# What WebKit is told for a script that can run on any site. Not about:, which
+# is what Eolie's own warnings are for a script.
+WEB = ["http://*/*", "https://*/*"]
+ANYWHERE = WEB + ["file:///*"]
 
 # What a script can ask for with @grant
 VALUES = {"GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues",
@@ -47,6 +60,21 @@ def clean(text, length=NAME_LENGTH):
                    if c.isspace() or unicodedata.category(c)[0] != "C")
     text = " ".join(text.split())
     return text if len(text) <= length else text[:length - 1] + "…"
+
+
+def find_header(text, is_style):
+    """
+        Where the header is
+        @param text as str
+        @param is_style as bool
+        @return (int, int) or None
+    """
+    (first, last) = STYLE_HEADER if is_style else SCRIPT_HEADER
+    start = first.search(text)
+    if start is None:
+        return None
+    end = last.search(text, start.end(), start.end() + MAX_HEADER)
+    return None if end is None else (start.start(), end.end())
 
 
 def _glob(text):
@@ -123,8 +151,11 @@ def _every_site(pattern):
         return True
     host = pattern.partition("://")[2].split("/")[0].partition(":")[0]
     labels = [label for label in host.split(".") if label != "*"]
-    # *, *.com and nothing (a file) are no site
-    return not host or not labels or (len(labels) == 1 and "*" in host)
+    # *, *.com, *.co.uk and nothing (a file) are no site. www.a.* also is
+    # www.a.evil.com.
+    return not host or not labels or host.endswith("*") or (
+        "*" in host and (len(labels) == 1 or
+                         Soup.tld_domain_is_public_suffix(".".join(labels))))
 
 
 def with_header(text, name, is_style):
@@ -138,11 +169,11 @@ def with_header(text, name, is_style):
     """
     name = clean(name)
     if is_style:
-        if STYLE_HEADER.search(text):
+        if find_header(text, True):
             return text
         return "/* ==UserStyle==\n@name %s\n@namespace eolie\n" \
                "==/UserStyle== */\n%s" % (name.replace("*/", ""), text)
-    if SCRIPT_HEADER.search(text):
+    if find_header(text, False):
         return text
     return "// ==UserScript==\n// @name %s\n// @namespace eolie\n" \
            "// @match *://*/*\n// @grant none\n// ==/UserScript==\n%s" % (
@@ -164,14 +195,14 @@ class UserScript:
         self.text = text
         self.is_style = is_style
         self.uri = uri or ""
-        found = (STYLE_HEADER if is_style else SCRIPT_HEADER).search(text)
-        self.has_header = found is not None
-        self.header = found.group(0) if found else ""
+        self.__found = find_header(text, is_style)
+        self.has_header = self.__found is not None
+        self.header = text[slice(*self.__found)] if self.__found else ""
         self.__meta = {}
-        line = r"^[ \t*]*@(\S+)[ \t]*(.*?)[ \t]*\r?$" if is_style else \
-            r"^[ \t]*//[ \t]*@(\S+)[ \t]*(.*?)[ \t]*\r?$"
+        line = r"^[ \t*]*@(\S+)(.*)$" if is_style else \
+            r"^[ \t]*//[ \t]*@(\S+)(.*)$"
         for (key, value) in re.findall(line, self.header, re.M):
-            self.__meta.setdefault(key, []).append(value)
+            self.__meta.setdefault(key, []).append(value.strip(" \t\r"))
         self.name = clean(self.__first("name"))
         self.namespace = self.__first("namespace")[:500]
         self.version = clean(self.__first("version"), 30)
@@ -261,6 +292,8 @@ class UserScript:
             @return bool
         """
         uri = uri.partition("#")[0][:2000]
+        if not uri.startswith(("http://", "https://", "file://")):
+            return False
         if self.is_style:
             rules = [r for (rs, _css, _allow) in self.sections() for r in rs]
             return any(self.__test(r, uri) for r in rules)
@@ -269,18 +302,27 @@ class UserScript:
 
     def allow_list(self):
         """
-            The @match patterns if WebKit can check them all by itself. It
-            compares hosts without a port, and knows no other wildcards.
-            @return [str] or None
+            The sites for WebKit. The page checks the exact rules, but only
+            this holds for code that closes the brackets around it: it must
+            be no wider than what the person was told.
+            @return [str], empty if there are no sites
         """
-        if self.__meta.get("include") or not self.__meta.get("match"):
-            return None
-        for pattern in self.__meta["match"]:
-            if match_rule(pattern) is None:
-                continue
-            if not re.fullmatch(r"(\*|https?)://(\*\.)?[^/*:]+/.*", pattern):
-                return None
-        return [p for p in self.__meta["match"] if match_rule(p) is not None]
+        allowed = []
+        for pattern in self.patterns:
+            if pattern == "<all_urls>":
+                allowed += WEB
+            elif _every_site(pattern):
+                allowed += WEB if match_rule(pattern) and \
+                    not pattern.startswith("file:") else ANYWHERE
+            elif re.fullmatch(r"(\*|https?)://(\*\.)?[^/*:]+/.*", pattern):
+                allowed.append(pattern)
+            else:
+                # WebKit compares hosts without a port
+                (scheme, rest) = pattern.split("://", 1)
+                host = rest.split("/")[0].partition(":")[0]
+                allowed += ["%s://%s/*" % (s, host) for s in (
+                    ["http", "https"] if scheme == "http*" else [scheme])]
+        return list(dict.fromkeys(allowed))
 
     def sections(self):
         """
@@ -325,7 +367,15 @@ class UserScript:
             @return bool
         """
         (regex, own) = rule
-        return not own and re.match(regex, uri, re.I) is not None
+        if own:
+            return False
+        # Each star takes the first place that fits and keeps it: the answer
+        # is the same, and many stars do not take for ever
+        (first, *parts) = regex.split(".*")
+        if parts:
+            first += "".join(["(?>.*?%s)" % part for part in parts[:-1]] +
+                             [".*", parts[-1]])
+        return re.match(first, uri, re.I) is not None
 
     def __set_rules(self):
         """
@@ -358,36 +408,41 @@ class UserScript:
             Find the @-moz-document blocks
             @return [([(str, bool)], str, [str] or None)]
         """
-        css = STYLE_HEADER.sub("", self.text)
+        css = self.text
+        if self.__found:
+            css = css[:self.__found[0]] + css[self.__found[1]:]
         sections = []
         outside = []
         position = 0
-        start = re.compile(r"@-moz-document\b([^{]*)\{", re.I)
-        # Strings and comments can hold braces
-        token = re.compile(r"/\*.*?\*/|\"(?:\\.|[^\"\\])*\"|"
-                           r"'(?:\\.|[^'\\])*'|[{}]", re.S)
+        start = re.compile(r"@-moz-document\b", re.I)
+        # Strings and comments can hold braces. One that is not closed ends
+        # with its line, or with the text.
+        token = re.compile(r"/\*.*?(?:\*/|\Z)|\"(?:\\.|[^\"\\\n])*\"?|"
+                           r"'(?:\\.|[^'\\\n])*'?|[{}]", re.S)
         while True:
             found = start.search(css, position)
-            if found is None:
+            opened = -1 if found is None else css.find("{", found.end())
+            if opened == -1:
                 break
             outside.append(css[position:found.start()])
             depth = 1
             end = len(css)
-            for brace in token.finditer(css, found.end()):
+            for brace in token.finditer(css, opened + 1):
                 if brace.group() in "{}":
                     depth += 1 if brace.group() == "{" else -1
                     if depth == 0:
                         end = brace.start()
                         break
-            (rules, allow_list) = self.__style_rules(found.group(1))
-            sections.append((rules, css[found.end():end], allow_list))
+            (rules, allow_list) = self.__style_rules(
+                css[found.end():opened])
+            sections.append((rules, css[opened + 1:end], allow_list))
             position = end + 1
         outside.append(css[position:])
         rest = "".join(outside)
-        if re.sub(r"/\*.*?\*/|\s", "", rest, flags=re.S):
+        if re.sub(r"/\*.*?(?:\*/|\Z)|\s", "", rest, flags=re.S):
             self.patterns.append("<all_urls>")
             sections.insert(0, ([(match_rule("<all_urls>"), False)], rest,
-                                ["http://*/*", "https://*/*"]))
+                                list(WEB)))
         return sections
 
     def __style_rules(self, conditions):
@@ -399,8 +454,9 @@ class UserScript:
         rules = []
         allow_list = []
         for (kind, quoted, single, bare) in re.findall(
-                r"(domain|url-prefix|url|regexp)\(\s*(?:\"((?:\\.|[^\"\\])*)\""
-                r"|'((?:\\.|[^'\\])*)'|([^)\s]*))\s*\)", conditions, re.I):
+                r"(domain|url-prefix|url|regexp)\(\s*"
+                r"(?:\"((?:\\.|[^\"\\\n])*)\"|'((?:\\.|[^'\\\n])*)'"
+                r"|([^)(\"'\s]*))\s*\)", conditions, re.I):
             value = quoted or single or bare
             kind = kind.lower()
             if kind == "regexp":

@@ -116,6 +116,17 @@ the commands they add.
   script is not added.
 - A script that throws an error is logged by name. The page carries on.
 
+## After the security review, 2026-12-30
+
+- A script next to the page's own code that can save or ask for something does
+  not run in frames, nor again when a page rewrites its document.
+- WebKit always gets the list of sites, so code that gets out of Eolie's
+  wrapper stays on the sites the person saw. Eolie's own pages are never on it.
+- A script from the web gets no file from this computer or its network.
+- The question names every site, and Add works after a second.
+- Known limit: next to the page's code, a page can see objects (not plain text)
+  that a script saves or reads. `@grant` without `unsafeWindow` avoids it.
+
 ## Checks
 
 Scenarios in `tools/exercise.py`, against the local test site: runs only on its
