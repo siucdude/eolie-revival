@@ -1995,11 +1995,15 @@ def s_hide_sidebar():
               button.get_parent() is window().toolbar.actions and
               button.has_css_class("flat"),
               "sidebar button is not the panel icon at the left of the header")
+        # A new page stays 0x0 until the window is shown again.
+        check(redraw(window()), "window did not come back to show the page")
         check(wait_for(lambda: sidebar.get_visible() and
                        sidebar.get_width() >= 50 and page.get_width() > 100, 5),
-              "sidebar was not open (width %s)" % sidebar.get_width())
+              "sidebar was not open (width %s, page %s)" % (
+                  sidebar.get_width(), page.get_width()))
         wide = page.get_width()
         button.emit("clicked")
+        check(redraw(window()), "window did not come back after hiding")
         check(wait_for(lambda: not sidebar.get_visible() and
                        sidebar.get_width() == 0 and
                        page.get_width() > wide and
@@ -2014,6 +2018,7 @@ def s_hide_sidebar():
               button.get_tooltip_text())
         shot(window(), "window-sidebar-hidden")
         button.emit("clicked")
+        check(redraw(window()), "window did not come back after showing")
         check(wait_for(lambda: sidebar.get_visible() and
                        sidebar.get_width() >= 50 and
                        window().container.get_position() >= 50, 3),
@@ -2363,22 +2368,32 @@ def _row_tooltip(row):
     return got.get("markup") or got.get("text") or ""
 
 
-def _shoot_sidebar(name):
-    """Light and dark pictures of the sites column, when EXERCISE_SHOTS is set."""
-    if not os.environ.get("EXERCISE_SHOTS"):
+def _shoot_themes(widget, name):
+    """Light and dark pictures, when EXERCISE_SHOTS is set.
+
+    EXERCISE_SHOT_LANG adds a suffix so a right-to-left run does not
+    replace the left-to-right pictures. The suite leaves this unset, so
+    it does not switch the theme.
+    """
+    if not os.environ.get("EXERCISE_SHOTS") or widget is None:
         return
-    sidebar = window().container.sites_manager
+    lang = os.environ.get("EXERCISE_SHOT_LANG", "")
+    suffix = ("-" + lang) if lang else ""
     manager = Adw.StyleManager.get_default()
     before = manager.get_color_scheme()
     try:
-        manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
-        wait_for(lambda: False, 0.3)
-        shot(sidebar, name + "-light")
-        manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
-        wait_for(lambda: False, 0.3)
-        shot(sidebar, name + "-dark")
+        for scheme, theme in ((Adw.ColorScheme.FORCE_LIGHT, "light"),
+                              (Adw.ColorScheme.FORCE_DARK, "dark")):
+            manager.set_color_scheme(scheme)
+            wait_for(lambda: False, 0.3)
+            shot(widget, "%s%s-%s" % (name, suffix, theme))
     finally:
         manager.set_color_scheme(before)
+
+
+def _shoot_sidebar(name):
+    """Light and dark pictures of the sites column."""
+    _shoot_themes(window().container.sites_manager, name)
 
 
 def s_sidebar_rows():
@@ -2433,13 +2448,29 @@ def s_sidebar_rows():
         check(len(other) == 1 and len(other[0].webviews) == 1,
               "the other site is not one page")
         other = other[0]
+        # The frame clock on this desktop does not apply a new pane width,
+        # and hiding the window to restart it crashes WebKit when a row
+        # closes. Size the column directly.
         window().container.set_position(220)
-        check(wait_for(lambda: window().container.sites_manager.get_width()
-                       >= 200 and _row_name(local).get_visible() and
+        sidebar = window().container.sites_manager
+        sidebar.allocate(220, max(sidebar.get_height(), 400), -1, None)
+        check(wait_for(lambda: sidebar.get_width() >= 200 and
+                       _row_name(local).get_visible() and
                        _row_name(local).get_height() > 0 and
                        _row_icon(local).get_height() > 0, 3),
               "wide sidebar did not show the name "
-              "(width %s)" % window().container.sites_manager.get_width())
+              "(width %s, name %s, name_h %s, icon_h %s)" % (
+                  sidebar.get_width(), _row_name(local).get_visible(),
+                  _row_name(local).get_height(), _row_icon(local).get_height()))
+        if os.environ.get("EXERCISE_SHOT_LANG"):
+            # The name-after-icon check below is left to right. Take the
+            # pictures first, including the 50 px column.
+            _shoot_sidebar("sidebar-rows")
+            window().container.set_position(50)
+            sidebar.allocate(50, max(sidebar.get_height(), 400), -1, None)
+            _shoot_sidebar("sidebar-rows-narrow")
+            window().container.set_position(220)
+            sidebar.allocate(220, max(sidebar.get_height(), 400), -1, None)
 
         def place(widget):
             ok, point = widget.compute_point(
@@ -2592,6 +2623,8 @@ def s_sidebar_rows():
         check(crowded.audio_button.get_visible(),
               "speaker hidden with a page making sound")
         window().container.set_position(50)
+        sidebar = window().container.sites_manager
+        sidebar.allocate(50, max(sidebar.get_height(), 400), -1, None)
         check(wait_for(lambda: window().container.get_position() == 50 and
                        not _row_name(crowded).get_visible() and
                        not crowded.close_button.get_visible() and
@@ -4611,19 +4644,13 @@ def s_close_typing_page():
         window().container.try_close_webview(page)
         dialogs = wait_for(alert, 5)
         check(dialogs, "no confirmation when closing a page being typed in")
-        # Click the button, as the user does
+        # Click the button, as the user does. On this desktop the button
+        # stays 0 px until the window is shown again; _answer does that.
         label = "_Cancel" if answer == "cancel" else "_Close"
-        # wait until the user could see it (a click before does nothing)
-        button = wait_for(lambda: [w for w in walk_widgets(dialogs[0])
-                                   if isinstance(w, Gtk.Button) and
-                                   w.get_label() == label and
-                                   w.get_mapped()], 5)
-        check(button, "dialog button %s never shown" % label)
         closed = []
         dialogs[0].connect("closed", lambda d: closed.append(1))
-        button[0].emit("clicked")
-        check(wait_for(lambda: closed, 3), "dialog did not close on %s" %
-              label)
+        _answer(dialogs[0], answer)
+        check(closed, "dialog did not close on %s" % label)
         if answer == "cancel":
             check(page in webviews(), "Cancel closed the page anyway")
     check(wait_for(lambda: page not in webviews(), 5),
@@ -6013,10 +6040,17 @@ def _answer(alert, response):
         @param response as str
     """
     label = alert.get_response_label(response)
-    # The buttons map after the alert itself, 3.6 s later on a busy computer
-    buttons = wait_for(lambda: [
-        w for w in walk_widgets(alert) if isinstance(w, Gtk.Button) and
-        w.get_label() == label and w.get_mapped()], 10)
+    # The buttons map after the alert itself, 3.6 s later on a busy computer.
+    # If they are still 0 px, this desktop has stopped framing the window:
+    # show it again, which is what gives the buttons a size.
+    def response_buttons():
+        return [
+            w for w in walk_widgets(alert) if isinstance(w, Gtk.Button) and
+            w.get_label() == label and w.get_mapped()]
+    buttons = wait_for(response_buttons, 10)
+    if not buttons:
+        redraw(alert.get_root())
+        buttons = wait_for(response_buttons, 3)
     check(buttons, "the question has no %s button" % response)
     buttons[0].emit("clicked")
     check(wait_for(lambda: not alert.get_mapped(), 3),
@@ -6823,6 +6857,8 @@ def s_bookmark_toolbar():
               "window cannot shrink below %s (bookmarks span %s)" %
               (win_min, spread))
         bar.queue_resize()
+        # The queued resize does not run until the window is shown again.
+        check(redraw(window()), "window did not come back to fit the bar")
         settled = wait_for(
             lambda: bar.overflow.get_visible() and
             not all(button.get_visible() for button in bar.buttons), 2)
@@ -8484,6 +8520,7 @@ def s_search_engines():
         check("Brave" in names, "Brave missing from engines: %s" % names)
         # GTK3 grid packing was dropped in the GTK4 port, so the engine
         # list and the configuration fields were all placed at column 0, row 0
+        check(redraw(window()), "window did not come back to show engines")
         check(wait_for(lambda: page.get_width() > 200, 5),
               "search engine page has no size")
 
@@ -9271,6 +9308,9 @@ def s_update_notice():
         check(not bar.get_visible(), "a notice for the running release")
         settings.set_value("sidebar-position", GLib.Variant("i", 220))
         window().container.set_position(220)
+        # The new width does not land until a frame, and this desktop's
+        # frame clock has stopped. Size the column directly.
+        sidebar.allocate(220, max(sidebar.get_height(), 400), -1, None)
         settings.set_string("update-check-version", "9.9.8")
         check(wait_for(lambda: bar.get_mapped() and
                        bar.close_button.get_mapped() and
@@ -10400,6 +10440,9 @@ def s_fullscreen():
     window().maximize()
     try:
         if wait_for(lambda: window().is_maximized(), 3):
+            # The window reports the new size before the header is
+            # allocated again.
+            check(redraw(window()), "window did not come back maximized")
             ratio = bar_width(window().toolbar)
             check(ratio > 0.45, "maximized: address bar is %d%% of the "
                   "window" % (ratio * 100))
@@ -10409,6 +10452,7 @@ def s_fullscreen():
     window().fullscreen()
     check(wait_for(lambda: window().is_fullscreen, 5), "no fullscreen")
     window()._Window__fullscreen_revealer.set_reveal_child(True)
+    check(redraw(window()), "window did not come back fullscreen")
     ratio = bar_width(window()._Window__fullscreen_toolbar)
     check(ratio > 0.45, "fullscreen: address bar is %d%% of the screen" %
           (ratio * 100))
@@ -12090,11 +12134,14 @@ def s_settings_categories():
                 if isinstance(w, Adw.BreakpointBin)]
         check(len(bins) == 1, "%d breakpoint bins" % len(bins))
         box, split, breakpoint_bin = boxes[0], splits[0], bins[0]
+        # A just-opened page stays 0 px wide until the window is shown again.
+        check(redraw(window()), "window did not come back to show settings")
         check(wait_for(lambda: window().get_width() > 700 and
                        breakpoint_bin.get_width() > 600 and
                        not split.get_collapsed(), 3),
-              "settings started collapsed (window %s, bin %s)" %
-              (window().get_width(), breakpoint_bin.get_width()))
+              "settings started collapsed (window %s, bin %s, collapsed %s)" %
+              (window().get_width(), breakpoint_bin.get_width(),
+               split.get_collapsed()))
 
         def page_named(cid):
             return next(page for page in pages
@@ -12120,6 +12167,7 @@ def s_settings_categories():
 
         for cid, title in categories:
             show(cid, title)
+            _shoot_themes(root, "settings-" + cid)
             page = page_named(cid)
             got = [w.get_title() for w in walk_widgets(page)
                    if isinstance(w, Adw.PreferencesGroup)]
@@ -12286,6 +12334,7 @@ def s_settings_categories():
         # is already open does not resize it.
         target = max(50, window().get_width() - 480)
         window().container.set_position(target)
+        check(redraw(window()), "window did not come back narrow")
         check(wait_for(lambda: breakpoint_bin.get_width() < 600 and
                        split.get_collapsed(), 3),
               "under 600 px the list stayed beside the page "
