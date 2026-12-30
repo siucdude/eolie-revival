@@ -234,7 +234,8 @@ class WebViewSignals(WebViewMenuSignals, WebViewJsSignals):
             if self.loading_state in [LoadingState.ERROR,
                                       LoadingState.STOPPED] or\
                     webview.is_ephemeral or\
-                    not is_http:
+                    not is_http or\
+                    App().phishing.is_listed(self.__uri):
                 return
             mtime = round(time(), 2)
             history_id = App().history.add(self.__title, self.__uri, mtime)

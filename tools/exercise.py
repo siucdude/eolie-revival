@@ -2502,6 +2502,15 @@ def s_phishing_warning():
         check("localhost" in _js("document.body.innerText"),
               "the warning does not name the site")
         shot(page, "phishing_warning")
+        # The title of the page before can come late, with the new address
+        # already set and the state not yet
+        from eolie.define import LoadingState
+        state = page._loading_state
+        page._loading_state = LoadingState.LOADING
+        page.notify("title")
+        page._loading_state = state
+        check(App().history.get_id(fake + "/page2.html") is None,
+              "a late title put the fake site in the history")
 
         def reached():
             return [path for host, path in asked
@@ -8742,7 +8751,8 @@ def s_totp_keyring():
         if state["fail_search"]:
             state["fail_search"] = False
             raise RuntimeError("could not search")
-        loaded = Secret.SearchFlags.LOAD_SECRETS in result.flags
+        # Not "in": PyGObject 3.48 (Ubuntu 24.04) has plain numbers here
+        loaded = bool(result.flags & Secret.SearchFlags.LOAD_SECRETS)
         found = []
         for item in state["items"]:
             if matches(item.attributes, result.attributes):

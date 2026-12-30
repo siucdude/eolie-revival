@@ -52,8 +52,10 @@ install_data(
   install_mode: 'rwxr-xr-x',
 )
 
+# The same file as run_local.py uses. There were two until 0.14.0, and a key that
+# was only in the other one ended the installed app.
 install_data(
-  project_id + '.gschema.xml',
+  join_paths('glib-2.0', 'schemas', project_id + '.gschema.xml'),
   install_dir: join_paths(get_option('datadir'), 'glib-2.0', 'schemas'),
 )
 
@@ -110,7 +112,8 @@ endif
 compile_schemas = find_program('glib-compile-schemas', required: false)
 if compile_schemas.found()
   test('Validate schema file', compile_schemas,
-       args: ['--strict', '--dry-run', meson.current_source_dir()])
+       args: ['--strict', '--dry-run',
+              join_paths(meson.current_source_dir(), 'glib-2.0', 'schemas')])
 endif
 
 subdir('icons')
