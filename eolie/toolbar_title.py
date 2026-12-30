@@ -69,6 +69,17 @@ class ToolbarTitle(Gtk.Box):
             @param dialog as WebKit.ScriptDialog
         """
         if dialog.get_message():
+            container = self.__window.container
+            if container.in_settings:
+                # The handler's return used to drop the dialog. Hold it
+                # until settings close, then show it on the page.
+                dialog.ref()
+
+                def later(held=dialog):
+                    self.show_javascript(held)
+                    held.unref()
+                container.defer_page_question(later)
+                return
             from eolie.popover_javascript import JavaScriptPopover
             popover = JavaScriptPopover(dialog, self.__window)
             popover.set_parent(self)

@@ -25,13 +25,15 @@ from eolie.container_overlay import OverlayContainer
 from eolie.container_webview import WebViewContainer
 from eolie.container_reading import ReadingContainer
 from eolie.container_responsive import ResponsiveContainer
+from eolie.container_settings import SettingsContainer
 from eolie.utils import open_uri
 
 
 class Container(Gtk.Paned,
                 OverlayContainer, StackContainer,
                 SidebarContainer, ExposeContainer,
-                WebViewContainer, ReadingContainer, ResponsiveContainer):
+                WebViewContainer, ReadingContainer, ResponsiveContainer,
+                SettingsContainer):
     """
         Main Eolie view
     """
@@ -46,6 +48,7 @@ class Container(Gtk.Paned,
         """
         self._window = window
         Gtk.Paned.__init__(self)
+        SettingsContainer.__init__(self)
         StackContainer.__init__(self)
         OverlayContainer.__init__(self)
         SidebarContainer.__init__(self)
@@ -64,6 +67,7 @@ class Container(Gtk.Paned,
             Load uri in current view
             @param uri as str
         """
+        self.leave_settings()
         if self.webview is not None:
             self.webview.load_uri(uri)
 

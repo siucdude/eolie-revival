@@ -68,6 +68,8 @@ class Window(Adw.ApplicationWindow, WindowState):
         self.__escape_keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         self.__escape_keys.connect("key-pressed", self.__on_escape_pressed)
         self.add_controller(self.__escape_keys)
+        # Key release is a second event. Settings already used this Escape.
+        self.__settings_escape = False
         # An accelerator would run after the focused page, and the page
         # eats F9. Handle it here, before the page sees the key.
         self.__sidebar_keys = Gtk.EventControllerKey.new()
@@ -604,6 +606,23 @@ class Window(Adw.ApplicationWindow, WindowState):
                     Gdk.ModifierType.SHIFT_MASK |
                     Gdk.ModifierType.SUPER_MASK):
             return False
+        # A sub-page goes back first, then the search is cleared, then
+        # settings close. The page behind is left alone.
+        container = self.__container
+        if container is not None and container.in_settings:
+            # The release handler also sees Escape. It must not close the
+            # overview or leave reading mode on the way out of settings.
+            self.__settings_escape = True
+            view = container.settings_view
+            if view is not None and view.pop_subpage():
+                return True
+            entry = None if view is None else view.search_entry
+            if entry is not None and entry.get_text():
+                entry.set_text("")
+                return True
+            container.leave_settings()
+            return True
+        self.__settings_escape = False
         return self.close_empty_new_tab()
 
     def __on_key_released(self, controller, keyval, keycode, state):
@@ -618,6 +637,9 @@ class Window(Adw.ApplicationWindow, WindowState):
         if keyval == Gdk.KEY_Control_L:
             self.__container.ctrl_released()
         elif keyval == Gdk.KEY_Escape:
+            if self.__settings_escape:
+                self.__settings_escape = False
+                return
             self.__container.set_expose(False)
             if self.__container.reading:
                 self.__container.toggle_reading()
@@ -629,6 +651,29 @@ class Window(Adw.ApplicationWindow, WindowState):
             @param param as GLib.Variant
         """
         string = param.get_string()
+        # Settings cover the page. These shortcuts act on settings, or do
+        # nothing, so the hidden page is not reloaded, printed or zoomed.
+        if self.__container is not None and self.__container.in_settings:
+            if string == "close_page":
+                self.__container.leave_settings()
+                return
+            if string == "find":
+                view = self.__container.settings_view
+                entry = None if view is None else view.search_entry
+                if entry is not None:
+                    entry.grab_focus()
+                return
+            if string == "settings":
+                self.__container.leave_settings()
+                return
+            allowed = {
+                "uri", "bookmarks", "fullscreen", "quit", "new_page",
+                "private", "last_page", "previous", "next", "previous_site",
+                "next_site", "previous_space", "next_space", "history",
+                "search", "expose", "show_sidebar",
+            }
+            if string not in allowed:
+                return
         if string == "uri":
             if self.is_fullscreen and self.__fullscreen_revealer is not None:
                 self.__fullscreen_revealer.set_reveal_child(True)
@@ -654,10 +699,7 @@ class Window(Adw.ApplicationWindow, WindowState):
         elif string == "reload":
             self.container.webview.reload()
         elif string == "settings":
-            # Rework all this code to use actions like in Lollypop
-            from eolie.dialog_settings import SettingsDialog
-            dialog = SettingsDialog(self)
-            dialog.show()
+            self.__container.show_settings()
         elif string == "home":
             self.container.webview.load_uri(App().start_page)
         elif string == "source":

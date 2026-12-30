@@ -32,7 +32,7 @@ install_data(
   'PopoverWebView.ui',
   'RowDownload.ui',
   'ScriptsMenu.ui',
-  'SettingsDialog.ui',
+  'SettingsView.ui',
   'Shortcuts.ui',
   'SitesManagerChild.ui',
   'ToolbarActions.ui',

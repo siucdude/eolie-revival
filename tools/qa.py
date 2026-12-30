@@ -59,7 +59,8 @@ AREAS = [
     (r"eolie/(pages_manager|sites_manager|menu_sites|menu_pages)",
      ["sidebar", "tab", "spaces", "overview"]),
     (r"eolie/(widget_find)", ["find"]),
-    (r"eolie/(dialog_settings|dialog_search|dialog_modify_ua|search)|"
+    (r"eolie/(dialog_settings|settings_view|container_settings|"
+     r"dialog_search|dialog_modify_ua|search)|"
      r"data/.*[Ss]ettings",
      ["settings", "search", "user_agent", "stats"]),
     (r"eolie/(database_history|menu_history|dialog_clear|popover_history)",

@@ -161,7 +161,7 @@ class UserScriptsPage(Adw.NavigationPage):
     def __init__(self, dialog):
         """
             Init page
-            @param dialog as Adw.PreferencesWindow
+            @param dialog as SettingsView
         """
         Adw.NavigationPage.__init__(self)
         self.set_title(_("User scripts"))
@@ -344,7 +344,10 @@ class UserScriptsPage(Adw.NavigationPage):
         files.add_pattern("*.js")
         files.add_pattern("*.css")
         dialog.set_default_filter(files)
-        dialog.open(self.__dialog, None, self.__on_file_chosen)
+        parent = self.__dialog.get_root() if self.__dialog is not None else None
+        if not isinstance(parent, Gtk.Window):
+            parent = App().active_window
+        dialog.open(parent, None, self.__on_file_chosen)
 
     def __on_file_chosen(self, dialog, result):
         """

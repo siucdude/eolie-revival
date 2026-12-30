@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gdk, Gio, Pango, Adw
+from gi.repository import Gtk, GLib, Gio, Pango, Adw
 
 from gettext import gettext as _
 
@@ -22,9 +22,9 @@ from eolie.define import App
 from eolie.telemetry import HELP_TEXT
 
 
-class SettingsDialog:
+class SettingsView(Adw.Bin):
     """
-        Dialog showing Eolie settings
+        Settings shown in the place of the page
     """
 
     __BOOLEAN = ["night-mode", "show-bookmarks-bar", "use-system-fonts",
@@ -47,15 +47,18 @@ class SettingsDialog:
 
     def __init__(self, window):
         """
-            Init dialog
+            Init settings
             @param window as Window
         """
+        Adw.Bin.__init__(self)
         self.__window = window
+        self.__category = ""
+        self.__key = ""
         self.__locked = []
         self.__passwords_helper = PasswordsHelper()
         builder = Gtk.Builder()
-        builder.add_from_file(get_resource_path("/org/gnome/Eolie/SettingsDialog.ui"))
-        self.__settings_dialog = builder.get_object("settings_dialog")
+        builder.add_from_file(get_resource_path(
+            "/org/gnome/Eolie/SettingsView.ui"))
         builder.get_object("telemetry_group").set_description(_(HELP_TEXT))
         self.__phishing_row = builder.get_object("phishing-protection_row")
         self.__describe_phishing_list()
@@ -75,7 +78,7 @@ class SettingsDialog:
         if self.__download_chooser_button:
             self.__download_chooser_button.connect("clicked",
                                                    self._on_download_chooser_clicked)
-        # Ids as in SettingsDialog.ui (the GTK3 file connected these there;
+        # Ids as in SettingsView.ui (the GTK3 file connected these there;
         # a lookup with guessed ids left four of them doing nothing)
         for btn_id, handler in (
                 ("search_engines_button", self._on_configure_engines_clicked),
@@ -119,15 +122,86 @@ class SettingsDialog:
             widget.connect("notify::selected", self._on_combo_changed)
         self.__start_page_custom_entry.set_visible(
             App().settings.get_enum("start-page") == 4)
-        self.__multi_press = Gtk.EventControllerKey.new()
-        self.__multi_press.connect("key-released", self.__on_key_released)
-        self.__settings_dialog.add_controller(self.__multi_press)
+        # The two pages stay as they are. Task 5 places the nine categories.
+        self.__pages = builder.get_object("settings_pages")
+        switcher = Adw.ViewSwitcher()
+        switcher.set_policy(Adw.ViewSwitcherPolicy.WIDE)
+        switcher.set_stack(self.__pages)
+        switcher.set_halign(Gtk.Align.CENTER)
+        body = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
+        body.append(switcher)
+        body.append(self.__pages)
+        self.__pages.set_vexpand(True)
+        root = Adw.NavigationPage.new(body, _("Settings"))
+        self.__nav = Adw.NavigationView()
+        self.__nav.add(root)
+        self.__nav.set_pop_on_escape(False)
+        self.__nav.set_vexpand(True)
+        self.__search = Gtk.SearchEntry()
+        self.__search.set_placeholder_text(_("Search"))
+        self.__search.set_hexpand(True)
+        self.__search.set_margin_top(6)
+        self.__search.set_margin_bottom(6)
+        self.__search.set_margin_start(12)
+        self.__search.set_margin_end(12)
+        outer = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
+        outer.append(self.__search)
+        outer.append(self.__nav)
+        self.set_child(outer)
+        self.set_hexpand(True)
+        self.set_vexpand(True)
 
-    def show(self):
+    def show_category(self, name, key=""):
         """
-            Show dialog
+            Show one category. Task 5 moves the rows; privacy and passwords
+            stay on the Privacy page until then.
+            @param name as str
+            @param key as str
         """
-        self.__settings_dialog.show()
+        names = ("general", "appearance", "start", "tabs", "search",
+                 "privacy", "passwords", "websites", "about")
+        self.__category = name if name in names else ""
+        self.__key = key or ""
+        page = "privacy" if name in ("privacy", "passwords") else "general"
+        self.__pages.set_visible_child_name(page)
+
+    def push_subpage(self, page):
+        """
+            Show a page over the categories
+            @param page as Adw.NavigationPage
+        """
+        self.__nav.push(page)
+
+    def pop_subpage(self):
+        """
+            Go back one page. False on the categories page.
+            @return bool
+        """
+        return bool(self.__nav.pop())
+
+    def release(self):
+        """
+            Drop the widgets. Their signal handlers keep this view alive,
+            so closing has to let go of them or every open stays in memory.
+        """
+        self.set_child(None)
+        self.__pages = None
+        self.__nav = None
+        self.__search = None
+        self.__locked = []
+        self.__phishing_row = None
+        self.__start_page_custom_entry = None
+        self.__download_chooser_button = None
+        self.__passwords_helper = None
+        self.__window = None
+
+    @property
+    def search_entry(self):
+        """
+            The settings search. Matching results is task 6.
+            @return Gtk.SearchEntry
+        """
+        return self.__search
 
 #######################
 # PROTECTED           #
@@ -186,7 +260,10 @@ class SettingsDialog:
         dir_uri = App().settings.get_value("download-uri").get_string()
         if dir_uri:
             dialog.set_initial_folder(Gio.File.new_for_uri(dir_uri))
-        dialog.select_folder(self.__settings_dialog, None,
+        parent = self.get_root()
+        if not isinstance(parent, Gtk.Window):
+            parent = self.__window
+        dialog.select_folder(parent, None,
                              self.__on_file_chosen, "download-uri",
                              self.__download_chooser_button)
 
@@ -204,8 +281,7 @@ class SettingsDialog:
             @param button as Gtk.Button
         """
         from eolie.dialog_user_scripts import UserScriptsPage
-        self.__settings_dialog.push_subpage(
-            UserScriptsPage(self.__settings_dialog))
+        self.push_subpage(UserScriptsPage(self))
 
     def _on_configure_notifications_clicked(self, button):
         """
@@ -319,18 +395,7 @@ class SettingsDialog:
             for window in App().windows:
                 window.update_zoom_level(True)
         except Exception as e:
-            Logger.error("SettingsDialog::__on_default_zoom_changed(): %s", e)
-
-    def __on_key_released(self, event_controller, keyval, keycode, state):
-        """
-            Quit on escape
-            @param event_controller as Gtk.EventController
-            @param keyval as int
-            @param keycode as int
-            @param state as Gdk.ModifierType
-        """
-        if keyval == Gdk.KEY_Escape:
-            self.__settings_dialog.destroy()
+            Logger.error("SettingsView::__on_default_zoom_changed(): %s", e)
 
     def __on_file_chosen(self, dialog, result, key, button):
         """
@@ -386,12 +451,9 @@ class SettingsDialog:
             @param widget as Gtk.Widget emitting "destroy-me" (its back button)
             @param title as str
         """
-        # GTK3 put sub-dialogs in a Gtk.Stack; the window is now an
-        # AdwPreferencesWindow, which has subpages for this
         page = Adw.NavigationPage.new(widget, title)
-        widget.connect("destroy-me",
-                       lambda w: self.__settings_dialog.pop_subpage())
-        self.__settings_dialog.push_subpage(page)
+        widget.connect("destroy-me", lambda w: self.pop_subpage())
+        self.push_subpage(page)
 
     def __on_font_desc_changed(self, button, pspec, key, webkit_key):
         """

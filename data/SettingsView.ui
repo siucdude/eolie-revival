@@ -21,11 +21,15 @@
     <property name="step-increment">1</property>
     <property name="page-increment">10</property>
   </object>
-  <object class="AdwPreferencesWindow" id="settings_dialog">
-    <property name="modal">True</property>
-    <property name="default-width">650</property>
-    <property name="default-height">650</property>
+  <object class="AdwViewStack" id="settings_pages">
+    <property name="hexpand">True</property>
+    <property name="vexpand">True</property>
     <child>
+      <object class="AdwViewStackPage">
+        <property name="name">general</property>
+        <property name="title" translatable="yes">General</property>
+        <property name="icon-name">applications-system-symbolic</property>
+        <property name="child">
       <object class="AdwPreferencesPage">
         <property name="title" translatable="yes">General</property>
         <property name="visible">True</property>
@@ -425,8 +429,15 @@
           </object>
         </child>
       </object>
+        </property>
+      </object>
     </child>
     <child>
+      <object class="AdwViewStackPage">
+        <property name="name">privacy</property>
+        <property name="title" translatable="yes">Privacy</property>
+        <property name="icon-name">security-high-symbolic</property>
+        <property name="child">
       <object class="AdwPreferencesPage">
         <property name="title" translatable="yes">Privacy</property>
         <property name="visible">True</property>
@@ -629,6 +640,8 @@
             </child>
           </object>
         </child>
+      </object>
+        </property>
       </object>
     </child>
   </object>

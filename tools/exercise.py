@@ -2783,13 +2783,7 @@ def s_sidebar_footer():
                 None if param is None else param.get_string()))
         footer.settings_button.emit("clicked")
         check(seen == ["settings"], "settings activated %s" % seen)
-        for dialog in Gtk.Window.list_toplevels():
-            if isinstance(dialog, Adw.PreferencesWindow):
-                dialog.close()
-        check(wait_for(lambda: not any(
-            isinstance(w, Adw.PreferencesWindow) and w.get_visible()
-            for w in Gtk.Window.list_toplevels()), 3),
-              "settings stayed open")
+        _leave_settings()
 
         before = len(sidebar_rows())
         for number in range(2, 10):
@@ -2868,9 +2862,7 @@ def s_sidebar_footer():
     finally:
         if handler is not None:
             action.disconnect(handler)
-        for dialog in Gtk.Window.list_toplevels():
-            if isinstance(dialog, Adw.PreferencesWindow) and dialog.get_visible():
-                dialog.close()
+        _leave_settings()
         win.close_popovers()
         for page in opened:
             if page in list(win.container.webviews):
@@ -3229,13 +3221,11 @@ def s_download_stays_closed():
     # A page can start a download by itself, and Eolie opened the file with
     # another app when it was done. The setting has a new name: Settings
     # used to save "on" for everyone who only looked at it.
-    from eolie.dialog_settings import SettingsDialog
     settings = App().settings
     settings.reset("open-finished-downloads")
-    dialog = SettingsDialog(window())
-    dialog.show()
+    _open_settings()
     wait_for(lambda: False, 0.5)
-    dialog._SettingsDialog__settings_dialog.close()
+    _leave_settings()
     for key in ("open-finished-downloads", "enable-suggestions"):
         check(settings.get_user_value(key) is None,
               "opening Settings saved %s" % key)
@@ -3860,7 +3850,6 @@ def s_phishing_warning():
 
 def s_phishing_setting():
     # The switch says how old the list is, and warns when it is old
-    from eolie.dialog_settings import SettingsDialog
     from eolie.phishing import PhishingList
     protection = App().phishing
     before = protection.list
@@ -3870,13 +3859,13 @@ def s_phishing_setting():
                                   (30, "out of date", True)):
             protection.list = None if days is None else PhishingList(
                 _phishing_file({"fake.example"}, days))
-            settings = SettingsDialog(window())
-            row = settings._SettingsDialog__phishing_row
+            view, _root = _open_settings()
+            row = view._SettingsView__phishing_row
             check(wanted in row.get_subtitle(),
                   "%s days: %r" % (days, row.get_subtitle()))
             check(row.has_css_class("warning") is old,
                   "%s days: the warning colour is wrong" % days)
-            settings._SettingsDialog__settings_dialog.destroy()
+            _leave_settings()
         check(App().settings.get_user_value("phishing-protection") is None,
               "looking at the settings saved the switch")
     finally:
@@ -7242,12 +7231,438 @@ def s_zoom():
         App().websettings.set("zoom", page.uri, None)
 
 
+def s_settings_in_page():
+    # Settings take the page's place. The sidebar stays, the page behind
+    # is not reloaded, and a question from that page waits until they close.
+    from gettext import gettext as _
+    from eolie.container_notification import ContainerNotification
+    from eolie.popover_geolocation import GeolocationPopover
+    from eolie.popover_javascript import JavaScriptPopover
+    from eolie.spaces import DEFAULT_SPACE
+    check(load(BASE + "/index.html"), "index did not load")
+    check(load(BASE + "/page2.html"), "page2 did not load")
+    check(load(BASE + "/page3.html"), "page3 did not load")
+    page = current()
+    page.go_back()
+    check(wait_for(lambda: (page.get_uri() or "").endswith("/page2.html") and
+                   not page.is_loading(), 10),
+          "did not go back to page2 (%s)" % page.get_uri())
+    # Back would leave page2, forward would return to page3. A tall page
+    # keeps a scroll position a reload would drop.
+    scrolled = _eval(page,
+                     "(() => { const el = document.documentElement;"
+                     " const body = document.body;"
+                     " el.style.minHeight = '8000px';"
+                     " if (body) body.style.minHeight = '8000px';"
+                     " window.scrollTo(0, 900);"
+                     " const top = (document.scrollingElement || el).scrollTop;"
+                     " return String(top); })()")
+    check(wait_for(lambda: (_scroll(page) or 0) > 400, 3),
+          "page did not scroll (%s, first %s)" % (_scroll(page), scrolled))
+    spot = _scroll(page)
+    windows = len(App().get_windows())
+    rows = len(sidebar_rows())
+    count = len(webviews())
+    zoom = page.get_zoom_percent()
+    events = []
+    page.connect("load-changed",
+                 lambda _w, event: events.append((event, page.get_uri() or ""))
+                 if event == WebKit.LoadEvent.STARTED else None)
+    mark = [0]
+    space_ids = []
+
+    def shortcut(name):
+        window().lookup_action("shortcut").activate(GLib.Variant("s", name))
+
+    def opened():
+        return bool(getattr(window().container, "in_settings", False))
+
+    def fresh():
+        return events[mark[0]:]
+
+    def same_page(where):
+        check(current() is page, "%s left the page" % where)
+        check(not fresh(), "%s loaded the page again (%s)" % (where, fresh()))
+        check((_scroll(page) or 0) > 400, "%s lost the scroll position" % where)
+
+    def show_page_icons():
+        entry = window().toolbar.title.entry
+        entry.lock_button.set_visible(True)
+        entry.icons.show_readable_button(True)
+        for button in _page_icon_buttons():
+            name = button.get_icon_name() or ""
+            if name in ("non-starred-symbolic", "starred-symbolic"):
+                button.set_visible(True)
+
+    def assert_open(how):
+        check(opened(), "%s did not open settings in the page" % how)
+        check(window().container.sites_manager.get_visible(),
+              "%s hid the sidebar" % how)
+        check(len(App().get_windows()) == windows,
+              "%s opened a window" % how)
+        check(len(sidebar_rows()) == rows, "%s added a sidebar row" % how)
+        check(len(webviews()) == count, "%s changed the page count" % how)
+        check(current() is page, "%s switched pages" % how)
+        entry = window().toolbar.title.entry
+        check(not entry.editing, "%s left the address bar editing" % how)
+        check(entry.placeholder.get_text() == _("Settings"),
+              "%s address bar shows %r" % (how, entry.placeholder.get_text()))
+        shown = [b.get_icon_name() for b in _page_icon_buttons()
+                 if b.get_mapped() and (b.get_icon_name() or "") in (
+                     "non-starred-symbolic", "starred-symbolic",
+                     "view-dual-symbolic", "channel-insecure-symbolic",
+                     "channel-secure-symbolic", "dialog-password-symbolic")]
+        check(not entry.lock_button.get_mapped() and not shown,
+              "%s still shows %s" % (how, shown or "the lock"))
+        check(not any(isinstance(w, Adw.PreferencesWindow) and w.get_visible()
+                      for w in Gtk.Window.list_toplevels()),
+              "%s opened a settings window" % how)
+        check(not fresh(), "%s reloaded the page (%s)" % (how, fresh()))
+        check((_scroll(page) or 0) > 400, "%s lost the scroll position" % how)
+
+    def close_open_settings():
+        if opened():
+            shortcut("settings")
+            check(wait_for(lambda: not opened(), 3), "settings stayed open")
+        for dialog in Gtk.Window.list_toplevels():
+            if isinstance(dialog, Adw.PreferencesWindow) and dialog.get_visible():
+                dialog.close()
+
+    def escape():
+        window()._Window__escape_keys.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+
+    try:
+        from eolie.menu_application import ApplicationMenu
+        ApplicationMenu(window())  # the menu item adds app.settings
+        for how, open_it in (
+                ("the menu", lambda: App().lookup_action(
+                    "settings").activate(None)),
+                ("Ctrl+,", lambda: shortcut("settings")),
+                ("the gear", lambda: _footer().settings_button.emit(
+                    "clicked"))):
+            show_page_icons()
+            check(any(b.get_mapped() and (b.get_icon_name() or "") ==
+                      "view-dual-symbolic" for b in _page_icon_buttons()),
+                  "reader icon was not shown before %s" % how)
+            if how == "Ctrl+,":
+                check("<Control>comma" in App().get_accels_for_action(
+                    "win.shortcut::settings"), "Ctrl+, is not settings")
+            mark[0] = len(events)
+            open_it()
+            assert_open(how)
+            close_open_settings()
+            same_page(how)
+
+        for name, accel in (("close_page", "<Control>w"),
+                            ("find", "<Control>f"),
+                            ("reload", "<Control>r"),
+                            ("print", "<Control>p"),
+                            ("save", "<Shift><Control>s"),
+                            ("source", "<Shift><Control>c"),
+                            ("backward", "<Alt>Left"),
+                            ("forward", "<Alt>Right"),
+                            ("zoom_in", "<Control>plus"),
+                            ("zoom_out", "<Control>minus"),
+                            ("zoom_default", "<Control>0")):
+            check(accel in App().get_accels_for_action(
+                "win.shortcut::" + name), "%s is not %s" % (accel, name))
+        show_page_icons()
+        mark[0] = len(events)
+        shortcut("settings")
+        assert_open("again")
+        calls = {"print": 0, "save": 0}
+        real_print = WebKit.PrintOperation.run_dialog
+        real_save = Gtk.FileDialog.save
+
+        def fake_print(*_args, **_kwargs):
+            calls["print"] += 1
+
+        def fake_save(*_args, **_kwargs):
+            calls["save"] += 1
+
+        WebKit.PrintOperation.run_dialog = fake_print
+        Gtk.FileDialog.save = fake_save
+        try:
+            for name in ("reload", "print", "save", "source", "backward",
+                         "forward", "zoom_in", "zoom_out", "zoom_default"):
+                shortcut(name)
+            check(page.get_uri().endswith("/page2.html"),
+                  "a shortcut left %s" % page.get_uri())
+            check(page.get_zoom_percent() == zoom and
+                  page.can_go_back() and page.can_go_forward(),
+                  "a shortcut changed the page")
+            check(len(webviews()) == count, "a shortcut opened a page")
+            check(not fresh(), "a shortcut loaded the page (%s)" % fresh())
+            check(calls == {"print": 0, "save": 0},
+                  "print or save ran (%s)" % calls)
+            check(not window().container.find_widget.get_search_mode(),
+                  "find opened on the page")
+        finally:
+            WebKit.PrintOperation.run_dialog = real_print
+            Gtk.FileDialog.save = real_save
+        shortcut("find")
+        view = _mapped_settings_view()
+        search = _settings_search(view)
+        # SearchEntry keeps the focus on its inner Gtk.Text
+        check(search is not None and wait_for(lambda: _holds_focus(search), 2),
+              "Ctrl+F did not focus the settings search")
+        check(not window().container.find_widget.get_search_mode(),
+              "Ctrl+F opened find on the page")
+        sub = Adw.NavigationPage.new(Gtk.Label(label="Sub"), "Sub")
+        view.push_subpage(sub)
+        search.set_text("dark")
+        check(wait_for(lambda: sub.get_mapped(), 3), "sub-page did not open")
+        escape()
+        check(opened() and not sub.get_mapped() and search.get_text() == "dark",
+              "Escape did not leave the sub-page first")
+        escape()
+        check(opened() and search.get_text() == "",
+              "Escape did not clear the search")
+        escape()
+        check(not opened(), "Escape did not close settings")
+        same_page("Escape")
+
+        # Decision 8. Each one leaves. The page behind stays put.
+        leaves = []
+
+        def reopen():
+            show_page_icons()
+            mark[0] = len(events)
+            shortcut("settings")
+            assert_open("reopen")
+
+        reopen()
+        shortcut("settings")
+        check(not opened(), "opening settings again left them open")
+        same_page("opening settings again")
+
+        reopen()
+        shortcut("close_page")
+        check(not opened() and len(webviews()) == count and current() is page,
+              "Ctrl+W closed the page")
+        same_page("Ctrl+W")
+
+        reopen()
+        row = [r for r in sidebar_rows() if page in r.webviews][0]
+        row.get_parent().emit("row-activated", row)
+        check(not opened(), "a click on the site left settings open")
+        same_page("a click on the site")
+
+        reopen()
+        shortcut("new_page")
+        check(not opened(), "a new page left settings open")
+        check(not fresh(), "a new page reloaded the one behind (%s)" % fresh())
+        if current() is not page:
+            window().container.close_webview(current())
+        check(wait_for(lambda: current() is page, 3),
+              "the page behind did not come back")
+        same_page("a new page")
+
+        reopen()
+        other = App().spaces.add("Elsewhere", "#3584e4", "")
+        space_ids.append(other.id)
+        window().set_space(other.id)
+        check(not opened(), "another space left settings open")
+        check(not fresh(), "another space reloaded the page (%s)" % fresh())
+        check((_scroll(page) or 0) > 400, "another space lost the scroll")
+        window().set_space(DEFAULT_SPACE)
+        for extra in list(webviews()):
+            if extra.space == other.id and extra in list(webviews()):
+                window().container.close_webview(extra)
+        App().spaces.remove(other.id)
+        space_ids.remove(other.id)
+        check(current() is page, "Default did not return to the page")
+        same_page("another space")
+
+        reopen()
+        window().container.set_expose(True)
+        check(not opened() and window().container.in_expose,
+              "the overview left settings open")
+        check((_scroll(page) or 0) > 400, "the overview lost the scroll")
+        check(not fresh(), "the overview reloaded the page")
+        window().container.set_expose(False)
+        check(wait_for(lambda: not window().container.in_expose, 3),
+              "the overview stayed open")
+        same_page("the overview")
+
+        import gc
+        import weakref
+        refs = []
+        for _turn in range(10):
+            shortcut("settings")
+            held = _mapped_settings_view()
+            check(held is not None, "settings did not open again")
+            refs.append(weakref.ref(held))
+            del held
+            shortcut("settings")
+            check(wait_for(lambda: not opened(), 3), "settings stayed open")
+            gc.collect()
+        shortcut("settings")
+        held = _mapped_settings_view()
+        check(held is not None, "settings did not open the last time")
+        refs.append(weakref.ref(held))
+        del held
+        wait_for(lambda: False, 0.2)
+        gc.collect()
+        live = [ref for ref in refs if ref() is not None]
+        check(len(live) == 1, "%d settings views are still alive" % len(live))
+        shortcut("settings")
+        check(wait_for(lambda: not opened(), 3), "the last settings stayed")
+
+        shortcut("settings")
+        check(opened(), "settings did not open for a page question")
+        _eval(page, "window.__r = 'pending'; setTimeout(() => "
+              "{ window.__r = String(alert('hi')); }, 0); "
+              "try { Notification.requestPermission(); } catch (e) {}"
+              "try { navigator.geolocation.getCurrentPosition(() => {}, "
+              "() => {}); } catch (e) {} 1")
+        wait_for(lambda: False, 0.8)
+
+        def asking():
+            return [w for w in walk_widgets(window())
+                    if w.get_mapped() and isinstance(
+                        w, (JavaScriptPopover, GeolocationPopover,
+                            ContainerNotification))]
+        check(not asking(), "a page question showed over settings")
+        shortcut("settings")
+        check(wait_for(lambda: not opened(), 3), "settings stayed open")
+        check(wait_for(asking, 5),
+              "the page question did not show after settings closed")
+        for popover in asking():
+            if isinstance(popover, Gtk.Popover):
+                popover.popdown()
+            else:
+                popover.set_visible(False)
+        same_page("a page question")
+
+        show_page_icons()
+        mark[0] = len(events)
+        shortcut("settings")
+        assert_open("before an address")
+        target = BASE + "/page3.html"
+        window().toolbar.title.entry.widget.set_text(target)
+        press_key(window().toolbar.title.entry.widget, Gdk.KEY_Return)
+        check(not opened(), "an address left settings open")
+        check(wait_for(lambda: (current().get_uri() or "") == target and
+                       not current().is_loading(), 10),
+              "the address did not load (%s)" % current().get_uri())
+        check(all(target in (uri or "") or not uri for _event, uri in fresh()),
+              "leaving reloaded the old page (%s)" % fresh())
+        leaves.append(True)
+        check(leaves, "a leave was skipped")
+    finally:
+        close_open_settings()
+        for dialog in list(Gtk.Window.list_toplevels()):
+            if isinstance(dialog, Adw.PreferencesWindow) and dialog.get_visible():
+                dialog.close()
+        window().close_popovers()
+        if window().container.in_expose:
+            window().container.set_expose(False)
+        try:
+            window().toolbar.title.entry.icons.show_readable_button(False)
+        except Exception:
+            pass
+        if window().space != DEFAULT_SPACE:
+            window().set_space(DEFAULT_SPACE)
+        for space_id in list(space_ids):
+            for extra in list(webviews()):
+                if getattr(extra, "space", None) == space_id:
+                    window().container.close_webview(extra)
+            if App().spaces.get(space_id) is not None:
+                App().spaces.remove(space_id)
+        for popover in list(walk_widgets(window())):
+            if isinstance(popover, (JavaScriptPopover, GeolocationPopover)) \
+                    and popover.get_mapped():
+                popover.popdown()
+
+
+def _eval(webview, script):
+    """One JavaScript value from this page, as text."""
+    out = []
+
+    def finish(view, result):
+        try:
+            value = view.evaluate_javascript_finish(result)
+            out.append(None if value is None else value.to_string())
+        except GLib.Error:
+            out.append(None)
+    webview.evaluate_javascript(script, -1, None, None, None, finish)
+    wait_for(lambda: out, 3)
+    return out[0] if out else None
+
+
+def _scroll(webview):
+    text = _eval(webview,
+                 "String((document.scrollingElement || "
+                 "document.documentElement).scrollTop)")
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _page_icon_buttons():
+    entry = window().toolbar.title.entry
+    buttons = [entry.lock_button]
+    buttons += [w for w in walk_widgets(entry.icons)
+                if isinstance(w, Gtk.Button)]
+    return buttons
+
+
+def _mapped_settings_view():
+    try:
+        from eolie.settings_view import SettingsView
+    except ImportError:
+        return None
+    return next((w for w in walk_widgets(window())
+                 if isinstance(w, SettingsView) and w.get_mapped()), None)
+
+
+def _settings_search(view):
+    if view is None:
+        return None
+    found = [w for w in walk_widgets(view) if isinstance(w, Gtk.SearchEntry)]
+    return found[0] if found else None
+
+
+def _holds_focus(widget):
+    """True when widget or a child inside it has the keyboard focus."""
+    if widget.is_focus() or widget.has_focus():
+        return True
+    child = widget.get_first_child()
+    while child is not None:
+        if _holds_focus(child):
+            return True
+        child = child.get_next_sibling()
+    return False
+
+
+def _open_settings():
+    """Open settings in the page. root is the view: it holds the pages."""
+    container = window().container
+    if getattr(container, "in_settings", False):
+        container.leave_settings()
+        wait_for(lambda: not container.in_settings, 3)
+    window().lookup_action("shortcut").activate(GLib.Variant("s", "settings"))
+    view = wait_for(_mapped_settings_view, 5)
+    check(view is not None, "settings did not open")
+    return view, view
+
+
+def _leave_settings():
+    """Close settings. Nothing to do when they are already closed."""
+    container = window().container
+    if not getattr(container, "in_settings", False):
+        return
+    container.leave_settings()
+    check(wait_for(lambda: not container.in_settings, 3),
+          "settings stayed open")
+
+
 def s_settings_dialog():
-    from eolie.dialog_settings import SettingsDialog
-    dialog = SettingsDialog(window())
-    dialog.show()
+    _open_settings()
     wait_for(lambda: False, 1)
-    dialog._SettingsDialog__settings_dialog.close()
+    _leave_settings()
 
 
 def s_settings_fonts():
@@ -7255,13 +7670,10 @@ def s_settings_fonts():
     # to open pages. GTK3 FontButton.get_font_name() is gone, and it gave
     # "Family Size", which WebKit cannot use as a family.
     from gi.repository import Pango
-    from eolie.dialog_settings import SettingsDialog
     App().settings.set_value("use-system-fonts", GLib.Variant("b", False))
     App().settings.set_value("font-serif", GLib.Variant("s", "Sans"))
-    dialog = SettingsDialog(window())
-    dialog.show()
+    _view, root = _open_settings()
     wait_for(lambda: False, 0.5)
-    root = dialog._SettingsDialog__settings_dialog
 
     def walk(widget):
         yield widget
@@ -7289,14 +7701,13 @@ def s_settings_fonts():
               "DejaVu Serif", "page font not updated (got %r)" %
               current().get_settings().get_property("serif-font-family"))
     finally:
-        root.close()
+        _leave_settings()
         wait_for(lambda: False, 0.5)
 
 
 def s_settings_choosers():
     # Download folder chooser (GTK3 FileChooserDialog -> Gtk.FileDialog). The
     # dialog is a desktop portal, so a stub picks for the user.
-    from eolie.dialog_settings import SettingsDialog
     folder = os.path.join(TMP, "dl-choice")
     os.makedirs(folder, exist_ok=True)
     stubs = {}
@@ -7309,10 +7720,9 @@ def s_settings_choosers():
         setattr(Gtk.FileDialog, name, fake)
         setattr(Gtk.FileDialog, name + "_finish",
                 lambda dialog, result, p=path: Gio.File.new_for_path(p))
-    settings = SettingsDialog(window())
-    root = settings._SettingsDialog__settings_dialog
+    view, root = _open_settings()
     try:
-        settings._on_download_chooser_clicked(None)
+        view._on_download_chooser_clicked(None)
         check(wait_for(lambda: App().settings.get_value(
             "download-uri").get_string().endswith("/dl-choice"), 5),
               "download folder not saved")
@@ -7320,7 +7730,7 @@ def s_settings_choosers():
         for name, func in stubs.items():
             setattr(Gtk.FileDialog, name, func)
         App().settings.reset("download-uri")
-        root.close()
+        _leave_settings()
         wait_for(lambda: False, 0.5)
 
 
@@ -7750,11 +8160,8 @@ def s_user_scripts_link():
 
 
 def s_user_scripts_settings():
-    from eolie.dialog_settings import SettingsDialog
     from eolie.dialog_user_scripts import UserScriptPage, UserScriptsPage
-    settings = SettingsDialog(window())
-    settings.show()
-    root = settings._SettingsDialog__settings_dialog
+    settings, root = _open_settings()
 
     def on_page(kind):
         return wait_for(lambda: [w for w in walk_widgets(root)
@@ -7777,7 +8184,8 @@ def s_user_scripts_settings():
         page.add_file(Gio.File.new_for_path(path))
 
         def alerts():
-            return [w for w in walk_widgets(root)
+            # An alert is parented on the window, not under settings
+            return [w for w in walk_widgets(window())
                     if isinstance(w, Adw.AlertDialog) and w.get_mapped()]
         asked = wait_for(alerts, 5)
         check(asked and asked[0].get_heading() == "Add “plain.js”?",
@@ -7834,7 +8242,7 @@ def s_user_scripts_settings():
         check(wait_for(lambda: len(App().user_scripts.scripts) == 3 and
                        len(rows()) == 3, 5), "not removed")
     finally:
-        root.close()
+        _leave_settings()
         _clear_user_scripts()
         wait_for(lambda: False, 0.5)
 
@@ -7961,13 +8369,10 @@ def s_search_engines():
     # bang another engine uses is refused (GTK3 key-press-event handler).
     import json
     from eolie.define import EOLIE_DATA_PATH
-    from eolie.dialog_settings import SettingsDialog
     from eolie.dialog_search_engine import SearchEngineDialog
     path = os.path.join(EOLIE_DATA_PATH, "search_engines.json")
-    settings = SettingsDialog(window())
-    settings.show()
+    settings, root = _open_settings()
     wait_for(lambda: False, 0.5)
-    root = settings._SettingsDialog__settings_dialog
     try:
         settings._on_configure_engines_clicked(None)
         engines = wait_for(lambda: [w for w in walk_widgets(root)
@@ -8022,16 +8427,14 @@ def s_search_engines():
             if len(v) > 4), 5),
               "bang not saved to search_engines.json after Back")
     finally:
-        root.close()
+        _leave_settings()
         wait_for(lambda: False, 0.5)
 
 
 def s_settings_dropdowns():
     # Start page / cookies / history drop downs (GTK3 ComboBoxText) show
     # and save the GSettings enums; "Custom" start page shows its entry
-    from eolie.dialog_settings import SettingsDialog
-    settings = SettingsDialog(window())
-    root = settings._SettingsDialog__settings_dialog
+    settings, root = _open_settings()
     try:
         widgets = {w.get_name(): w for w in walk_widgets(root)
                    if isinstance(w, Gtk.DropDown)}
@@ -8053,7 +8456,7 @@ def s_settings_dropdowns():
         widgets["history-storage"].set_selected(5)
         check(abs(App().history_clear_time() - now) < 5,
               "'Do not keep' keeps history")
-        entry = settings._SettingsDialog__start_page_custom_entry
+        entry = settings._SettingsView__start_page_custom_entry
         widgets["start-page"].set_selected(4)
         check(entry.get_visible(), "custom start page entry not shown")
         widgets["start-page"].set_selected(0)
@@ -8061,14 +8464,13 @@ def s_settings_dropdowns():
     finally:
         for key in ("start-page", "history-storage"):
             App().settings.reset(key)
-        root.close()
+        _leave_settings()
         wait_for(lambda: False, 0.3)
 
 
 def s_settings_subpages():
     # Every Settings sub-page opens and its Back button returns (they used a
     # GTK3 Gtk.Stack that the libadwaita window does not have: crashed).
-    from eolie.dialog_settings import SettingsDialog
     # A chosen download folder, as real users have, with a long path (a
     # cloud-synced folder): the button showed the whole path, could not
     # shrink, and squeezed the "Folder" title to one letter per line
@@ -8077,13 +8479,11 @@ def s_settings_subpages():
                              "OneDrive", "Shared", "Downloads")
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(downloads, None)))
-    settings = SettingsDialog(window())
-    settings.show()
+    settings, root = _open_settings()
     wait_for(lambda: False, 0.5)
-    root = settings._SettingsDialog__settings_dialog
     shot(root, "settings_general")
     try:
-        button = settings._SettingsDialog__download_chooser_button
+        button = settings._SettingsView__download_chooser_button
         row = button.get_ancestor(Adw.ActionRow)
         check(row and button.get_width() < 0.6 * row.get_width(),
               "download folder button takes %d of %d px of its row" %
@@ -8131,7 +8531,7 @@ def s_settings_subpages():
             check(wait_for(lambda: not back[0].get_mapped(), 5),
                   "%s: back button did not return" % method)
     finally:
-        root.close()
+        _leave_settings()
         wait_for(lambda: False, 0.5)
 
 
@@ -8222,9 +8622,7 @@ def s_telemetry():
               "send_default_pii" not in three and
               three["release"] == "eolie@0.11.2", "sentry 3 options")
 
-        from eolie.dialog_settings import SettingsDialog
-        settings = SettingsDialog(window())
-        root = settings._SettingsDialog__settings_dialog
+        _view, root = _open_settings()
         try:
             groups = [w for w in walk_widgets(root)
                       if isinstance(w, Adw.PreferencesGroup) and
@@ -8237,7 +8635,7 @@ def s_telemetry():
                   not switch[0].get_active(),
                   "statistics switch is not off")
         finally:
-            root.close()
+            _leave_settings()
             wait_for(lambda: False, 0.2)
 
         dialog = telemetry.ask(window())
@@ -8561,14 +8959,11 @@ def s_settings_page():
     # Every section and row is labelled (the GTK4 .ui lost all titles) and
     # every switch shows its setting: GTK4 switches have "active" (knob)
     # and "state" (lit track); setting only state lit "off" switches
-    from eolie.dialog_settings import SettingsDialog
     settings_on = ("open-finished-downloads", "enable-suggestions", "remember-passwords")
     for key in settings_on:
         App().settings.set_value(key, GLib.Variant("b", True))
     App().settings.set_value("autoplay-videos", GLib.Variant("b", False))
-    settings = SettingsDialog(window())
-    settings.show()
-    root = settings._SettingsDialog__settings_dialog
+    _view, root = _open_settings()
     try:
         wait_for(lambda: False, 0.5)
         pages = [w for w in walk_widgets(root)
@@ -8608,7 +9003,7 @@ def s_settings_page():
         check(not App().settings.get_value("open-finished-downloads").get_boolean(),
               "switching off did not save")
     finally:
-        root.close()
+        _leave_settings()
         for key in settings_on:
             App().settings.reset(key)
         App().settings.reset("autoplay-videos")
@@ -11424,7 +11819,7 @@ def s_totp_qr():
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_space_card, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_sidebar_footer, s_sidebar_downloads, s_history_popover, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
-             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
+             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_in_page, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]

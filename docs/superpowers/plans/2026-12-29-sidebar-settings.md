@@ -227,7 +227,7 @@ Tooltips: "History", "Downloads", "Closed pages", "Preferences".
 - `Container.show_settings(self, category: str = "", key: str = "")`,
   `Container.leave_settings(self)`, `Container.in_settings -> bool`.
 
-- [ ] **Step 1:** scenario `s_settings_in_page`:
+- [x] **Step 1:** scenario `s_settings_in_page`:
   - the menu item, Ctrl+, and the gear open it: `in_settings`, the sidebar visible, no
     new window in `App().get_windows()`, no new row in the sidebar, page count unchanged
   - the address bar shows "Settings" and no lock, star or reader icon
@@ -239,8 +239,8 @@ Tooltips: "History", "Downloads", "Closed pages", "Preferences".
   - closing and opening again ten times leaves one `SettingsView` (weak references)
   - a page that asks for something meanwhile (JS dialog, permission): its dialog does
     not appear over the settings before they are left
-- [ ] **Step 2:** it fails.
-- [ ] **Step 3:** first the move alone: `git mv`, class and names, one `Adw.NavigationView`
+- [x] **Step 2:** it fails.
+- [x] **Step 3:** first the move alone: `git mv`, class and names, one `Adw.NavigationView`
   in place of the window's sub-pages, the two `AdwPreferencesPage` still as they are.
   Remove `Adw.PreferencesWindow`, its Escape controller and its size. The view is made
   when it is opened and disposed of when it is left, as the dialog was.
@@ -249,7 +249,7 @@ Tooltips: "History", "Downloads", "Closed pages", "Preferences".
   `load_uri()`. In `Window.__on_shortcut_action`, one test at the top handles
   `in_settings`: a table of the names that are allowed, and what `close_page`, `find`
   and `settings` do instead.
-- [ ] **Step 4:** scenarios that open the dialog use a helper `_open_settings()` that
+- [x] **Step 4:** scenarios that open the dialog use a helper `_open_settings()` that
   returns `(view, root)`, and `_leave_settings()` in place of `root.close()`. It passes,
   and all `settings`, `user_scripts`, `telemetry`, `passwords`, `clear_data` and
   `search_engines` scenarios. **Step 5:** commit: `feat: settings open in the page area`.

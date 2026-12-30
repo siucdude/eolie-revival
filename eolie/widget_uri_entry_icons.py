@@ -119,6 +119,16 @@ class UriEntryIcons(Gtk.Box):
         else:
             self.__bookmark_button.set_icon_name("non-starred-symbolic")
 
+    def set_page_actions_visible(self, visible):
+        """
+            Star and reader. Settings hides both. Showing them again shows
+            the star; the page decides whether the reader comes back.
+            @param visible as bool
+        """
+        self.__bookmark_button.set_visible(visible)
+        if not visible:
+            self.__readability_button.set_visible(False)
+
     def show_readable_button(self, show):
         """
             Show readable button

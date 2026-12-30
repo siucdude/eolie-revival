@@ -41,6 +41,7 @@ class UriEntry(Gtk.Overlay):
         self.__window = window
         self.__task_helper = TaskHelper()
         self.__input_warning_shown = False
+        self.__showing_settings = False
         self.__entry_changed_id = None
         self.__secure_content = True
         self.__layout_id = None
@@ -177,6 +178,8 @@ class UriEntry(Gtk.Overlay):
             Set toolbar URI
             @param uri as str
         """
+        if self.__showing_settings:
+            return
         self.set_tooltip_text(uri)
         self.__input_warning_shown = False
         self.__secure_content = True
@@ -190,7 +193,7 @@ class UriEntry(Gtk.Overlay):
             Set the window title. The idle bar shows the URI.
             @param title as str
         """
-        if not title:
+        if self.__showing_settings or not title:
             return
         self.__window.set_title(title)
         if not self.editing:
@@ -226,10 +229,37 @@ class UriEntry(Gtk.Overlay):
         if child:
             self.__popover.popup(child)
 
+    def show_settings_label(self, show):
+        """
+            Address bar while settings take the page: "Settings", and no
+            lock, star or reader icon. Restores the page's address after.
+            @param show as bool
+        """
+        if show:
+            self.__showing_settings = True
+            self.__show_location_row()
+            self.__location_label.set_text(_("Settings"))
+            self.__location_button.set_tooltip_text("")
+            self.__lock_button.set_visible(False)
+            self.__icons.set_page_actions_visible(False)
+            self.__window.set_title(_("Settings"))
+            return
+        self.__showing_settings = False
+        self.__lock_button.set_visible(True)
+        self.__icons.set_page_actions_visible(True)
+        webview = self.__window.container.webview
+        if webview is None:
+            self.set_default_placeholder()
+            return
+        self.set_uri(webview.uri or "")
+        self.set_title(webview.title or webview.uri or "")
+
     def set_default_placeholder(self):
         """
             Show search placeholder
         """
+        if self.__showing_settings:
+            return
         if self.__location_label.get_text() == _("Search or enter address") \
                 and self.__lock_button.get_icon_name() == \
                 "system-search-symbolic":

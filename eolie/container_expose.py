@@ -39,12 +39,37 @@ class ExposeContainer:
         self.__expose_stack.add_named(self._stack, "stack")
         self.__expose_stack.add_named(self.__pages_manager, "expose")
 
+    def add_settings(self, view):
+        """
+            Show settings in the page area
+            @param view as SettingsView
+        """
+        current = self.__expose_stack.get_child_by_name("settings")
+        if current is not None and current is not view:
+            self.__expose_stack.remove(current)
+        if view.get_parent() is None:
+            view.set_hexpand(True)
+            view.set_vexpand(True)
+            self.__expose_stack.add_named(view, "settings")
+        self.__expose_stack.set_visible_child_name("settings")
+
+    def remove_settings(self, view):
+        """
+            Take settings out of the page area
+            @param view as SettingsView
+        """
+        if self.__expose_stack.get_visible_child_name() == "settings":
+            self.__expose_stack.set_visible_child_name("stack")
+        if view.get_parent() is self.__expose_stack:
+            self.__expose_stack.remove(view)
+
     def set_expose(self, expose):
         """
             Show current views
             @param expose as bool
         """
         if expose:
+            self.leave_settings()
             self.__pages_manager.update_sort(self.sites_manager.sort)
             self.__pages_manager.set_filtered(True)
         else:

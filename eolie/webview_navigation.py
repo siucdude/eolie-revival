@@ -270,6 +270,22 @@ class WebViewNavigation:
             @param webview as WebKit.WebView
             @param request as WebKit.PermissionRequest
         """
+        if self.window.container.in_settings:
+            # PermissionRequest.ref() is unsupported here. The callback
+            # holds the request until settings close.
+            def later(held=request):
+                self.__answer_permission(webview, held)
+            self.window.container.defer_page_question(later)
+            return True
+        return self.__answer_permission(webview, request)
+
+    def __answer_permission(self, webview, request):
+        """
+            Ask, or remember, a permission from the page
+            @param webview as WebView
+            @param request as WebKit.PermissionRequest
+            @return bool
+        """
         def on_allow_notifications(parsed):
             values = list(App().settings.get_value("notification-domains"))
             values.append("%s;%s" % (parsed.scheme, parsed.netloc))

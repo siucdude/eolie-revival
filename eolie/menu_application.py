@@ -117,9 +117,10 @@ class ApplicationMenu(Gio.Menu):
             @param action as Gio.SimpleAction
             @param param as GLib.Variant
         """
-        from eolie.dialog_settings import SettingsDialog
-        dialog = SettingsDialog(self.__window)
-        dialog.show()
+        # The same path as Ctrl+, and the sidebar button, including
+        # closing settings when they are already open
+        self.__window.lookup_action("shortcut").activate(
+            GLib.Variant("s", "settings"))
 
     def __on_about_activate(self, action, param):
         """

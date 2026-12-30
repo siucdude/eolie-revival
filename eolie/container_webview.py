@@ -67,15 +67,17 @@ class WebViewContainer:
         accept_tls = App().websettings.accepts_tls(webview.uri)
         self._window.toolbar.end.show_tls_button(accept_tls)
         self._window.toolbar.actions.set_actions(self.__current_webview)
+        if webview.get_uri() is None and\
+                webview.uri is not None and\
+                webview.related is None:
+            webview.load_uri(webview.uri)
+        if self.in_settings:
+            return
         self._window.toolbar.title.entry.set_uri(webview.uri)
         self._window.toolbar.title.entry.icons.show_geolocation(False)
         self._window.toolbar.title.entry.icons.show_readable_button(False)
         self._window.toolbar.title.entry.icons.set_loading(False)
         self._window.toolbar.title.entry.progress.hide()
-        if webview.get_uri() is None and\
-                webview.uri is not None and\
-                webview.related is None:
-            webview.load_uri(webview.uri)
         if webview.uri == "populars:":
             self._window.toolbar.title.entry.set_default_placeholder()
         else:
@@ -114,6 +116,8 @@ class WebViewContainer:
             @param webview as WebView
             @param title as str
         """
+        if self.in_settings:
+            return
         self._window.toolbar.title.entry.set_title(title)
 
     def __on_uri_changed(self, webview, uri):
@@ -122,6 +126,8 @@ class WebViewContainer:
             @param webview as WebView
             @param uri as str
         """
+        if self.in_settings:
+            return
         if self.reading:
             self.toggle_reading()
         accept_tls = App().websettings.accepts_tls(uri)
@@ -154,6 +160,8 @@ class WebViewContainer:
             @param webview as WebView
             @param status as bool
         """
+        if self.in_settings:
+            return
         self._window.toolbar.title.entry.icons.show_readable_button(status)
 
     def __on_load_changed(self, webview, event):
@@ -162,6 +170,8 @@ class WebViewContainer:
             @param webview as WebView
             @param event as WebKit.LoadEvent
         """
+        if self.in_settings:
+            return
         parsed = urlparse(webview.uri)
         wanted_scheme = parsed.scheme in ["http", "https", "file"]
         if event == WebKit.LoadEvent.STARTED:
