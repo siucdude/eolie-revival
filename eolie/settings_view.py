@@ -431,9 +431,16 @@ class SettingsView(Adw.Bin):
 
     def pop_subpage(self):
         """
-            Go back one page. False on the categories page.
+            Go back one page. False on the categories page, and while
+            search results cover the navigation view. A hidden sub-page
+            must not take the Escape that clears the search.
             @return bool
         """
+        if self.__nav is None:
+            return False
+        if self.__body is not None and \
+                self.__body.get_visible_child_name() != "browse":
+            return False
         return bool(self.__nav.pop())
 
     def release(self):
@@ -619,6 +626,8 @@ class SettingsView(Adw.Bin):
         row.set_title(_("Clear personal data"))
         row.set_name("clear-personal-data")
         row.add_suffix(button)
+        # The title activates the same button the gear icon uses.
+        row.set_activatable_widget(button)
         if group is not None:
             group.add(row)
 
@@ -690,10 +699,33 @@ class SettingsView(Adw.Bin):
         """
         self.__open_result(row)
 
+    def __pop_to_categories(self):
+        """
+            Drop every sub-page. Search results sit in front of the
+            navigation view, so the pop happens before that view is shown.
+        """
+        nav = self.__nav
+        if nav is None:
+            return
+        animate = nav.get_animate_transitions()
+        nav.set_animate_transitions(False)
+        try:
+            while not self.__released and self.__nav is nav:
+                page = nav.get_visible_page()
+                if page is None or nav.get_previous_page(page) is None:
+                    break
+                if not nav.pop():
+                    break
+        finally:
+            if not self.__released and self.__nav is nav:
+                nav.set_animate_transitions(animate)
+
     def __open_result(self, row):
         """
             Open the result's category. Deferred so removing the result
-            list does not happen inside its own click.
+            list does not happen inside its own click. A sub-page that
+            was open under the results is popped first, or the row stays
+            underneath it.
             @param row as Gtk.ListBoxRow
         """
         source = getattr(row, "setting_row", None)
@@ -704,6 +736,7 @@ class SettingsView(Adw.Bin):
         def go():
             if self.__released or self.__search is None:
                 return False
+            self.__pop_to_categories()
             self.__search.set_text("")
             self.show_category(category)
             self.__mark_row(source)

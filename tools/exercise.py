@@ -7445,14 +7445,20 @@ def s_settings_in_page():
               "Ctrl+F opened find on the page")
         sub = Adw.NavigationPage.new(Gtk.Label(label="Sub"), "Sub")
         view.push_subpage(sub)
-        search.set_text("dark")
         check(wait_for(lambda: sub.get_mapped(), 3), "sub-page did not open")
+        # Results cover the navigation view. Escape clears the search and
+        # uncovers the sub-page. It does not pop a page that is hidden.
+        search.set_text("dark")
+        check(wait_for(lambda: not sub.get_mapped() and
+                       search.get_text() == "dark", 3),
+              "search did not cover the sub-page")
         escape()
-        check(opened() and not sub.get_mapped() and search.get_text() == "dark",
-              "Escape did not leave the sub-page first")
+        check(wait_for(lambda: opened() and search.get_text() == "" and
+                       sub.get_mapped(), 3),
+              "Escape did not clear the search and uncover the sub-page")
         escape()
-        check(opened() and search.get_text() == "",
-              "Escape did not clear the search")
+        check(opened() and not sub.get_mapped() and search.get_text() == "",
+              "Escape did not leave the visible sub-page")
         escape()
         check(not opened(), "Escape did not close settings")
         same_page("Escape")
@@ -8563,12 +8569,27 @@ def s_settings_subpages():
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(downloads, None)))
     settings, root = _open_settings()
-    wait_for(lambda: False, 0.5)
     shot(root, "settings_general")
     try:
+        def layout(widget):
+            # A covered window gets no frame, so a new page stays at 0 px.
+            parent = widget.get_parent()
+            if parent is None or parent.get_width() <= 0:
+                return
+            rect = Gdk.Rectangle()
+            rect.x, rect.y = 0, 0
+            rect.width, rect.height = parent.get_width(), parent.get_height()
+            parent.size_allocate(rect, -1)
+
         button = settings._SettingsView__download_chooser_button
         row = button.get_ancestor(Adw.ActionRow)
-        check(row and button.get_width() < 0.6 * row.get_width(),
+        layout(settings)
+        check(wait_for(lambda: row is not None and row.get_width() > 0 and
+                       button.get_width() > 0, 3),
+              "download folder row was not drawn (button %d of row %d, view %d)" %
+              (button.get_width(), row.get_width() if row else 0,
+               settings.get_width()))
+        check(button.get_width() < 0.6 * row.get_width(),
               "download folder button takes %d of %d px of its row" %
               (button.get_width(), row.get_width() if row else 0))
         check(row.get_subtitle() == downloads,
@@ -8576,7 +8597,7 @@ def s_settings_subpages():
         # Click the buttons on the page (they were connected by guessed ids
         # that did not exist: the buttons did nothing)
         for method in ("Search engines", "Notifications",
-                       "Navigation data", "Remember passwords"):
+                       "Clear personal data", "Remember passwords"):
             rows = [w for w in walk_widgets(root)
                     if isinstance(w, Adw.ActionRow) and
                     w.get_title() == method]
@@ -8586,6 +8607,9 @@ def s_settings_subpages():
                        not isinstance(w, (Gtk.Switch, Gtk.ToggleButton)) and
                        w.get_buildable_id()]
             check(buttons, "%r row has no button" % method)
+            if method == "Clear personal data":
+                check(rows[0].get_activatable_widget() is buttons[0],
+                      "Clear personal data title does not open the page")
             buttons[0].emit("clicked")
 
             def back_buttons():
@@ -8594,22 +8618,27 @@ def s_settings_subpages():
                         w.get_buildable_id() == "back_button"]
             back = wait_for(back_buttons, 5)
             check(back, "%s: no sub-page with a back button shown" % method)
-            wait_for(lambda: False, 0.5)   # let the slide-in finish
             shot(root, "settings_" + method.replace(" ", "_").lower())
             # One back button (libadwaita adds its own to an AdwHeaderBar
             # in a sub-page; Eolie's does the saving) ...
-            bars = [w for w in walk_widgets(root)
-                    if isinstance(w, Adw.HeaderBar) and w.get_mapped() and
-                    w.get_ancestor(Adw.NavigationPage) is not None]
-            arrows = [w for bar in bars[-1:] for w in walk_widgets(bar)
+            def stacked():
+                layout(settings)
+                bars = [w for w in walk_widgets(root)
+                        if isinstance(w, Adw.HeaderBar) and w.get_mapped() and
+                        w.get_ancestor(Adw.NavigationPage) is not None]
+                if not bars or root.get_width() <= 0:
+                    return None
+                if bars[-1].get_width() <= 0.8 * root.get_width():
+                    return None
+                return bars
+            bars = wait_for(stacked, 3)
+            check(bars, "%s: header bar squeezed (sub-page not stacked)" %
+                  method)
+            arrows = [w for w in walk_widgets(bars[-1])
                       if isinstance(w, Gtk.Button) and w.get_mapped() and
                       w.get_icon_name() == "go-previous-symbolic"]
             check(len(arrows) == 1, "%s: %d back buttons" %
                   (method, len(arrows)))
-            # ... and the header spans the page: GTK4 grids without
-            # <layout> rows put header, list and button side by side
-            check(bars and bars[-1].get_width() > 0.8 * root.get_width(),
-                  "%s: header bar squeezed (sub-page not stacked)" % method)
             back[0].emit("clicked")
             check(wait_for(lambda: not back[0].get_mapped(), 5),
                   "%s: back button did not return" % method)
@@ -12685,6 +12714,40 @@ def s_settings_search_page():
                      if labels and labels[0] == "Clear personal data")
         clear.get_parent().emit("row-activated", clear)
         opened("Clear personal data")
+
+        # A sub-page stays pushed while results cover it. Opening a result
+        # shows that row. Escape clears the search and leaves the hidden
+        # page where it was.
+        sub = Adw.NavigationPage.new(Gtk.Label(label="Hidden sub"), "Hidden")
+        view.push_subpage(sub)
+        check(wait_for(lambda: sub.get_mapped(), 3),
+              "the sub-page did not open")
+        entry.set_text("history")
+        check(wait_for(lambda: titles()[:1] == ["Navigation data"] and
+                       not sub.get_mapped(), 2),
+              "results did not cover the sub-page (%s)" % titles())
+        nav_row = next(row for row, labels in result_rows()
+                       if labels and labels[0] == "Navigation data")
+        nav_row.get_parent().emit("row-activated", nav_row)
+        opened("Navigation data")
+        check(not sub.get_mapped(),
+              "opening a result left the sub-page on top")
+
+        view.push_subpage(sub)
+        check(wait_for(lambda: sub.get_mapped(), 3),
+              "the sub-page did not open again")
+        entry.set_text("history")
+        check(wait_for(lambda: result_rows() and not sub.get_mapped(), 2),
+              "results did not cover the sub-page again")
+        window()._Window__escape_keys.emit(
+            "key-pressed", Gdk.KEY_Escape, 0, 0)
+        check(wait_for(lambda: entry.get_text() == "" and sub.get_mapped() and
+                       window().container.in_settings, 3),
+              "Escape cleared nothing, or it closed the hidden page")
+        check(not result_rows(), "Escape left the result list up")
+        view.pop_subpage()
+        check(wait_for(lambda: not sub.get_mapped(), 3),
+              "the sub-page stayed after the search was cleared")
 
         # A row added to the built page is found, with no extra table entry.
         # A space name and the download path are contents, not settings.

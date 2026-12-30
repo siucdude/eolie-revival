@@ -606,8 +606,10 @@ class Window(Adw.ApplicationWindow, WindowState):
                     Gdk.ModifierType.SHIFT_MASK |
                     Gdk.ModifierType.SUPER_MASK):
             return False
-        # A sub-page goes back first, then the search is cleared, then
-        # settings close. The page behind is left alone.
+        # A visible sub-page goes back first, then the search is cleared,
+        # then settings close. Results cover the navigation view, so a
+        # hidden sub-page does not take the Escape that clears the search.
+        # The page behind is left alone.
         container = self.__container
         if container is not None and container.in_settings:
             # The release handler also sees Escape. It must not close the
