@@ -129,6 +129,16 @@ class DownloadButton(Gtk.Overlay):
             popover.unparent()
         GLib.timeout_add(2000, close_notice)
 
+    def hide_idle_progress(self):
+        """
+            Nothing is downloading. Take the bar down. The button stays.
+        """
+        self.__drop_progress_watch()
+        if self.__hide_id is not None:
+            GLib.source_remove(self.__hide_id)
+            self.__hide_id = None
+        self.__progress.hide()
+
     def in_sidebar(self):
         """
             This button lives under the sites column
@@ -237,11 +247,23 @@ class DownloadButton(Gtk.Overlay):
         """
             @param download as WebKit.Download
         """
+        if not App().download_manager.active:
+            return
         fraction = download.get_estimated_progress()
         if fraction <= 0:
             return
         self.__progress.set_fraction(fraction)
         self.__progress.show()
+
+    def __complete_progress(self):
+        """
+            A real finish fills the bar, then hides it a second later.
+        """
+        self.__progress.set_fraction(1.0)
+        self.__button.add_css_class("selected")
+        if self.__hide_id is not None:
+            GLib.source_remove(self.__hide_id)
+        self.__hide_id = GLib.timeout_add(1000, self.__hide_progress)
 
     def __on_progress(self, manager, fraction):
         """
@@ -253,11 +275,7 @@ class DownloadButton(Gtk.Overlay):
             self.__progress.set_fraction(fraction)
             self.__progress.show()
             return
-        self.__progress.set_fraction(1.0)
-        self.__button.add_css_class("selected")
-        if self.__hide_id is not None:
-            GLib.source_remove(self.__hide_id)
-        self.__hide_id = GLib.timeout_add(1000, self.__hide_progress)
+        self.__complete_progress()
 
     def __on_download_finish(self, manager):
         """
@@ -267,6 +285,8 @@ class DownloadButton(Gtk.Overlay):
         if manager.active:
             return
         self.__drop_progress_watch()
+        if self.__progress.get_visible():
+            self.__complete_progress()
 
     def __hide_progress(self):
         """

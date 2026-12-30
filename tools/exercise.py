@@ -2923,9 +2923,12 @@ def s_sidebar_downloads():
         return found
 
     def progress_of(button):
+        # The downloads list is parented on this button, and each row has
+        # its own bar. The button's bar is the overlay one.
         overlay = button.get_parent()
         bars = [w for w in walk_widgets(overlay)
-                if isinstance(w, Gtk.ProgressBar)]
+                if isinstance(w, Gtk.ProgressBar) and
+                w.has_css_class("progressbar-button")]
         return bars[0] if bars else None
 
     def notice_on(button):
@@ -2969,10 +2972,38 @@ def s_sidebar_downloads():
             check(later - earlier >= 0.5,
                   "unity badge ran twice per tick (%s)" %
                   [round(t - spaced[0], 3) for t in spaced])
-        download.cancel()
+        # Cancel is the row's own button, which emits failed, not finished.
+        # The footer button stays. Its bar has to go. _popover_from hides
+        # the popover, and unmap drops the rows, so open it the way
+        # s_downloads_popover does: autohide off before it is shown.
+        from eolie.popover_downloads import DownloadRow
+        popover = DownloadsPopover(win)
+        popover.set_autohide(False)
+        popover.set_parent(footer.download_button)
+        popover.popup()
+        check(wait_for(lambda: popover.get_mapped(), 3),
+              "downloads popover did not open")
+        rows = wait_for(lambda: [w for w in walk_widgets(popover)
+                                 if isinstance(w, DownloadRow) and
+                                 not w.finished] or None, 3)
+        check(rows, "no running row to cancel")
+        cancel = [w for w in walk_widgets(rows[0])
+                  if isinstance(w, Gtk.Button) and
+                  w.get_icon_name() == "window-close-symbolic"]
+        check(cancel, "the row has no cancel button")
+        cancel[0].emit("clicked")
         download = None
         check(wait_for(lambda: not App().download_manager.active, 8),
-              "the download did not stop")
+              "the row cancel did not stop the download")
+        check(footer.download_button.get_visible(),
+              "cancel hid the sidebar button")
+        stopped = progress_of(footer.download_button)
+        check(wait_for(lambda: stopped is None or not stopped.get_visible(),
+                       3),
+              "cancel left the progress bar up")
+        popover.popdown()
+        check(wait_for(lambda: not popover.get_visible(), 2),
+              "the downloads popover stayed open after cancel")
         footer.download_button.set_active(True)
         popover = _popover_from(footer.download_button, DownloadsPopover)
         clear = [w for w in walk_widgets(popover)
@@ -2982,6 +3013,9 @@ def s_sidebar_downloads():
         clear[0].emit("clicked")
         check(footer.download_button.get_visible(),
               "Clear removed the sidebar button")
+        stopped = progress_of(footer.download_button)
+        check(stopped is None or not stopped.get_visible(),
+              "Clear left the sidebar progress bar up")
         check(not header.get_visible(),
               "Clear had nothing to hide in the header, and it showed")
         App().settings.set_boolean("show-sidebar", False)
@@ -3002,6 +3036,11 @@ def s_sidebar_downloads():
                        App().download_manager.get_finished(), 15),
               "the header's download did not finish")
         download = None
+        # A finish that already showed the bar hides it a second later.
+        finished_bar = progress_of(header)
+        if finished_bar is not None and finished_bar.get_visible():
+            check(wait_for(lambda: not finished_bar.get_visible(), 3),
+                  "a finished download left the progress bar up")
         header.set_active(True)
         popover = _popover_from(header, DownloadsPopover)
         clear = [w for w in walk_widgets(popover)

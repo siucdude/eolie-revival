@@ -165,6 +165,16 @@ class DownloadManager(GObject.GObject):
                 continue
             button.button.hide()
 
+    def hide_idle_progress(self):
+        """
+            Take every watched bar down once nothing is downloading.
+            The buttons stay.
+        """
+        if self.active:
+            return
+        for button in list(self.__watched):
+            button.hide_idle_progress()
+
     @property
     def active(self):
         """
@@ -253,6 +263,7 @@ class DownloadManager(GObject.GObject):
         self.__finished.append(download)
         if not self.active:
             self.__stop_timer(False)
+            self.hide_idle_progress()
 
     def __ensure_timer(self):
         """
