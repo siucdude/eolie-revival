@@ -153,11 +153,13 @@ class WebViewUserScripts:
             JavaScriptCore.Context.check_syntax(): a context made here before
             the first page stops all pages from loading.
         """
+        # Not self.uri: it has no last slash, and a pattern needs it
+        uri = self.get_uri() or ""
         for (script_id, applied) in self.__applied.items():
             stored = App().user_scripts.get(script_id)
             if stored is None or applied["handler"] is None or \
                     script_id in self.__running or \
-                    not stored.script.matches(self.uri or ""):
+                    not stored.script.matches(uri):
                 continue
             self.evaluate_javascript(
                 "if (false) {%s\n}" % self.__source(stored, "", ""), -1,

@@ -32,7 +32,8 @@ class UserScriptsMenu(Gtk.Box):
             @return [StoredScript]
         """
         running = webview.running_user_scripts
-        uri = webview.uri or ""
+        # Not webview.uri: it has no last slash, and a pattern needs it
+        uri = webview.get_uri() or ""
         return [stored for stored in App().user_scripts.scripts
                 if stored.id in running or (
                     stored.script.matches(uri) and
