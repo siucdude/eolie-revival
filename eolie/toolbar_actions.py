@@ -102,6 +102,9 @@ class ToolbarActions(Gtk.Box):
         """
             Click next
         """
+        # Settings cover the page. The button must not move it.
+        if self.__window.container.in_settings:
+            return
         webview = self.__window.container.webview
         webview.go_back()
 
@@ -109,6 +112,8 @@ class ToolbarActions(Gtk.Box):
         """
             Click previous
         """
+        if self.__window.container.in_settings:
+            return
         webview = self.__window.container.webview
         webview.go_forward()
 

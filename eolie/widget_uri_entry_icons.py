@@ -121,13 +121,35 @@ class UriEntryIcons(Gtk.Box):
 
     def set_page_actions_visible(self, visible):
         """
-            Star and reader. Settings hides both. Showing them again shows
-            the star; the page decides whether the reader comes back.
+            Star, reader, and reload. Settings hides them. The star and
+            reload come back with the page; the reader follows readability.
             @param visible as bool
         """
         self.__bookmark_button.set_visible(visible)
+        self.__reload_stop_button.set_visible(visible)
         if not visible:
             self.__readability_button.set_visible(False)
+            self.__spinner.hide()
+
+    def restore_page_controls(self, webview):
+        """
+            After settings: stored readability, and Reload if the load
+            already finished. Does not load the page again.
+            show_readable_button(True) clears the reading-mode mark.
+            @param webview as WebView or None
+        """
+        self.__bookmark_button.set_visible(True)
+        self.__reload_stop_button.set_visible(True)
+        if webview is None:
+            self.set_loading(False)
+            self.show_readable_button(False)
+            return
+        self.set_loading(webview.is_loading())
+        readable = bool(webview.readability_status)
+        self.show_readable_button(readable)
+        if readable:
+            self.set_readable_button_state(
+                self.__window.container.reading)
 
     def show_readable_button(self, show):
         """
@@ -186,6 +208,8 @@ class UriEntryIcons(Gtk.Box):
             Reload current view/Stop loading
             @param button as Gtk.Button
         """
+        if self.__window.container.in_settings:
+            return
         icon_name = self.__reload_stop_button.get_icon_name()
         if icon_name == 'view-refresh-symbolic':
             self.__window.container.webview.reload_bypass_cache()

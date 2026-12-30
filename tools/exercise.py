@@ -7260,6 +7260,17 @@ def s_settings_in_page():
     check(wait_for(lambda: (_scroll(page) or 0) > 400, 3),
           "page did not scroll (%s, first %s)" % (_scroll(page), scrolled))
     spot = _scroll(page)
+    # A real reader, not a forced icon: closing settings has to put it back
+    # from the stored result, without loading the page again.
+    _eval(page,
+          "(function(){var p=document.createElement('p');"
+          "p.textContent='%s';document.body.appendChild(p);"
+          "window.scrollTo(0, 900);return '1';})()"
+          % ("This is a long readable paragraph of text. " * 20))
+    page.check_readability()
+    check(wait_for(lambda: page.readability_status and _reader_shown(), 8),
+          "the page did not show its reader")
+    check((_scroll(page) or 0) > 400, "the reader check lost the scroll")
     windows = len(App().get_windows())
     rows = len(sidebar_rows())
     count = len(webviews())
@@ -7397,6 +7408,30 @@ def s_settings_in_page():
                   "print or save ran (%s)" % calls)
             check(not window().container.find_widget.get_search_mode(),
                   "find opened on the page")
+            # The buttons are not the shortcuts. A click must not move the
+            # page behind settings, and must not leave settings.
+            actions = window().toolbar.actions
+            icons = window().toolbar.title.entry.icons
+            for label, button in (
+                    ("Back", actions._ToolbarActions__backward_button),
+                    ("Forward", actions._ToolbarActions__forward_button),
+                    ("Reload", icons._UriEntryIcons__reload_stop_button),
+                    ("Home", window().toolbar.end.home_button)):
+                button.emit("clicked")
+                moved = wait_for(
+                    lambda: (not opened() or bool(fresh()) or
+                             not (page.get_uri() or "").endswith(
+                                 "/page2.html") or
+                             (_scroll(page) or 0) <= 400),
+                    1)
+                check(not moved,
+                      "%s moved the page (%s, %s)" %
+                      (label, page.get_uri(), fresh()))
+                check(window().toolbar.title.entry.placeholder.get_text() ==
+                      _("Settings"),
+                      "%s address bar shows %r" % (
+                          label, window().toolbar.title.entry.placeholder
+                          .get_text()))
         finally:
             WebKit.PrintOperation.run_dialog = real_print
             Gtk.FileDialog.save = real_save
@@ -7421,6 +7456,8 @@ def s_settings_in_page():
         escape()
         check(not opened(), "Escape did not close settings")
         same_page("Escape")
+        check(_reader_shown(),
+              "the reader stayed hidden after settings closed")
 
         # Decision 8. Each one leaves. The page behind stays put.
         leaves = []
@@ -7535,6 +7572,47 @@ def s_settings_in_page():
                 popover.set_visible(False)
         same_page("a page question")
 
+        # Open settings while a load has started and let that load finish.
+        # Leaving must stop the spinner without loading the page again.
+        started = []
+
+        def open_on_start(_webview, event):
+            if event != WebKit.LoadEvent.STARTED or started:
+                return
+            started.append(True)
+            shortcut("settings")
+
+        load_id = page.connect("load-changed", open_on_start)
+        try:
+            page.load_uri(BASE + "/page2.html?settings-load=1")
+            check(wait_for(lambda: started and opened() and
+                           not page.is_loading(), 10),
+                  "the load did not finish while settings were open")
+            mark[0] = len(events)
+            shortcut("settings")
+            check(wait_for(lambda: not opened(), 3),
+                  "settings stayed open after the load")
+            icons = window().toolbar.title.entry.icons
+            check(not icons._UriEntryIcons__spinner.get_spinning(),
+                  "the spinner kept running after settings closed")
+            check(icons._UriEntryIcons__reload_stop_button.get_icon_name()
+                  != "process-stop-symbolic",
+                  "Stop was still showing after settings closed")
+            check(not fresh(),
+                  "leaving reloaded the page to clear the spinner (%s)"
+                  % fresh())
+        finally:
+            page.disconnect(load_id)
+        # That load is a new document. The address check still wants a
+        # scroll position on the page behind settings.
+        _eval(page,
+              "(function(){var el=document.documentElement;"
+              "el.style.minHeight='8000px';"
+              "if (document.body) document.body.style.minHeight='8000px';"
+              "window.scrollTo(0, 900);return '1';})()")
+        check(wait_for(lambda: (_scroll(page) or 0) > 400, 3),
+              "could not scroll the loaded page (%s)" % _scroll(page))
+
         show_page_icons()
         mark[0] = len(events)
         shortcut("settings")
@@ -7607,6 +7685,11 @@ def _page_icon_buttons():
     buttons += [w for w in walk_widgets(entry.icons)
                 if isinstance(w, Gtk.Button)]
     return buttons
+
+
+def _reader_shown():
+    return any((b.get_icon_name() or "") == "view-dual-symbolic" and
+               b.get_mapped() for b in _page_icon_buttons())
 
 
 def _mapped_settings_view():

@@ -246,11 +246,13 @@ class UriEntry(Gtk.Overlay):
             return
         self.__showing_settings = False
         self.__lock_button.set_visible(True)
-        self.__icons.set_page_actions_visible(True)
         webview = self.__window.container.webview
+        self.__icons.restore_page_controls(webview)
         if webview is None:
             self.set_default_placeholder()
             return
+        # History can change while the buttons ignore it.
+        self.__window.toolbar.actions.set_actions(webview)
         self.set_uri(webview.uri or "")
         self.set_title(webview.title or webview.uri or "")
 

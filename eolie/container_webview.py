@@ -151,8 +151,9 @@ class WebViewContainer:
             @param removed as WebKit.BackForwardListItem
             @param webview as WebView
         """
-        if self.__current_webview is not None:
-            self._window.toolbar.actions.set_actions(self.__current_webview)
+        if self.in_settings or self.__current_webview is None:
+            return
+        self._window.toolbar.actions.set_actions(self.__current_webview)
 
     def __on_readability_status(self, webview, status):
         """

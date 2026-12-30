@@ -146,6 +146,10 @@ class ToolbarEnd(Gtk.Box):
             Go to home page
             @param button as Gtk.Button
         """
+        # load_uri on the view skips Container.load_uri, so it would
+        # navigate under settings and leave the bar saying "Settings".
+        if self.__window.container.in_settings:
+            return
         self.__window.close_popovers()
         self.__window.container.webview.load_uri(App().start_page)
 
