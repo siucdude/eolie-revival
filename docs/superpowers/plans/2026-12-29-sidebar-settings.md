@@ -300,7 +300,7 @@ Widgets keep their ids. Only their place changes:
 `words`, `key` (all `str`); `find_settings(entries: [SettingEntry], text: str) ->
 [SettingEntry]`.
 
-- [ ] **Step 1:** scenarios:
+- [x] **Step 1:** scenarios:
   - `s_settings_search`, without GTK: all words must match, in any order, in title,
     subtitle, group, category or extra words. Capitals and accents don't matter
     (`utils.noaccents`). A match in the title comes first. Empty text: nothing.
@@ -309,14 +309,14 @@ Widgets keep their ids. Only their place changes:
     scrolls the row into view and marks it for a moment. "zzz" says "Nothing found".
     Typing goes on in the field while the list changes. With French texts (see
     `s_translations`), a French word finds the same setting.
-- [ ] **Step 2:** they fail.
-- [ ] **Step 3:** entries are read from the rows of the built page, so a new row is found
+- [x] **Step 2:** they fail.
+- [x] **Step 3:** entries are read from the rows of the built page, so a new row is found
   without more work. Extra words are a table in `settings_view.py`, translated: dark,
   theme (night mode); homepage, new tab (start page); bigger, text size (zoom);
   history, delete (stored data); cookies; extensions (user scripts); 2FA, authenticator
   (passwords); download folder. Never the contents: no saved login, site or script name
   in the search.
-- [ ] **Step 4:** they pass. **Step 5:** commit: `feat: find a setting by name`.
+- [x] **Step 4:** they pass. **Step 5:** commit: `feat: find a setting by name`.
 
 ### Task 7: Finish
 

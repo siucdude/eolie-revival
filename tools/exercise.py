@@ -12493,10 +12493,325 @@ def s_settings_live():
                     App().settings.get_boolean(key)))
 
 
+def s_settings_search():
+    # The match itself, with no settings window. Every word has to match,
+    # in any order, in the title, subtitle, group, category or extra words.
+    # Capitals and accents do not count. A title match is listed first.
+    from eolie.settings_search import SettingEntry, find_settings
+
+    def entry(title, subtitle="", category="", group="", words="", key=""):
+        return SettingEntry(title, subtitle, category, group, words, key)
+
+    night = entry("Auto switch to night mode", "Follow system settings",
+                  "Appearance", "Pages", "dark theme", "night-mode")
+    zoom = entry("Default zoom level", "Zoom level for current screen",
+                 "Appearance", "Pages", "bigger text size",
+                 "default-zoom-level")
+    start = entry("Start page", "", "Start page", "New pages",
+                  "homepage new tab", "start-page")
+    cookies = entry("Accept cookies", "", "Privacy", "Tracking",
+                    "cookies", "cookie-storage")
+    folder = entry("Folder", "", "General", "Downloads", "", "download-uri")
+    accented = entry("Dossier", "", "Général", "Téléchargements",
+                     "download folder", "download-uri")
+    rows = [night, zoom, start, cookies, folder]
+
+    check(find_settings(rows, "") == [], "empty text returned results")
+    check(find_settings(rows, "   ") == [], "blank text returned results")
+    check([item.key for item in find_settings(rows, "mode night")] ==
+          ["night-mode"], "words out of order did not find night mode")
+    check([item.key for item in find_settings(rows, "NIGHT")] ==
+          ["night-mode"], "capitals hid night mode")
+    check([item.key for item in find_settings(rows, "tab new")] ==
+          ["start-page"], "extra words out of order did not find the start page")
+    check([item.key for item in find_settings([accented], "telechargements")]
+          == ["download-uri"], "accents in the group were not ignored")
+    check([item.key for item in find_settings([accented], "TÉLÉCHARGEMENTS")]
+          == ["download-uri"], "accents and capitals were not ignored")
+    check([item.key for item in find_settings(rows, "dark")] == ["night-mode"],
+          "an extra word did not match")
+    check([item.key for item in find_settings(rows, "screen")] ==
+          ["default-zoom-level"], "a subtitle did not match")
+    check([item.key for item in find_settings([zoom], "pages")] ==
+          ["default-zoom-level"], "a group did not match")
+    check([item.key for item in find_settings([cookies], "privacy")] ==
+          ["cookie-storage"], "a category did not match")
+    check([item.key for item in find_settings([folder], "download folder")] ==
+          ["download-uri"], "words spread across the title and the group")
+    check(find_settings(rows, "night zoom") == [],
+          "a word from another setting still matched")
+    hidden = entry("Remember passwords", "", "Passwords", "Passwords", "",
+                   "history-secret")
+    check(find_settings([hidden], "history") == [],
+          "the key was searched")
+    # The title match is listed after the other row and must move first.
+    other = entry("Something else", "", "Privacy", "Stored data",
+                  "history", "other")
+    titled = entry("History storage", "", "Privacy", "Stored data",
+                   "", "history-storage")
+    found = find_settings([other, titled], "history")
+    check([item.key for item in found] == ["history-storage", "other"],
+          "a title match did not come first (%s)" %
+          [item.key for item in found])
+
+
+def s_settings_search_page():
+    # Typing in the settings search lists the rows, with their category.
+    # A click, or arrow down and Enter, opens that category and marks the
+    # row. The page behind is left alone. French text finds the same row.
+    from gettext import gettext as _
+    from eolie.spaces import PALETTE
+    view = None
+    extra = None
+    added = None
+    group = None
+    try:
+        check(load(BASE + "/index.html"), "index did not load")
+        page = current()
+        uri = page.get_uri()
+        started = []
+
+        def note(_webview, event):
+            if event == WebKit.LoadEvent.STARTED:
+                started.append(event)
+        page.connect("load-changed", note)
+        windows = set(App().get_windows())
+        view, root = _open_settings()
+        entry = view.search_entry
+        check(entry is not None, "settings have no search")
+        entry.grab_focus()
+        check(wait_for(lambda: _holds_focus(entry), 2),
+              "the search did not take the keyboard")
+
+        def result_rows():
+            boxes = [w for w in walk_widgets(view)
+                     if isinstance(w, Gtk.ListBox) and w.get_mapped() and
+                     w.has_css_class("settings-results")]
+            if not boxes:
+                return []
+            found = []
+            for row in _rows(boxes[0]):
+                labels = [w.get_text() for w in walk_widgets(row)
+                          if isinstance(w, Gtk.Label) and w.get_text()]
+                found.append((row, labels))
+            return found
+
+        def nothing():
+            return any(isinstance(w, Gtk.Label) and w.get_mapped() and
+                       w.get_text() == _("Nothing found")
+                       for w in walk_widgets(view))
+
+        def titles():
+            return [labels[0] for _row, labels in result_rows() if labels]
+
+        # The list changes under the cursor. Typing has to keep going.
+        entry.set_text("h")
+        check(entry.get_text() == "h" and entry is view.search_entry,
+              "the first letter did not stay in the field")
+        check(_holds_focus(entry), "the field lost focus after one letter")
+        check(wait_for(lambda: result_rows() and not nothing(), 2),
+              "'h' did not list settings")
+        entry.set_text(entry.get_text() + "istory")
+        check(wait_for(lambda: sorted(titles()) == [
+            "Clear personal data", "Navigation data"], 2),
+              "'history' listed %s" % titles())
+        for _row, labels in result_rows():
+            check(any("Privacy" in text for text in labels),
+                  "a history result has no category (%s)" % labels)
+        check(entry.get_text() == "history" and _holds_focus(entry),
+              "typing did not continue in the field")
+        entry.set_text("zzz")
+        check(wait_for(lambda: nothing() and not result_rows(), 2),
+              "'zzz' did not say Nothing found")
+        check(entry.get_text() == "zzz" and _holds_focus(entry),
+              "Nothing found took the keyboard")
+        entry.set_text("zzzx")
+        check(entry.get_text() == "zzzx" and _holds_focus(entry),
+              "typing stopped while Nothing found was up")
+
+        def marked():
+            return [w for w in walk_widgets(view)
+                    if isinstance(w, Adw.ActionRow) and w.get_mapped() and
+                    w.has_css_class("setting-found")]
+
+        def in_view(row):
+            scrolled = row.get_ancestor(Gtk.ScrolledWindow)
+            if scrolled is None or not row.get_mapped():
+                return False
+            ok, rect = row.compute_bounds(scrolled)
+            if not ok or rect.get_height() <= 0:
+                return False
+            return rect.get_y() < scrolled.get_height() and \
+                rect.get_y() + rect.get_height() > 0
+
+        def still_here():
+            check(window().container.in_settings, "settings closed")
+            check(current() is page and page.get_uri() == uri,
+                  "the page behind moved (%s)" % page.get_uri())
+            check(not started, "the page behind loaded again")
+            check(set(App().get_windows()) == windows,
+                  "a result opened a window")
+
+        def opened(title):
+            def ready():
+                rows = marked()
+                return len(rows) == 1 and rows[0].get_title() == title and \
+                    in_view(rows[0]) and _category_heading(
+                        next(w for w in walk_widgets(view)
+                             if isinstance(w, Adw.NavigationSplitView))) == \
+                    _("Privacy")
+            check(wait_for(ready, 3),
+                  "%s was not opened and marked (%s)" %
+                  (title, [w.get_title() for w in marked()]))
+            still_here()
+            check(wait_for(lambda: not marked(), 3),
+                  "the mark on %s stayed" % title)
+
+        entry.set_text("history")
+        check(wait_for(lambda: titles()[:1] == ["Navigation data"], 2),
+              "history did not list Navigation data first (%s)" % titles())
+        controller = key_controller(entry)
+        check(controller is not None, "the search has no key controller")
+        controller.emit("key-pressed", Gdk.KEY_Down, 0, 0)
+        controller.emit("key-pressed", Gdk.KEY_Return, 0, 0)
+        opened("Navigation data")
+
+        entry.set_text("history")
+        check(wait_for(lambda: any(
+            labels and labels[0] == "Clear personal data"
+            for _row, labels in result_rows()), 2),
+              "history did not list Clear personal data again")
+        clear = next(row for row, labels in result_rows()
+                     if labels and labels[0] == "Clear personal data")
+        clear.get_parent().emit("row-activated", clear)
+        opened("Clear personal data")
+
+        # A row added to the built page is found, with no extra table entry.
+        # A space name and the download path are contents, not settings.
+        navigation = next(w for w in walk_widgets(view)
+                          if isinstance(w, Adw.ActionRow) and
+                          w.get_title() == _("Navigation data"))
+        group = navigation.get_ancestor(Adw.PreferencesGroup)
+        added = Adw.ActionRow()
+        added.set_title("Cache size")
+        group.add(added)
+        entry.set_text("cache size")
+        check(wait_for(lambda: titles() == ["Cache size"], 2),
+              "a new row was not found (%s)" % titles())
+        group.remove(added)
+        added = None
+        extra = App().spaces.add("Zephyrlogin", PALETTE[2])
+        entry.set_text("Zephyrlogin")
+        check(wait_for(lambda: nothing() and not result_rows(), 2),
+              "a space name was listed as a setting")
+        folder = next(w for w in walk_widgets(view)
+                      if isinstance(w, Adw.ActionRow) and
+                      w.get_title() == _("Folder"))
+        subtitle = folder.get_subtitle() or ""
+        check("/" in subtitle, "the download row's subtitle is not a path")
+        # "Downloads" is the group name, and "home" is inside "homepage".
+        # A directory in between is the path, which is not a setting.
+        skip = {"home", "downloads", "tmp", "users", "var", "run"}
+        parts = [piece for piece in subtitle.split("/")
+                 if piece and piece.lower() not in skip]
+        check(parts, "the download path has no private directory")
+        entry.set_text(parts[0])
+        check(wait_for(lambda: nothing() and not result_rows(), 2),
+              "the download path was searched (%s)" % titles())
+
+        _french_setting_search()
+        still_here()
+    finally:
+        if added is not None and group is not None:
+            group.remove(added)
+        if extra is not None and App().spaces.get(extra.id) is not None:
+            App().spaces.remove(extra.id)
+        if getattr(window().container, "in_settings", False):
+            _leave_settings()
+        window().present()
+
+
+def _french_setting_search():
+    # French catalogs, the way s_translations loads them. A word that
+    # exists only in the translation, with or without its accent, finds
+    # the same navigation-data setting.
+    import gettext
+    import subprocess
+    from eolie.translations import compile_catalogs
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    dest = tempfile.mkdtemp()
+    try:
+        compile_catalogs(os.path.join(root, "po"), dest)
+        catalog = gettext.translation("eolie", dest, languages=["fr"])
+        french = catalog.gettext("Navigation data")
+        check(french != "Navigation data" and "Donn" in french,
+              "French catalog did not translate Navigation data (%s)" %
+              french)
+        from eolie.settings_search import SettingEntry, find_settings
+        entry = SettingEntry(
+            french, catalog.gettext("How much time we keep it?"),
+            catalog.gettext("Privacy"), "Stored data",
+            "history delete", "history-storage")
+        for word in ("donnees", "DONNÉES"):
+            found = find_settings([entry], word)
+            check([item.key for item in found] == ["history-storage"],
+                  "%s did not find the French navigation setting" % word)
+        names = subprocess.run(["locale", "-a"], capture_output=True,
+                               text=True).stdout.split()
+        name = next((item for item in names
+                     if item.lower() in ("fr_fr.utf8", "fr_fr.utf-8")), None)
+        if name is None:
+            return
+        code = (
+            "import sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "from eolie.translations import bind_translations\n"
+            "bind_translations(sys.argv[2])\n"
+            "import gi\n"
+            "gi.require_version('Gtk', '4.0')\n"
+            "gi.require_version('Adw', '1')\n"
+            "from gi.repository import Gtk, Adw, GLib\n"
+            "Adw.init()\n"
+            "builder = Gtk.Builder()\n"
+            "builder.add_from_file(sys.argv[1] + '/data/SettingsView.ui')\n"
+            "stack = builder.get_object('settings_pages')\n"
+            "win = Gtk.Window()\n"
+            "win.set_child(stack)\n"
+            "win.present()\n"
+            "ctx = GLib.MainContext.default()\n"
+            "for _i in range(30):\n"
+            "    while ctx.pending():\n"
+            "        ctx.iteration(False)\n"
+            "from eolie.settings_view import collect_setting_entries\n"
+            "from eolie.settings_search import find_settings\n"
+            "entries = [item[0] for item in collect_setting_entries(stack)]\n"
+            "for word in ('donnees', 'DONNÉES'):\n"
+            "    for entry in find_settings(entries, word):\n"
+            "        print('FOUND\\t%s\\t%s\\t%s\\t%s' % (\n"
+            "            word, entry.key, entry.title, entry.category))\n"
+            "win.close()\n")
+        env = dict(os.environ, LC_ALL=name, LANGUAGE="fr", LANG=name)
+        result = subprocess.run(
+            [sys.executable, "-c", code, root, dest], env=env,
+            capture_output=True, text=True, timeout=60)
+        check(result.returncode == 0,
+              "French settings did not build: %s" % result.stderr[-400:])
+        lines = [line.split("\t") for line in result.stdout.splitlines()
+                 if line.startswith("FOUND\t")]
+        for word in ("donnees", "DONNÉES"):
+            hits = [line for line in lines if line[1] == word]
+            check(any(line[2] == "history-storage" and "Donn" in line[3]
+                      for line in hits),
+                  "%s on the French page found %s" % (word, hits))
+    finally:
+        import shutil
+        shutil.rmtree(dest)
+
+
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_space_card, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_sidebar_footer, s_sidebar_downloads, s_history_popover, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_in_page, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_categories, s_settings_live, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_settings_categories, s_settings_live, s_settings_search, s_settings_search_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 

@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gtk, GLib, Gio, Pango, Adw
+from gi.repository import Gtk, GLib, Gio, Gdk, Pango, Adw
 
 from gettext import gettext as _
 
@@ -21,7 +21,231 @@ from eolie.logger import Logger
 from eolie.download_manager import download_dir_uri
 from eolie.define import App, REVIVAL_URL
 from eolie.telemetry import HELP_TEXT
+from eolie.settings_search import SettingEntry, find_settings
 import eolie.update_check as update_check
+
+
+# Words a person types that the row does not already say. Keyed by the
+# control's GSettings name or its id in the UI file, not by the translated
+# title, so a new translation still matches. Translated when the rows are read.
+_EXTRA_WORDS = {
+    "night-mode": ("dark", "theme"),
+    "start-page": ("homepage", "new tab"),
+    "default-zoom-level": ("bigger", "text size"),
+    "history-storage": ("history", "delete"),
+    "clear-personal-data": ("history", "delete"),
+    "cookie-storage": ("cookies",),
+    "user_scripts_button": ("extensions",),
+    "remember-passwords": ("2FA", "authenticator"),
+    "download_chooser": ("download folder",),
+}
+
+# How long the opened row stays marked.
+_MARK_MS = 1600
+
+
+def _setting_keys():
+    """
+        GSettings keys, or an empty set when no app is running
+        @return set of str
+    """
+    app = App()
+    if app is None:
+        return set()
+    settings = getattr(app, "settings", None)
+    if settings is None:
+        return set()
+    return set(settings.props.settings_schema.list_keys())
+
+
+def _widget_name(widget):
+    """
+        The name set on widget, ignoring GTK's type name and the shared
+        placeholder on buttons that only open another page
+        @param widget as Gtk.Widget
+        @return str
+    """
+    name = widget.get_name() or ""
+    if not name or name == widget.__gtype__.name or name == "open-downloads":
+        return ""
+    return name
+
+
+def _buildable_id(widget):
+    """
+        @param widget as Gtk.Widget
+        @return str
+    """
+    bid = widget.get_buildable_id() or ""
+    if not bid or bid.startswith("___object"):
+        return ""
+    return bid
+
+
+def _descendants(widget):
+    """
+        @param widget as Gtk.Widget
+        @return iterator of Gtk.Widget
+    """
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        yield from _descendants(child)
+        child = child.get_next_sibling()
+
+
+def _row_tokens(row):
+    """
+        Names and ids on the row and the controls it holds
+        @param row as Adw.ActionRow
+        @return [str]
+    """
+    tokens = []
+
+    def add(widget):
+        name = _widget_name(widget)
+        if name and name not in tokens:
+            tokens.append(name)
+        bid = _buildable_id(widget)
+        if bid and bid not in tokens:
+            tokens.append(bid)
+    add(row)
+    for widget in _descendants(row):
+        add(widget)
+    return tokens
+
+
+def _row_key(row, tokens, schema):
+    """
+        @param row as Adw.ActionRow
+        @param tokens as [str]
+        @param schema as set of str
+        @return str
+    """
+    for token in tokens:
+        if token in schema:
+            return token
+    for widget in _descendants(row):
+        if not isinstance(widget, (Gtk.Switch, Gtk.DropDown, Gtk.SpinButton,
+                                   Gtk.Entry, Gtk.FontDialogButton)):
+            continue
+        name = _widget_name(widget)
+        if name:
+            return name
+    return _widget_name(row)
+
+
+def _row_words(tokens):
+    """
+        @param tokens as [str]
+        @return str
+    """
+    words = []
+    for token in tokens:
+        for msgid in _EXTRA_WORDS.get(token, ()):
+            text = _(msgid)
+            if text and text not in words:
+                words.append(text)
+    return " ".join(words)
+
+
+def _search_subtitle(subtitle):
+    """
+        The download folder's subtitle is the path on disk. A path is
+        not the name of a setting, and it can contain a user name.
+        @param subtitle as str
+        @return str
+    """
+    if not subtitle:
+        return ""
+    if "/" in subtitle or subtitle.startswith("file:"):
+        return ""
+    return subtitle
+
+
+def _preference_pages(root):
+    """
+        Preferences pages under root. Does not use get_group or get_row:
+        those are newer than libadwaita 1.5.
+        @param root as Gtk.Widget
+        @return [Adw.PreferencesPage]
+    """
+    if isinstance(root, Adw.PreferencesPage):
+        return [root]
+    pages = []
+
+    def walk(widget):
+        child = widget.get_first_child()
+        while child is not None:
+            if isinstance(child, Adw.PreferencesPage):
+                pages.append(child)
+            else:
+                walk(child)
+            child = child.get_next_sibling()
+    walk(root)
+    return pages
+
+
+def _page_id(page):
+    """
+        @param page as Adw.PreferencesPage
+        @return str
+    """
+    parent = page.get_parent()
+    if isinstance(parent, Gtk.Stack):
+        return parent.get_page(page).get_name() or ""
+    return ""
+
+
+def _action_rows(page):
+    """
+        @param page as Gtk.Widget
+        @return [Adw.ActionRow]
+    """
+    rows = []
+
+    def walk(widget):
+        child = widget.get_first_child()
+        while child is not None:
+            if isinstance(child, Adw.ActionRow):
+                rows.append(child)
+            else:
+                walk(child)
+            child = child.get_next_sibling()
+    walk(page)
+    return rows
+
+
+def collect_setting_entries(root, skip=()):
+    """
+        One entry per row of the pages that are already built. A row
+        added later is found the next time this is called. Space rows
+        and anything else in skip are contents, not settings.
+        @param root as Gtk.Widget
+        @param skip as iterable of Gtk.Widget
+        @return [(SettingEntry, Adw.ActionRow, str)]
+    """
+    skipped = set(skip)
+    schema = _setting_keys()
+    found = []
+    for page in _preference_pages(root):
+        category = page.get_title() or ""
+        category_id = _page_id(page)
+        for row in _action_rows(page):
+            if row in skipped:
+                continue
+            title = row.get_title() or ""
+            if not title:
+                continue
+            group = row.get_ancestor(Adw.PreferencesGroup)
+            group_title = group.get_title() if group is not None else ""
+            tokens = _row_tokens(row)
+            entry = SettingEntry(
+                title, _search_subtitle(row.get_subtitle() or ""),
+                category, group_title or "", _row_words(tokens),
+                _row_key(row, tokens, schema))
+            found.append((entry, row, category_id))
+    return found
 
 
 class SettingsView(Adw.Bin):
@@ -73,6 +297,12 @@ class SettingsView(Adw.Bin):
         self.__content_page = None
         self.__spaces_group = None
         self.__passwords_helper = PasswordsHelper()
+        self.__released = False
+        self.__marked = None
+        self.__mark_serial = 0
+        self.__results = None
+        self.__result_stack = None
+        self.__body = None
         builder = Gtk.Builder()
         builder.add_from_file(get_resource_path(
             "/org/gnome/Eolie/SettingsView.ui"))
@@ -106,6 +336,10 @@ class SettingsView(Adw.Bin):
                 ("open-downloads_button4",
                  self._on_clear_personnal_data_clicked)):
             builder.get_object(btn_id).connect("clicked", handler)
+        # On the navigation row the clear button had no name of its own,
+        # so a search could not list it.
+        self.__separate_clear_data(
+            builder.get_object("open-downloads_button4"))
         # GTK4: FontDialogButton (family level) replaces GTK3 FontButton
         for key, webkit_key in self.__FONTS:
             button = builder.get_object("%s_button" % key)
@@ -213,6 +447,11 @@ class SettingsView(Adw.Bin):
         if self.__spaces_id:
             App().spaces.disconnect(self.__spaces_id)
             self.__spaces_id = 0
+        self.__released = True
+        self.__mark_serial += 1
+        if self.__marked is not None:
+            self.__marked.remove_css_class("setting-found")
+            self.__marked = None
         self.set_child(None)
         self.__pages = None
         self.__nav = None
@@ -232,11 +471,14 @@ class SettingsView(Adw.Bin):
         self.__download_chooser_button = None
         self.__passwords_helper = None
         self.__window = None
+        self.__results = None
+        self.__result_stack = None
+        self.__body = None
 
     @property
     def search_entry(self):
         """
-            The settings search. Matching results is task 6.
+            The settings search
             @return Gtk.SearchEntry
         """
         return self.__search
@@ -361,6 +603,224 @@ class SettingsView(Adw.Bin):
 #######################
 # PRIVATE             #
 #######################
+    def __separate_clear_data(self, button):
+        """
+            Give Clear personal data its own row. The button used to sit
+            on Navigation data, with no title a search could read.
+            @param button as Gtk.Button
+        """
+        if button is None:
+            return
+        group = button.get_ancestor(Adw.PreferencesGroup)
+        parent = button.get_parent()
+        if parent is not None:
+            parent.remove(button)
+        row = Adw.ActionRow()
+        row.set_title(_("Clear personal data"))
+        row.set_name("clear-personal-data")
+        row.add_suffix(button)
+        if group is not None:
+            group.add(row)
+
+    def __on_search_changed(self, entry):
+        """
+            Show matches. The field keeps the keyboard, so typing continues
+            while the list changes.
+            @param entry as Gtk.SearchEntry
+        """
+        if self.__released or self.__body is None:
+            return
+        self.__show_matches(entry.get_text())
+
+    def __on_search_key(self, controller, keyval, keycode, state):
+        """
+            Arrow down and Enter open the selected result. Other keys
+            stay with the field.
+            @param controller as Gtk.EventControllerKey
+            @param keyval as int
+            @param keycode as int
+            @param state as Gdk.ModifierType
+            @return bool
+        """
+        if state & (Gdk.ModifierType.CONTROL_MASK |
+                    Gdk.ModifierType.ALT_MASK |
+                    Gdk.ModifierType.SUPER_MASK):
+            return False
+        if keyval == Gdk.KEY_Down:
+            self.__move_result(1)
+            return True
+        if keyval == Gdk.KEY_Up:
+            self.__move_result(-1)
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            row = None if self.__results is None else \
+                self.__results.get_selected_row()
+            if row is not None:
+                self.__open_result(row)
+                return True
+        return False
+
+    def __move_result(self, delta):
+        """
+            @param delta as int
+        """
+        if self.__results is None or not self.__results.get_mapped():
+            return
+        rows = []
+        index = 0
+        row = self.__results.get_row_at_index(0)
+        while row is not None:
+            rows.append(row)
+            index += 1
+            row = self.__results.get_row_at_index(index)
+        if not rows:
+            return
+        current = self.__results.get_selected_row()
+        if current in rows:
+            nxt = rows.index(current) + delta
+            nxt = max(0, min(nxt, len(rows) - 1))
+        else:
+            nxt = 0 if delta > 0 else len(rows) - 1
+        self.__results.select_row(rows[nxt])
+
+    def __on_result_activated(self, box, row):
+        """
+            @param box as Gtk.ListBox
+            @param row as Gtk.ListBoxRow
+        """
+        self.__open_result(row)
+
+    def __open_result(self, row):
+        """
+            Open the result's category. Deferred so removing the result
+            list does not happen inside its own click.
+            @param row as Gtk.ListBoxRow
+        """
+        source = getattr(row, "setting_row", None)
+        category = getattr(row, "setting_category", "")
+        if source is None or not category:
+            return
+
+        def go():
+            if self.__released or self.__search is None:
+                return False
+            self.__search.set_text("")
+            self.show_category(category)
+            self.__mark_row(source)
+            return False
+        GLib.idle_add(go)
+
+    def __show_matches(self, text):
+        """
+            @param text as str
+        """
+        self.__clear_results()
+        if not text or not text.strip():
+            self.__body.set_visible_child_name("browse")
+            return
+        located = collect_setting_entries(
+            self.__pages, self.__space_rows)
+        by_id = {}
+        entries = []
+        for entry, source, category_id in located:
+            entries.append(entry)
+            by_id[id(entry)] = (source, category_id)
+        found = find_settings(entries, text)
+        self.__body.set_visible_child_name("results")
+        if not found:
+            self.__result_stack.set_visible_child_name("empty")
+            return
+        self.__result_stack.set_visible_child_name("list")
+        for entry in found:
+            source, category_id = by_id[id(entry)]
+            self.__add_result(entry, source, category_id)
+
+    def __clear_results(self):
+        """
+            Drop the previous matches
+        """
+        if self.__results is None:
+            return
+        row = self.__results.get_row_at_index(0)
+        while row is not None:
+            self.__results.remove(row)
+            row = self.__results.get_row_at_index(0)
+
+    def __add_result(self, entry, source, category_id):
+        """
+            @param entry as SettingEntry
+            @param source as Adw.ActionRow
+            @param category_id as str
+        """
+        row = Gtk.ListBoxRow()
+        row.set_activatable(True)
+        box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 2)
+        box.set_margin_top(8)
+        box.set_margin_bottom(8)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        title = Gtk.Label.new(entry.title)
+        title.set_xalign(0)
+        title.add_css_class("heading")
+        box.append(title)
+        meta = entry.category
+        if entry.group and entry.group != entry.category:
+            meta = "%s · %s" % (entry.category, entry.group)
+        if meta:
+            label = Gtk.Label.new(meta)
+            label.set_xalign(0)
+            label.add_css_class("dim-label")
+            box.append(label)
+        row.set_child(box)
+        row.setting_row = source
+        row.setting_category = category_id
+        self.__results.append(row)
+
+    def __mark_row(self, source):
+        """
+            Scroll the row into view and mark it for a moment
+            @param source as Adw.ActionRow
+        """
+        if self.__marked is not None and self.__marked is not source:
+            self.__marked.remove_css_class("setting-found")
+        source.add_css_class("setting-found")
+        self.__marked = source
+        self.__mark_serial += 1
+        serial = self.__mark_serial
+        self.__scroll_tries = 0
+        GLib.timeout_add(_MARK_MS, self.__clear_mark, serial)
+        GLib.idle_add(self.__scroll_marked, source, serial)
+
+    def __clear_mark(self, serial):
+        """
+            @param serial as int
+            @return bool
+        """
+        if self.__released or serial != self.__mark_serial:
+            return False
+        row = self.__marked
+        self.__marked = None
+        if row is not None:
+            row.remove_css_class("setting-found")
+        return False
+
+    def __scroll_marked(self, source, serial):
+        """
+            The page has no size until it is shown. A few idles, then stop.
+            @param source as Gtk.Widget
+            @param serial as int
+            @return bool
+        """
+        if self.__released or serial != self.__mark_serial:
+            return False
+        if not source.get_mapped() or source.get_height() <= 0:
+            self.__scroll_tries += 1
+            return self.__scroll_tries < 8
+        viewport = source.get_ancestor(Gtk.Viewport)
+        if viewport is not None:
+            viewport.scroll_to(source)
+        return False
+
     def __categories_for_list(self):
         """
             Category id and the name shown in the list and the header
@@ -444,9 +904,35 @@ class SettingsView(Adw.Bin):
         self.__search.set_margin_bottom(6)
         self.__search.set_margin_start(12)
         self.__search.set_margin_end(12)
+        self.__search.connect("changed", self.__on_search_changed)
+        keys = Gtk.EventControllerKey.new()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self.__on_search_key)
+        self.__search.add_controller(keys)
+        self.__results = Gtk.ListBox()
+        self.__results.add_css_class("settings-results")
+        self.__results.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.__results.connect("row-activated", self.__on_result_activated)
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_child(self.__results)
+        scrolled.set_vexpand(True)
+        empty = Gtk.Label(label=_("Nothing found"))
+        empty.add_css_class("dim-label")
+        empty.set_margin_top(24)
+        empty.set_vexpand(True)
+        empty.set_valign(Gtk.Align.START)
+        self.__result_stack = Gtk.Stack()
+        self.__result_stack.add_named(scrolled, "list")
+        self.__result_stack.add_named(empty, "empty")
+        self.__result_stack.set_vexpand(True)
+        self.__body = Gtk.Stack()
+        self.__body.add_named(self.__nav, "browse")
+        self.__body.add_named(self.__result_stack, "results")
+        self.__body.set_vexpand(True)
         outer = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
         outer.append(self.__search)
-        outer.append(self.__nav)
+        outer.append(self.__body)
         self.set_child(outer)
         self.set_hexpand(True)
         self.set_vexpand(True)
