@@ -2368,12 +2368,234 @@ def _row_tooltip(row):
     return got.get("markup") or got.get("text") or ""
 
 
+def _widget_texture(widget):
+    """The picture already painted, without queue_draw().
+
+    queue_draw() drops that picture, and this desktop does not paint
+    another frame until the window is shown again.
+    """
+    width, height = widget.get_width(), widget.get_height()
+    native = widget.get_native()
+    if width < 1 or height < 1 or native is None:
+        return None
+    paintable = Gtk.WidgetPaintable.new(widget)
+    snapshot = Gtk.Snapshot.new()
+    paintable.snapshot(snapshot, width, height)
+    node = snapshot.to_node()
+    if node is None:
+        return None
+    texture = native.get_renderer().render_texture(node, None)
+    if texture is None or texture.get_width() < 1:
+        return None
+    return texture
+
+
+def _texture_view(texture):
+    downloader = Gdk.TextureDownloader.new(texture)
+    downloader.set_format(Gdk.MemoryFormat.R8G8B8A8)
+    data, stride = downloader.download_bytes()
+    return bytes(data.get_data()), stride
+
+
+def _view_pixel(raw, stride, width, height, x, y):
+    x = max(0, min(width - 1, int(x)))
+    y = max(0, min(height - 1, int(y)))
+    i = y * stride + x * 4
+    if i + 3 >= len(raw):
+        return None
+    return tuple(raw[i:i + 4])
+
+
+def _pixel_far(left, right):
+    if not left or not right:
+        return False
+    return max(abs(int(left[i]) - int(right[i])) for i in range(4)) > 40
+
+
+def _light_card(pixel):
+    return (pixel is not None and pixel[3] > 240 and
+            pixel[0] > 240 and pixel[1] > 240 and pixel[2] > 240)
+
+
+def _dark_ink(pixel):
+    return (pixel is not None and pixel[3] > 180 and
+            max(pixel[:3]) < 120 and
+            max(pixel[:3]) - min(pixel[:3]) < 40)
+
+
+def _light_ink(pixel):
+    return (pixel is not None and pixel[3] > 180 and
+            min(pixel[:3]) > 180 and
+            max(pixel[:3]) - min(pixel[:3]) < 40)
+
+
+def _theme_subject(widget):
+    """The row whose card and title the picture has to show."""
+    found = None
+    for child in walk_widgets(widget):
+        if not child.get_mapped() or child.get_width() < 8:
+            continue
+        if child.has_css_class("site-row") or isinstance(child, Adw.ActionRow):
+            return child
+        if found is None and child.has_css_class("space-card"):
+            found = child
+    return found
+
+
+def _theme_sample(widget):
+    """Card fill and a title glyph from the current picture.
+
+    The glyph is a low-chroma pixel on a label in the row, so a favicon
+    is not mistaken for the title. Returns (fill, glyph, text, texture).
+    """
+    subject = _theme_subject(widget)
+    texture = _widget_texture(widget)
+    if subject is None or texture is None:
+        return None
+    raw, stride = _texture_view(texture)
+    width, height = texture.get_width(), texture.get_height()
+    # Top-right padding. The title and the icon sit lower and further left,
+    # and a switch sits on the right but not in the top few pixels.
+    origin = subject.compute_point(
+        widget, Graphene.Point().init(max(0, subject.get_width() - 8),
+                                      min(4, subject.get_height() - 1)))
+    if not origin[0]:
+        return None
+    fill = _view_pixel(raw, stride, width, height, origin[1].x, origin[1].y)
+    glyph = None
+    text = ""
+    for label in walk_widgets(subject):
+        if (not isinstance(label, Gtk.Label) or not label.get_visible() or
+                not label.get_mapped() or label.get_width() < 4 or
+                not (label.get_text() or "").strip()):
+            continue
+        top = label.compute_point(widget, Graphene.Point().init(0, 0))
+        if not top[0]:
+            continue
+        x0, y0 = int(top[1].x), int(top[1].y)
+        x1 = min(width, x0 + min(label.get_width(), 120))
+        y1 = min(height, y0 + label.get_height())
+        for y in range(max(0, y0), y1):
+            for x in range(max(0, x0), x1):
+                pixel = _view_pixel(raw, stride, width, height, x, y)
+                if _pixel_far(pixel, fill) and (
+                        _dark_ink(pixel) or _light_ink(pixel)):
+                    glyph = pixel
+                    text = label.get_text()
+                    break
+            if glyph is not None:
+                break
+        if glyph is not None:
+            break
+    return fill, glyph, text, texture
+
+
+def _theme_ready(sample, theme):
+    if sample is None:
+        return False
+    fill, glyph, _text, _texture = sample
+    if theme == "light":
+        card_ok = _light_card(fill)
+        ink_ok = glyph is None or _dark_ink(glyph)
+    else:
+        card_ok = not _light_card(fill)
+        ink_ok = glyph is None or _light_ink(glyph)
+    return card_ok and ink_ok
+
+
+def _page_colour(theme):
+    """Rail colour painted on this desktop, when the picture has no page."""
+    if theme == "dark":
+        return (46, 46, 50)
+    return (235, 235, 237)
+
+
+def _backdrop(raw, stride, width, height, theme):
+    """Opaque page colour already in the picture, else the rail colour."""
+    counts = {}
+    for y in range(0, height, 3):
+        row = y * stride
+        for x in range(0, width, 3):
+            i = row + x * 4
+            if i + 3 >= len(raw):
+                continue
+            red, green, blue, alpha = raw[i:i + 4]
+            if alpha < 250:
+                continue
+            if max(red, green, blue) - min(red, green, blue) > 24:
+                continue
+            if min(red, green, blue) > 248 or max(red, green, blue) < 30:
+                continue
+            key = (red // 4 * 4, green // 4 * 4, blue // 4 * 4)
+            counts[key] = counts.get(key, 0) + 1
+    if counts:
+        colour, count = max(counts.items(), key=lambda item: item[1])
+        if count > 40:
+            return colour
+    return _page_colour(theme)
+
+
+def _flatten(texture, theme):
+    """Composite the picture onto its page.
+
+    A dark card is 8% white, and the page in this picture is clear.
+    Saved that way, the card and its white title land on white and the
+    words vanish. On the page, the same pixels are a dark card.
+    """
+    raw, stride = _texture_view(texture)
+    width, height = texture.get_width(), texture.get_height()
+    background = _backdrop(raw, stride, width, height, theme)
+    out = bytearray(raw)
+    for y in range(height):
+        row = y * stride
+        for x in range(width):
+            i = row + x * 4
+            if i + 3 >= len(out):
+                continue
+            alpha = out[i + 3]
+            if alpha >= 255:
+                continue
+            cover = alpha / 255.0
+            out[i] = int(round(out[i] * cover + background[0] * (1 - cover)))
+            out[i + 1] = int(round(
+                out[i + 1] * cover + background[1] * (1 - cover)))
+            out[i + 2] = int(round(
+                out[i + 2] * cover + background[2] * (1 - cover)))
+            out[i + 3] = 255
+    return Gdk.MemoryTexture.new(
+        width, height, Gdk.MemoryFormat.R8G8B8A8,
+        GLib.Bytes.new(bytes(out)), stride)
+
+
+def _saved_pixel(texture, widget):
+    subject = _theme_subject(widget)
+    if subject is None or texture is None or widget.get_width() < 1:
+        return None
+    point = subject.compute_point(
+        widget, Graphene.Point().init(subject.get_width() / 2,
+                                      subject.get_height() / 2))
+    if not point[0]:
+        return None
+    scale = texture.get_width() / widget.get_width()
+    raw, stride = _texture_view(texture)
+    return _view_pixel(
+        raw, stride, texture.get_width(), texture.get_height(),
+        point[1].x * scale, point[1].y * scale)
+
+
 def _shoot_themes(widget, name):
     """Light and dark pictures, when EXERCISE_SHOTS is set.
 
     EXERCISE_SHOT_LANG adds a suffix so a right-to-left run does not
     replace the left-to-right pictures. The suite leaves this unset, so
     it does not switch the theme.
+
+    The title colour changes before the card is painted again. A picture
+    taken on a timer shows the new title on the old white card, which
+    hides the words. Wait until the painted card and the painted title
+    have both changed. shot() calls queue_draw(), which drops that
+    picture, so save this frame directly. Flatten it onto the page:
+    the dark card is translucent, and a clear page hides its title.
     """
     if not os.environ.get("EXERCISE_SHOTS") or widget is None:
         return
@@ -2385,8 +2607,34 @@ def _shoot_themes(widget, name):
         for scheme, theme in ((Adw.ColorScheme.FORCE_LIGHT, "light"),
                               (Adw.ColorScheme.FORCE_DARK, "dark")):
             manager.set_color_scheme(scheme)
-            wait_for(lambda: False, 0.3)
-            shot(widget, "%s%s-%s" % (name, suffix, theme))
+            last = [None]
+            paced = [0.0]
+
+            def ready(theme=theme):
+                now = time.monotonic()
+                if now < paced[0]:
+                    return None
+                paced[0] = now + 0.1
+                sample = _theme_sample(widget)
+                last[0] = sample
+                if _theme_ready(sample, theme):
+                    return sample
+                return None
+
+            sample = wait_for(ready, 2)
+            got = sample or last[0]
+            if got is None:
+                print("theme %s-%s no picture" % (name, theme), flush=True)
+                continue
+            fill, glyph, text, texture = got
+            framed = _flatten(texture, theme)
+            saved = _saved_pixel(framed, widget)
+            print("theme %s%s-%s card=%s title=%s text=%r saved=%s" %
+                  (name, suffix, theme, fill, glyph, text, saved),
+                  flush=True)
+            folder = os.environ["EXERCISE_SHOTS"]
+            framed.save_to_png(os.path.join(
+                folder, "%s%s-%s.png" % (name, suffix, theme)))
     finally:
         manager.set_color_scheme(before)
 
