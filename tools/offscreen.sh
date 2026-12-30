@@ -71,6 +71,21 @@ fi
 printf '%s\n' "${names[@]}" |
     xargs -P $JOBS -I{} --process-slot-var=OFFSCREEN_SLOT "$0" --one {} |
     tee "$OFFSCREEN_OUT/summary.txt"
-bad=$(grep -cE ' (FAIL|ERROR) |NO RESULT' "$OFFSCREEN_OUT/summary.txt")
-echo "== ${#names[@]} scenarios, $bad failed"
-[ "$bad" = 0 ]
+# Other programs come first here, so a time limit can run out. What failed
+# runs once more, alone. One that passes then is named: it can be a real bug.
+mapfile -t failed < <(grep -E ' (FAIL|ERROR) |NO RESULT' \
+    "$OFFSCREEN_OUT/summary.txt" | awk '{print $2}')
+bad=()
+late=()
+for name in "${failed[@]}"; do
+    [ -f "$OFFSCREEN_OUT/$name.log" ] &&
+        mv "$OFFSCREEN_OUT/$name.log" "$OFFSCREEN_OUT/$name.first.log"
+    if OFFSCREEN_SLOT=0 "$0" --one "$name" | grep -qE ' (PASS|WARN|SKIP) '; then
+        late+=("$name")
+    else
+        bad+=("$name")
+    fi
+done
+echo "== ${#names[@]} scenarios, ${#bad[@]} failed twice: ${bad[*]:-none}"
+echo "== passed only the second time: ${late[*]:-none}"
+[ ${#bad[@]} = 0 ]

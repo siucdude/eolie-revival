@@ -245,7 +245,8 @@ the same thing in a container, away from your session bus and document portal.
 `tools/offscreen.sh [name ...]`** (exact names, none = all, about 8 minutes).
 Nothing shows on the screen. It runs two at a time with at most half of the
 processor, only when no other program wants it, and a second run waits for the
-first, from any worktree or agent. Don't start several `exercise.py` side by
+first, from any worktree or agent. What fails runs once more, alone, and is
+named if it passes then. Don't start several `exercise.py` side by
 side: on 2026-12-30 eight at once took the desktop's panel down. Logs are in
 `~/.cache/eolie-offscreen`. `fullscreen`, `hide_sidebar` and
 `settings_subpages` fail there and pass in CI; real-key and real-pointer
