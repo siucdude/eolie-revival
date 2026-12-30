@@ -1927,6 +1927,247 @@ def s_sidebar_menu():
           "Close site left pages open")
 
 
+def _row_icon(row):
+    icons = [w for w in walk_widgets(row)
+             if isinstance(w, Gtk.Image) and
+             w.has_css_class("sidebar-item-image")]
+    check(icons, "row has no icon")
+    return icons[0]
+
+
+def _row_name(row):
+    labels = [w for w in walk_widgets(row)
+              if isinstance(w, Gtk.Label) and w.get_text() == row.netloc]
+    check(labels, "row has no name (%r)" % row.netloc)
+    return labels[0]
+
+
+def _row_motion(row):
+    model = row.observe_controllers()
+    found = [model.get_item(i) for i in range(model.get_n_items())
+             if isinstance(model.get_item(i), Gtk.EventControllerMotion)]
+    check(found, "row has no motion controller")
+    return found[0]
+
+
+def _row_tooltip(row):
+    tip = Gtk.Tooltip()
+    got = {}
+    tip.set_markup = lambda text: got.__setitem__("markup", text)
+    tip.set_text = lambda text: got.__setitem__("text", text)
+    row.emit("query-tooltip", 0, 0, False, tip)
+    return got.get("markup") or got.get("text") or ""
+
+
+def _shoot_sidebar(name):
+    """Light and dark pictures of the sites column, when EXERCISE_SHOTS is set."""
+    if not os.environ.get("EXERCISE_SHOTS"):
+        return
+    sidebar = window().container.sites_manager
+    manager = Adw.StyleManager.get_default()
+    before = manager.get_color_scheme()
+    try:
+        manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
+        wait_for(lambda: False, 0.3)
+        shot(sidebar, name + "-light")
+        manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        wait_for(lambda: False, 0.3)
+        shot(sidebar, name + "-dark")
+    finally:
+        manager.set_color_scheme(before)
+
+
+def s_sidebar_rows():
+    # One line per site: icon, name, page count. The close button follows
+    # the pointer and closes the row the way a middle click does. At 50 px
+    # the name and the button stay away, and the pane does not grow.
+    from gi.repository import Pango
+    port = SERVER.server_address[1]
+    host = BASE.replace("127.0.0.1", "localhost")
+    address = "localhost:%d" % port
+    with open(os.path.join(SITE, "typing.html"), "w") as handle:
+        handle.write("<title>typing</title><textarea id='t'></textarea>")
+
+    def drop_site_pages():
+        # A skipped pointer scenario leaves its pages open, and load()
+        # would navigate one of them instead of opening a fresh row.
+        for page in list(window().container.webviews):
+            uri = page.get_uri() or ""
+            if (("localhost:%d" % port) in uri or
+                    ("127.0.0.1:%d" % port) in uri):
+                wait_for(lambda page=page: not page.is_loading(), 8)
+                if page in list(window().container.webviews):
+                    window().container.close_webview(page)
+
+    def forget_site_history():
+        # These are real visits. s_phishing_warning checks that the
+        # warning itself did not store localhost/page2.html.
+        uris = [host + "/page2.html", host + "/page3.html",
+                BASE + "/typing.html"]
+        uris.extend(host + "/index.html?row=%d" % number
+                    for number in range(12))
+        for uri in uris:
+            history_id = App().history.get_id(uri)
+            if history_id is not None:
+                App().history.remove(history_id)
+
+    try:
+        drop_site_pages()
+        check(load(BASE + "/typing.html"), "typing page did not load")
+        typing = current()
+        window().container.add_webview_for_uri(
+            host + "/page2.html", LoadingType.FOREGROUND)
+        window().container.add_webview_for_uri(
+            host + "/page3.html", LoadingType.FOREGROUND)
+        local = wait_for(lambda: [r for r in sidebar_rows()
+                                  if r.netloc == address and
+                                  len(r.webviews) == 2], 10)
+        check(local, "no localhost row with two pages (rows %s)" %
+              [(r.netloc, len(r.webviews)) for r in sidebar_rows()])
+        local = local[0]
+        other = [r for r in sidebar_rows() if typing in r.webviews]
+        check(len(other) == 1 and len(other[0].webviews) == 1,
+              "the other site is not one page")
+        other = other[0]
+        window().container.set_position(220)
+        check(wait_for(lambda: window().container.sites_manager.get_width()
+                       >= 200 and _row_name(local).get_visible() and
+                       _row_name(local).get_height() > 0 and
+                       _row_icon(local).get_height() > 0, 3),
+              "wide sidebar did not show the name "
+              "(width %s)" % window().container.sites_manager.get_width())
+
+        def place(widget):
+            ok, point = widget.compute_point(
+                local, Graphene.Point().init(0, 0))
+            check(ok, "could not place a %s" % type(widget).__name__)
+            return point.x, point.y, widget.get_width(), widget.get_height()
+
+        ix, iy, iw, ih = place(_row_icon(local))
+        lx, ly, lw, lh = place(_row_name(local))
+        overlap = min(iy + ih, ly + lh) - max(iy, ly)
+        check(lh > 0 and overlap >= min(ih, lh) * 0.5,
+              "icon and name are not on one line (overlap %s, icon %s, "
+              "name %s)" % (overlap, ih, lh))
+        check(lx >= ix + iw - 1,
+              "name starts at %s, icon ends at %s" % (lx, ix + iw))
+        check(local.get_height() == 40,
+              "row is %s px tall, not 40" % local.get_height())
+        check(local.indicator_label.get_text().strip() == "2",
+              "two pages show %r" % local.indicator_label.get_text())
+        check(other.indicator_label.get_text().strip() == "",
+              "one page shows %r" % other.indicator_label.get_text())
+        tip = _row_tooltip(local)
+        check(address in tip, "tooltip %r lacks %s" % (tip, address))
+        name = _row_name(local)
+        check(name.get_ellipsize() == Pango.EllipsizeMode.END,
+              "the name is not cut with an ellipsis")
+        saved = name.get_text()
+        name.set_text("a-very-long-site-name-" + ("x" * 60))
+        check(wait_for(lambda: name.get_layout() is not None and
+                       name.get_layout().is_ellipsized(), 2),
+              "a long name was not cut")
+        name.set_text(saved)
+        _shoot_sidebar("sidebar-rows")
+
+        button = getattr(local, "close_button", None)
+        check(isinstance(button, Gtk.Button), "row has no close button")
+        check(not button.get_visible(),
+              "close button is showing before the pointer")
+        motion = _row_motion(local)
+        motion.emit("enter", 1.0, 1.0)
+        check(wait_for(button.get_visible, 2),
+              "enter did not show the close button")
+        motion.emit("leave")
+        check(wait_for(lambda: not button.get_visible(), 2),
+              "leave did not hide the close button")
+        motion.emit("enter", 1.0, 1.0)
+        check(wait_for(button.get_visible, 2),
+              "enter did not show the close button again")
+        pages = list(local.webviews)
+        button.emit("clicked")
+        opened = [w for w in walk_widgets(window())
+                  if isinstance(w, Gtk.Popover) and w.get_mapped()]
+        check(not opened, "clicking close also opened a popover")
+        check(wait_for(lambda: all(page not in webviews() for page in pages),
+                       5),
+              "close left a page of the row open")
+        check(current() is typing and typing in webviews(),
+              "current is not the other site (%s)" %
+              (current().get_uri() if current() else None))
+
+        typing.run_javascript(
+            "document.getElementById('t').focus();", None, None)
+        wait_for(lambda: False, 0.3)
+        _row_motion(other).emit("enter", 1.0, 1.0)
+        check(wait_for(other.close_button.get_visible, 2),
+              "the other row did not show its close button")
+        other.close_button.emit("clicked")
+        alert = wait_for(lambda: _alert(window()), 5)
+        check(alert is not None,
+              "no confirmation when closing a page being typed in")
+        _answer(alert, "cancel")
+        check(typing in webviews(), "Cancel closed the page anyway")
+        _row_motion(other).emit("enter", 1.0, 1.0)
+        other.close_button.emit("clicked")
+        alert = wait_for(lambda: _alert(window()), 5)
+        check(alert is not None, "the second close did not ask")
+        _answer(alert, "confirm")
+        check(wait_for(lambda: typing not in webviews(), 5),
+              "confirmed close did not close the page")
+
+        for number in range(12):
+            window().container.add_webview_for_uri(
+                host + "/index.html?row=%d" % number, LoadingType.BACKGROUND)
+        crowded = wait_for(lambda: [r for r in sidebar_rows()
+                                    if r.netloc == address and
+                                    len(r.webviews) == 12], 10)
+        check(crowded, "no row with 12 pages (rows %s)" %
+              [(r.netloc, len(r.webviews)) for r in sidebar_rows()])
+        crowded = crowded[0]
+        crowded.webviews[0].emit("is-playing-audio", True)
+        check(crowded.audio_button.get_visible(),
+              "speaker hidden with a page making sound")
+        window().container.set_position(50)
+        check(wait_for(lambda: window().container.get_position() == 50 and
+                       not _row_name(crowded).get_visible() and
+                       not crowded.close_button.get_visible() and
+                       crowded.audio_button.get_visible() and
+                       len(crowded.webviews) == 12, 3),
+              "at 50: position %s, name %s, close %s, speaker %s, pages %s" %
+              (window().container.get_position(),
+               _row_name(crowded).get_visible(),
+               crowded.close_button.get_visible(),
+               crowded.audio_button.get_visible(),
+               len(crowded.webviews)))
+        _row_motion(crowded).emit("enter", 1.0, 1.0)
+        check(not crowded.close_button.get_visible(),
+              "the close button shows in the 50 px rail")
+        check(window().container.get_position() == 50,
+              "the pane grew to %s" % window().container.get_position())
+        wait_for(lambda: False, 0.3)
+        check(window().container.get_position() == 50,
+              "the pane grew to %s after drawing" %
+              window().container.get_position())
+        _shoot_sidebar("sidebar-rows-narrow")
+    finally:
+        if window() is not None:
+            pending = _alert(window())
+            if pending is not None:
+                _answer(pending, "cancel")
+            for page in list(window().container.webviews):
+                uri = page.get_uri() or ""
+                if ("localhost" in uri or uri.endswith("typing.html") or
+                        "row=" in uri):
+                    wait_for(lambda page=page: not page.is_loading(), 8)
+                    if page in list(window().container.webviews):
+                        window().container.close_webview(page)
+            App().settings.reset("sidebar-position")
+            window().container.set_position(50)
+            forget_site_history()
+            window().present()
+
+
 def s_download():
     App().settings.set_value("download-uri", GLib.Variant(
         "s", GLib.filename_to_uri(DOWNLOAD_DIR, None)))
@@ -2495,6 +2736,11 @@ def s_phishing_warning():
     try:
         Handler.do_GET = do_GET
         protection.list = PhishingList(_phishing_file({"localhost"}))
+        # Earlier scenarios open this address for real. The check below
+        # is only that the warning itself did not store it.
+        history_id = App().history.get_id(fake + "/page2.html")
+        if history_id is not None:
+            App().history.remove(history_id)
         check(load(BASE + "/index.html"), "a good page did not load")
         page = current()
         page.load_uri(fake + "/page2.html")
@@ -10131,7 +10377,7 @@ def s_totp_qr():
             close_dialog(dialog)
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,

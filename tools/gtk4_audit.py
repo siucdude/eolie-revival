@@ -163,6 +163,12 @@ for path, text in sorted(sources.items()):
 print("\n== 3. data/*.ui loaded with GTK4 Gtk.Builder ==")
 os.environ.setdefault("GSETTINGS_BACKEND", "memory")
 Adw.init()
+# SitesManagerChild.ui names EolieSiteName. Defining that class registers
+# the GType; Builder cannot load the file until the module is imported.
+# This script lives in tools/, so the package root is not on sys.path.
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+import eolie.sites_manager_child  # noqa: E402,F401
 data = os.path.join(ROOT, "data")
 for f in sorted(os.listdir(data)):
     if not f.endswith(".ui"):

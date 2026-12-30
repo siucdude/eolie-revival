@@ -117,7 +117,7 @@ Each one has its test in the task named.
 **Produces:** `SitesManagerChild.close_button -> Gtk.Button`; `show_label(show: bool)`
 as today, which now also decides whether the close button may appear.
 
-- [ ] **Step 1:** scenario `s_sidebar_rows`. Open three pages on two sites, one of them
+- [x] **Step 1:** scenario `s_sidebar_rows`. Open three pages on two sites, one of them
   `localhost` with a port, and set the pane to 220:
   - icon and name of a row overlap in height (one line), the name is right of the icon
   - the site with two pages shows `2`, the other shows no number
@@ -129,16 +129,16 @@ as today, which now also decides whether the close button may appear.
     `s_close_typing_page`)
   - at 50: no name, no close button, `container.get_position()` still 50 with the
     speaker visible and 12 pages in the row
-- [ ] **Step 2:** it fails.
-- [ ] **Step 3:** in the `.ui`, `netloc_label` goes to row 0, column 1, with
+- [x] **Step 2:** it fails.
+- [x] **Step 3:** in the `.ui`, `netloc_label` goes to row 0, column 1, with
   `hexpand`; the `LabelIndicator` (attached in Python) to column 2. Keep the unread dot
   it draws. The close button goes into a `Gtk.Box` at the end of the overlay, beside
   the speaker. `__audio_hit()` becomes a check for both, so that a click on either does
   not also select the row. Both stay out of the measured width. Row height 40 px; the
   current row (`:visited`) gets a card background and a 4 px mark at the start edge.
-- [ ] **Step 4:** it passes, and `sites_sidebar`, `sidebar_reorder`, `sidebar_menu`,
+- [x] **Step 4:** it passes, and `sites_sidebar`, `sidebar_reorder`, `sidebar_menu`,
   `tab_mute_tearoff`, `hide_sidebar`. Look at it with `EXERCISE_SHOTS`, light and dark.
-- [ ] **Step 5:** commit: `feat: one line per site in the sidebar`.
+- [x] **Step 5:** commit: `feat: one line per site in the sidebar`.
 
 ### Task 2: Space card
 

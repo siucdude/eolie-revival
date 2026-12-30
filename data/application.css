@@ -143,10 +143,54 @@
     opacity: 1;
 }
 
-.sidebar-item button.audio-toggle {
+.sidebar-item button.audio-toggle,
+.sidebar-item button.site-close {
     padding: 0;
     min-width: 16px;
     min-height: 16px;
+}
+
+/* Padding here is measured. The 50px rail has no room for it, and the
+   pane would grow and save the wider width. */
+.site-row {
+    padding: 0;
+    margin: 0;
+}
+
+.site-row:visited,
+.site-row:visited:hover {
+    background-color: @card_bg_color;
+    color: @card_fg_color;
+    box-shadow: 0 1px 2px alpha(black, 0.25);
+}
+
+/* Same colour as the card's text, so the mark stays visible on it.
+   Not the desktop accent: a space colour overrides this later. */
+.site-mark {
+    background-color: @card_fg_color;
+    border-radius: 3px;
+    min-width: 4px;
+    min-height: 16px;
+    opacity: 0;
+}
+
+.site-row:visited .site-mark {
+    opacity: 1;
+}
+
+/* Theme padding on the space switcher asks for 57px, and the menu
+   button's min-width asks for 52. Either one sticks the rail open. */
+.sidebar menubutton > button {
+    padding: 2px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.sidebar .overlay-button {
+    min-width: 24px;
+    min-height: 24px;
+    padding-left: 4px;
+    padding-right: 4px;
 }
 
 .site-manager-child {

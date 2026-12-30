@@ -12,7 +12,7 @@
 
 import gi
 gi.require_version("Graphene", "1.0")
-from gi.repository import Gtk, Gdk, GLib, GObject, WebKit, Graphene
+from gi.repository import Gtk, Gdk, GLib, GObject, WebKit, Graphene, Pango
 
 from gettext import gettext as _
 
@@ -22,6 +22,27 @@ from eolie.utils import (get_resource_path, resize_favicon, texture_to_surface,
                          image_set_from_surface)
 from eolie.define import App
 from eolie.logger import Logger
+
+
+class EolieSiteName(Gtk.Label):
+    """
+        Site name that ellipsizes without widening the row. The ellipsis
+        alone is wider than the 50px rail once the icon and the count are
+        in the same line, and the pane would grow and save that width.
+    """
+    __gtype_name__ = "EolieSiteName"
+
+    def do_measure(self, orientation, for_size):
+        """
+            @param orientation as Gtk.Orientation
+            @param for_size as int
+            @return (int, int, int, int)
+        """
+        minimum, natural, minimum_baseline, natural_baseline = \
+            Gtk.Label.do_measure(self, orientation, for_size)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return (0, natural, -1, -1)
+        return (minimum, natural, minimum_baseline, natural_baseline)
 
 
 class SitesManagerChild(Gtk.ListBoxRow):
@@ -60,8 +81,8 @@ class SitesManagerChild(Gtk.ListBoxRow):
         self.__webviews = []
         self.__connected_ids = []
         self.__scroll_timeout_id = None
-        self.set_margin_top(1)
         self.add_css_class("sidebar-item")
+        self.add_css_class("site-row")
         self.set_property("has-tooltip", True)
         self.connect("query-tooltip", self.__on_query_tooltip)
         builder = Gtk.Builder()
@@ -69,27 +90,56 @@ class SitesManagerChild(Gtk.ListBoxRow):
         widget = builder.get_object("widget")
         self.__netloc_label = builder.get_object("netloc_label")
         self.__indicator_label = LabelIndicator(True)
-        self.__indicator_label.set_hexpand(True)
+        self.__indicator_label.set_hexpand(False)
+        self.__indicator_label.set_halign(Gtk.Align.END)
+        self.__indicator_label.set_valign(Gtk.Align.CENTER)
+        self.__indicator_label.set_ellipsize(Pango.EllipsizeMode.END)
         self.__indicator_label.show()
-        builder.get_object("grid").attach(self.__indicator_label, 1, 0, 1, 1)
+        builder.get_object("grid").attach(self.__indicator_label, 2, 0, 1, 1)
         self.__image = builder.get_object("image")
+        self.__allow_close = False
         self.__audio_button = Gtk.Button.new_from_icon_name(
             "audio-speakers-symbolic")
         self.__audio_button.add_css_class("flat")
         self.__audio_button.add_css_class("audio-toggle")
-        self.__audio_button.set_halign(Gtk.Align.END)
         self.__audio_button.set_valign(Gtk.Align.CENTER)
-        self.__audio_button.set_margin_end(4)
-        # A third grid column raises the row's minimum past the 50px
-        # rail. The paned would grow and save that width.
+        # A grid column for these buttons raises the row's minimum past
+        # the 50px rail. The paned would grow and save that width.
         self.__audio_button.set_size_request(16, 16)
         self.__audio_button.set_visible(False)
         self.__audio_button.set_tooltip_text(_("Mute tab"))
         self.__audio_button.connect("clicked", self.__on_audio_clicked)
+        self.__close_button = Gtk.Button.new_from_icon_name(
+            "window-close-symbolic")
+        self.__close_button.add_css_class("flat")
+        self.__close_button.add_css_class("site-close")
+        self.__close_button.set_valign(Gtk.Align.CENTER)
+        self.__close_button.set_size_request(16, 16)
+        self.__close_button.set_visible(False)
+        self.__close_button.set_tooltip_text(_("Close site"))
+        self.__close_button.connect("clicked", self.__on_close_clicked)
+        end = Gtk.Box(spacing=2)
+        end.set_halign(Gtk.Align.END)
+        end.set_valign(Gtk.Align.CENTER)
+        end.set_margin_end(4)
+        end.append(self.__audio_button)
+        end.append(self.__close_button)
+        mark = Gtk.Box()
+        mark.add_css_class("site-mark")
+        mark.set_can_target(False)
+        mark.set_halign(Gtk.Align.START)
+        mark.set_valign(Gtk.Align.CENTER)
+        mark.set_size_request(4, 20)
         overlay = Gtk.Overlay()
         overlay.set_child(widget)
-        overlay.add_overlay(self.__audio_button)
+        overlay.add_overlay(end)
+        overlay.add_overlay(mark)
         self.set_child(overlay)
+        self.set_size_request(-1, 40)
+        motion = Gtk.EventControllerMotion.new()
+        motion.connect("enter", self.__on_pointer_enter)
+        motion.connect("leave", self.__on_pointer_leave)
+        self.add_controller(motion)
         # Add GestureClick controller (GTK4: button-press-event removed)
         click = Gtk.GestureClick.new()
         click.set_button(0)  # Listen to all buttons
@@ -109,12 +159,11 @@ class SitesManagerChild(Gtk.ListBoxRow):
         drop_target.connect("leave", self.__on_drop_leave)
         drop_target.connect("drop", self.__on_drop)
         self.add_controller(drop_target)
-        self.set_margin_start(2)
-
-        self.set_margin_end(2)
-
+        # Horizontal margin is part of the measured width. The 50px rail
+        # has no room for it once the icon and the count share the row.
+        self.set_margin_start(0)
+        self.set_margin_end(0)
         self.set_margin_top(2)
-
         self.set_margin_bottom(2)
 
     def add_webview(self, webview):
@@ -156,13 +205,13 @@ class SitesManagerChild(Gtk.ListBoxRow):
 
     def show_label(self, show):
         """
-            Show netloc label
+            Show the site name. The close button may appear only then.
             @param show as bool
         """
-        if show:
-            self.__netloc_label.show()
-        else:
-            self.__netloc_label.hide()
+        self.__allow_close = show
+        self.__netloc_label.set_visible(show)
+        if not show:
+            self.__close_button.set_visible(False)
 
     def update_favicon(self):
         """
@@ -242,6 +291,14 @@ class SitesManagerChild(Gtk.ListBoxRow):
         """
         return self.__audio_button
 
+    @property
+    def close_button(self):
+        """
+            Closes every page of this row
+            @return Gtk.Button
+        """
+        return self.__close_button
+
 #######################
 # PROTECTED           #
 #######################
@@ -253,7 +310,7 @@ class SitesManagerChild(Gtk.ListBoxRow):
         """
         try:
             if button == 2:
-                for webview in self.__webviews:
+                for webview in list(self.__webviews):
                     self.__window.container.try_close_webview(webview)
             elif button == 3:
                 from eolie.menu_sites import SitesMenu
@@ -283,22 +340,50 @@ class SitesManagerChild(Gtk.ListBoxRow):
         widget = gesture.get_widget()
         self._on_button_press_event(widget, button)
 
+    def __on_pointer_enter(self, controller, x, y):
+        """
+            Show the close button while the pointer is on this row
+            @param controller as Gtk.EventControllerMotion
+            @param x as float
+            @param y as float
+        """
+        if self.__allow_close:
+            self.__close_button.set_visible(True)
+
+    def __on_pointer_leave(self, controller):
+        """
+            Hide the close button
+            @param controller as Gtk.EventControllerMotion
+        """
+        self.__close_button.set_visible(False)
+
+    def __on_close_clicked(self, button):
+        """
+            Close every page of this row, asking when typed text would be lost
+            @param button as Gtk.Button
+        """
+        for webview in list(self.__webviews):
+            self.__window.container.try_close_webview(webview)
+
     def __audio_hit(self, widget, x, y):
         """
-            True when the press landed on the speaker
+            True when the press landed on the speaker or the close button
             @param widget as Gtk.Widget
             @param x as float
             @param y as float
             @return bool
         """
-        button = self.__audio_button
-        if not button.get_visible() or button.get_width() <= 0:
-            return False
-        ok, point = widget.compute_point(button, Graphene.Point().init(x, y))
-        if not ok:
-            return False
-        return (0 <= point.x < button.get_width() and
-                0 <= point.y < button.get_height())
+        for button in (self.__audio_button, self.__close_button):
+            if not button.get_visible() or button.get_width() <= 0:
+                continue
+            ok, point = widget.compute_point(
+                button, Graphene.Point().init(x, y))
+            if not ok:
+                continue
+            if (0 <= point.x < button.get_width() and
+                    0 <= point.y < button.get_height()):
+                return True
+        return False
 
     def __sync_audio_button(self):
         """

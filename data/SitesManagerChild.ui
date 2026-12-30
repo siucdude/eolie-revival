@@ -9,11 +9,11 @@
       <object class="GtkGrid" id="grid">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
-        <property name="margin_start">3</property>
-        <property name="margin_end">3</property>
-        <property name="margin_top">5</property>
-        <property name="margin_bottom">5</property>
-        <property name="column_spacing">5</property>
+        <property name="margin_start">0</property>
+        <property name="margin_end">0</property>
+        <property name="margin_top">0</property>
+        <property name="margin_bottom">0</property>
+        <property name="column_spacing">4</property>
         <child>
           <object class="GtkImage" id="image">
             <property name="width_request">24</property>
@@ -21,6 +21,7 @@
             <property name="visible">True</property>
             <property name="can_focus">False</property>
             <property name="halign">center</property>
+            <property name="valign">center</property>
             <property name="icon_name">applications-internet</property>
             <style>
               <class name="sidebar-item-image"/>
@@ -33,20 +34,21 @@
           </object>
         </child>
         <child>
-          <object class="GtkLabel" id="netloc_label">
-        <property name="visible">False</property>
+          <object class="EolieSiteName" id="netloc_label">
+            <property name="visible">False</property>
             <property name="can_focus">False</property>
+            <property name="hexpand">True</property>
+            <property name="halign">start</property>
+            <property name="valign">center</property>
             <property name="ellipsize">end</property>
             <property name="max_width_chars">15</property>
             <property name="xalign">0</property>
             <style>
               <class name="text-x-small"/>
             </style>
-          
             <layout>
-              <property name="column">0</property>
-              <property name="row">1</property>
-              <property name="column-span">2</property>
+              <property name="column">1</property>
+              <property name="row">0</property>
             </layout>
           </object>
         </child>
