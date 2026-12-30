@@ -127,9 +127,10 @@ class HistoryPopover(Gtk.Popover):
             self.__window.container.add_webview_for_uri(
                 uri, LoadingType.FOREGROUND)
             return
-        webview = self.__window.container.webview
-        if webview is not None:
-            webview.load_uri(uri)
+        # load_uri leaves settings before the address changes. Loading
+        # the view directly keeps settings open over the new page.
+        self.__window.container.load_uri(uri)
+        self.__window.container.set_expose(False)
 
     def __on_left(self, _gesture, _n_press, _x, _y, uri):
         """

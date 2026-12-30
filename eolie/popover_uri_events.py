@@ -149,7 +149,7 @@ class UriPopoverEvents:
                         uri = selected.item.get_property("uri")
                         if uri:
                             self._window.close_popovers()
-                            container.webview.load_uri(uri)
+                            container.load_uri(uri)
                             container.set_expose(False)
                             return True
             else:

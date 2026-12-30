@@ -176,7 +176,7 @@ class Row(Gtk.ListBoxRow):
         if type_id in [Type.HISTORY, Type.SUGGESTION,
                        Type.SEARCH, Type.BOOKMARK]:
             if button == 1:
-                self.__window.container.webview.load_uri(uri)
+                self.__window.container.load_uri(uri)
                 self.__window.container.set_expose(False)
                 self.__window.close_popovers()
             else:

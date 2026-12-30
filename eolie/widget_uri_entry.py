@@ -801,7 +801,8 @@ class UriEntry(Gtk.Overlay):
         if addresses:
             self.__open_addresses(addresses)
             return
-        self.__window.container.webview.load_uri(text)
+        self.__window.container.load_uri(text)
+        self.__window.container.set_expose(False)
 
     def __on_lock_clicked(self, button):
         """

@@ -7903,6 +7903,82 @@ def s_settings_in_page():
         check(wait_for(lambda: (_scroll(page) or 0) > 400, 3),
               "could not scroll the loaded page (%s)" % _scroll(page))
 
+        # An address chosen while settings are open has to leave first.
+        # Loading the current tab and then uncovering the page leaves
+        # in_settings set, so the page behind must not be the thing that loads.
+        def open_over(how):
+            show_page_icons()
+            mark[0] = len(events)
+            shortcut("settings")
+            check(wait_for(opened, 3), "%s did not open settings" % how)
+            check(not fresh(), "%s reloaded the page (%s)" % (how, fresh()))
+
+        def left_for(how, target, behind):
+            check(not opened(), "%s left settings open" % how)
+            check(wait_for(lambda: (current().get_uri() or "") == target and
+                           not current().is_loading(), 10),
+                  "%s did not load (%s)" % (how, current().get_uri()))
+            check(all(target in (uri or "") or not uri
+                      for _event, uri in fresh()),
+                  "%s reloaded the page behind (%s)" % (how, fresh()))
+            check(behind != target and (current().get_uri() or "") != behind,
+                  "%s stayed on %s" % (how, behind))
+            window().close_popovers()
+
+        def suggestion_click():
+            from eolie.popover_uri_row import Row
+            target = BASE + "/index.html"
+            behind = current().get_uri() or ""
+            open_over("a suggestion click")
+            entry = window().toolbar.title.entry
+            widget = entry.widget
+            popover = entry.popover
+            if popover.get_visible():
+                popover.popdown()
+            popover.set_autohide(False)
+            widget.grab_focus()
+            widget.set_text("")
+            wait_for(lambda: widget.get_text() == "", 1)
+            widget.set_text("index.html")
+            widget.set_position(-1)
+
+            def index_row():
+                child = popover._search_box.get_first_child()
+                while child is not None:
+                    if (isinstance(child, Row) and
+                            (child.item.get_property("uri") or "").rstrip(
+                                "/") == target.rstrip("/")):
+                        return child
+                    child = child.get_next_sibling()
+            row = wait_for(index_row, 10)
+            check(row, "a suggestion for index.html never appeared")
+            row.open_item(1)
+            left_for("a suggestion click", target, behind)
+            popover.set_autohide(True)
+
+        def history_click():
+            target = BASE + "/page3.html"
+            behind = current().get_uri() or ""
+            open_over("a history click")
+            footer = _footer()
+            footer.history_button.emit("clicked")
+            popover = _popover_from(footer.history_button, Gtk.Popover)
+            row = _row_named(popover, "page3")
+            check(row, "page3 is not in the history popover")
+            check(_click_row(row, 1), "the history row has no left click")
+            left_for("a history click", target, behind)
+
+        suggestion_click()
+        history_click()
+        _eval(page,
+              "(function(){var el=document.documentElement;"
+              "el.style.minHeight='8000px';"
+              "if (document.body) document.body.style.minHeight='8000px';"
+              "window.scrollTo(0, 900);return '1';})()")
+        check(wait_for(lambda: (_scroll(page) or 0) > 400, 3),
+              "could not scroll before the typed address (%s)" %
+              _scroll(page))
+
         show_page_icons()
         mark[0] = len(events)
         shortcut("settings")
