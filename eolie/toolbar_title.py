@@ -49,6 +49,12 @@ class ToolbarTitle(Gtk.Box):
         """
         self.__badge.update()
 
+    def release(self):
+        """
+            Drop the badge's handlers before a fullscreen toolbar is discarded
+        """
+        self.__badge.release()
+
     def start_search(self):
         """
             Focus widget without showing

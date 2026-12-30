@@ -267,7 +267,7 @@ class Window(Adw.ApplicationWindow, WindowState):
 
     def __sync_space_chrome(self):
         """
-            Badge, colour bar and menu follow the stored space.
+            Badge, card and menu follow the stored space.
             Does not change which page is visible.
         """
         space_id = self.__space

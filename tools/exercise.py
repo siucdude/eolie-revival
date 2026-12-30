@@ -941,6 +941,20 @@ def s_spaces_switch():
             App().spaces.remove(work.id)
 
 
+def redraw(win):
+    """Show the window again so GTK allocates and paints it.
+
+    GTK 4.22 on this desktop stops framing a window that is already
+    showing. A new page stays 0x0, so pick() misses it, until then.
+    """
+    if win is None:
+        return False
+    win.set_visible(False)
+    hidden = wait_for(lambda: not win.get_mapped(), 2)
+    win.present()
+    return hidden and wait_for(lambda: win.get_mapped(), 2)
+
+
 def _page_on_screen(container):
     # The page a person sees: topmost in the middle, whatever the app thinks
     widget = container._stack.pick(container._stack.get_width() / 2,
@@ -966,6 +980,7 @@ def s_spaces_last_page():
         for name in ("page2", "page3"):
             last = container.add_webview_for_uri(
                 "%s/%s.html" % (BASE, name), LoadingType.FOREGROUND)
+        check(redraw(window()), "window did not come back to show the page")
         check(wait_for(lambda: _page_on_screen(container) == last, 5),
               "the new page is not on screen")
         for unused in range(3):
@@ -973,10 +988,12 @@ def s_spaces_last_page():
             last._WebViewArtwork__is_snapshot_valid = False
             window().set_space(DEFAULT_SPACE)
             check(current() == home, "Default did not come back to its page")
+            check(redraw(window()), "window did not come back to show Default")
             check(wait_for(lambda: _page_on_screen(container) == home, 1),
                   "a Work page still covers Default")
             window().set_space(work.id)
             check(current() == last, "Work did not come back to its last page")
+            check(redraw(window()), "window did not come back to show Work")
             check(wait_for(lambda: _page_on_screen(container) == last, 1),
                   "a Default page still covers Work")
         # Its picture arrives late: put away then, not before
@@ -1083,8 +1100,358 @@ def _widget_text(widget):
                     if isinstance(child, Gtk.Label)).strip()
 
 
+def _hex_rgb(text):
+    text = text.lstrip("#")
+    return tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _texture_pixels(texture):
+    """Each pixel of a texture, as (r, g, b, a)."""
+    downloader = Gdk.TextureDownloader.new(texture)
+    downloader.set_format(Gdk.MemoryFormat.R8G8B8A8)
+    data, stride = downloader.download_bytes()
+    raw = bytes(data.get_data())
+    pixels = []
+    for y in range(texture.get_height()):
+        start = y * stride
+        for x in range(texture.get_width()):
+            i = start + x * 4
+            if i + 3 >= len(raw):
+                return None
+            pixels.append((raw[i], raw[i + 1], raw[i + 2], raw[i + 3]))
+    return pixels
+
+
+def _paint_watch(widget):
+    """Return a function that reads the widget's latest picture.
+
+    Gtk.WidgetPaintable only keeps a picture it copied while it was already
+    watching. queue_draw() drops the widget's last picture, and this desktop
+    does not paint another frame until the window is shown again, so a
+    paintable created after that sees nothing.
+    """
+    paintable = Gtk.WidgetPaintable.new(widget)
+
+    def pixels():
+        width = widget.get_width()
+        height = widget.get_height()
+        native = widget.get_native()
+        if width < 1 or height < 1 or native is None:
+            return None
+        snapshot = Gtk.Snapshot.new()
+        paintable.snapshot(snapshot, width, height)
+        node = snapshot.to_node()
+        if node is None:
+            return None
+        texture = native.get_renderer().render_texture(node, None)
+        if texture is None or texture.get_width() < 1:
+            return None
+        return _texture_pixels(texture)
+
+    return pixels
+
+
+def _near(pixels, rgb, tolerance=40):
+    if not pixels:
+        return False
+    return any(pixel[3] > 180 and
+               max(abs(int(pixel[i]) - rgb[i]) for i in range(3)) <= tolerance
+               for pixel in pixels)
+
+
+def _main_color(pixels):
+    opaque = [pixel for pixel in pixels or [] if pixel[3] > 180]
+    if not opaque:
+        return None
+    return collections.Counter(opaque).most_common(1)[0][0]
+
+
+def _space_color_bars(win):
+    return [w for w in walk_widgets(win.container.sites_manager)
+            if w.has_css_class("space-color-bar")]
+
+
+def s_space_card():
+    # The card shows this space's name, its colour and its own pages.
+    # "+" opens a start page here. The header badge stays hidden while
+    # the sidebar is on screen, including when fullscreen hides it.
+    from eolie.spaces import DEFAULT_SPACE, PALETTE
+    from eolie.widget_space_badge import SpaceBadge
+    from eolie.sites_manager_child import SitesManagerChild
+    try:
+        from eolie.widget_space_card import SpaceCard
+    except ImportError:
+        check(False, "no space card")
+    first = window()
+    manager = first.container.sites_manager
+    second = None
+    work = None
+
+    def card_of():
+        found = [w for w in walk_widgets(manager) if isinstance(w, SpaceCard)]
+        check(found, "no space card")
+        return found[0]
+
+    def named(card, css):
+        found = [w for w in walk_widgets(card) if w.has_css_class(css)]
+        check(found, "space card has no %s" % css)
+        return found[0]
+
+    def header_badge():
+        found = [w for w in walk_widgets(first.toolbar.title)
+                 if isinstance(w, SpaceBadge)]
+        check(len(found) == 1, "header badges: %d" % len(found))
+        return found[0]
+
+    def letter_color(card):
+        color = named(card, "space-letter").get_color()
+        return color.red, color.green, color.blue, color.alpha
+
+    def is_black(color):
+        return (color[0] < 0.15 and color[1] < 0.15 and color[2] < 0.15 and
+                color[3] > 0.9)
+
+    def is_white(color):
+        return (color[0] > 0.85 and color[1] > 0.85 and color[2] > 0.85 and
+                color[3] > 0.9)
+
+    def current_mark():
+        for row in walk_widgets(manager):
+            if (isinstance(row, SitesManagerChild) and row.get_visible() and
+                    row.get_state_flags() & Gtk.StateFlags.VISITED):
+                marks = [w for w in walk_widgets(row)
+                         if w.has_css_class("site-mark")]
+                if marks:
+                    return marks[0]
+        return None
+
+    try:
+        check(first.space == DEFAULT_SPACE, "window is not on Default")
+
+        def allocate_position(position):
+            # GTK 4.22 stores the position immediately and applies it on the
+            # next allocation. On this desktop the frame clock does not tick
+            # again until the window is shown once more, so the column would
+            # stay at its old width.
+            first.container.set_position(position)
+            first.set_visible(False)
+            shown = wait_for(lambda: not first.get_mapped(), 2)
+            first.present()
+            return shown and wait_for(lambda: first.get_mapped(), 2)
+
+        check(allocate_position(220), "window did not come back to allocate")
+        check(wait_for(lambda: first.container.get_position() >= 200 and
+                       manager.get_width() >= 200, 3),
+              "wide sidebar did not open (position %s, width %s, "
+              "visible %s, mapped %s, fullscreen %s, window %sx%s)" %
+              (first.container.get_position(), manager.get_width(),
+               manager.get_visible(), manager.get_mapped(),
+               first.is_fullscreen, first.get_width(), first.get_height()))
+        card = card_of()
+        check(not _space_color_bars(first),
+              "the colour bar is still in the sidebar")
+        name = named(card, "space-name")
+        count = named(card, "space-count")
+        square = named(card, "space-square")
+        check(wait_for(lambda: name.get_visible() and
+                       "Default" in name.get_text() and
+                       count.get_visible() and count.get_text().isdigit() and
+                       square.get_width() > 0, 3),
+              "Default card is name %r visible %s, count %r visible %s" %
+              (name.get_text(), name.get_visible(), count.get_text(),
+               count.get_visible()))
+        own = len(first.container.space_webviews)
+        check(int(count.get_text()) == own,
+              "count %s is not this space's %s pages" %
+              (count.get_text(), own))
+        check(manager.has_css_class("space-c0") and
+              square.has_css_class("space-c0"),
+              "Default is not space-c0 (sidebar %s, square %s)" %
+              (manager.get_css_classes(), square.get_css_classes()))
+        check(wait_for(lambda: is_black(letter_color(card)), 2),
+              "Default's letter is %s, not black" % (letter_color(card),))
+        mark = current_mark()
+        check(mark is not None, "the current row has no mark")
+        blue = _hex_rgb(PALETTE[0])
+        # Watch before the window is shown again, or this frame's picture
+        # is never copied into the paintable.
+        mark_paint = _paint_watch(mark)
+        square_paint = _paint_watch(square)
+        check(allocate_position(220), "window did not come back to paint")
+        painted = wait_for(lambda: _near(mark_paint(), blue), 3)
+        check(painted, "Default's mark is %s, not %s" %
+              (_main_color(mark_paint()), blue))
+        painted = wait_for(lambda: _near(square_paint(), blue), 3)
+        check(painted, "Default's square is %s, not %s" %
+              (_main_color(square_paint()), blue))
+
+        second = App().get_new_window()
+        second.container.add_webview_for_uri(
+            App().start_page, LoadingType.FOREGROUND)
+        second.container.add_webview_for_uri(
+            App().start_page, LoadingType.BACKGROUND)
+        check(wait_for(lambda: len(second.container.space_webviews) >= 2, 5),
+              "the other window did not open two pages")
+        check(int(count.get_text()) == own and
+              len(first.container.space_webviews) == own,
+              "another window changed this card to %s (this window has %s)" %
+              (count.get_text(), len(first.container.space_webviews)))
+
+        before = set(first.container.webviews)
+        card.new_page_button.emit("clicked")
+        check(wait_for(lambda: len(first.container.space_webviews) == own + 1
+                       and count.get_text() == str(own + 1), 5),
+              "+ left the count at %s (%s pages)" %
+              (count.get_text(), len(first.container.space_webviews)))
+        opened = [page for page in first.container.webviews
+                  if page not in before]
+        check(len(opened) == 1 and opened[0].space == first.space and
+              tab_is_empty(opened[0]),
+              "+ opened %s" %
+              [(page.space, page.uri) for page in opened])
+
+        # c4 is the first colour whose letter is white. c0 to c3 stay black:
+        # white on those colours is only 2.2 to 3.8 contrast.
+        work = App().spaces.add("Work", PALETTE[4])
+        check(not header_badge().get_visible(),
+              "badge shows while the sidebar is open")
+        first.set_space(work.id)
+        check(wait_for(lambda: first.space == work.id and
+                       len(first.container.space_webviews) == 1 and
+                       count.get_text() == "1" and
+                       name.get_visible() and "Work" in name.get_text() and
+                       square.has_css_class("space-c4") and
+                       manager.has_css_class("space-c4") and
+                       not square.has_css_class("space-c0") and
+                       not manager.has_css_class("space-c0"), 5),
+              "Work card is name %r count %s pages %s classes %s / %s" %
+              (name.get_text(), count.get_text(),
+               len(first.container.space_webviews),
+               square.get_css_classes(), manager.get_css_classes()))
+        check(wait_for(lambda: is_white(letter_color(card)), 2),
+              "Work's letter is %s, not white" % (letter_color(card),))
+        red = _hex_rgb(PALETTE[4])
+        mark = wait_for(current_mark, 3)
+        check(mark is not None, "Work's current row has no mark")
+        mark_paint = _paint_watch(mark)
+        square_paint = _paint_watch(square)
+        check(allocate_position(220), "window did not come back to paint Work")
+        painted = wait_for(lambda: _near(mark_paint(), red), 3)
+        check(painted, "Work's mark is %s, not %s" %
+              (_main_color(mark_paint()), red))
+        painted = wait_for(lambda: _near(square_paint(), red), 3)
+        check(painted, "Work's square is %s, not %s" %
+              (_main_color(square_paint()), red))
+
+        check(allocate_position(50), "window did not come back to compact")
+
+        def compact():
+            button = card.new_page_button
+            # Position 50 is stored before the column is allocated that
+            # narrow. Reading the square then still sees the wide row.
+            if (first.container.get_position() != 50 or
+                    manager.get_width() > 70 or name.get_visible() or
+                    count.get_visible() or square.get_height() < 1 or
+                    button.get_height() < 1 or card.get_width() > 70):
+                return None
+            ok, square_at = square.compute_point(
+                card, Graphene.Point().init(0, 0))
+            ok2, button_at = button.compute_point(
+                card, Graphene.Point().init(0, 0))
+            if not ok or not ok2:
+                return None
+            if button_at.y + 1 < square_at.y + square.get_height():
+                return None
+            return square_at, button_at
+
+        placed = wait_for(compact, 3)
+        check(placed, "compact card: position %s, sidebar %s, card %sx%s, "
+              "name %s, count %s, square %sx%s, plus %sx%s" %
+              (first.container.get_position(), manager.get_width(),
+               card.get_width(), card.get_height(),
+               name.get_visible(), count.get_visible(),
+               square.get_width(), square.get_height(),
+               card.new_page_button.get_width(),
+               card.new_page_button.get_height()))
+        square_at, button_at = placed
+        button = card.new_page_button
+        check(button_at.y + 1 >= square_at.y + square.get_height(),
+              "plus (y %s h %s) is not under the square (y %s, h %s); "
+              "sidebar %s, card %sx%s" %
+              (button_at.y, button.get_height(), square_at.y,
+               square.get_height(), manager.get_width(),
+               card.get_width(), card.get_height()))
+        overlap = (min(square_at.x + square.get_width(),
+                       button_at.x + button.get_width()) -
+                   max(square_at.x, button_at.x))
+        check(overlap > 0, "plus does not sit under the square")
+        # The switcher's menu still lists every space. The name on the
+        # card itself is the space-name label, and compact hides it.
+        check(not name.get_visible() and not count.get_visible(),
+              "compact card still shows the name %r" % name.get_text())
+        wait_for(lambda: False, 0.3)
+        check(first.container.get_position() == 50,
+              "the pane grew to %s" % first.container.get_position())
+
+        check(not header_badge().get_visible(),
+              "badge shows with the sidebar open and two spaces")
+        App().settings.set_boolean("show-sidebar", False)
+        check(wait_for(lambda: not manager.get_visible() and
+                       header_badge().get_visible(), 3),
+              "badge hidden with the sidebar hidden and two spaces")
+        App().settings.set_boolean("show-sidebar", True)
+        check(wait_for(lambda: manager.get_visible() and
+                       not header_badge().get_visible(), 3),
+              "badge stayed after the sidebar came back")
+        first.fullscreen()
+        check(wait_for(lambda: first.is_fullscreen and
+                       not manager.get_visible() and
+                       header_badge().get_visible(), 5),
+              "fullscreen hid the badge (sidebar visible %s, badge %s)" %
+              (manager.get_visible(),
+               header_badge().get_visible() if first.toolbar is not None
+               else None))
+        first.unfullscreen()
+        check(wait_for(lambda: not first.is_fullscreen and
+                       manager.get_visible() and
+                       not header_badge().get_visible(), 5),
+              "leaving fullscreen left the badge showing")
+        pages = list(first.container.webviews) + list(
+            second.container.webviews)
+        check(wait_for(lambda: all(not page.is_loading() for page in pages),
+                       10),
+              "pages were still loading")
+        wait_for(lambda: False, 0.4)
+        App().spaces.remove(work.id)
+        work = None
+        check(first.space == DEFAULT_SPACE, "deleting Work left the window")
+        App().settings.set_boolean("show-sidebar", False)
+        check(wait_for(lambda: not manager.get_visible() and
+                       not header_badge().get_visible(), 3),
+              "badge shows with one space while the sidebar is hidden")
+    finally:
+        if first is not None and first.is_fullscreen:
+            first.unfullscreen()
+            wait_for(lambda: not first.is_fullscreen, 3)
+        App().settings.reset("show-sidebar")
+        App().settings.reset("sidebar-position")
+        if second is not None and second in App().windows:
+            pending = list(second.container.webviews)
+            wait_for(lambda: all(not page.is_loading() for page in pending),
+                     8)
+            wait_for(lambda: False, 0.4)
+            second.destroy()
+            wait_for(lambda: second not in App().windows, 3)
+        if work is not None and App().spaces.get(work.id) is not None:
+            App().spaces.remove(work.id)
+        if first is not None:
+            first.container.set_position(50)
+            first.present()
+
+
 def s_spaces_ui():
-    # Switcher, header-bar badge and the space dialog
+    # Switcher, header-bar badge and the space dialog. The colour bar is
+    # gone. The badge stays hidden while the sidebar is on screen.
     from eolie.spaces import DEFAULT_SPACE, PALETTE
     from eolie.widget_space_badge import SpaceBadge
     from eolie.widget_space_switcher import SpaceSwitcher
@@ -1104,8 +1471,8 @@ def s_spaces_ui():
 
     check(not badge_of(first).get_visible(),
           "badge is visible with one space")
-    bar = first.container.sites_manager._SitesManager__color_bar
-    check(not bar.get_visible(), "colour bar is visible with one space")
+    check(not _space_color_bars(first),
+          "the colour bar is still in the sidebar")
     switcher = switcher_of(first)
     check(switcher.get_always_show_arrow(),
           "space switcher does not look like a menu")
@@ -1114,9 +1481,18 @@ def s_spaces_ui():
           "space switcher tooltip does not say how to create one (%r)" % tip)
     work = App().spaces.add("Work", PALETTE[1], "💼")
     try:
-        check(wait_for(lambda: badge_of(first).get_visible(), 5),
-              "badge hidden with two spaces")
-        check(bar.get_visible(), "colour bar stays hidden with two spaces")
+        check(not badge_of(first).get_visible(),
+              "badge shows while the sidebar is open")
+        check(not _space_color_bars(first),
+              "the colour bar came back with a second space")
+        App().settings.set_boolean("show-sidebar", False)
+        check(wait_for(lambda: not first.container.sites_manager.get_visible()
+                       and badge_of(first).get_visible(), 5),
+              "badge hidden with the sidebar hidden and two spaces")
+        App().settings.set_boolean("show-sidebar", True)
+        check(wait_for(lambda: first.container.sites_manager.get_visible() and
+                       not badge_of(first).get_visible(), 5),
+              "badge stayed after the sidebar came back")
         # The window is still on Default, so the badge is Default's letter.
         check(badge_of(first)._SpaceBadge__label.get_text() == "D",
               "badge is not the current space (%r)" %
@@ -1213,6 +1589,7 @@ def s_spaces_ui():
         wait_for(lambda: second not in App().windows, 3)
         first.present()
     finally:
+        App().settings.reset("show-sidebar")
         if App().spaces.get(work.id) is not None:
             App().spaces.remove(work.id)
         for extra in list(App().windows):
@@ -1281,6 +1658,9 @@ def s_spaces_move_pin():
     new_id = None
     try:
         action.activate(None)
+        # The dialog is presented, then this desktop does not map it
+        # until the window is shown again.
+        check(redraw(first), "window did not come back for the new space")
         entry = wait_for(lambda: [w for w in walk_widgets(first)
                                   if isinstance(w, Adw.EntryRow) and
                                   w.get_mapped()], 3)
@@ -10436,7 +10816,7 @@ def s_totp_qr():
             close_dialog(dialog)
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_space_card, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_sidebar_rows, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,

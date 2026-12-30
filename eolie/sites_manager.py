@@ -13,7 +13,7 @@
 from gi.repository import Gtk, Gdk, GLib, WebKit
 
 from eolie.sites_manager_child import SitesManagerChild
-from eolie.widget_space_switcher import SpaceSwitcher
+from eolie.widget_space_card import SpaceCard
 from eolie.widget_update_notice import UpdateNotice
 from eolie.define import App, LoadingType, MARGIN_SMALL
 from eolie.spaces import PALETTE, DEFAULT_SPACE
@@ -90,22 +90,16 @@ class SitesManager(Gtk.Box):
         menu_button.set_margin_bottom(MARGIN_SMALL)
         menu_button.connect("clicked", self.__on_menu_button_clicked)
 
-        self.__switcher = SpaceSwitcher(window)
-        self.__switcher.show()
+        self.__card = SpaceCard(window)
+        self.__card.show()
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         column.set_hexpand(True)
         self.__update_notice = UpdateNotice(window)
         column.append(self.__update_notice)
-        column.append(self.__switcher)
+        column.append(self.__card)
         column.append(self.__scrolled)
         column.append(menu_button)
-        self.__color_bar = Gtk.Box()
-        self.__color_bar.add_css_class("space-color-bar")
-        self.__color_bar.set_can_target(False)
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        row.append(self.__color_bar)
-        row.append(column)
-        self.append(row)
+        self.append(column)
         self.update_space()
         swipe = Gtk.EventControllerScroll.new(
             Gtk.EventControllerScrollFlags.HORIZONTAL |
@@ -256,7 +250,7 @@ class SitesManager(Gtk.Box):
         self.__show_labels = show
         for child in _get_listbox_rows(self.__box):
             child.show_label(show)
-        self.__switcher.set_compact(not show)
+        self.__card.set_compact(not show)
         self.__update_notice.set_compact(not show)
 
     @property
@@ -267,22 +261,29 @@ class SitesManager(Gtk.Box):
         """
         return self.__update_notice
 
+    def set_page_count(self, count):
+        """
+            Pages in this window's space, shown on the card
+            @param count as int
+        """
+        self.__card.set_count(count)
+
     def update_space(self):
         """
-            Colour bar and switcher follow the window's space
+            Card and the current row's mark follow the window's space.
+            The class is on this column so the mark can match it. The
+            column's own background is reset in CSS, or the class would
+            paint the whole sidebar.
         """
         space = App().spaces.get(self.__window.space)
         if space is None:
             space = App().spaces.get(DEFAULT_SPACE)
-        # One space: the switcher is the only addition. The bar shows
-        # once there is a second space, same rule as the header badge.
-        self.__color_bar.set_visible(len(App().spaces.spaces) > 1)
         if self.__color_class is not None:
-            self.__color_bar.remove_css_class(self.__color_class)
+            self.remove_css_class(self.__color_class)
         index = PALETTE.index(space.color) if space.color in PALETTE else 0
         self.__color_class = "space-c%d" % index
-        self.__color_bar.add_css_class(self.__color_class)
-        self.__switcher.update()
+        self.add_css_class(self.__color_class)
+        self.__card.update()
 
     def __on_spaces_changed(self, manager, *args):
         """

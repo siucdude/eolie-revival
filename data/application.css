@@ -197,6 +197,37 @@
     min-height: 0;
 }
 
+/* The card sits in the 50 px rail. Padding on the switcher's button, or
+   a minimum on "+", asks for more than that and the pane would grow. */
+.space-card {
+    margin-top: 4px;
+    margin-bottom: 2px;
+    border-radius: 10px;
+    background-color: @eolie_card_bg_color;
+}
+
+.space-square {
+    border-radius: 8px;
+    min-width: 24px;
+    min-height: 24px;
+}
+
+.space-letter {
+    font-weight: bold;
+}
+
+.sidebar .space-switcher > button {
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+.sidebar .space-new-page {
+    min-width: 0;
+    min-height: 0;
+    padding: 1px;
+}
+
 .sidebar .overlay-button {
     min-width: 24px;
     min-height: 24px;
@@ -536,10 +567,6 @@ entry.uribar:focus {
   animation-iteration-count: infinite;
 }
 
-.space-color-bar {
-  min-width: 4px;
-}
-
 .space-badge {
   border-radius: 14px;
   min-width: 28px;
@@ -557,6 +584,53 @@ entry.uribar:focus {
 .space-c5 { background-color: #9141ac; }
 .space-c6 { background-color: #986a44; }
 .space-c7 { background-color: #5e5c64; }
+
+/* The column wears the class so the mark can match an ancestor. Without
+   this, .space-cN paints the whole sidebar. The square wears the class
+   too, and keeps the colour from the rule above. */
+.sidebar.space-c0,
+.sidebar.space-c1,
+.sidebar.space-c2,
+.sidebar.space-c3,
+.sidebar.space-c4,
+.sidebar.space-c5,
+.sidebar.space-c6,
+.sidebar.space-c7 {
+    background-color: transparent;
+}
+
+/* More specific than .site-mark, which is @eolie_card_fg_color. */
+.sidebar.space-c0 .site-mark { background-color: #3584e4; }
+.sidebar.space-c1 .site-mark { background-color: #2ec27e; }
+.sidebar.space-c2 .site-mark { background-color: #e5a50a; }
+.sidebar.space-c3 .site-mark { background-color: #ff7800; }
+.sidebar.space-c4 .site-mark { background-color: #e01b24; }
+.sidebar.space-c5 .site-mark { background-color: #9141ac; }
+.sidebar.space-c6 .site-mark { background-color: #986a44; }
+.sidebar.space-c7 .site-mark { background-color: #5e5c64; }
+
+/* White on c0–c3 is only 2.2 to 3.8 contrast. c4–c7 are 4.7 or more. */
+.space-square.space-c0,
+.space-square.space-c1,
+.space-square.space-c2,
+.space-square.space-c3,
+.space-square.space-c0 .space-letter,
+.space-square.space-c1 .space-letter,
+.space-square.space-c2 .space-letter,
+.space-square.space-c3 .space-letter {
+    color: black;
+}
+
+.space-square.space-c4,
+.space-square.space-c5,
+.space-square.space-c6,
+.space-square.space-c7,
+.space-square.space-c4 .space-letter,
+.space-square.space-c5 .space-letter,
+.space-square.space-c6 .space-letter,
+.space-square.space-c7 .space-letter {
+    color: white;
+}
 
 /* Colour swatches paint their own background, which hides the theme's
    checked look. The ring and the white check are the selection. */

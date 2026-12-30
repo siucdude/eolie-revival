@@ -294,6 +294,7 @@ class StackContainer:
         """
         count = len(self.space_webviews)
         self._window.toolbar.actions.count_label.set_text(str(count))
+        self.sites_manager.set_page_count(count)
         App().update_unity_badge()
 
 #######################

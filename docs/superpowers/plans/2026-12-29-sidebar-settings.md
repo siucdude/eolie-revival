@@ -150,7 +150,7 @@ as today, which now also decides whether the close button may appear.
 and `new_page_button -> Gtk.Button`. `Container.update_page_count()` calls
 `sites_manager.set_page_count(count)`, which calls `set_count`.
 
-- [ ] **Step 1:** scenario `s_space_card`:
+- [x] **Step 1:** scenario `s_space_card`:
   - name, number of pages of this space only, and the class `space-cN` of its colour
   - "+" opens the start page as a new page in the window's space, and the count goes up
   - switching to a second space changes name, number and colour, and the current row's
@@ -159,14 +159,14 @@ and `new_page_button -> Gtk.Button`. `Container.update_page_count()` calls
   - the header badge: hidden with the sidebar shown; after `show-sidebar` is set to
     false, visible with two spaces and still hidden with one
   - update `s_spaces_ui`: the colour bar is gone, and the badge follows the rule above
-- [ ] **Step 2:** it fails.
-- [ ] **Step 3:** write it. The colour class goes on `SitesManager` itself; the square
+- [x] **Step 2:** it fails.
+- [x] **Step 3:** write it. The colour class goes on `SitesManager` itself; the square
   and the row mark take it from there in the CSS. The letter on
   the square is black for `space-c0` to `space-c3` (white has a contrast of only 2.2 to
   3.8 there) and white for `space-c4` to `space-c7` (4.7 or more).
   `SpaceBadge` listens to `changed::show-sidebar`. In fullscreen the sidebar is hidden
   too, so the badge shows there: use `sites_manager`'s `notify::visible`, which covers both.
-- [ ] **Step 4:** it passes, and every `spaces` scenario. **Step 5:** commit:
+- [x] **Step 4:** it passes, and every `spaces` scenario. **Step 5:** commit:
   `feat: a card for the space, with its pages and a new-page button`.
 
 ### Task 3: Bottom row
