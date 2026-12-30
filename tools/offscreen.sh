@@ -27,7 +27,11 @@ if [ "${1:-}" = --one ]; then
     name=$2
     slot=$OFFSCREEN_SLOT
     run=$(mktemp -d "$XDG_RUNTIME_DIR/eolie-offscreen.XXXXXX") || exit 1
-    trap 'kill $display 2> /dev/null; rm -rf "$run"' EXIT
+    # The throwaway profile goes here and is removed too. Left in /tmp, 2,000
+    # of them filled a memory-backed /tmp (2026-12-30).
+    work=$(mktemp -d "${TMPDIR:-/tmp}/eolie-offscreen.XXXXXX") || exit 1
+    export TMPDIR=$work
+    trap 'kill $display 2> /dev/null; rm -rf "$run" "$work"' EXIT
     # No session bus: this must not reach the person's own desktop. No system
     # bus: WebKit asks there for threads that go before everything else.
     export XDG_RUNTIME_DIR=$run
