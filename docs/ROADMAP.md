@@ -58,7 +58,7 @@ not yet clicked by hand · ⚠️ partly works / warnings · ❌ broken · ❓ u
 
 ## Next, in this order (2026-12-30)
 
-1. Release 0.14.0 on 2026-12-31: what is under "Planned for 0.14.0", the three
+1. Release 0.14.0, date TBD (when it is ready): what is under "Planned for 0.14.0", the three
    address bar features, the Spaces page and the single quit question, and the
    repositories for RPM, Arch and ARM.
 2. 0.15.0: the new sidebar and settings page, and bookmark sync over WebDAV. Then the

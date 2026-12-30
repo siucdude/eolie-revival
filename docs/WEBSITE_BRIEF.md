@@ -7,7 +7,7 @@ isn't covered here.
 
 ## Next release: not published yet
 
-**0.14.0, planned for 2026-12-31.** Don't put this on the site before the release
+**0.14.0, date TBD.** Don't put this on the site before the release
 exists. The news so far:
 
 - Eolie warns before it opens a known phishing site. The list comes from CERT Polska
