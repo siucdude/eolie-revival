@@ -15,6 +15,9 @@ from gi.repository import Gio, GObject, GLib, Soup
 from eolie.css_rule_list import CSSRuleList
 from eolie.logger import Logger
 
+# No real stylesheet is this large
+MAX_SIZE = 5 * 1024 * 1024
+
 
 class StyleSheet(GObject.Object):
     """
@@ -125,13 +128,19 @@ class StyleSheet(GObject.Object):
             @return str
         """
         try:
+            if not uri.startswith(("http://", "https://")):
+                return None
             session = Soup.Session.new()
+            session.set_property("timeout", 30)
             msg = Soup.Message.new("GET", uri)
             stream = session.send(msg, self.__cancellable)
             bytes = bytearray(0)
             buf = stream.read_bytes(1024, self.__cancellable).get_data()
             while buf:
                 bytes += buf
+                if len(bytes) > MAX_SIZE:
+                    Logger.warning("StyleSheet: too large: %s", uri)
+                    return None
                 buf = stream.read_bytes(1024, self.__cancellable).get_data()
             stream.close()
             try:

@@ -286,7 +286,7 @@ class DatabaseSettings:
                                                    get_safe_netloc(uri)))
                 else:
                     sql.execute("INSERT INTO settings\
-                                          (uri, languages)\
+                                          (netloc, languages)\
                                           VALUES (?, ?)",
                                 (get_safe_netloc(uri), code))
         except Exception as e:
@@ -324,7 +324,7 @@ class DatabaseSettings:
     def __tls_site(self, uri):
         """
             The site a certificate is accepted for: the whole host name and
-            the port. get_safe_netloc() makes one site of all "com.pl".
+            the port. get_safe_netloc() leaves out the first part of the name.
             @param uri as str
             @return str, None if it has no certificate
         """

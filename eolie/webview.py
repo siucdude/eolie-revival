@@ -136,17 +136,19 @@ class WebView(WebKit.WebView):
             return None
 
     def run_javascript_from_gresource(self, resource_path, cancellable,
-                                      callback, *user_data):
+                                      callback, *user_data, world=None):
         """
             Run javascript from gresource
             @param resource_path as str
             @param cancellable as Gio.Cancellable
             @param callback as function
+            @param world as str, None to run it with the page's own code
         """
         try:
             with open(get_resource_path(resource_path), "r") as f:
                 script = f.read()
-            self.run_javascript(script, cancellable, callback, *user_data)
+            self.evaluate_javascript(script, -1, world, None, cancellable,
+                                     callback, *user_data)
         except Exception as e:
             Logger.error("WebView::run_javascript_from_gresource(): %s", e)
 

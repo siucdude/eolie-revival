@@ -2,6 +2,6 @@ let elementsArray = document.querySelectorAll("input[type='password']");
 
 elementsArray.forEach(function(elem) {
     elem.addEventListener("focus", function() {
-        alert("@EOLIE_FOCUS_MESSAGE@");
+        window.webkit.messageHandlers.eolie.postMessage("@EOLIE_FOCUS_MESSAGE@");
     });
 });

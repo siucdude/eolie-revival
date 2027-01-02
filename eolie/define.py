@@ -17,6 +17,10 @@ from gi.repository import Gio, GLib
 
 App = Gio.Application.get_default
 
+# Where Eolie's own code runs in a page, and how it answers: the page's code
+# cannot reach either
+HELPER_WORLD = "eolie"
+
 PROXY_BUS = 'org.gnome.Eolie.Proxy.Page%s'
 PROXY_PATH = '/org/gnome/EolieProxy'
 PROXY_INTERFACE = 'org.gnome.Eolie.Proxy'

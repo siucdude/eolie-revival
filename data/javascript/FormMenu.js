@@ -12,7 +12,7 @@
 
     function menu(input, name) {
         input.addEventListener("click", function() {
-            alert("@EOLIE_FORM_MENU_MESSAGE@\n" + name);
+            window.webkit.messageHandlers.eolie.postMessage("@EOLIE_FORM_MENU_MESSAGE@\n" + name);
         });
     }
 

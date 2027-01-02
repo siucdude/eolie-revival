@@ -17,7 +17,7 @@ import re
 from urllib.parse import urlparse
 
 from eolie.helper_passwords import PasswordsHelper
-from eolie.define import App
+from eolie.define import App, HELPER_WORLD
 from eolie.utils import get_resource_path, get_baseuri, emit_signal
 from eolie.logger import Logger
 
@@ -99,7 +99,8 @@ class WebViewHelpers:
         parsed = urlparse(uri)
         if parsed.scheme == "http":
             self.run_javascript_from_gresource(
-                "/org/gnome/Eolie/javascript/Insecure.js", None, None)
+                "/org/gnome/Eolie/javascript/Insecure.js", None, None,
+                world=HELPER_WORLD)
 
     def __run_set_forms(self, uri):
         """
@@ -108,7 +109,8 @@ class WebViewHelpers:
         """
         self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/javascript/FormMenu.js",
-                None, self.__on_get_forms)
+                None, self.__on_get_forms,
+                world=HELPER_WORLD)
 
     def __on_readability_status(self, source, result):
         """

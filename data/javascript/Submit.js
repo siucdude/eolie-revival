@@ -55,7 +55,7 @@
             return;
         }
         reported = message;
-        alert(message);
+        window.webkit.messageHandlers.eolie.postMessage(message);
         // A login without a new page: its password field goes away
         let tries = 40;
         const timer = setInterval(function() {
@@ -66,7 +66,7 @@
                     passwords(document).length == 0) {
                 clearInterval(timer);
                 reported = "";
-                alert("@EOLIE_LOGGED_IN@");
+                window.webkit.messageHandlers.eolie.postMessage("@EOLIE_LOGGED_IN@");
             } else if (tries == 0) {
                 clearInterval(timer);
                 reported = "";

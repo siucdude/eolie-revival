@@ -17,7 +17,7 @@ from uuid import uuid4
 from urllib.parse import urlparse
 
 from eolie.helper_passwords import PasswordsHelper
-from eolie.define import App
+from eolie.define import App, HELPER_WORLD
 from eolie.utils import get_resource_path, get_baseuri
 from eolie.logger import Logger
 
@@ -152,7 +152,8 @@ class WebViewCredentials:
         if event == WebKit.LoadEvent.FINISHED:
             self.run_javascript_from_gresource(
                 "/org/gnome/Eolie/javascript/Submit.js",
-                None, self.__on_submit_script)
+                None, self.__on_submit_script,
+                world=HELPER_WORLD)
 
 #######################
 # PRIVATE             #

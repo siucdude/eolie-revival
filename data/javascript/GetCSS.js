@@ -5,7 +5,7 @@ function getLinks(head) {
     links = head.getElementsByTagName("link");
     for(let i=0; i<links.length; i++) {
         if (links[i].rel == "stylesheet") {
-            alert("@EOLIE_CSS_URI@" + links[i].href);
+            window.webkit.messageHandlers.eolie.postMessage("@EOLIE_CSS_URI@" + links[i].href);
         }
     }
 }
@@ -13,7 +13,7 @@ function getLinks(head) {
 function getStyles(head) {
     styles = head.getElementsByTagName("style");
     for(let i=0; i<styles.length; i++) {
-        alert("@EOLIE_CSS_TEXT@" + styles[i].innerText)
+        window.webkit.messageHandlers.eolie.postMessage("@EOLIE_CSS_TEXT@" + styles[i].innerText)
     }
 }
 

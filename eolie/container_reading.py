@@ -10,7 +10,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-from gi.repository import Gio
+from gi.repository import Gio, GLib, WebKit
 
 from gettext import gettext as _
 from base64 import b64decode
@@ -78,6 +78,23 @@ class ReadingContainer:
         return self._reading_webview is not None
 
 #######################
+# PROTECTED           #
+#######################
+    def _open_from_reader(self, uri):
+        """
+            Open a link of the reader in the page behind it. The page chose
+            the address: only web pages.
+            @param uri as str
+        """
+        if not uri.startswith(("http://", "https://")):
+            return
+        # Not self.webview: that is the reader while it is open
+        self.__related_webview.load_uri(uri)
+        # Not at once: the reader is still asking about this link
+        GLib.idle_add(lambda: self.reading and
+                      self.toggle_reading() and False)
+
+#######################
 # PRIVATE             #
 #######################
     def __on_decide_policy(self, webview, decision, decision_type):
@@ -88,16 +105,17 @@ class ReadingContainer:
             @param decision_type as WebKit.PolicyDecisionType
             @return bool
         """
-        navigation_action = decision.get_navigation_action()
-        navigation_uri = navigation_action.get_request().get_uri()
-        if navigation_uri == "about:blank":  # load_html()
+        if decision_type == WebKit.PolicyDecisionType.RESPONSE:
+            return False
+        action = decision.get_navigation_action()
+        uri = action.get_request().get_uri()
+        if uri.startswith("about:"):  # load_html()
             decision.use()
             return True
-        else:
-            self.webview.load_uri(navigation_uri)
-            webview.stop_loading()
-            remove_widget(webview)
-            return False
+        decision.ignore()
+        if action.get_navigation_type() == WebKit.NavigationType.LINK_CLICKED:
+            self._open_from_reader(uri)
+        return True
 
     def __on_readability_content(self, webview, result):
         """
@@ -118,6 +136,9 @@ class ReadingContainer:
         document_font_size = str(int(document_font_name[-2:]) * 1.3) + "pt"
         if self._reading_webview is None:
             self._reading_webview = WebView.new(webview.window, webview.space)
+            # It shows text and pictures: nothing of the page may run here
+            self._reading_webview.get_settings().set_property(
+                "enable-javascript", False)
             self._reading_webview.set_zoom_level(
                 webview.get_zoom_percent() / 100)
             self._reading_webview.connect("decide-policy",
@@ -134,7 +155,8 @@ class ReadingContainer:
                         width: %s}\
                     </style></head>" % (document_font_size,
                                         self.get_width() / 1.5)
-            html += "<title>%s</title>" % webview.title
+            html += "<title>%s</title>" % \
+                GLib.markup_escape_text(webview.title or "")
             html += content
             html += "</html>"
             self._reading_webview.load_html(html, None)

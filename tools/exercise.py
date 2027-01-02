@@ -59,6 +59,7 @@ import run_local  # noqa: E402  (sets schema/data env, compiles schemas)
 
 import http.server  # noqa: E402
 import logging  # noqa: E402
+import socket  # noqa: E402
 import threading  # noqa: E402
 import time  # noqa: E402
 import traceback  # noqa: E402
@@ -5125,6 +5126,194 @@ def s_reader_mode():
           "reader view did not close")
 
 
+def s_error_page_address():
+    # The address on an error page is text. Part of it was run as code, on a
+    # page that shows the address of another site
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        gone = "http://127.0.0.1:%d/" % s.getsockname()[1]
+    for end in ("a#');}document.title='ran';function/**/x(){('",
+                "a#\\');}document.title='ran';function/**/x(){('",
+                "a#</script><script>document.title='ran'</script>",
+                "a?<b>'&amp;"):
+        window().container.load_uri(gone + end)
+        check(wait_for(lambda: _js("typeof on_button_action") == "function",
+                       10), "no error page for %s" % end)
+        check(current().get_title() != "ran", "%s ran" % end)
+        check(_js("String(document.scripts.length)") == "1" and
+              "127.0.0.1" in (_js("document.body.innerText") or ""),
+              "the page is broken for %s" % end)
+        # The button still opens the same address
+        went = []
+        handler = current().connect(
+            "decide-policy", lambda w, d, t: went.append(
+                d.get_navigation_action().get_request().get_uri()) and False)
+        _js("document.querySelector('button').click()")
+        check(wait_for(lambda: went, 5) and
+              went[0].startswith(gone + "a"), "Retry opens %s" % went)
+        current().disconnect(handler)
+        current().stop_loading()
+        wait_for(lambda: False, 0.3)
+        load(BASE + "/index.html")
+
+
+def s_page_messages():
+    # What Eolie's own code tells it comes from a place a page cannot reach.
+    # alert() with the same words is only text.
+    asked = []
+
+    class Spy(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+    spy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Spy)
+    threading.Thread(target=spy.serve_forever, daemon=True).start()
+    other = "http://localhost:%d" % spy.server_address[1]
+    title = window().toolbar.title
+    shown = []
+    real = title.show_javascript
+
+    def show(dialog):
+        shown.append(dialog.get_message())
+        dialog.ref()
+        GLib.idle_add(lambda: (dialog.close(), dialog.unref()) and False)
+    title.show_javascript = show
+    called = []
+    kinds = {"reset_popularity": type(App().bookmarks),
+             "reset_popularity ": type(App().history)}
+    reals = {key: kind.reset_popularity for key, kind in kinds.items()}
+    try:
+        load(BASE + "/index.html")
+        for kind in kinds.values():
+            kind.reset_popularity = lambda _self, uri: called.append(uri)
+        for name in ("add_credentials", "confirm_credentials",
+                     "show_form_menu", "load_css_uri", "load_css_text"):
+            setattr(current(), name,
+                    lambda *args, n=name: called.append(n))
+        # Later than here: alert() waits for an answer
+        for text in ("CSS_URI@%s/css" % other, "CSS_TEXT@p {}",
+                     "SUBMIT@\\nu\\nme\\np\\nsecret\\nhttp://x/",
+                     "LOGGED_IN@", "FORM_MENU_MESSAGE@\\nu",
+                     "OPENSEARCH@%s/os" % other, "FOCUS_MESSAGE@",
+                     "HIDE_BOOKMARK_POPULARS@http://x/",
+                     "HIDE_HISTORY_POPULARS@http://x/"):
+            current().run_javascript(
+                "setTimeout(() => alert('@EOLIE_%s'), 0)" % text, None, None)
+            wait_for(lambda: False, 0.25)
+            # Many in a row would close the page
+            current()._WebViewJsSignals__js_blocker_count = 0
+        check(not called, "a page made Eolie do: %s" % called)
+        check(not asked, "a page made Eolie ask another site: %s" % asked)
+        seen = _js("String(window.webkit && webkit.messageHandlers && "
+                   "webkit.messageHandlers.eolie)")
+        check(seen == "undefined",
+              "a page can use Eolie's own channel: %r" % seen)
+    finally:
+        title.show_javascript = real
+        for key, kind in kinds.items():
+            kind.reset_popularity = reals[key]
+        for name in ("add_credentials", "confirm_credentials",
+                     "show_form_menu", "load_css_uri", "load_css_text"):
+            current().__dict__.pop(name, None)
+        spy.shutdown()
+
+
+def s_sites_apart():
+    # Two sites under one shared ending are two sites: an answer about the
+    # location, or a zoom level, is not for both
+    from eolie.utils import get_safe_netloc
+    for (uri, wanted) in (
+            ("https://www.example.com/a", "example.com"),
+            ("https://a.b.example.com:8080/", "example.com:8080"),
+            ("https://shop.one.co.uk/", "one.co.uk"),
+            ("https://www.sklep.com.pl/", "sklep.com.pl"),
+            ("https://one.github.io/", "one.github.io"),
+            ("http://127.0.0.1:81/", "127.0.0.1:81"),
+            ("http://[::1]:81/", "[::1]:81"),
+            ("http://localhost/", "localhost"),
+            ("https://me:pw@www.example.com/", "example.com"),
+            ("https://github.io/", "github.io"),
+            ("file:///home/a", "file://"), ("", "://"),
+            ("https://[bad", "https://")):
+        found = get_safe_netloc(uri)
+        check(found == wanted, "%s is %s" % (uri, found))
+    settings = App().websettings
+    settings.set("geolocation", "https://one.github.io/", 1)
+    check(settings.get("geolocation", "https://one.github.io/x") == 1 and
+          not settings.get("geolocation", "https://two.github.io/"),
+          "an answer counts for another site")
+    # The language of a site nothing was saved for yet
+    settings.add_language("pl_PL", "https://words.example/")
+    check(settings.get_languages("https://words.example/") == ["pl_PL"],
+          "the first language is not saved")
+
+
+def s_reader_mode_safe():
+    # The reader shows text and pictures. Nothing of the page runs there, and
+    # its links open only web pages.
+    para = "<p>" + "This is a long readable paragraph of text. " * 30 + "</p>"
+    page = _plain_page("unsafe.html", "<article><h1>Article</h1>" + para * 8 +
+                       "<p>More, and a picture, " + "words, " * 40 +
+                       "<img src=nothing onerror=\"document.title='ran'\">"
+                       "</p></article>",
+                       "addEventListener('load', () => { document.title = "
+                       "'</title><script>document.title = \"ran\"</'"
+                       " + 'script>' })")
+    load(page)
+    container = window().container
+    behind = current()
+    container.toggle_reading()
+    try:
+        check(wait_for(lambda: container.reading, 10), "it did not open")
+        reader = container._reading_webview
+        check(wait_for(lambda: not reader.is_loading(), 10), "still loading")
+        wait_for(lambda: False, 1)
+        check(reader.get_title() != "ran", "the page's code ran")
+        check(not reader.get_settings().get_property("enable-javascript"),
+              "scripts are on")
+        check(behind.get_settings().get_property("enable-javascript"),
+              "scripts are off in the page too")
+        opened = []
+        behind.load_uri = opened.append
+        for uri in ("file:///etc/hostname", "ftp://127.0.0.1/",
+                    "javascript:alert(1)", BASE + "/index.html"):
+            container._open_from_reader(uri)
+        del behind.load_uri
+        check(opened == [BASE + "/index.html"], "it opens %s" % opened)
+        check(wait_for(lambda: not container.reading, 5),
+              "the reader stays over the page")
+    finally:
+        if container.reading:
+            container.toggle_reading()
+
+
+def s_search_engine_address():
+    # A page offers a search engine of its own site only, for web addresses
+    from eolie.search import engine_from_xml
+    text = """<OpenSearchDescription
+        xmlns="http://a9.com/-/spec/opensearch/1.1/">
+        <ShortName>Mine</ShortName><InputEncoding>utf-8</InputEncoding>
+        <Url type="text/html" method="get" template="%s"/>
+        </OpenSearchDescription>"""
+    check(engine_from_xml(text % "https://a.example/?q={searchTerms}") ==
+          ("Mine", "https://a.example/?q={searchTerms}", "", "utf-8"),
+          "a good one is refused")
+    for bad in ("javascript:alert({searchTerms})", "file:///{searchTerms}",
+                "data:text/html,{searchTerms}"):
+        check(engine_from_xml(text % bad) is None, "%s is taken" % bad)
+
+
+def _plain_page(name, body, script=""):
+    with open(os.path.join(SITE, name), "w") as f:
+        f.write("<html><head><title>%s</title><script>%s</script></head>"
+                "<body>%s</body></html>" % (name, script, body))
+    return "%s/%s" % (BASE, name)
+
+
 def s_night_mode():
     from gi.repository import Adw
     App().settings.set_value("night-mode", GLib.Variant("b", True))
@@ -7197,7 +7386,8 @@ def s_fullscreen():
 
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_ui, s_spaces_move_pin, s_load_page, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
-             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
+             s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_reader_mode_safe, s_error_page_address, s_page_messages,
+             s_sites_apart, s_search_engine_address, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces]
 

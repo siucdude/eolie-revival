@@ -12,6 +12,7 @@
 
 from gi.repository import GLib, Gio, WebKit
 
+import json
 from gettext import gettext as _
 from secrets import compare_digest, token_hex
 from urllib.parse import urlparse
@@ -19,6 +20,25 @@ from urllib.parse import urlparse
 from eolie.define import App, LoadingState
 from eolie.logger import Logger
 from eolie.utils import get_resource_path
+
+
+def script_text(text):
+    """
+        Text for a script in a page, quotes included. An address is chosen
+        by whoever made the link: none of it may be read as code.
+        @param text as str
+        @return str
+    """
+    return json.dumps(text).replace("<", "\\u003c")
+
+
+def page_text(text):
+    """
+        Text for a page, never read as HTML
+        @param text as str
+        @return str
+    """
+    return GLib.markup_escape_text(text or "")
 
 
 class WebViewErrors:
@@ -200,10 +220,11 @@ class WebViewErrors:
             icon = "network-offline-symbolic"
         html = html % (title,
                        css,
-                       uri,
+                       script_text(uri),
                        "internal://%s" % icon,
                        title,
-                       "<b>%s</b> %s" % (uri, error.message),
+                       "<b>%s</b> %s" % (page_text(uri),
+                                         page_text(error.message)),
                        detail,
                        "suggested-action",
                        _("Retry"))
@@ -259,7 +280,7 @@ class WebViewErrors:
                 error = _("The identity of this website has not been verified")
             html = html % (_("Connection is not secure"),
                            css,
-                           self.__accept_uri,
+                           script_text(self.__accept_uri),
                            "internal://dialog-warning-symbolic",
                            _("Connection is not secure"),
                            error,
@@ -267,7 +288,7 @@ class WebViewErrors:
                              "Attackers might be trying to steal or alter"
                              " information going to or from this site"
                              " (for example, private messages, credit card"
-                             " information, or passwords).") % uri,
+                             " information, or passwords).") % page_text(uri),
                            "destructive-action",
                            _("Accept Risk and Proceed"))
             self.__show_error_page(html, uri)
@@ -290,7 +311,7 @@ class WebViewErrors:
             uri = webview.uri or ""
             html = html % (_("Page stopped"),
                            css,
-                           uri.replace("'", "%27"),
+                           script_text(uri),
                            "internal://process-stop-symbolic",
                            _("Page stopped"),
                            "",
@@ -302,8 +323,8 @@ class WebViewErrors:
             return True
         html = html % (_("WebKit web engine crashed"),
                        css,
-                       "https://bugs.webkit.org/"
-                       "enter_bug.cgi?product=WebKit')",
+                       script_text("https://bugs.webkit.org/"
+                                   "enter_bug.cgi?product=WebKit"),
                        "internal://help-faq-symbolic",
                        _("WebKit web engine crashed"),
                        "",

@@ -13,8 +13,10 @@
 from gi.repository import GLib
 
 from gettext import gettext as _
+from urllib.parse import urljoin
 
-from eolie.define import App
+from eolie.define import App, HELPER_WORLD
+from eolie.utils import get_safe_netloc
 
 
 def _release_script_dialog(dialog):
@@ -43,6 +45,11 @@ class WebViewJsSignals:
         self.__js_blocker_count = 0
         self.__js_blocker_timeout_id = None
         self.connect("script-dialog", self.__on_script_dialog)
+        manager = self.get_user_content_manager()
+        self.__message_id = manager.connect(
+            "script-message-received::eolie", self.__on_helper_message)
+        manager.register_script_message_handler("eolie", HELPER_WORLD)
+        self.connect("destroy", self.__on_destroy)
 
 #######################
 # PROTECTED           #
@@ -58,6 +65,64 @@ class WebViewJsSignals:
         self.__js_blocker_count = 0
         self.__js_blocker_timeout_id = None
 
+    def __page_message(self, message):
+        """
+            What a page may ask with alert(). Any page can write the words,
+            so this is only what it may have.
+            @param message as str
+            @return bool, False if it is for the person
+        """
+        uri = self.get_uri() or ""
+        if message.startswith("@EOLIE_OPENSEARCH@"):
+            engine = urljoin(uri, message.replace("@EOLIE_OPENSEARCH@", ""))
+            # Of its own site: Eolie asks for it, not the page
+            if engine.startswith(("http://", "https://")) and \
+                    get_safe_netloc(engine) == get_safe_netloc(uri):
+                App().search.install_engine(engine, self.window)
+            return True
+        # The start page is Eolie's own
+        if not uri.startswith("populars:"):
+            return False
+        for (start, database) in (
+                ("@EOLIE_HIDE_BOOKMARK_POPULARS@", App().bookmarks),
+                ("@EOLIE_HIDE_HISTORY_POPULARS@", App().history)):
+            if message.startswith(start):
+                database.reset_popularity(message.replace(start, ""))
+                return True
+        return False
+
+    def __on_helper_message(self, manager, value):
+        """
+            Eolie's own code in the page says something
+            @param manager as WebKit.UserContentManager
+            @param value as JavaScriptCore.Value
+        """
+        message = value.to_string()
+        if message.startswith("@EOLIE_CSS_URI@"):
+            self.load_css_uri(message)
+        elif message.startswith("@EOLIE_CSS_TEXT@"):
+            self.load_css_text(message)
+        elif message.startswith("@EOLIE_SUBMIT@"):
+            self.add_credentials(message)
+        elif message.startswith("@EOLIE_LOGGED_IN@"):
+            self.confirm_credentials()
+        elif message.startswith("@EOLIE_FORM_MENU_MESSAGE@"):
+            self.show_form_menu(message)
+        elif message.startswith("@EOLIE_FOCUS_MESSAGE@"):
+            self.window.toolbar.title.show_input_warning(self)
+
+    def __on_destroy(self, webview):
+        """
+            Let go of what points here
+            @param webview as WebView
+        """
+        if self.__message_id is None:
+            return
+        manager = self.get_user_content_manager()
+        manager.disconnect(self.__message_id)
+        manager.unregister_script_message_handler("eolie", HELPER_WORLD)
+        self.__message_id = None
+
     def __on_script_dialog(self, webview, dialog):
         """
             Show message to user
@@ -68,46 +133,8 @@ class WebViewJsSignals:
             GLib.source_remove(self.__js_blocker_timeout_id)
             self.__js_blocker_timeout_id = None
         message = dialog.get_message()
-        # These alerts are how the page talks to Eolie. WebKit 6 does not
-        # let alert() return until the dialog is closed, so a login submit
-        # and the night-mode stylesheet walk would wait forever.
-        if message.startswith("@EOLIE_CSS_URI@"):
-            webview.load_css_uri(message)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_CSS_TEXT@"):
-            webview.load_css_text(message)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_SUBMIT@"):
-            webview.add_credentials(message)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_LOGGED_IN@"):
-            webview.confirm_credentials()
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_FORM_MENU_MESSAGE@"):
-            webview.show_form_menu(message)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_FOCUS_MESSAGE@"):
-            self.window.toolbar.title.show_input_warning(self)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_OPENSEARCH@"):
-            uri = message.replace("@EOLIE_OPENSEARCH@", "")
-            App().search.install_engine(uri, self.window)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_HIDE_BOOKMARK_POPULARS@"):
-            uri = message.replace("@EOLIE_HIDE_BOOKMARK_POPULARS@", "")
-            App().bookmarks.reset_popularity(uri)
-            dialog.ref()
-            GLib.idle_add(_release_script_dialog, dialog)
-        elif message.startswith("@EOLIE_HIDE_HISTORY_POPULARS@"):
-            uri = message.replace("@EOLIE_HIDE_HISTORY_POPULARS@", "")
-            App().history.reset_popularity(uri)
+        # WebKit 6 does not let alert() return until the dialog is closed
+        if self.__page_message(message):
             dialog.ref()
             GLib.idle_add(_release_script_dialog, dialog)
         # Here we handle JS flood

@@ -14,7 +14,7 @@ from gi.repository import WebKit, Gio, GLib
 
 from time import time
 
-from eolie.define import App
+from eolie.define import App, HELPER_WORLD
 from eolie.css_stylesheets import StyleSheets
 
 # www.wikipedia.org links to hundreds of languages, each with its own lang.
@@ -117,7 +117,8 @@ class WebViewNightMode:
             # removes every sheet and adds this one back with the page's CSS.
             self.__set_night_sheets(self.__default_stylesheet)
             self.run_javascript_from_gresource(
-                "/org/gnome/Eolie/javascript/GetCSS.js", None, None)
+                "/org/gnome/Eolie/javascript/GetCSS.js", None, None,
+                world=HELPER_WORLD)
         else:
             self.__set_night_sheets()
 
@@ -189,7 +190,8 @@ class WebViewNightMode:
             if webview.uri == self.__css_uri:
                 return
             self.run_javascript_from_gresource(
-                "/org/gnome/Eolie/javascript/GetCSS.js", None, None)
+                "/org/gnome/Eolie/javascript/GetCSS.js", None, None,
+                world=HELPER_WORLD)
 
 #######################
 # PRIVATE             #

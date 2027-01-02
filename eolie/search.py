@@ -21,6 +21,42 @@ from eolie.define import App, EOLIE_DATA_PATH
 from eolie.logger import Logger
 
 
+def engine_from_xml(content):
+    """
+        A search engine as a site describes it
+        @param content as bytes or str
+        @return (name, search, suggest, encoding) as (str, str, str, str),
+                None if it has no name or no web address to search at
+    """
+    DESCRIPTION = "{http://a9.com/-/spec/opensearch/1.1/}"
+    HTML = "text/html"
+    JSON = "application/x-suggestions+json"
+    import xml.etree.ElementTree as xml
+    name = None
+    search = None
+    suggest = ""
+    encoding = "utf-8"
+    for child in xml.fromstring(content).iter():
+        if child.tag == DESCRIPTION + "ShortName":
+            name = child.text
+        elif child.tag == DESCRIPTION + "Url":
+            template = child.attrib["template"]
+            # It is opened for every search: "javascript:" would run in the
+            # page on screen
+            if not template.startswith(("http://", "https://")):
+                continue
+            if child.attrib["type"] == HTML:
+                if child.attrib.get("method", "get").lower() == "get":
+                    search = template
+            elif child.attrib["type"] == JSON:
+                suggest = template
+        elif child.tag == DESCRIPTION + "InputEncoding":
+            encoding = child.text
+    if name is None or search is None:
+        return None
+    return (name, search, suggest, encoding)
+
+
 class Search:
     """
         Eolie search engines
@@ -235,30 +271,10 @@ class Search:
             @param content as bytes
             @param window as Window
         """
-        SHORTNAME = "{http://a9.com/-/spec/opensearch/1.1/}ShortName"
-        URL = "{http://a9.com/-/spec/opensearch/1.1/}Url"
-        ENCODING = "{http://a9.com/-/spec/opensearch/1.1/}InputEncoding"
-        HTML = "text/html"
-        JSON = "application/x-suggestions+json"
         try:
             from eolie.popover_message import MessagePopover
-            import xml.etree.ElementTree as xml
-            root = xml.fromstring(content)
-            name = None
-            search = None
-            suggest = None
-            encoding = "utf-8"
-            for child in root.iter():
-                if child.tag == SHORTNAME:
-                    name = child.text
-                elif child.tag == URL:
-                    if child.attrib["type"] == HTML:
-                        if child.attrib["method"] == "get":
-                            search = child.attrib["template"]
-                    elif child.attrib["type"] == JSON:
-                        suggest = child.attrib["template"]
-                elif child.tag == ENCODING:
-                    encoding = child.text
+            (name, search, suggest, encoding) = engine_from_xml(content) or \
+                (None, None, None, None)
             if name is not None and search is not None:
                 message = _("Do you want to install\n"
                             "the %s search engine?") % name
@@ -270,7 +286,7 @@ class Search:
                                      callback,
                                      name,
                                      search,
-                                     suggest or "",
+                                     suggest,
                                      encoding)
             popover.set_parent(window.toolbar.title)
             popover.popup()

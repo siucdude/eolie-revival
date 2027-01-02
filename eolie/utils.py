@@ -11,7 +11,9 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import gi
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango, GdkPixbuf
+import gi
+gi.require_version("Soup", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, GdkPixbuf, Soup
 
 import os
 from math import pi
@@ -104,18 +106,26 @@ def get_baseuri(uri):
 
 def get_safe_netloc(uri):
     """
-        Get netloc (scheme if empty)
+        The site of an address, with its port: example.com for
+        www.example.com, but one.co.uk for shop.one.co.uk. What is saved for
+        a site must not be for all that share an ending.
         @param uri as str
+        @return str, the scheme when there is no site
     """
-    parsed = urlparse(uri)
-    netloc = parsed.netloc
-    if not netloc:
-        netloc = "%s://" % urlparse(uri).scheme
-    else:
-        split = netloc.split(".")
-        if len(split) > 2:
-            netloc = ".".join(split[-2:])
-    return netloc
+    try:
+        parsed = urlparse(uri)
+        (host, port) = (parsed.hostname, parsed.port)
+    except ValueError:
+        return "%s://" % uri.partition(":")[0]
+    if not host:
+        return "%s://" % parsed.scheme
+    try:
+        host = Soup.tld_get_base_domain(host)
+    except GLib.Error:
+        # An IP address, a name on the local network, or an ending itself
+        if ":" in host:
+            host = "[%s]" % host
+    return host if port is None else "%s:%s" % (host, port)
 
 
 def wanted_loading_type(index):
