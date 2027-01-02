@@ -40,6 +40,8 @@ class WebViewErrors:
         self.__phishing_uri = None  # The page we warned about
         self.__phishing_answer = None  # What the buttons of that open
         self.__phishing_shown = False  # Our warning is what starts next
+        self.__failed_uris = set()  # Failed since the last page that loaded
+        self.__error_shown = False  # Our error page is what commits next
         self.connect("load-changed", self.__on_load_started)
         self.connect("load-failed", self.__on_load_failed)
         self.connect("load-failed-with-tls-errors", self.__on_load_failed_tls)
@@ -58,6 +60,19 @@ class WebViewErrors:
         self.__phishing_uri = None
         self.__phishing_answer = None
         self.__phishing_shown = False
+
+    def item_before_failed(self):
+        """
+            The page Back leaves an error page for. An address that fails
+            does not become the current one of the list, so Back would try
+            the same one again and never leave.
+            @return WebKit.BackForwardListItem, None when nothing failed
+        """
+        if self.__failed_uris:
+            for item in self.get_back_forward_list().get_back_list():
+                if item.get_uri() not in self.__failed_uris:
+                    return item
+        return None
 
     def cancel_pending_load(self):
         """
@@ -188,6 +203,8 @@ class WebViewErrors:
         """
         def show():
             self.__pending_id = None
+            self.__failed_uris.add(uri)
+            self.__error_shown = True
             self.load_alternate_html(html, uri)
             return False
         self.__later(0, show)
@@ -207,6 +224,11 @@ class WebViewErrors:
             @param view as WebKit.WebView
             @param event as WebKit.LoadEvent
         """
+        if event == WebKit.LoadEvent.COMMITTED:
+            if not self.__error_shown or \
+                    view.get_uri() not in self.__failed_uris:
+                self.__failed_uris.clear()
+            self.__error_shown = False
         if event == WebKit.LoadEvent.STARTED:
             self.cancel_pending_load()
             if self.__phishing_shown:

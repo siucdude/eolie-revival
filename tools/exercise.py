@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 import sys
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 
@@ -611,12 +612,27 @@ def s_spaces_store():
     folder = os.path.join(EOLIE_DATA_PATH, "spaces", work.id)
     check(os.path.isdir(folder), "Work data folder not created")
     spaces.remove(work.id)
-    check(not os.path.exists(folder) and spaces.get(work.id) is None,
-          "Work not removed")
+    check(spaces.get(work.id) is None, "Work not removed")
+    # WebKit can still write its logins after that. The next start, here
+    # another manager, deletes them, and only those.
+    from eolie.spaces import SpacesManager
+    kept = spaces.add("Kept", PALETTE[2])
+    spaces.network_session(kept.id)
+    late = os.path.join(folder, "storage")
+    os.makedirs(late, exist_ok=True)
+    open(os.path.join(late, "salt"), "w").write("late")
+    cookies = os.path.join(EOLIE_DATA_PATH, "cookies_%s.db" % work.id)
+    open(cookies, "w").write("late")
+    check(wait_for(lambda: SpacesManager() and
+                   not os.path.exists(folder) and
+                   not os.path.exists(cookies), 5),
+          "the logins of a deleted space are still there after a start")
+    check(os.path.isdir(os.path.join(EOLIE_DATA_PATH, "spaces", kept.id)),
+          "the logins of another space were deleted")
+    spaces.remove(kept.id)
     # Corrupt file: start with Default, keep the bad file aside
     path = os.path.join(EOLIE_DATA_PATH, "spaces.json")
     open(path, "w").write("{not json")
-    from eolie.spaces import SpacesManager
     fresh = SpacesManager()
     check([s.id for s in fresh.spaces] == [DEFAULT_SPACE] and
           os.path.exists(path + ".bak"),
@@ -3870,6 +3886,71 @@ def s_accept_tls_not_by_page():
         check(_tls_warned(page), "no warning after a page tried to accept")
     finally:
         server.shutdown()
+
+
+def s_back_after_failed():
+    # Back from a page that failed went to an older copy of it, or to another
+    # one that fails. That one failed too, and Back never got any further.
+    page = current()
+    title = "Failed to load this web page"
+
+    def fail(action, uri):
+        """Run action and wait until the error page of uri is there"""
+        events = []
+        handler = page.connect(
+            "load-changed",
+            lambda w, event: events.append((event, w.get_uri())))
+        action()
+        # The title comes after FINISHED
+        check(wait_for(lambda: (WebKit.LoadEvent.COMMITTED, uri) in events and
+                       page.get_title() == title and
+                       not page.is_loading(), 10),
+              "no error page for %s: %r, %s" % (uri, page.get_title(), [
+                  (event.value_nick, at) for (event, at) in events]))
+        page.disconnect(handler)
+        wait_for(lambda: False, 0.3)
+
+    def back_list():
+        return [item.get_uri()
+                for item in page.get_back_forward_list().get_back_list()]
+
+    with socket.socket() as closed:
+        # Bound and not listening: every connection is refused
+        closed.bind(("127.0.0.1", 0))
+        dead = "http://127.0.0.1:%d/" % closed.getsockname()[1]
+        check(load(BASE + "/page2.html"), "page did not load")
+        # The same address twice, as Retry does
+        fail(lambda: page.load_uri(dead + "a"), dead + "a")
+        fail(lambda: page.load_uri(dead + "a"), dead + "a")
+        print("[exercise] back list: %s" % back_list(), flush=True)
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "page2", 10),
+              "Back did not leave the address that failed twice")
+        # Three addresses that failed: Back is for the page before them
+        for name in "abc":
+            fail(lambda: page.load_uri(dead + name), dead + name)
+        print("[exercise] back list: %s" % back_list(), flush=True)
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "page2", 10),
+              "Back did not get past three addresses that failed")
+    # The warning about a certificate, with the address in the list twice
+    (server, uri) = _tls_server(_bad_certificate("back-tls"))
+    try:
+        for unused in range(2):
+            page.load_uri(uri)
+            check(_tls_warned(page), "no warning for a bad certificate")
+            wait_for(lambda: False, 0.3)
+        page.go_back()
+        check(wait_for(lambda: page.get_title() == "page2", 10),
+              "Back did not leave the warning")
+    finally:
+        server.shutdown()
+    # A page that loads is an ordinary page again
+    check(load(BASE + "/page3.html") and load(BASE + "/index.html"),
+          "page did not load")
+    page.go_back()
+    check(wait_for(lambda: page.get_uri() == BASE + "/page3.html", 10),
+          "Back skipped a page that did not fail")
 
 
 def s_accept_tls_after_another():
@@ -10402,7 +10483,7 @@ def s_totp_qr():
             close_dialog(dialog)
 
 
-SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
+SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_back_after_failed, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
              s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,

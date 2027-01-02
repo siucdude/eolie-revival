@@ -12,6 +12,7 @@
 
 import json
 import os
+import re
 import shutil
 from uuid import uuid4
 from weakref import WeakSet
@@ -99,6 +100,7 @@ class SpacesManager(GObject.Object):
         GObject.Object.__init__(self)
         self.__spaces = []
         self.__sessions = {}
+        self.__removed = []  # Deleted, with a store that may still be there
         self.__load()
         # The default login store is configured here, before any page
         self.network_session(DEFAULT_SPACE)
@@ -166,8 +168,11 @@ class SpacesManager(GObject.Object):
         self.emit("removed", space_id)
         self.__spaces.remove(space)
         self.__sessions.pop(space_id, None)
-        self.__delete_store(space_id)
+        # WebKit can still write to the store after this: the next start
+        # deletes what is left
+        self.__removed.append(space_id)
         self.__save()
+        self.__delete_store(space_id)
         self.emit("changed")
 
     def network_session(self, space_id):
@@ -273,6 +278,8 @@ class SpacesManager(GObject.Object):
                 Logger.warning("SpacesManager::__load(): %s", error)
             self.__spaces = [default]
             self.__save()
+            return
+        self.__finish_removals(data.get("removed"))
 
     def __save(self):
         """
@@ -284,9 +291,29 @@ class SpacesManager(GObject.Object):
                                "name": space.name,
                                "color": space.color,
                                "emoji": space.emoji}
-                              for space in self.__spaces]}
+                              for space in self.__spaces],
+                   "removed": self.__removed}
         text = json.dumps(payload, indent=2, ensure_ascii=False)
         GLib.file_set_contents(self.__path(), text.encode("utf-8"))
+
+    def __finish_removals(self, removed):
+        """
+            Delete what WebKit wrote to the stores of deleted spaces after
+            that. Nothing uses them yet when Eolie starts.
+            @param removed as [str], as it was in spaces.json
+        """
+        if not isinstance(removed, list) or not removed:
+            return
+        known = [space.id for space in self.__spaces]
+        for space_id in removed:
+            # An id is part of a path that is deleted
+            if re.fullmatch("[0-9a-f]{12}", str(space_id)) and \
+                    space_id not in known:
+                self.__delete_store(space_id)
+                if os.path.isdir(os.path.join(EOLIE_DATA_PATH, "spaces",
+                                              space_id)):
+                    self.__removed.append(space_id)
+        self.__save()
 
     def __delete_store(self, space_id):
         """

@@ -51,6 +51,16 @@ class WebViewNavigation:
         self.connect("run-as-modal", self.__on_run_as_modal)
         self.connect("permission_request", self.__on_permission_request)
 
+    def go_back(self):
+        """
+            Go back, past the addresses that just failed
+        """
+        item = self.item_before_failed()
+        if item is None:
+            WebKit.WebView.go_back(self)
+        else:
+            self.go_to_back_forward_list_item(item)
+
     def load_uri(self, uri):
         """
             Load uri
