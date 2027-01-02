@@ -124,6 +124,15 @@ def _normal(pattern):
     return "%s://%s%s%s" % (scheme, host, port or "", path)
 
 
+def _any_ending(pattern):
+    """
+        The pattern with www.google.* for www.google.tld, as @include has it
+        @param pattern as str
+        @return str
+    """
+    return re.sub(r"^([^:/]+://[^/:]*\.)tld(?=[:/])", r"\1*", pattern)
+
+
 def match_rule(pattern):
     """
         Regular expression for a @match pattern, None if it is not one
@@ -147,15 +156,18 @@ def match_rule(pattern):
         return None
     if name == "*":
         name = r"[^\/:]+"
-    elif name.startswith("*."):
-        name = r"(?:[^\/:]+\.)?" + re.escape(name[2:].lower())
-    elif name.endswith(".*"):
-        # Not in the standard, but common: www.google.*
-        name = re.escape(name[:-1].lower()) + r"[a-z.]+"
-    elif "*" in name:
-        return None
     else:
-        name = re.escape(name.lower())
+        before = after = ""
+        if name.startswith("*."):
+            before = r"(?:[^\/:]+\.)?"
+            name = name[2:]
+        if name.endswith(".*"):
+            # Not in the standard, but common: www.google.*
+            after = r"[a-z.]+"
+            name = name[:-1]
+        if not name or "*" in name:
+            return None
+        name = before + re.escape(name.lower()) + after
     if port in ("", "*"):
         port = r"(?::\d+)?"
     else:
@@ -461,6 +473,8 @@ class UserScript:
             for pattern in self.__meta.get(key, [])[:MAX_PATTERNS]:
                 if pattern[:1] != "/":
                     pattern = _normal(pattern)
+                    if make is include_rule:
+                        pattern = _any_ending(pattern)
                 regex = make(pattern) if pattern else None
                 if regex is None:
                     continue

@@ -63,6 +63,8 @@ class StoredScript:
         self.private = private
         # When it opened its last pages
         self.opened = []
+        # Sites it ran on since Eolie started, not in private pages
+        self.hosts = set()
         # Changes with everything a page is given
         self.revision = 1
         # address -> (mime type, bytes)

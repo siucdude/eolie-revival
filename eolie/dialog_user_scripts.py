@@ -15,7 +15,7 @@ from gettext import gettext as _
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from eolie.define import App
-from eolie.user_script import with_header
+from eolie.user_script import VALUES, with_header
 from eolie.user_script_install import (Downloader, install, read_file,
                                        sites_text, tell)
 from eolie.utils import ask_confirmation
@@ -70,6 +70,10 @@ class UserScriptPage(Adw.NavigationPage):
                         App().user_scripts.set_private(self.__id,
                                                        row.get_active()))
         group.add(private)
+        if stored.script.grants & VALUES:
+            group.set_description(
+                _("What this script saves is shared by all spaces. Nothing "
+                  "is saved from private pages."))
         self.__buffer = Gtk.TextBuffer.new()
         self.__buffer.set_text(stored.script.text)
         self.__buffer.set_modified(False)
@@ -117,8 +121,10 @@ class UserScriptPage(Adw.NavigationPage):
             script_id = self.__id
 
             def on_files(files, _failed):
-                # The list says so if one is still missing
-                if App().user_scripts.get(script_id) is not None:
+                # The list says so if one is still missing. The text can
+                # be another one by now.
+                now = App().user_scripts.get(script_id)
+                if now is not None and now.script.text == text:
                     App().user_scripts.set_text(script_id, text, files)
             Downloader(missing, on_files, stored.script.uri)
 

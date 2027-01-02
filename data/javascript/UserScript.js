@@ -95,7 +95,7 @@
         pending[key] = (pending[key] || 0) + 1;
         return answer.then(said => {
             pending[key]--;
-            if (said !== "refused")
+            if (said !== "refused" && said !== "off")
                 return;
             if (!pending[key]) {
                 if (old === undefined)
@@ -103,8 +103,9 @@
                 else
                     define(values, key, old);
             }
-            const error = new Error("There is no room to save " +
-                                    key.slice(0, 80));
+            const error = new Error(said === "off" ?
+                "The script is switched off" :
+                "There is no room to save " + key.slice(0, 80));
             fail(error);
             throw error;
         });

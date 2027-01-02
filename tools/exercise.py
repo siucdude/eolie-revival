@@ -7360,6 +7360,166 @@ def s_user_scripts_tabs():
         wait_for(lambda: len(webviews()) == len(before), 5)
 
 
+def s_user_scripts_off():
+    # Switched off, a script does nothing more, in open pages too. The page
+    # menu still has it, to switch it on again.
+    from eolie.menu_user_scripts import UserScriptsMenu
+    page = _site_page("us31.html", "text")
+    scripts = App().user_scripts
+    opened = []
+    try:
+        stored = _user_script("Off", """
+            GM_registerMenuCommand('command', () => {
+                document.documentElement.dataset.command = 'ran'; });
+            document.addEventListener('go', () => {
+                GM_openInTab('%s/index.html');
+                GM.setValue('v', 1).then(() => 'saved', e => e.message).then(
+                    how => { document.documentElement.dataset.how = how; });
+            });""" % BASE, "@include /^http:..127/", "@grant GM.setValue",
+                              "@grant GM_openInTab",
+                              "@grant GM_registerMenuCommand")
+        load(page)
+        check(wait_for(lambda: current().user_script_commands, 5),
+              "it does not run")
+        command = current().user_script_commands[0][1]
+        current().new_page = lambda *args: opened.append(args)
+        scripts.set_enabled(stored.id, False)
+        _js("document.dispatchEvent(new Event('go'))")
+        check(wait_for(lambda: _data("how"), 5), "no answer")
+        check(not stored.values and not opened and _data("how") != "saved",
+              "it still works: %s %s" % (stored.values, opened))
+        check(not current().user_script_commands, "its commands are there")
+        current().run_user_script_command(command)
+        wait_for(lambda: False, 0.5)
+        check(_data("command") == "", "its command runs")
+        load(page)
+        check(stored in UserScriptsMenu.scripts_for(current()),
+              "the page menu lost it")
+        scripts.set_enabled(stored.id, True)
+        load(page)
+        _js("document.dispatchEvent(new Event('go'))")
+        check(wait_for(lambda: _data("how"), 5) == "saved",
+              "it does not work again")
+    finally:
+        current().__dict__.pop("new_page", None)
+        _clear_user_scripts()
+
+
+def s_user_scripts_late_question():
+    # The question about a script is for the page that had the link
+    class Slow(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            time.sleep(1.5)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"// ==UserScript==\n// @name Late\n"
+                             b"// @match *://127.0.0.1/*\n// ==/UserScript==\n")
+
+        def log_message(self, *args):
+            pass
+    asked = []
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    page = _site_page("us32.html", "<a id=link href='http://127.0.0.1:%d/"
+                      "late.user.js'>x</a>" % server.server_address[1])
+
+    def dialogs():
+        return [w for w in walk_widgets(window())
+                if isinstance(w, Adw.AlertDialog)]
+    try:
+        load(page)
+        _js("document.getElementById('link').click()")
+        check(wait_for(lambda: asked, 5), "the link asks nothing")
+        load(BASE + "/index.html")
+        wait_for(lambda: False, 2)
+        check(not dialogs(), "it asks on the next page")
+        check(current().get_uri() == BASE + "/index.html", "the page moved")
+        # A question that is open goes with its page
+        load(page)
+        _js("document.getElementById('link').click()")
+        check(_question("Add “Late”?"), "no question")
+        load(BASE + "/index.html")
+        check(wait_for(lambda: not dialogs(), 5), "it stays on the next page")
+        load(page)
+        _js("document.getElementById('link').click()")
+        check(_question("Add “Late”?"), "no question after that")
+        _answer(dialogs()[0], "cancel")
+    finally:
+        server.shutdown()
+        _clear_user_scripts()
+
+
+def s_user_scripts_local_link():
+    # A page of the web has no scripts of this computer's network downloaded
+    from eolie.webview_navigation import may_ask_for
+    for (uri, page, wanted) in (
+            ("https://a.example/x.user.js", "https://b.example/", True),
+            ("https://192.168.1.1/x.user.js", "https://b.example/", False),
+            ("http://127.0.0.1:8080/x.user.js", "https://b.example/", False),
+            ("http://127.0.0.1:8080/x.user.js", "http://localhost/", True),
+            ("http://127.0.0.1/x.user.js", "file:///home/a.html", True),
+            ("http://a.example/x.user.js", "https://b.example/", False),
+            ("https://a.example/x", "https://b.example/", False)):
+        check(may_ask_for(uri, page) is wanted, "%s from %s" % (uri, page))
+
+
+def s_user_scripts_tld():
+    # .tld stands for any ending, and the person is told what that means
+    from eolie.user_script import UserScript
+    for (pattern, uri, wanted) in (
+            ("http://www.google.tld/*", "http://www.google.com/a", True),
+            ("http://www.google.tld/*", "http://www.google.co.uk/a", True),
+            ("http*://*.google.tld/*", "https://maps.google.pl/", True),
+            ("http*://*.google.tld/*", "https://google.pl/", True),
+            ("http://www.google.tld/*", "http://www.evil.com/google.tld/",
+             False),
+            ("http://www.google.tld/*", "http://www.google.tld.a/", True),
+            ("http://a.b/x.tld", "http://a.b/x.tld", True),
+            ("http://a.b/x.tld", "http://a.b/x.com", False)):
+        script = UserScript("// ==UserScript==\n// @name a\n// @include %s\n"
+                            "// ==/UserScript==\n" % pattern)
+        check(script.matches(uri) is wanted, "%s on %s" % (pattern, uri))
+        check(script.every_site is (".tld/" in pattern),
+              "what is said about %s" % pattern)
+        check(script.allow_list(), "no sites for WebKit: %s" % pattern)
+
+
+def s_user_scripts_late_files():
+    # Files that arrive late do not bring an older text back
+    from eolie import dialog_user_scripts as module
+    from eolie.dialog_user_scripts import UserScriptPage
+    waiting = []
+    real = module.Downloader
+    module.Downloader = lambda uris, done, _uri: waiting.append((uris, done))
+    try:
+        stored = _user_script("Edited", "one();")
+        text = stored.script.text
+        page = UserScriptPage(stored)
+        edited = page._UserScriptPage__buffer
+
+        def save(new):
+            edited.set_text(new)
+            edited.set_modified(True)
+            page.save()
+        first = text.replace("// @name", "// @require https://a.example/a.js"
+                             "\n// @name").replace("one()", "two()")
+        save(first)
+        check(len(waiting) == 1, "nothing is downloaded")
+        newer = text.replace("one()", "three()")
+        save(newer)
+        waiting[0][1]({"https://a.example/a.js": ("text/plain", b"")}, None)
+        check(App().user_scripts.get(stored.id).script.text == newer,
+              "the older text is back")
+        save(first)
+        waiting[1][1]({"https://a.example/a.js": ("text/plain", b"")}, None)
+        check(not App().user_scripts.get(stored.id).missing_files,
+              "its file is not kept")
+    finally:
+        module.Downloader = real
+        _clear_user_scripts()
+
+
 def s_user_scripts_warning_style():
     # A style cannot change Eolie's own warnings
     webview = current()
@@ -10856,7 +11016,10 @@ def s_totp_qr():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_back_after_failed, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_user_scripts_apart, s_user_scripts_sites, s_user_scripts_checked, s_user_scripts_too_much, s_user_scripts_same_name, s_user_scripts_asked, s_user_scripts_files, s_user_scripts_tabs, s_user_scripts_warning_style, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_user_scripts_apart, s_user_scripts_sites, s_user_scripts_checked, s_user_scripts_too_much, s_user_scripts_same_name, s_user_scripts_asked, s_user_scripts_files, s_user_scripts_tabs,
+             s_user_scripts_off, s_user_scripts_late_question,
+             s_user_scripts_local_link, s_user_scripts_tld,
+             s_user_scripts_late_files, s_user_scripts_warning_style, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 

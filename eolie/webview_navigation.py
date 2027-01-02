@@ -21,8 +21,28 @@ from eolie.utils import get_resource_path, get_ftp_cmd, emit_signal
 from eolie.logger import Logger
 from eolie.external_app import ExternalApp
 from eolie.user_script import UserScript, is_script_uri
-from eolie.user_script_install import Downloader, install, is_safe
+from eolie.user_script_install import Downloader, install, may_fetch
 from eolie.utils import open_uri
+
+
+def _web_page(uri):
+    """
+        The address of a page, empty for a file: that is the person's own
+        @param uri as str
+        @return str
+    """
+    return uri if uri.startswith(("http://", "https://")) else ""
+
+
+def may_ask_for(uri, page):
+    """
+        True if a link to a script may be followed by a question. A page of
+        the web has nothing of this computer's network downloaded.
+        @param uri as str
+        @param page as str, where the link is
+        @return bool
+    """
+    return is_script_uri(uri) is not None and may_fetch(uri, _web_page(page))
 
 
 class WebViewNavigation:
@@ -49,6 +69,8 @@ class WebViewNavigation:
                      self.__on_insecure_content_detected)
         self.__session_restored = False
         self.__script_asked = False  # A script is on its way, or asked about
+        self.__script_dialog = None
+        self.__pages = 0  # How many were shown
         self.connect("run-as-modal", self.__on_run_as_modal)
         self.connect("permission_request", self.__on_permission_request)
 
@@ -176,6 +198,10 @@ class WebViewNavigation:
             self._loading_state = LoadingState.LOADING
         elif event == WebKit.LoadEvent.COMMITTED:
             self.__session_restored = False
+            self.__pages += 1
+            # It was about a link of the last page
+            if self.__script_dialog is not None:
+                self.__script_dialog.close()
             if parsed.scheme in ["http", "https"]:
                 emit_signal(self, "title-changed", webview.uri)
                 self.update_zoom_level()
@@ -246,8 +272,7 @@ class WebViewNavigation:
             action.get_navigation_type() == \
             WebKit.NavigationType.LINK_CLICKED and \
             request.get_http_method() in ("GET", None) and \
-            is_script_uri(request.get_uri()) is not None and \
-            is_safe(request.get_uri())
+            may_ask_for(request.get_uri(), self.get_uri() or "")
 
     def __install_script(self, uri, new_window):
         """
@@ -257,11 +282,12 @@ class WebViewNavigation:
         """
         def on_closed(_dialog):
             self.__script_asked = False
+            self.__script_dialog = None
 
         def on_files(files, failed):
             self.__script_asked = False
             # The person went on to another page, and did not ask for this
-            if self.get_root() is None or \
+            if self.get_root() is None or self.__pages != page or \
                     self.window.container.webview is not self:
                 return
             is_style = is_script_uri(uri) == "style"
@@ -270,8 +296,9 @@ class WebViewNavigation:
             if UserScript(text, is_style).has_header:
                 # Files it needs are beside where it really is
                 self.__script_asked = True
-                install(self.window, text, is_style,
-                        downloader.address).connect("closed", on_closed)
+                self.__script_dialog = install(
+                    self.window, text, is_style, downloader.address)
+                self.__script_dialog.connect("closed", on_closed)
             # Not a script: GitHub's page about one has the same ending
             elif new_window:
                 self.new_page(uri, LoadingType.FOREGROUND)
@@ -281,7 +308,9 @@ class WebViewNavigation:
         if self.__script_asked or self.window.container.webview is not self:
             return
         self.__script_asked = True
-        downloader = Downloader([uri], on_files, uri)
+        page = self.__pages
+        downloader = Downloader([uri], on_files,
+                                _web_page(self.get_uri() or ""))
 
     def __on_run_as_modal(self, webview):
         Logger.info("WebView::__on_run_as_modal(): TODO")

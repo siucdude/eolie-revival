@@ -17,6 +17,7 @@ from gi.repository import Gtk, Pango
 
 from eolie.define import App
 from eolie.user_script import clean
+from eolie.user_script_install import host_name
 
 
 class UserScriptsMenu(Gtk.Box):
@@ -34,9 +35,13 @@ class UserScriptsMenu(Gtk.Box):
         running = webview.running_user_scripts
         # Not webview.uri: it has no last slash, and a pattern needs it
         uri = webview.get_uri() or ""
+        # matches() does not try regular expressions: a script that is off
+        # and has only those is known by where it ran
+        host = host_name(uri)
         return [stored for stored in App().user_scripts.scripts
                 if stored.id in running or (
-                    stored.script.matches(uri) and
+                    (stored.script.matches(uri) or
+                     not stored.enabled and host in stored.hosts) and
                     (stored.private or not webview.is_ephemeral))]
 
     def __init__(self, scripts, webview):

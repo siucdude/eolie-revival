@@ -20,6 +20,7 @@ from gi.repository import Gdk, Gio, GLib, WebKit
 from eolie.define import App, LoadingType
 from eolie.logger import Logger
 from eolie.user_script import SUPPORTED, VALUES
+from eolie.user_script_install import host_name
 from eolie.user_scripts import dumps
 from eolie.utils import get_resource_path
 
@@ -49,6 +50,8 @@ SHAPES = {"running": (),
           "close": (),
           "focus": ()}
 MAX_COMMANDS = 50
+# Sites a script is remembered for
+MAX_HOSTS = 1000
 # Frames of one page that wait for news
 MAX_WATCHING = 200
 # The check for scripts that are not JavaScript. Function() reads the code and
@@ -127,7 +130,8 @@ class WebViewUserScripts:
             @param command_id as str
         """
         command = self.__commands.pop(command_id, None)
-        if command is not None:
+        if command is not None and self.__may_work(
+                App().user_scripts.get(command["script"])):
             self.__answer(command["reply"], "run")
 
     def user_script_error(self, stored):
@@ -145,7 +149,8 @@ class WebViewUserScripts:
             @return [(script id, command id, name)]
         """
         return [(command["script"], command_id, command["name"])
-                for (command_id, command) in self.__commands.items()]
+                for (command_id, command) in self.__commands.items()
+                if self.__may_work(App().user_scripts.get(command["script"]))]
 
     @property
     def running_user_scripts(self):
@@ -176,6 +181,16 @@ class WebViewUserScripts:
 #######################
 # PRIVATE             #
 #######################
+    def __may_work(self, stored):
+        """
+            True if a script may do something here. It can be on the page
+            and have been switched off since.
+            @param stored as StoredScript or None
+            @return bool
+        """
+        return stored is not None and stored.enabled and (
+            stored.private or not self.is_ephemeral)
+
     def __check_silent_scripts(self):
         """
             Find the scripts that are not JavaScript: they never start, and
@@ -471,8 +486,13 @@ class WebViewUserScripts:
             return False
         waiting = (value, reply)
         answer = ""
+        if not self.__may_work(stored):
+            self.__answer(waiting, "off" if what in ("set", "delete") else "")
+            return True
         if what == "running":
             self.__running.add(script_id)
+            if not self.is_ephemeral and len(stored.hosts) < MAX_HOSTS:
+                stored.hosts.add(host_name(self.get_uri() or ""))
         elif what == "error":
             self.__set_error(stored, args[0])
         elif what == "watch":
