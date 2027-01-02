@@ -32,6 +32,11 @@ def engine_from_xml(content):
     HTML = "text/html"
     JSON = "application/x-suggestions+json"
     import xml.etree.ElementTree as xml
+    if isinstance(content, bytes):
+        content = content.decode("utf-8", "replace")
+    # An entity can be made of others, and fill the memory
+    if "<!ENTITY" in content:
+        return None
     name = None
     search = None
     suggest = ""
@@ -259,7 +264,7 @@ class Search:
             @param uri as str
             @param window as Window
         """
-        task_helper = TaskHelper(self.__user_agent)
+        task_helper = TaskHelper(self.__user_agent, page_asked=True)
         task_helper.load_uri_content(uri, None,
                                      self.__on_engine_loaded,
                                      window)

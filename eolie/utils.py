@@ -11,7 +11,6 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 import gi
-import gi
 gi.require_version("Soup", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, GdkPixbuf, Soup
 

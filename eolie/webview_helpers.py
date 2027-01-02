@@ -169,4 +169,4 @@ class WebViewHelpers:
                   "@PASSWORD@": password}
         js = re.sub("|".join(values),
                     lambda match: json.dumps(values[match.group(0)]), js)
-        self.run_javascript(js, None, None)
+        self.evaluate_javascript(js, -1, HELPER_WORLD, None, None, None)

@@ -5305,6 +5305,63 @@ def s_search_engine_address():
     for bad in ("javascript:alert({searchTerms})", "file:///{searchTerms}",
                 "data:text/html,{searchTerms}"):
         check(engine_from_xml(text % bad) is None, "%s is taken" % bad)
+    check(engine_from_xml('<!DOCTYPE a [<!ENTITY b "c">]>' +
+                          text % "https://a.example/?q=") is None,
+          "entities are read")
+    # Asked for on its own site only, by the page on screen
+    asked = []
+
+    class Site(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(302 if "away" in self.path else 200)
+            if "away" in self.path:
+                self.send_header("Location", "http://localhost:%d/other" %
+                                 self.server.server_address[1])
+            self.end_headers()
+            if "large" in self.path:
+                self.wfile.write(b"x" * 3 * 1024 * 1024)
+            elif "good" in self.path:
+                self.wfile.write(b"good")
+
+        def log_message(self, *args):
+            pass
+    from eolie.helper_task import TaskHelper
+    site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    try:
+        for (path, wanted) in (("good", b"good"), ("away", None),
+                               ("large", None)):
+            found = []
+            TaskHelper(None, page_asked=True).load_uri_content(
+                "http://127.0.0.1:%d/%s" % (site.server_address[1], path),
+                None, lambda uri, status, content: found.append(
+                    content if status else None))
+            check(wait_for(lambda: found, 5) and found[0] == wanted,
+                  "%s: %s" % (path, [str(f)[:40] for f in found]))
+        check("/other" not in asked, "another site was asked")
+    finally:
+        site.shutdown()
+    installed = []
+    search = type(App().search)
+    real = search.install_engine
+    search.install_engine = lambda _self, uri, _win: installed.append(uri)
+    try:
+        load(BASE + "/index.html")
+        behind = current()
+        code = "setTimeout(() => external.AddSearchProvider('/os.xml'), 0)"
+        behind.run_javascript(code, None, None)
+        check(wait_for(lambda: installed == [BASE + "/os.xml"], 5),
+              "a page cannot offer its own: %s" % installed)
+        window().container.add_webview_for_uri(BASE + "/index.html",
+                                               LoadingType.FOREGROUND)
+        check(wait_for(lambda: current() is not behind, 5), "no new page")
+        behind.run_javascript(code, None, None)
+        wait_for(lambda: False, 0.7)
+        check(len(installed) == 1, "a page behind another one asks")
+        window().container.close_webview(current())
+    finally:
+        search.install_engine = real
 
 
 def _plain_page(name, body, script=""):

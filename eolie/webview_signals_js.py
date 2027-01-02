@@ -75,8 +75,9 @@ class WebViewJsSignals:
         uri = self.get_uri() or ""
         if message.startswith("@EOLIE_OPENSEARCH@"):
             engine = urljoin(uri, message.replace("@EOLIE_OPENSEARCH@", ""))
-            # Of its own site: Eolie asks for it, not the page
-            if engine.startswith(("http://", "https://")) and \
+            # Of its own site, and on screen: Eolie asks for it, not the page
+            if self.window.container.webview is self and \
+                    engine.startswith(("http://", "https://")) and \
                     get_safe_netloc(engine) == get_safe_netloc(uri):
                 App().search.install_engine(engine, self.window)
             return True

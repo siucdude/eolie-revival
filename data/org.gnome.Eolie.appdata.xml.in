@@ -17,6 +17,18 @@
     <color type="primary" scheme_preference="dark">#1c3d66</color>
   </branding>
   <releases>
+    <release version="0.13.6" date="2027-01-02" urgency="high">
+      <description>
+        <p>Security fixes. Please update.</p>
+        <ul>
+          <li>A link to a page that does not open can no longer run code on Eolie's error page.</li>
+          <li>Web pages can no longer pass for Eolie itself, for example to make it ask about a login.</li>
+          <li>What you allow for one site no longer counts for others that share its ending, such as co.uk or github.io. Eolie asks again there, and a zoom level or pinned site may have to be set again.</li>
+          <li>The reader shows text and pictures only. Nothing of the page runs in it.</li>
+          <li>The first spelling language you choose for a site is kept.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.5" date="2026-12-29" urgency="high">
       <description>
         <p>Security fixes. Please update.</p>

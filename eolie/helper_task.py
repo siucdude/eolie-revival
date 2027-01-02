@@ -12,11 +12,14 @@
 
 import gi
 gi.require_version("Soup", "3.0")
-from gi.repository import GLib, Soup
+from gi.repository import Gio, GLib, Soup
 
 from threading import Thread
 
 from eolie.logger import Logger
+from eolie.utils import get_safe_netloc
+
+MAX_PAGE_ASKED = 1024 * 1024
 
 
 class TaskHelper:
@@ -24,11 +27,14 @@ class TaskHelper:
         Simple helper for running a task in background
     """
 
-    def __init__(self, user_agent=None):
+    def __init__(self, user_agent=None, page_asked=False):
         """
             Init helper
             @param user_agent as str
+            @param page_asked as bool, a page chose the address: stay on its
+                   site, and take no more than a small file
         """
+        self.__page_asked = page_asked
         self.__signals = {}
         self.__headers = []
         self.__user_agent = user_agent
@@ -67,6 +73,12 @@ class TaskHelper:
             if self.__user_agent is not None:
                 session.set_property("user-agent", self.__user_agent)
             msg = Soup.Message.new("GET", uri)
+            if self.__page_asked:
+                session.set_property("timeout", 30)
+                cancellable = cancellable or Gio.Cancellable.new()
+                # Before the next address is asked for anything
+                msg.connect("restarted", self.__on_restarted, uri,
+                            cancellable)
             session.send_async(msg,
                                GLib.PRIORITY_DEFAULT,
                                cancellable,
@@ -98,6 +110,16 @@ class TaskHelper:
         except Exception as e:
             Logger.error("TaskHelper::__run(): %s, %s, %s", e, command, kwd)
 
+    def __on_restarted(self, msg, uri, cancellable):
+        """
+            Stop at another site
+            @param msg as Soup.Message
+            @param uri as str
+            @param cancellable as Gio.Cancellable
+        """
+        if get_safe_netloc(msg.get_uri().to_string()) != get_safe_netloc(uri):
+            cancellable.cancel()
+
     def __on_read_bytes_async(self, stream, result, content,
                               cancellable, callback, uri, *args):
         """
@@ -114,6 +136,8 @@ class TaskHelper:
             content_bytes = content_result.get_data()
             if content_bytes:
                 content += content_bytes
+                if self.__page_asked and len(content) > MAX_PAGE_ASKED:
+                    raise ValueError("too large")
                 stream.read_bytes_async(4096, GLib.PRIORITY_LOW,
                                         cancellable,
                                         self.__on_read_bytes_async,
