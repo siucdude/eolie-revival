@@ -6993,7 +6993,7 @@ def s_user_scripts_question():
             False)
         check("every site" in many.get_body(), "too many sites to read: %s" %
               many.get_body()[:80])
-        many.force_close()
+        close_dialog(many)
         for (host, wanted) in (
                 ("127.0.0.1", True), ("localhost", True), ("::1", True),
                 ("a.localhost", True), ("192.168.1.1", True),
@@ -7175,7 +7175,7 @@ def s_user_scripts_too_much():
         check(script.too_much and took < 1, "%s: %.1f s" % (name, took))
         asked = install(window(), text, is_style)
         check(asked.get_heading() == "This script cannot be added", name)
-        asked.force_close()
+        close_dialog(asked)
     start = time.monotonic()
     UserScript(head % ("// @include http://x%s/" % (".tld" * 30))).matches(
         "http://x/" + "a." * 900)
@@ -7183,7 +7183,7 @@ def s_user_scripts_too_much():
     bad = UserScript(head % "// @require https://[bad", False, BASE + "/x")
     asked = install(window(), bad.text, False, BASE + "/x")
     check("[bad" in asked.get_body(), "a broken address")
-    asked.force_close()
+    close_dialog(asked)
     page = _site_page("us22.html", "text")
     try:
         stored = _user_script("Saves", """
@@ -7240,7 +7240,7 @@ def s_user_scripts_same_name():
               "a.example" in asked.get_body() and
               "evil.example" in asked.get_body(),
               "the question: %s" % asked.get_body())
-        asked.force_close()
+        close_dialog(asked)
         other = scripts.add(text % 3, uri="https://evil.example/x.user.js")
         check(other.id != first.id and not other.values and not other.private,
               "it took what the first one saved")

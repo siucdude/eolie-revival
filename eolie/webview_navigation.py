@@ -200,8 +200,11 @@ class WebViewNavigation:
             self.__session_restored = False
             self.__pages += 1
             # It was about a link of the last page
-            if self.__script_dialog is not None:
-                self.__script_dialog.close()
+            dialog = self.__script_dialog
+            if dialog is not None:
+                # libadwaita 1.5 ignores a close in the moment it opens
+                GLib.timeout_add(500, self.__close_script_dialog, dialog)
+                dialog.close()
             if parsed.scheme in ["http", "https"]:
                 emit_signal(self, "title-changed", webview.uri)
                 self.update_zoom_level()
@@ -273,6 +276,16 @@ class WebViewNavigation:
             WebKit.NavigationType.LINK_CLICKED and \
             request.get_http_method() in ("GET", None) and \
             may_ask_for(request.get_uri(), self.get_uri() or "")
+
+    def __close_script_dialog(self, dialog):
+        """
+            Close the question about a script if it is still open
+            @param dialog as Adw.AlertDialog
+            @return False
+        """
+        if self.__script_dialog is dialog:
+            dialog.close()
+        return False
 
     def __install_script(self, uri, new_window):
         """
