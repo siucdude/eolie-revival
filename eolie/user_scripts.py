@@ -27,6 +27,10 @@ MAX_VALUES = 5 * 1024 * 1024
 MAX_KEYS = 20000
 # Deleted settings that are remembered, for the pages that still have them
 MAX_DELETED = 1000
+# Pages one script may open in so many seconds, from all pages together: a
+# script that runs on what it opens would go on for ever
+MAX_OPENED = 20
+OPENED_TIME = 60
 
 
 def value_size(key, value):
@@ -57,6 +61,8 @@ class StoredScript:
         self.script = script
         self.enabled = enabled
         self.private = private
+        # When it opened its last pages
+        self.opened = []
         # Changes with everything a page is given
         self.revision = 1
         # address -> (mime type, bytes)
@@ -261,6 +267,22 @@ class UserScripts(GObject.Object):
         if self.__flush_id is None:
             self.__flush_id = GLib.timeout_add(500, self.__on_flush_timeout)
         self.emit("values-changed", script_id, source)
+        return True
+
+    def may_open(self, script_id):
+        """
+            Count a page that a script wants to open
+            @param script_id as str
+            @return bool, False when it opened too many
+        """
+        stored = self.__scripts.get(script_id)
+        if stored is None:
+            return False
+        now = time.monotonic()
+        stored.opened = [at for at in stored.opened if now - at < OPENED_TIME]
+        if len(stored.opened) >= MAX_OPENED:
+            return False
+        stored.opened.append(now)
         return True
 
     def changes_since(self, script_id, revision):

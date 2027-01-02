@@ -7323,6 +7323,43 @@ def s_user_scripts_files():
         os.path.join(SITE, "lan.js"))) == b"x", "a file is not read")
 
 
+def s_user_scripts_tabs():
+    # A script opens only so many pages in a minute, also when it runs on the
+    # pages that it opens, and the menu says so
+    from eolie import user_scripts as module
+    page = _site_page("us24.html", "text")
+    limit = getattr(module, "MAX_OPENED", None)
+    before = webviews()
+    try:
+        module.MAX_OPENED = 3
+        stored = _user_script("Flood", """
+            // Two rounds, so that this ends without a limit too
+            for (let i = 0; i < 4 && location.search.length < 3; i++)
+                GM_openInTab(location.origin + '/us24.html' +
+                             (location.search || '?') + i, false);""",
+                              "@grant GM_openInTab", "@match *://*/us24*")
+        load(page)
+        wait_for(lambda: len(webviews()) > len(before) + 3, 3)
+        check(len(webviews()) == len(before) + 3,
+              "%d pages opened" % (len(webviews()) - len(before)))
+        check("too many" in current().user_script_error(stored),
+              "the menu does not say so")
+        # Another script, and the same one later, may open pages
+        other = _user_script("Other", "1", "@grant GM_openInTab")
+        scripts = App().user_scripts
+        check(scripts.may_open(other.id), "another script is stopped too")
+        check(not scripts.may_open(stored.id), "the limit does not hold")
+        stored.opened = [at - module.OPENED_TIME for at in stored.opened]
+        check(scripts.may_open(stored.id), "it is stopped for ever")
+    finally:
+        module.MAX_OPENED = limit
+        _clear_user_scripts()
+        for webview in webviews():
+            if webview not in before:
+                window().container.close_webview(webview)
+        wait_for(lambda: len(webviews()) == len(before), 5)
+
+
 def s_user_scripts_warning_style():
     # A style cannot change Eolie's own warnings
     webview = current()
@@ -10819,7 +10856,7 @@ def s_totp_qr():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_back_after_failed, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_user_scripts_apart, s_user_scripts_sites, s_user_scripts_checked, s_user_scripts_too_much, s_user_scripts_same_name, s_user_scripts_asked, s_user_scripts_files, s_user_scripts_warning_style, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_user_scripts_apart, s_user_scripts_sites, s_user_scripts_checked, s_user_scripts_too_much, s_user_scripts_same_name, s_user_scripts_asked, s_user_scripts_files, s_user_scripts_tabs, s_user_scripts_warning_style, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 

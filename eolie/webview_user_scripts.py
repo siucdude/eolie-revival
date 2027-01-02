@@ -504,9 +504,13 @@ class WebViewUserScripts:
                 del self.__commands[args[0]]
                 self.__answer(command["reply"], "")
         elif what == "open":
-            if args[0].startswith(("http://", "https://")):
+            if not args[0].startswith(("http://", "https://")):
+                pass
+            elif App().user_scripts.may_open(script_id):
                 self.new_page(args[0], LoadingType.FOREGROUND if args[1]
                               else LoadingType.BACKGROUND)
+            else:
+                self.__set_error(stored, "It opened too many pages")
         elif what == "clipboard":
             Gdk.Display.get_default().get_clipboard().set(args[0])
         elif what == "notify":

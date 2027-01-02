@@ -279,6 +279,7 @@ Eolie originally compiled UI, CSS, and JS files into a binary `.gresource` file.
 | 131 | (Decision) The same name from another address is another script (same review) | It replaced the first one and got what that had saved | `UserScripts.find()` compares `source_of()`, the address without `?` and `#`. A script that moves, or has its version in the address, is added beside the old one, and the question says so. Scenario `user_scripts_same_name` |
 | 132 | A click anywhere let a page ask to add a script (same review) | Only the gesture was checked | `__is_script_link()` wants a clicked link. One question at a time, for the page on screen. Scenario `user_scripts_asked` |
 | 133 | A script from the web could get files of the local network through a server name that leads there (same review) | Only the name was checked | `Downloader.__on_network_event()` looks at the address after connecting, before anything is asked. Not behind a proxy: that one finds the server. Scenario `user_scripts_files` |
+| 134 | (Decision) A user script opens at most 20 pages in a minute | `GM_openInTab` had no limit, and a script that runs on the pages it opens went on without end | `UserScripts.may_open()` counts for each script, over all pages. Past the limit nothing opens and the page menu says so. Scenario `user_scripts_tabs` |
 
 ## 5. Known Issues & Technical Debt
 1. **Idle CPU 6–10%** on the start page after fix #8. No Python callback is looping; profile GTK rendering / CSS animations / the `populars:` page.
