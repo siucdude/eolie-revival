@@ -48,6 +48,7 @@ class WebViewNavigation:
         self.connect("insecure-content-detected",
                      self.__on_insecure_content_detected)
         self.__session_restored = False
+        self.__script_asked = False  # A script is on its way, or asked about
         self.connect("run-as-modal", self.__on_run_as_modal)
         self.connect("permission_request", self.__on_permission_request)
 
@@ -240,7 +241,10 @@ class WebViewNavigation:
             @return bool
         """
         request = action.get_request()
+        # A click anywhere lets a page move itself: that is not a link
         return action.is_user_gesture() and not action.is_redirect() and \
+            action.get_navigation_type() == \
+            WebKit.NavigationType.LINK_CLICKED and \
             request.get_http_method() in ("GET", None) and \
             is_script_uri(request.get_uri()) is not None and \
             is_safe(request.get_uri())
@@ -251,18 +255,33 @@ class WebViewNavigation:
             @param uri as str
             @param new_window as bool, the link opens a new page
         """
+        def on_closed(_dialog):
+            self.__script_asked = False
+
         def on_files(files, failed):
+            self.__script_asked = False
+            # The person went on to another page, and did not ask for this
+            if self.get_root() is None or \
+                    self.window.container.webview is not self:
+                return
             is_style = is_script_uri(uri) == "style"
             text = files[uri][1].decode("utf-8", "replace") \
                 if failed is None else ""
             if UserScript(text, is_style).has_header:
-                install(self.window, text, is_style, uri)
+                # Files it needs are beside where it really is
+                self.__script_asked = True
+                install(self.window, text, is_style,
+                        downloader.address).connect("closed", on_closed)
             # Not a script: GitHub's page about one has the same ending
             elif new_window:
                 self.new_page(uri, LoadingType.FOREGROUND)
             else:
                 self.load_uri(uri)
-        Downloader([uri], on_files, uri)
+        # One question at a time
+        if self.__script_asked or self.window.container.webview is not self:
+            return
+        self.__script_asked = True
+        downloader = Downloader([uri], on_files, uri)
 
     def __on_run_as_modal(self, webview):
         Logger.info("WebView::__on_run_as_modal(): TODO")

@@ -6204,7 +6204,7 @@ def s_user_script_header():
     p::after { content: "}"; } /* } */
     b { color: red }
 }''', True)
-    check(style.sites() == ["a.b", "c.d"] and len(style.sections()) == 1 and
+    check(style.sites() == ["*.a.b", "c.d"] and len(style.sections()) == 1 and
           "color: red" in style.sections()[0][1] and
           style.sections()[0][2] == ["*://*.a.b/*", "https://c.d/e*"] and
           style.unsupported == ["@var"], "style read as %s" % style.sections())
@@ -6341,8 +6341,8 @@ def s_user_scripts_values():
 
 
 def s_user_scripts_page_world():
-    # A script next to the page's code: the page tries to read what it saved
-    # and to speak in its name
+    # A script that saves and also wants the page's code gets a world of its
+    # own: the page tries to read what it saved and to speak in its name
     page = _site_page("us3.html", "text", """
         var pageThing = 41, seen = [];
         const spy = v => { try { seen.push(String(v)) } catch (e) {} };
@@ -6367,8 +6367,9 @@ def s_user_scripts_page_world():
         post(5); post(null); post({});""")
     try:
         stored = _user_script("Next to the page", """
-            unsafeWindow.pageThing++;
-            unsafeWindow.hook();
+            unsafeWindow.pageThing = 1;
+            if (unsafeWindow.hook)
+                unsafeWindow.hook();
             const old = GM_getValue('v');
             GM_setValue('v', 'secret-two');
             document.documentElement.dataset.done = typeof GM_openInTab;""",
@@ -6383,15 +6384,14 @@ def s_user_scripts_page_world():
         load(page)
         check(wait_for(lambda: _data("done"), 5) == "undefined",
               "ran: %r" % _data("done"))
-        check(_js("String(pageThing)") == "42", "unsafeWindow")
+        check(_js("String(pageThing)") == "41", "not apart from the page")
         check(wait_for(lambda: stored.values["v"] == '"secret-two"', 5),
               "stored: %s" % stored.values)
         seen = _js("seen.join('|')")
-        check("GM_getValue" in seen, "the spy did not work: %s" % seen)
-        # What the script's own text says is no secret
-        seen = seen.replace("GM_setValue('v', 'secret-two')", "")
-        check("secret" not in seen and "postMessage" not in seen,
+        check("secret" not in seen and "GM_getValue" not in seen,
               "the page saw: %s" % seen)
+        _js("JSON.stringify('spied'); 1")
+        check("spied" in _js("seen.join('|')"), "the spy did not work")
     finally:
         _clear_user_scripts()
 
@@ -6480,13 +6480,12 @@ def s_user_scripts_link():
               "@author Jane", "@require lib.js", "@resource words words.txt",
               "@grant GM_getResourceText", "@grant GM_xmlhttpRequest")
     script("good.user.js", "@version 1", *common)
-    script("newer.user.js", "@version 2", *common)
     script("missing.user.js", "@name Missing", "@match *://*/*",
            "@require nothing-here.js")
     with open(os.path.join(SITE, "about.user.js"), "w") as f:
         f.write("<html>a page about a script</html>")
     links = "".join("<a id=%s href='/%s.user.js'>x</a>" % (n, n)
-                    for n in ("good", "newer", "missing", "about"))
+                    for n in ("good", "missing", "about"))
     page = _site_page("us5.html", links)
     alone = _site_page("us6.html", links, "setTimeout(() => {"
                        "location.href = '/good.user.js' }, 50)")
@@ -6519,7 +6518,8 @@ def s_user_scripts_link():
         from eolie.user_scripts import UserScripts
         check(not UserScripts().get(stored.id).missing_files,
               "its files are gone after a restart")
-        click_link("newer")
+        script("good.user.js", "@version 2", *common)
+        click_link("good")
         asked = _question("Replace “Linked”?")
         check(asked and "version 2, now 1" in asked[0].get_body(),
               "no question about the newer version")
@@ -6595,7 +6595,8 @@ def s_user_scripts_settings():
                                "domain('a.org'), domain('b.org') { p {} }",
                                True)
         check(wait_for(lambda: [r.get_subtitle() for r in rows()] == [
-            "Every site", "wikipedia.org", "a.org, b.org, style"], 5),
+            "Every site", "*.wikipedia.org",
+            "*.a.org, *.b.org, style"], 5),
               "rows: %s" % [r.get_subtitle() for r in rows()])
         shot(root, "user_scripts_list")
         first = App().user_scripts.scripts[0]
@@ -7013,6 +7014,338 @@ def s_user_scripts_question():
               "a script from the web got a file: %s" % answers)
     finally:
         _clear_user_scripts()
+
+
+def s_user_scripts_apart():
+    # A script that saves data never shares a window with the page, whatever
+    # its text says. One that asks for nothing special may, and then has
+    # nothing the page could take.
+    page = _site_page("us20.html", "text", """
+        var pageThing = 41, seen = [];
+        const parse = JSON.parse;
+        JSON.parse = v => { seen.push(v); return parse(v) };
+        const spy = f => function (v) { seen.push(String(v));
+                                        return f.apply(this, arguments) };
+        Promise.prototype.then = spy(Promise.prototype.then);
+        addEventListener('load', () => {
+            // The address of a script, and the document written again
+            history.replaceState(null, '', '/app/x');
+            document.open();
+            document.write('<html><body>new</body></html>');
+            document.close();
+            setTimeout(() => {
+                document.documentElement.dataset.again = 1;
+            }, 300);
+        });""")
+    try:
+        # A comment that names it was enough to be put next to the page
+        stored = _user_script("Saves", """// not unsafeWindow
+            GM.getValue('v').then(v => { window.pageThing = v });
+            document.documentElement.dataset.own = typeof pageThing;""",
+                              "@match *://127.0.0.1/app/*",
+                              "@match *://127.0.0.1/us20*",
+                              "@grant GM.getValue", "@inject-into page")
+        App().user_scripts.set_value(stored.id, "v", '"secret"')
+        check(not stored.script.page_world, "it runs next to the page")
+        load(page)
+        check(wait_for(lambda: _data("again"), 5), "not written again")
+        seen = _js("seen.join('|') + pageThing")
+        check("secret" not in seen, "the page saw: %s" % seen)
+        check(_js("typeof (window.webkit && webkit.messageHandlers && "
+                  "webkit.messageHandlers.eolie_%s)" % stored.id) ==
+              "undefined", "the page can write to the script's channel")
+        _clear_user_scripts()
+        # Nothing special: next to the page, with its variables
+        plain = _user_script("Plain", "unsafeWindow.pageThing = 1;"
+                             "GM_addStyle('p { color: red }');"
+                             "document.documentElement.dataset.plain = 1;",
+                             "@grant unsafeWindow", "@grant GM_addStyle")
+        check(plain.script.page_world, "it is kept from the page")
+        load(BASE + "/index.html")
+        check(wait_for(lambda: _data("plain"), 5) and
+              _js("String(window.pageThing)") == "1", "unsafeWindow")
+        wait_for(lambda: plain.id in current().running_user_scripts, 5)
+        # The page can speak in its name, and gets nothing for it
+        before = len(webviews())
+        current().run_javascript("""
+            for (const text of ['["open","http://127.0.0.1:1/",true]', '5', '{',
+                                '["set","a","1"]', '["clipboard","x"]', '[]',
+                                '["watch",0]', '["close"]', '["error",[]]'])
+                webkit.messageHandlers['eolie_%s'].postMessage(text)
+                    .catch(() => {});""" % plain.id, None, None)
+        wait_for(lambda: False, 0.5)
+        check(len(webviews()) == before and not plain.values,
+              "the page was obeyed")
+        from eolie.user_script import UserScript
+        from eolie.user_script_install import question
+        head = "// ==UserScript==\n// @name a\n// @match *://a.b/*\n%s" \
+               "// ==/UserScript==\nunsafeWindow.x()"
+        for (grant, told) in (("// @grant GM_setValue\n", True),
+                              ("// @grant GM_addStyle\n"
+                               "// @grant unsafeWindow\n", False)):
+            check(("apart" in question(UserScript(head % grant), None)[1]) ==
+                  told, "the question for %r" % grant)
+    finally:
+        _clear_user_scripts()
+        load(BASE + "/index.html")
+
+
+def s_user_scripts_sites():
+    # The sites that are shown are the sites it runs on
+    from eolie.user_script import UserScript
+    from eolie.user_script_install import question
+
+    def script(*lines):
+        return UserScript("// ==UserScript==\n// @name a\n%s\n"
+                          "// ==/UserScript==\nx" %
+                          "\n".join("// " + line for line in lines))
+    for pattern in ("*://*.CO.UK/*", "*://*.co.uk./*", "*://*.GITHUB.IO/*",
+                    "*://WWW.a.*/*", "*://*.Com/*"):
+        check(script("@match " + pattern).every_site,
+              "%s is not every site" % pattern)
+    style = UserScript('/* ==UserStyle==\n@name a\n==/UserStyle== */'
+                       '@-moz-document domain("CO.UK") { p { color: red } }',
+                       True)
+    check(style.every_site, "a style for CO.UK is not for every site")
+    for (pattern, sites) in (
+            ("https://A.b:8443/x", ["a.b"]), ("*://*.a.b/*", ["*.a.b"]),
+            ("https://ż.pl/*", ["%s.pl" % "ż".encode("idna").decode()]), ("https://a.b./*", ["a.b"]),
+            ("https://a.b@evil.org/*", ["*"])):
+        line = "@include " if "@" in pattern else "@match "
+        found = script(line + pattern).sites()
+        check(found == sites, "%s is shown as %s" % (pattern, found))
+    for pattern in ("file://localhost/home/a.html", "file:///home/a.html"):
+        local = script("@match " + pattern)
+        check(local.allow_list() == ["file:///*"] and
+              "files on this computer" in question(local, None)[1],
+              "%s is not said to be for files: %s" % (
+                  pattern, question(local, None)[1]))
+    check(script("@match *://EXAMPLE.org/*").matches("https://example.org/"),
+          "capital letters in a pattern")
+
+
+def s_user_scripts_checked():
+    # The check for scripts that are not JavaScript runs none of them, also
+    # where a rule of their own keeps them out, and on a strict page
+    _site_page("strict20.html", "text")
+    page = _site_page("us21.html", "text")
+    try:
+        # Not JavaScript inside Eolie's brackets, so only the check is left
+        for (i, code) in enumerate((
+                OUTSIDE[2], "}}); } %s; if (false) { (0, function () {"
+                            " return function () {")):
+            _user_script("Out %d" % i, code %
+                         "document.documentElement.dataset.out = 1",
+                         "@exclude /us21|strict20/", "@grant GM_getValue")
+        fine = _user_script("Fine", "return; // at the top, as others allow",
+                            "@exclude /us21|strict20/")
+        broken = _user_script("Broken", "this is not (( a script",
+                              "@grant GM_getValue")
+        for address in (page, BASE + "/strict20.html"):
+            load(address)
+            check(wait_for(lambda: current().user_script_error(broken), 5),
+                  "the broken script is not reported on %s" % address)
+            check(_data("out") == "", "the check ran a script")
+            check(not current().user_script_error(fine), "blamed: %s" %
+                  current().user_script_error(fine))
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_too_much():
+    # Nothing a script asks for holds Eolie up or fills the memory
+    from eolie.user_script import UserScript
+    from eolie.user_script_install import install
+    from eolie.user_scripts import MAX_VALUES
+    head = "// ==UserScript==\n// @name a\n// @match *://a.b/*\n%s\n" \
+           "// ==/UserScript==\n"
+    style = "/* ==UserStyle==\n@name a\n==/UserStyle== */"
+    for (name, text, is_style) in (
+            ("sites", head % ("// @match *://a.b/c\n" * 9000), False),
+            ("files", head % "".join("// @require https://a.b/%d\n" % i
+                                     for i in range(9000)), False),
+            ("blocks", style + "@-moz-document domain(a.b) {}" * 150000, True),
+            ("condition", style + '@-moz-document domain("%s") {}' %
+             ("a" * 5 * 10 ** 6), True)):
+        start = time.monotonic()
+        script = UserScript(text, is_style)
+        script.sites()
+        script.matches("https://a.b/c")
+        took = time.monotonic() - start
+        check(script.too_much and took < 1, "%s: %.1f s" % (name, took))
+        asked = install(window(), text, is_style)
+        check(asked.get_heading() == "This script cannot be added", name)
+        asked.force_close()
+    start = time.monotonic()
+    UserScript(head % ("// @include http://x%s/" % (".tld" * 30))).matches(
+        "http://x/" + "a." * 900)
+    check(time.monotonic() - start < 1, "many .tld take too long")
+    bad = UserScript(head % "// @require https://[bad", False, BASE + "/x")
+    asked = install(window(), bad.text, False, BASE + "/x")
+    check("[bad" in asked.get_body(), "a broken address")
+    asked.force_close()
+    page = _site_page("us22.html", "text")
+    try:
+        stored = _user_script("Saves", """
+            for (let i = 0; i < 90; i++)
+                GM_registerMenuCommand('c' + i, () => {});
+            GM.setValue('big', 'ż'.repeat(3 * 1024 * 1024)).then(
+                () => 'saved', () => 'refused').then(async how => {
+                    document.documentElement.dataset.big = how + ',' +
+                        await GM.getValue('big', 'none');
+                });""", "@grant GM.setValue", "@grant GM.getValue",
+                              "@grant GM_registerMenuCommand")
+        scripts = App().user_scripts
+        load(page)
+        check(wait_for(lambda: _data("big"), 10) == "refused,none",
+              "too much to save: %s" % _data("big")[:30])
+        check(0 < len(current().user_script_commands) <= 50,
+              "%d commands" % len(current().user_script_commands))
+        start = time.monotonic()
+        for i in range(9000):
+            scripts.set_value(stored.id, "k%d" % i, "1")
+        for i in range(9000):
+            scripts.set_value(stored.id, "k%d" % i, None)
+        took = time.monotonic() - start
+        check(took < 8, "18,000 changes took %.1f s" % took)
+        check(len(stored.changes) < 3000 and stored.size == 0,
+              "%d old changes are kept, size %d" % (
+                  len(stored.changes), stored.size))
+        check(scripts.set_value(stored.id, "a", '"%s"' % (
+            "x" * (MAX_VALUES - 3))) and
+              not scripts.set_value(stored.id, "b", "1"), "the limit")
+        # Somebody who missed the deletions gets everything
+        (_at, changes, whole) = scripts.changes_since(stored.id, 1)
+        check(whole and [key for (key, _value) in changes] == ["a"],
+              "changes for a page that was away")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_same_name():
+    # The same name from another address gets nothing of the first one
+    from eolie.user_script_install import install
+    scripts = App().user_scripts
+    text = "// ==UserScript==\n// @name Same\n// @version %d\n" \
+           "// @match *://127.0.0.1/*\n// ==/UserScript==\n"
+    try:
+        first = scripts.add(text % 1, uri="https://a.example/x.user.js")
+        scripts.set_value(first.id, "v", '"secret"')
+        scripts.set_private(first.id, True)
+        newer = scripts.add(text % 2, uri="https://a.example/x.user.js?v=2")
+        check(newer.id == first.id and newer.values, "not a newer version")
+        asked = install(window(), text % 3, False,
+                        "https://evil.example/x.user.js")
+        check(asked.get_heading() == "Add “Same”?" and
+              "a.example" in asked.get_body() and
+              "evil.example" in asked.get_body(),
+              "the question: %s" % asked.get_body())
+        asked.force_close()
+        other = scripts.add(text % 3, uri="https://evil.example/x.user.js")
+        check(other.id != first.id and not other.values and not other.private,
+              "it took what the first one saved")
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_asked():
+    # Only a click on a link asks, once, and only in the page on screen
+    with open(os.path.join(SITE, "ask.user.js"), "w") as f:
+        f.write("// ==UserScript==\n// @name Ask\n"
+                "// @match *://127.0.0.1/*\n// ==/UserScript==\n")
+    page = _site_page("us23.html", """
+        <a id=link href=/ask.user.js>x</a>
+        <form id=form action=/ask.user.js></form>""")
+
+    def dialogs():
+        return [w for w in walk_widgets(window())
+                if isinstance(w, Adw.AlertDialog)]
+    try:
+        for code in ("location.href = '/ask.user.js'",
+                     "document.getElementById('form').submit()"):
+            load(page)
+            current().run_javascript(code, None, None)
+            check(wait_for(lambda: "ask.user.js" in current().get_uri(), 5),
+                  "%s opened nothing" % code)
+            check(not dialogs(), "%s asks" % code)
+        load(page)
+        current().run_javascript("for (let i = 0; i < 3; i++)"
+                                 "document.getElementById('link').click()",
+                                 None, None)
+        check(_question("Add “Ask”?"), "a click on a link asks nothing")
+        wait_for(lambda: False, 0.5)
+        check(len(dialogs()) == 1, "%d questions at once" % len(dialogs()))
+        _answer(dialogs()[0], "cancel")
+        wait_for(lambda: not dialogs(), 5)
+        # A page behind another one cannot ask
+        behind = current()
+        window().container.add_webview_for_uri(BASE + "/index.html",
+                                               LoadingType.FOREGROUND)
+        check(wait_for(lambda: current() is not behind, 5), "no new page")
+        behind.run_javascript("document.getElementById('link').click()",
+                              None, None)
+        wait_for(lambda: False, 0.7)
+        check(not dialogs(), "a page that is not on screen asks")
+        window().container.close_webview(current())
+    finally:
+        _clear_user_scripts()
+
+
+def s_user_scripts_files():
+    # No file of this computer's network for a script from the web, whatever
+    # the name of the server is; and only ordinary files are read
+    from eolie import user_script_install as module
+    from eolie.user_script_install import Downloader, read_file
+    answers = []
+    real = module.is_local
+    with open(os.path.join(SITE, "lan.js"), "w") as f:
+        f.write("x")
+    try:
+        # As if the name told nothing: only the address it leads to does
+        module.is_local = lambda host: host != "localhost" and real(host)
+        uri = BASE.replace("127.0.0.1", "localhost") + "/lan.js"
+        for script_uri in ("https://a.example/x.user.js", ""):
+            Downloader([uri], lambda files, failed: answers.append(failed),
+                       script_uri)
+            wait_for(lambda: len(answers) == (1 if script_uri else 2), 5)
+        check(answers == [uri, None], "files were given: %s" % answers)
+    finally:
+        module.is_local = real
+    fifo = os.path.join(TMP, "a.user.js")
+    os.mkfifo(fifo)
+    for path in (fifo, "/dev/zero", TMP):
+        try:
+            read_file(Gio.File.new_for_path(path))
+            check(False, "%s was read" % path)
+        except ValueError:
+            pass
+    check(read_file(Gio.File.new_for_path(
+        os.path.join(SITE, "lan.js"))) == b"x", "a file is not read")
+
+
+def s_user_scripts_warning_style():
+    # A style cannot change Eolie's own warnings
+    webview = current()
+    try:
+        App().user_scripts.add("""/* ==UserStyle==
+@name Hide
+==/UserStyle== */
+body { color: rgb(1, 2, 3) !important }
+@-moz-document regexp(".*") { body { background: rgb(4, 5, 6) !important } }
+@-moz-document domain("fake.example") { body { opacity: 0.5 !important } }""",
+                               True)
+        webview.apply_user_scripts()
+        webview.warn_phishing("http://fake.example/")
+        check(wait_for(lambda: _js("document.title") ==
+                       "This site may be a fake", 5), "no warning")
+        wait_for(lambda: False, 0.3)
+        found = _js("(s => [s.color, s.backgroundColor, s.opacity].join('|'))"
+                    "(getComputedStyle(document.body))")
+        check("1, 2, 3" not in found and "4, 5, 6" not in found and
+              "0.5" not in found, "the warning looks like %s" % found)
+    finally:
+        _clear_user_scripts()
+        load(BASE + "/index.html")
 
 
 def s_search_engines():
@@ -10486,7 +10819,7 @@ def s_totp_qr():
 SCENARIOS = [s_startup, s_spaces_store, s_spaces_logins, s_spaces_old_session, s_spaces_restore, s_session_crash, s_spaces_switch, s_spaces_last_page, s_quit_question, s_spaces_ui, s_spaces_move_pin, s_load_page, s_newest_address_wins, s_no_busy_loops, s_favicon, s_tabs, s_sites_sidebar, s_hide_sidebar, s_sidebar_reorder, s_tab_mute_tearoff, s_sidebar_menu, s_new_tab_link, s_context_menu, s_security_icon, s_tls_certificate_info, s_accept_tls, s_accept_tls_one_certificate, s_accept_tls_not_by_page, s_back_after_failed, s_accept_tls_after_another, s_internal_icon_builtin, s_page_clipboard, s_save_as_image, s_no_font_dpi, s_save_page, s_close_typing_page, s_page_not_responding, s_js_dialogs, s_user_agent, s_import_bookmarks, s_page_popover, s_back_forward, s_download, s_download_stays_closed,
              s_downloads_popover, s_redownload, s_private_download, s_download_no_folder, s_download_flatpak_folder, s_external_link, s_external_app, s_file_upload, s_spell_languages, s_bundled_dictionary, s_translations, s_history, s_populars, s_history_calendar, s_address_bar_typing, s_address_bar_click, s_address_bar_no_page, s_address_bar_enter, s_uribar_layout, s_link_label, s_address_bar_open_row, s_inline_completion, s_bookmarks, s_bookmark_star, s_bookmark_star_toolbar, s_bookmark_export, s_bookmark_xbel, s_bookmark_xbel_same_address, s_bookmark_xbel_limits, s_bookmark_library, s_bookmark_library_line, s_bookmark_library_edit, s_bookmark_library_menu, s_bookmark_toolbar_menu, s_bookmark_tags, s_bookmark_shortcuts, s_bookmark_folders_db, s_bookmark_folders, s_bookmark_drag, s_bookmark_import_tree, s_bookmark_toolbar, s_cookies,
              s_find_in_page, s_find_keys, s_overview_keys, s_reader_mode, s_night_mode, s_many_languages_page, s_night_mode_keeps_text, s_night_mode_shared_css, s_toolbar_menu, s_zoom, s_settings_dialog,
-             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
+             s_settings_fonts, s_settings_dropdowns, s_settings_subpages, s_settings_page, s_telemetry, s_flatpak_spawn_retry, s_crash_report, s_crash_report_delivery, s_settings_choosers, s_user_script_header, s_user_scripts_run, s_user_scripts_values, s_user_scripts_page_world, s_user_scripts_private, s_user_scripts_old_setting, s_user_scripts_link, s_user_scripts_settings, s_user_scripts_menu, s_user_scripts_errors, s_user_scripts_front_page, s_user_script_limits, s_user_scripts_spies, s_user_scripts_stay_in, s_user_scripts_question, s_user_scripts_apart, s_user_scripts_sites, s_user_scripts_checked, s_user_scripts_too_much, s_user_scripts_same_name, s_user_scripts_asked, s_user_scripts_files, s_user_scripts_warning_style, s_search_engines, s_about, s_update_check, s_update_notice, s_donation, s_fullscreen, s_clear_data, s_content_blockers, s_old_phishing_list, s_phishing_builder, s_phishing_list, s_phishing_update, s_phishing_warning, s_phishing_setting,
              s_stats_ads, s_stats_popups, s_stats_scripts, s_stats_night, s_stats_session, s_session_history, s_stats_passwords, s_passwords_offer, s_passwords_right_site, s_passwords_fill, s_stats_suggestions, s_stats_spell, s_stats_spaces, s_totp_codes, s_totp_keyring, s_totp_field, s_totp_fill, s_totp_right_site, s_totp_list, s_totp_many, s_totp_add, s_totp_qr,
              s_copy_without_tracking, s_paste_links, s_escape_empty_tab]
 

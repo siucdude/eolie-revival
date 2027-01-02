@@ -20,9 +20,24 @@ from gi.repository import Gio, GLib, GObject
 from eolie.define import App, EOLIE_DATA_PATH
 from eolie.logger import Logger
 from eolie.user_script import UserScript, with_header
+from eolie.user_script_install import read_file, source_of
 
-# Saved settings of one script, as JSON text
+# Saved settings of one script, as JSON text in UTF-8
 MAX_VALUES = 5 * 1024 * 1024
+MAX_KEYS = 20000
+# Deleted settings that are remembered, for the pages that still have them
+MAX_DELETED = 1000
+
+
+def value_size(key, value):
+    """
+        Bytes a setting takes
+        @param key as str
+        @param value as str
+        @return int
+    """
+    return len(key.encode("utf-8", "replace")) + \
+        len(value.encode("utf-8", "replace"))
 
 
 class StoredScript:
@@ -48,9 +63,13 @@ class StoredScript:
         self.files = {}
         # key -> JSON text
         self.values = {}
-        # key -> revision of its last change
+        # Bytes of keys and values
+        self.size = 0
+        # key -> revision of its last change, oldest first
         self.changes = {}
         self.values_revision = 0
+        # Deletions up to this revision are forgotten
+        self.forgotten = 0
 
     @property
     def missing_files(self):
@@ -114,8 +133,9 @@ class UserScripts(GObject.Object):
 
     def add(self, text, is_style=False, files=None, uri=None):
         """
-            Add a script. One with the same name and namespace is replaced:
-            it keeps its switches and what it saved.
+            Add a script. One with the same name and namespace, from the
+            same address, is replaced: it keeps its switches and what it
+            saved.
             @param text as str
             @param is_style as bool
             @param files as {address: (mime type, bytes)}
@@ -183,16 +203,25 @@ class UserScripts(GObject.Object):
 
     def find(self, script):
         """
-            The script of the list that script is another version of
+            The script of the list that script is another version of. The
+            same name from another address is another script: it must not
+            get what the first one saved.
             @param script as UserScript
             @return StoredScript or None
         """
-        if not script.name:
-            return None
-        for stored in self.__scripts.values():
-            if stored.script.key == script.key:
+        for stored in self.find_named(script):
+            if source_of(stored.script) == source_of(script):
                 return stored
         return None
+
+    def find_named(self, script):
+        """
+            The scripts of the list with the same name and namespace
+            @param script as UserScript
+            @return [StoredScript]
+        """
+        return [stored for stored in self.__scripts.values()
+                if script.name and stored.script.key == script.key]
 
     def set_value(self, script_id, key, value, source=None):
         """
@@ -201,42 +230,61 @@ class UserScripts(GObject.Object):
             @param key as str
             @param value as str, JSON, or None to remove it
             @param source as object, not told about the change
+            @return bool, False when there is no room for it
         """
         stored = self.__scripts.get(script_id)
-        if stored is None or stored.values.get(key) == value:
-            return
+        if stored is None:
+            return False
+        old = stored.values.get(key)
+        if old == value:
+            return True
+        size = stored.size - (0 if old is None else value_size(key, old))
         if value is not None:
-            size = sum(len(k) + len(v) for (k, v) in stored.values.items()
-                       if k != key)
-            if size + len(key) + len(value) > MAX_VALUES:
+            size += value_size(key, value)
+            if size > MAX_VALUES or (
+                    old is None and len(stored.values) >= MAX_KEYS):
                 Logger.warning("User script %s: too much to save",
                                stored.script.name)
-                return
+                return False
             stored.values[key] = value
         else:
-            stored.values.pop(key, None)
+            del stored.values[key]
+        stored.size = size
         stored.values_revision += 1
+        stored.changes.pop(key, None)
         stored.changes[key] = stored.values_revision
+        if len(stored.changes) > len(stored.values) + 2 * MAX_DELETED:
+            self.__forget_deleted(stored)
         stored.revision += 1
         self.__dirty.add((script_id, key))
         # A script can save in a loop: write once
         if self.__flush_id is None:
             self.__flush_id = GLib.timeout_add(500, self.__on_flush_timeout)
         self.emit("values-changed", script_id, source)
+        return True
 
     def changes_since(self, script_id, revision):
         """
             What was saved after revision
             @param script_id as str
             @param revision as int
-            @return (int, [[str, str or None]]), None if nothing was
+            @return (int, [[str, str or None]], bool), None if nothing
+                    was. True: these are all there are, others are deleted.
         """
         stored = self.__scripts.get(script_id)
         if stored is None or stored.values_revision <= revision:
             return None
-        return (stored.values_revision,
-                [[key, stored.values.get(key)]
-                 for (key, at) in stored.changes.items() if at > revision])
+        if revision < stored.forgotten:
+            return (stored.values_revision,
+                    [[key, value] for (key, value) in stored.values.items()],
+                    True)
+        changes = []
+        for (key, at) in reversed(stored.changes.items()):
+            if at <= revision:
+                break
+            changes.append([key, stored.values.get(key)])
+        changes.reverse()
+        return (stored.values_revision, changes, False)
 
     def flush(self):
         """
@@ -291,7 +339,20 @@ class UserScripts(GObject.Object):
         for (script_id, key, value) in self.__sql.execute(
                 "SELECT script, key, value FROM script_values"):
             if script_id in self.__scripts:
-                self.__scripts[script_id].values[key] = value
+                stored = self.__scripts[script_id]
+                stored.values[key] = value
+                stored.size += value_size(key, value)
+
+    def __forget_deleted(self, stored):
+        """
+            Forget the oldest deletions of a script that deletes a lot
+            @param stored as StoredScript
+        """
+        deleted = [(key, at) for (key, at) in stored.changes.items()
+                   if key not in stored.values]
+        for (key, at) in deleted[:-MAX_DELETED]:
+            del stored.changes[key]
+            stored.forgotten = at
 
     def __import_old_setting(self):
         """
@@ -302,8 +363,10 @@ class UserScripts(GObject.Object):
             return
         try:
             f = Gio.File.new_for_uri(uri)
-            text = f.load_contents(None)[1].decode("utf-8", "replace")
-            self.add(with_header(text, f.get_basename(), False))
+            text = read_file(f).decode("utf-8", "replace")
+            self.add(with_header(text, f.get_basename() or "", False))
+        except ValueError as e:
+            Logger.warning("User script %s: %s", uri, e)
         except GLib.Error as e:
             # The file was gone: it did not run either
             Logger.warning("User script %s: %s", uri, e.message)

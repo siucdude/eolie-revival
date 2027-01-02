@@ -16,7 +16,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from eolie.define import App
 from eolie.user_script import with_header
-from eolie.user_script_install import (MAX_FILE, Downloader, install,
+from eolie.user_script_install import (Downloader, install, read_file,
                                        sites_text, tell)
 from eolie.utils import ask_confirmation
 
@@ -130,8 +130,7 @@ class UserScriptPage(Adw.NavigationPage):
             Show the sites
         """
         script = App().user_scripts.get(self.__id).script
-        self.__sites.set_subtitle(_("Every site") if script.every_site else
-                                  ", ".join(script.sites()) or _("No sites"))
+        self.__sites.set_subtitle(sites_text(script, True))
 
     def __on_unmap(self, page):
         """
@@ -214,11 +213,7 @@ class UserScriptsPage(Adw.NavigationPage):
             @param f as Gio.File
         """
         try:
-            size = f.query_info("standard::size", Gio.FileQueryInfoFlags.NONE,
-                                None).get_size()
-            if size > MAX_FILE:
-                raise ValueError("too large")
-            text = f.load_contents(None)[1].decode("utf-8")
+            text = read_file(f).decode("utf-8")
         except (GLib.Error, ValueError):
             tell(self.__dialog, _("This script cannot be added"),
                  _("The file is not a text file, or is too large."))

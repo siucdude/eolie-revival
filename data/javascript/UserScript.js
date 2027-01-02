@@ -1,22 +1,12 @@
 // Runs one user script (eolie/webview_user_scripts.py fills the @...@ in).
 //
-// A script can run next to the page's own code, so nothing here may be in the
-// page's reach: this function starts before the page does, keeps its own
-// copies of what it calls later, and the script's code is not inside it (from
-// inside, a page could read this function's text, and the token, with
-// "caller"). It is strict for the same reason. The code is a function of its
-// own that is given nothing: a page that the script calls can read what the
-// functions below it were called with.
-(function (text, token, once, run) {
+// A script that asks for anything special runs in a world of its own, where
+// the page's code cannot reach. Only one that asks for nothing special runs
+// next to that code (data.page_world). Whatever is given to it there, the page
+// can take: never send it saved settings or anything else of the person's.
+// Its channel to Eolie takes nothing but "running" and "error".
+(function (text, run) {
     "use strict";
-    // A page that writes its document again keeps its window, with all it
-    // changed there, and WebKit starts the script again. Nothing may be
-    // called before this: the page cannot take the mark away.
-    if (once) {
-        if (window[once])
-            return;
-        Reflect.defineProperty(window, once, {__proto__: null, value: true});
-    }
     const {parse, stringify} = JSON;
     const {keys, create} = Object;
     const {apply, defineProperty} = Reflect;
@@ -52,9 +42,9 @@
     const handler = window.webkit.messageHandlers[data.handler];
     const post = handler.postMessage.bind(handler);
     // Text by text: a page can give lists and objects a "toJSON" of its own,
-    // and would then be handed what is in them. Plain text has none.
+    // and old libraries do. Plain text has none.
     const say = (what, ...parts) => {
-        let message = token + "[" + stringify(what);
+        let message = "[" + stringify(what);
         for (let i = 0; i < parts.length; i++)
             message += "," + stringify(parts[i]);
         return post(message + "]");
@@ -100,11 +90,24 @@
     // Changes of our own that Python has not read yet: older news of these
     // keys must not undo them
     const pending = create(null);
-    const sent = (key, answer) => {
+    // Resolves when Eolie has it. Too much to save: the old value is back
+    const sent = (key, old, answer) => {
         pending[key] = (pending[key] || 0) + 1;
-        apply(then, answer, [() => {
+        return answer.then(said => {
             pending[key]--;
-        }]);
+            if (said !== "refused")
+                return;
+            if (!pending[key]) {
+                if (old === undefined)
+                    delete values[key];
+                else
+                    define(values, key, old);
+            }
+            const error = new Error("There is no room to save " +
+                                    key.slice(0, 80));
+            fail(error);
+            throw error;
+        });
     };
     const set = (key, value) => {
         key = "" + key;
@@ -113,26 +116,36 @@
             return remove(key);
         const old = has(key) ? values[key] : undefined;
         if (old === json)
-            return;
+            return resolved();
         define(values, key, json);
-        sent(key, say("set", key, json));
+        const done = sent(key, old, say("set", key, json));
         tell(key, old, json, false);
+        return done;
     };
     const remove = key => {
         key = "" + key;
         if (!has(key))
-            return;
+            return resolved();
         const old = values[key];
         delete values[key];
-        sent(key, say("delete", key));
+        const done = sent(key, old, say("delete", key));
         tell(key, old, undefined, false);
+        return done;
     };
     // Python answers when another page saved something
     const watch = () => apply(then, say("watch", revision), [answer => {
-        if (typeof answer !== "string")
+        if (typeof answer !== "string" || !answer)
             return;
         const news = parse(answer);
         const changes = news[1];
+        // All there is, for a page that missed too much
+        if (news[2]) {
+            const there = new Set(changes.map(change => change[0]));
+            for (const key of keys(values)) {
+                if (!there.has(key))
+                    changes.push([key, null]);
+            }
+        }
         revision = news[0];
         for (let i = 0; i < changes.length; i++) {
             const key = changes[i][0];
@@ -182,8 +195,13 @@
 
     const api = {
         GM_getValue: get,
-        GM_setValue: set,
-        GM_deleteValue: remove,
+        // The first error is told already
+        GM_setValue: (key, value) => {
+            set(key, value).catch(() => {});
+        },
+        GM_deleteValue: key => {
+            remove(key).catch(() => {});
+        },
         GM_listValues: () => keys(values),
         GM_addValueChangeListener: (key, call) => {
             listeners[++listener_id] = {key: "" + key, call};
@@ -247,9 +265,8 @@
         if (!name.startsWith("GM_") || typeof call !== "function")
             continue;
         const modern = name.slice(3);
-        // Not call(...args): a page can change what "..." does, and would
-        // be handed what the script saves
-        GM[modern] = (...args) => resolved(apply(call, undefined, args));
+        const waits = {setValue: set, deleteValue: remove}[modern] || call;
+        GM[modern] = (...args) => resolved(apply(waits, undefined, args));
         if (modern === "getResourceURL")
             GM.getResourceUrl = GM[modern];
     }
@@ -291,7 +308,7 @@
         watch();
     window.addEventListener("pageshow", event => {
         // Back to a page that was kept: Python forgot what it had asked
-        if (!event.persisted)
+        if (!event.isTrusted || !event.persisted)
             return;
         say("running");
         if (watching)
@@ -325,7 +342,7 @@
         else
             ready();
     }
-})(@DATA@, @TOKEN@, @ONCE@, function (@NAMES@) {
+})(@DATA@, function (@NAMES@) {
 return function () {
 @CODE@
 };

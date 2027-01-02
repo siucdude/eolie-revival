@@ -13,7 +13,6 @@
 
 import base64
 import json
-from secrets import compare_digest, token_hex
 from urllib.parse import urlparse
 
 from gi.repository import Gdk, Gio, GLib, WebKit
@@ -35,6 +34,36 @@ GRANTS = {"set": {"GM_setValue"},
           "notify": {"GM_notification"},
           "close": {"window.close"},
           "focus": {"window.focus"}}
+# What comes with it. A script next to the page's code may only say the first
+# two, and there the page can say them too.
+SHAPES = {"running": (),
+          "error": (str,),
+          "set": (str, str),
+          "delete": (str,),
+          "watch": (int,),
+          "command": (str, str),
+          "uncommand": (str,),
+          "open": (str, bool),
+          "clipboard": (str,),
+          "notify": (str, str),
+          "close": (),
+          "focus": ()}
+MAX_COMMANDS = 50
+# Frames of one page that wait for news
+MAX_WATCHING = 200
+# The check for scripts that are not JavaScript. Function() reads the code and
+# does not run it, whatever brackets are in it. In a world of its own: a page
+# can forbid it in the page's.
+CHECK_WORLD = "eolie-check"
+CHECK_JS = """(function (names, code) {
+    try {
+        new Function(...names, code);
+    } catch (e) {
+        if (e instanceof SyntaxError)
+            return "" + e;
+    }
+    return "";
+})(%s, %s);"""
 
 # A style whose sites WebKit cannot check by itself
 STYLE_JS = """(function (rules, css) {
@@ -150,7 +179,7 @@ class WebViewUserScripts:
     def __check_silent_scripts(self):
         """
             Find the scripts that are not JavaScript: they never start, and
-            cannot say so. The page reads them without running them. Not
+            cannot say so. WebKit reads them without running them. Not
             JavaScriptCore.Context.check_syntax(): a context made here before
             the first page stops all pages from loading.
         """
@@ -162,31 +191,10 @@ class WebViewUserScripts:
                     script_id in self.__running or \
                     not stored.script.matches(uri):
                 continue
-            # A warning of Eolie's has the site's address for WebKit, and
-            # code can get out of the brackets below
             self.evaluate_javascript(
-                "/^(https?|file):/.test(location.href)", -1,
-                applied["world"], None, None, self.__on_address_checked,
-                stored)
-
-    def __on_address_checked(self, webview, result, stored):
-        """
-            Check a script, unless the page is one of Eolie's own
-            @param webview as WebView
-            @param result as Gio.AsyncResult
-            @param stored as StoredScript
-        """
-        try:
-            if not webview.evaluate_javascript_finish(result).to_boolean():
-                return
-        except GLib.Error:
-            # The page is gone
-            return
-        applied = self.__applied.get(stored.id)
-        if applied is not None and applied["handler"] is not None:
-            self.evaluate_javascript(
-                "if (false) {%s\n}" % self.__source(stored, "", ""), -1,
-                applied["world"], None, None, self.__on_checked, stored.id)
+                CHECK_JS % (dumps(self.__names(stored.script)),
+                            dumps(self.__code(stored))), -1,
+                CHECK_WORLD, None, None, self.__on_checked, script_id)
 
     def __on_checked(self, webview, result, script_id):
         """
@@ -196,15 +204,24 @@ class WebViewUserScripts:
             @param script_id as str
         """
         try:
-            webview.evaluate_javascript_finish(result)
-        except GLib.Error as e:
-            if e.matches(WebKit.JavascriptError.quark(),
-                         WebKit.JavascriptError.SCRIPT_FAILED):
-                self.__errors[script_id] = e.message[:500]
-                stored = App().user_scripts.get(script_id)
-                if stored is not None:
-                    Logger.warning("User script %s: %s", stored.script.name,
-                                   e.message[:500])
+            error = webview.evaluate_javascript_finish(result).to_string()
+        except GLib.Error:
+            # The page is gone
+            return
+        stored = App().user_scripts.get(script_id)
+        if error and stored is not None:
+            self.__set_error(stored, error)
+
+    def __set_error(self, stored, error):
+        """
+            Keep the first error of a script on this page
+            @param stored as StoredScript
+            @param error as str
+        """
+        if stored.id not in self.__errors:
+            self.__errors[stored.id] = error[:500]
+            Logger.warning("User script %s: %s", stored.script.name,
+                           error[:500])
 
     def __put_on(self, stored):
         """
@@ -213,7 +230,7 @@ class WebViewUserScripts:
         """
         applied = self.__applied.setdefault(
             stored.id, {"scripts": [], "sheets": [], "world": None,
-                        "handler": None, "signal": None, "token": None})
+                        "handler": None, "signal": None})
         applied["revision"] = stored.revision
         manager = self.get_user_content_manager()
         self.__remove_code(applied, manager)
@@ -260,23 +277,20 @@ class WebViewUserScripts:
         script = stored.script
         world = None if script.page_world else "eolie-" + stored.id
         # This is also called when only a frame loads: the script that runs
-        # on the page keeps its handler and its token
+        # on the page keeps its handler
         if applied["handler"] is not None and applied["world"] != world:
             self.__remove_handler(applied, manager)
         if applied["handler"] is None:
             applied["world"] = world
             applied["handler"] = "eolie_" + stored.id
-            applied["token"] = token_hex(16)
             applied["signal"] = manager.connect(
                 "script-message-with-reply-received::" + applied["handler"],
-                self.__on_message, stored.id, applied["token"])
+                self.__on_message, stored.id, world is None)
             manager.register_script_message_handler_with_reply(
                 applied["handler"], world)
-        source = self.__source(stored, applied["handler"], applied["token"])
-        # A page can get a frame's window ready before the script starts
-        # there, and would be given what the script saved
+        source = self.__source(stored, applied["handler"])
         frames = WebKit.UserContentInjectedFrames.TOP_FRAME \
-            if script.noframes or self.__is_exposed(script) \
+            if script.noframes \
             else WebKit.UserContentInjectedFrames.ALL_FRAMES
         args = (source, frames, WebKit.UserScriptInjectionTime.START)
         allow_list = script.allow_list()
@@ -326,24 +340,12 @@ class WebViewUserScripts:
                                                   applied["world"])
         applied["handler"] = None
 
-    @staticmethod
-    def __is_exposed(script):
-        """
-            True if a script runs next to the page's code and can ask for
-            something the page may not have
-            @param script as UserScript
-            @return bool
-        """
-        return script.page_world and \
-            any(script.grants & names for names in GRANTS.values())
-
     @classmethod
-    def __source(cls, stored, handler, token):
+    def __source(cls, stored, handler):
         """
             The script inside its wrapper
             @param stored as StoredScript
             @param handler as str
-            @param token as str
             @return str
         """
         if cls.__TEMPLATE is None:
@@ -353,8 +355,7 @@ class WebViewUserScripts:
                 cls.__TEMPLATE = f.read()
         script = stored.script
         grants = sorted(script.grants & SUPPORTED)
-        names = ["GM", "GM_info", "unsafeWindow"] + [
-            g for g in grants if g.startswith("GM_") and g != "GM_info"]
+        names = cls.__names(script)
         resources = {}
         if script.grants & {"GM_getResourceText", "GM_getResourceURL"}:
             for (name, uri) in script.resources.items():
@@ -390,19 +391,35 @@ class WebViewUserScripts:
                            "matches": script.patterns,
                            "resources": [],
                            "runAt": script.run_at}}}
-        code = "\n;\n".join([stored.files[uri][1].decode("utf-8", "replace")
-                             for uri in script.requires] + [script.text])
         # The parts in one go: the code can hold these marks too
         (start, rest) = cls.__TEMPLATE.split("@DATA@", 1)
-        (after_data, rest) = rest.split("@TOKEN@", 1)
-        (after_token, rest) = rest.split("@ONCE@", 1)
-        (after_once, rest) = rest.split("@NAMES@", 1)
+        (after_data, rest) = rest.split("@NAMES@", 1)
         (after_names, end) = rest.split("@CODE@", 1)
         return "".join([start, dumps(json.dumps(data)), after_data,
-                        dumps(token), after_token,
-                        dumps(handler + "_ran" if cls.__is_exposed(script)
-                              else ""), after_once, ", ".join(names),
-                        after_names, code, end])
+                        ", ".join(names), after_names, cls.__code(stored),
+                        end])
+
+    @staticmethod
+    def __names(script):
+        """
+            What the code of a script is given
+            @param script as UserScript
+            @return [str]
+        """
+        return ["GM", "GM_info", "unsafeWindow"] + sorted(
+            g for g in script.grants & SUPPORTED
+            if g.startswith("GM_") and g != "GM_info")
+
+    @staticmethod
+    def __code(stored):
+        """
+            The code of a script, after the files it needs
+            @param stored as StoredScript
+            @return str
+        """
+        return "\n;\n".join(
+            [stored.files[uri][1].decode("utf-8", "replace")
+             for uri in stored.script.requires] + [stored.script.text])
 
     @staticmethod
     def __answer(waiting, text):
@@ -415,63 +432,90 @@ class WebViewUserScripts:
         (value, reply) = waiting
         reply.return_value(type(value).new_string(value.get_context(), text))
 
-    def __on_message(self, manager, value, reply, script_id, token):
+    @staticmethod
+    def __read_message(value):
+        """
+            What a script asks for
+            @param value as JavaScriptCore.Value
+            @return (str, [object]), None for anything else
+        """
+        if not value.is_string():
+            return None
+        try:
+            (what, *args) = json.loads(value.to_string())
+            # Not isinstance(): True is an int too
+            if tuple(type(arg) for arg in args) == SHAPES[what]:
+                return (what, args)
+        except (KeyError, TypeError, ValueError, RecursionError):
+            pass
+        return None
+
+    def __on_message(self, manager, value, reply, script_id, in_page):
         """
             A script asks for something
             @param manager as WebKit.UserContentManager
             @param value as JavaScriptCore.Value
             @param reply as WebKit.ScriptMessageReply
             @param script_id as str
-            @param token as str
+            @param in_page as bool, the page itself can write here
             @return bool
         """
         stored = App().user_scripts.get(script_id)
-        text = value.to_string() if value.is_string() else ""
-        # The page can write here too, when the script runs next to its code
-        if stored is None or \
-                not compare_digest(text[:len(token)].encode(),
-                                   token.encode()):
+        message = self.__read_message(value)
+        if stored is None or message is None:
             return False
-        (what, *args) = json.loads(text[len(token):])
+        (what, args) = message
+        if in_page and what not in ("running", "error"):
+            return False
         if what in GRANTS and not GRANTS[what] & stored.script.grants:
             return False
         waiting = (value, reply)
+        answer = ""
         if what == "running":
             self.__running.add(script_id)
         elif what == "error":
-            self.__errors[script_id] = str(args[0])[:500]
-            Logger.warning("User script %s: %s", stored.script.name,
-                           self.__errors[script_id])
+            self.__set_error(stored, args[0])
         elif what == "watch":
             changes = App().user_scripts.changes_since(script_id, args[0])
             if changes is not None:
-                self.__answer(waiting, json.dumps(changes))
+                answer = json.dumps(changes)
             else:
-                self.__watching.setdefault(script_id, []).append(
-                    (args[0], waiting))
+                pages = self.__watching.setdefault(script_id, [])
+                if len(pages) < MAX_WATCHING:
+                    pages.append((args[0], waiting))
+                    return True
         elif what in ("set", "delete"):
             # A private page leaves nothing behind
-            if not self.is_ephemeral:
-                App().user_scripts.set_value(
+            if not self.is_ephemeral and not App().user_scripts.set_value(
                     script_id, args[0], args[1] if what == "set" else None,
-                    self)
-            self.__answer(waiting, "")
+                    self):
+                answer = "refused"
         elif what == "command":
-            self.__commands[args[0]] = {"script": script_id,
-                                        "name": args[1], "reply": waiting}
+            if args[0] not in self.__commands and len(
+                    [c for c in self.__commands.values()
+                     if c["script"] == script_id]) < MAX_COMMANDS:
+                self.__commands[args[0]] = {"script": script_id,
+                                            "name": args[1][:500],
+                                            "reply": waiting}
+                return True
         elif what == "uncommand":
-            self.__commands.pop(args[0], None)
+            command = self.__commands.get(args[0])
+            if command is not None and command["script"] == script_id:
+                del self.__commands[args[0]]
+                self.__answer(command["reply"], "")
         elif what == "open":
-            if urlparse(args[0]).scheme in ("http", "https"):
+            if args[0].startswith(("http://", "https://")):
                 self.new_page(args[0], LoadingType.FOREGROUND if args[1]
                               else LoadingType.BACKGROUND)
         elif what == "clipboard":
             Gdk.Display.get_default().get_clipboard().set(args[0])
         elif what == "notify":
-            notification = Gio.Notification.new(args[0])
-            notification.set_body(args[1])
+            notification = Gio.Notification.new(args[0][:500])
+            notification.set_body(args[1][:2000])
             App().send_notification(None, notification)
-        elif what == "close":
+        self.__answer(waiting, answer)
+        # Last: the page can be gone after this
+        if what == "close":
             self.window.container.try_close_webview(self)
         elif what == "focus":
             self.window.container.set_visible_webview(self)

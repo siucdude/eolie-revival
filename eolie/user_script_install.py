@@ -21,10 +21,12 @@ from gi.repository import Adw, Gio, GLib, Soup
 
 from eolie.define import App, default_user_agent
 from eolie.logger import Logger
-from eolie.user_script import UserScript, clean
+from eolie.user_script import LOCAL_FILES, UserScript, clean
 
 # One file a script needs, or the script itself
 MAX_FILE = 5 * 1024 * 1024
+# All the files of one script
+MAX_ALL_FILES = 20 * 1024 * 1024
 # More than anybody reads: such a script is said to be for every site
 SITES_SHOWN = 100
 # Add works after this, in ms: a page that asks for a double click would have
@@ -45,6 +47,48 @@ def is_local(host):
         return host == "localhost" or host.endswith((".localhost", ".local"))
 
 
+def host_name(uri):
+    """
+        The host of an address
+        @param uri as str
+        @return str, empty when it has none
+    """
+    try:
+        return urlparse(uri).hostname or ""
+    except ValueError:
+        return ""
+
+
+def source_of(script):
+    """
+        Where a script came from, without what can change from one download
+        to the next
+        @param script as UserScript
+        @return str, empty for a file or a text
+    """
+    return script.uri.split("#")[0].split("?")[0]
+
+
+def read_file(f):
+    """
+        What is in a file. Not of a device or a pipe, which have no end.
+        @param f as Gio.File
+        @return bytes
+        @raise ValueError, GLib.Error
+    """
+    info = f.query_info("standard::type", Gio.FileQueryInfoFlags.NONE, None)
+    if info.get_file_type() != Gio.FileType.REGULAR:
+        raise ValueError("not a file")
+    stream = f.read(None)
+    content = bytearray()
+    while len(content) <= MAX_FILE:
+        part = stream.read_bytes(65536, None).get_data()
+        if not part:
+            return bytes(content)
+        content += part
+    raise ValueError("too large")
+
+
 def may_fetch(uri, script_uri):
     """
         True if a script may be given the file. One from the web could read
@@ -53,12 +97,9 @@ def may_fetch(uri, script_uri):
         @param script_uri as str, where the script came from, empty for a file
         @return bool
     """
-    try:
-        return is_safe(uri) and (
-            not script_uri or is_local(urlparse(script_uri).hostname) or
-            not is_local(urlparse(uri).hostname))
-    except ValueError:
-        return False
+    return is_safe(uri) and (
+        not script_uri or is_local(host_name(script_uri)) or
+        not is_local(host_name(uri)))
 
 
 def is_safe(uri):
@@ -91,6 +132,9 @@ class Downloader:
                    a file
         """
         self.__script_uri = script_uri
+        self.__size = 0
+        # Where the last file really came from
+        self.address = None
         self.__uris = list(uris)
         self.__callback = callback
         self.__files = {}
@@ -119,6 +163,8 @@ class Downloader:
             return
         # Before it is followed: a safe address can lead to another one
         message.connect("restarted", self.__on_restarted)
+        if self.__script_uri and not is_local(host_name(self.__script_uri)):
+            message.connect("network-event", self.__on_network_event, {})
         self.__content = bytearray()
         self.__cancellable = Gio.Cancellable.new()
         self.__session.send_async(message, GLib.PRIORITY_DEFAULT,
@@ -140,6 +186,29 @@ class Downloader:
         if not may_fetch(message.get_uri().to_string(), self.__script_uri):
             self.__cancellable.cancel()
 
+    def __on_network_event(self, message, event, connection, state):
+        """
+            Stop at a server on this computer or its network: its name does
+            not have to say so. Before anything is asked of it.
+            @param message as Soup.Message
+            @param event as Gio.SocketClientEvent
+            @param connection as Gio.IOStream
+            @param state as {}
+        """
+        if event == Gio.SocketClientEvent.RESOLVING:
+            state.clear()
+        elif event == Gio.SocketClientEvent.CONNECTED:
+            state["connection"] = connection
+        elif event == Gio.SocketClientEvent.PROXY_NEGOTIATING:
+            # The person's own proxy can be here. It finds the server.
+            state["proxy"] = True
+        elif event == Gio.SocketClientEvent.COMPLETE and \
+                "proxy" not in state:
+            address = state["connection"].get_remote_address()
+            if isinstance(address, Gio.InetSocketAddress) and \
+                    is_local(address.get_address().to_string()):
+                self.__cancellable.cancel()
+
     def __on_sent(self, session, result, message):
         """
             Read the answer
@@ -155,6 +224,7 @@ class Downloader:
         if message.get_status() != Soup.Status.OK:
             self.__fail("status %s" % message.props.status_code)
             return
+        self.address = message.get_uri().to_string()
         mime = message.get_response_headers().get_content_type()[0]
         self.__read(stream, mime or "application/octet-stream")
 
@@ -181,7 +251,8 @@ class Downloader:
             return
         if part:
             self.__content += part
-            if len(self.__content) > MAX_FILE:
+            self.__size += len(part)
+            if len(self.__content) > MAX_FILE or self.__size > MAX_ALL_FILES:
                 self.__cancellable.cancel()
                 self.__fail("too large")
             else:
@@ -205,18 +276,29 @@ def tell(window, heading, body):
     return dialog
 
 
-def sites_text(script):
+def _shown(sites):
+    """
+        The sites for the person
+        @param sites as [str]
+        @return [str]
+    """
+    return [_("files on this computer") if site == LOCAL_FILES else site
+            for site in sites]
+
+
+def sites_text(script, every_name=False):
     """
         The sites of a script, for one line of a list
         @param script as UserScript
+        @param every_name as bool, name them all
         @return str
     """
     if script.every_site:
         return _("Every site")
-    sites = script.sites()
+    sites = _shown(script.sites())
     if not sites:
         return _("No sites")
-    if len(sites) > 2:
+    if len(sites) > 2 and not every_name:
         return ngettext("%d site", "%d sites", len(sites)) % len(sites)
     return ", ".join(sites)
 
@@ -241,9 +323,17 @@ def question(script, replaced):
             script.version, replaced.script.version))
     elif script.version:
         about.append(_("version %s") % script.version)
+    if script.uri:
+        about.append(_("from %s") % clean(source_of(script), 200))
     if about:
         lines.append(", ".join(about))
-    names = script.sites()
+    if replaced is None:
+        for stored in App().user_scripts.find_named(script):
+            lines.append(_("You already have a script with this name, from "
+                           "%s. It stays, and this one is added beside it.") %
+                         (clean(source_of(stored.script), 200) or
+                          _("a file")))
+    names = _shown(script.sites())
     if script.every_site or len(names) > SITES_SHOWN:
         sites = _("every site you visit, including your bank and mail")
     else:
@@ -254,10 +344,14 @@ def question(script, replaced):
         lines.append(_("It can read and change everything on: %s") % sites)
     if script.files:
         names = [_("%s from %s") % (
-            clean(unquote(urlparse(uri).path.split("/")[-1]) or uri, 40),
-            clean(urlparse(uri).hostname or uri, 60))
+            clean(unquote(uri.split("?")[0].split("/")[-1]) or uri, 40),
+            clean(host_name(uri) or uri, 60))
             for uri in script.files]
         lines.append(_("Also downloads: %s") % ", ".join(names))
+    if script.kept_apart:
+        lines.append(_("It wants to use the code of the page itself. Eolie "
+                       "keeps it apart, so that no page can read what it "
+                       "saves. Parts may not work."))
     if script.unsupported:
         lines.append(_("Eolie does not have what it asks for here, so parts "
                        "may not work: %s") % clean(
@@ -276,6 +370,9 @@ def install(window, text, is_style, uri=None, callback=None):
         @return Adw.AlertDialog
     """
     script = UserScript(text, is_style, uri)
+    if script.too_much:
+        return tell(window, _("This script cannot be added"),
+                    _("It asks for too many sites or files."))
     if not script.name or not script.patterns:
         return tell(window, _("This script cannot be added"),
                     _("It does not say its name, or which sites it is for."))

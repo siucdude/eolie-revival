@@ -42,11 +42,23 @@ SUPPORTED = VALUES | {
     "GM_unregisterMenuCommand", "GM_notification", "GM_getResourceText",
     "GM_getResourceURL", "unsafeWindow", "window.close", "window.focus",
     "window.onurlchange", "none"}
+# What a script can have next to the page's own code: nothing that the page
+# could not do by itself. Everything else keeps the script in a world of its
+# own, because whatever is given to it there, the page can take.
+HARMLESS = {"none", "unsafeWindow", "GM_info", "GM_log", "GM_addStyle",
+            "GM_addElement", "window.onurlchange"}
 # The same function under another spelling
 ALIASES = {"GM_getResourceUrl": "GM_getResourceURL",
            "GM_xmlHttpRequest": "GM_xmlhttpRequest"}
 
 NAME_LENGTH = 80
+# More than any real script has. One with more is not added and does not run.
+MAX_PATTERNS = 2000
+MAX_FILES = 50
+MAX_SECTIONS = 500
+MAX_CONDITION = 64 * 1024
+# In place of a site, for the patterns of files
+LOCAL_FILES = "file://"
 
 
 def clean(text, length=NAME_LENGTH):
@@ -87,6 +99,31 @@ def _glob(text):
                      for part in re.split(r"\*+", text))
 
 
+def _normal(pattern):
+    """
+        The pattern with its site as WebKit writes it: small letters, no dot
+        at the end, xn-- for letters that are not ASCII
+        @param pattern as str
+        @return str
+    """
+    found = re.fullmatch(r"([^:/]+)://([^/:]*)(:[^/]*)?(/.*)", pattern, re.S)
+    if found is None:
+        return pattern
+    (scheme, host, port, path) = found.groups()
+    scheme = scheme.lower()
+    host = host.lower().rstrip(".")
+    if scheme == "file" and host == "localhost":
+        host = ""
+    if not host.isascii():
+        try:
+            host = ".".join(label if label.isascii() else
+                            label.encode("idna").decode()
+                            for label in host.split("."))
+        except UnicodeError:
+            pass
+    return "%s://%s%s%s" % (scheme, host, port or "", path)
+
+
 def match_rule(pattern):
     """
         Regular expression for a @match pattern, None if it is not one
@@ -104,7 +141,8 @@ def match_rule(pattern):
     if scheme in ("*", "http*"):
         scheme = "https?"
     (name, colon, port) = host.partition(":")
-    if not name or "*" in name.replace("*.", "", 1).strip("*") or \
+    if not re.fullmatch(r"[a-zA-Z0-9._*-]+", name) or \
+            "*" in name.replace("*.", "", 1).strip("*") or \
             (colon and not re.fullmatch(r"\d+|\*", port)):
         return None
     if name == "*":
@@ -136,7 +174,7 @@ def include_rule(pattern):
     # Most name a site as @match does. A plain * would also fit the name
     # anywhere in the address of another site.
     return match_rule(pattern) or \
-        "^" + _glob(pattern).replace(r"\.tld", r"\.[a-z.]{2,}") + "$"
+        "^" + _glob(pattern).replace(r"\.tld", r"\.[a-z.]{2,}", 1) + "$"
 
 
 def _every_site(pattern):
@@ -149,11 +187,12 @@ def _every_site(pattern):
     """
     if pattern == "<all_urls>" or match_rule(pattern) is None:
         return True
+    if pattern.startswith("file:"):
+        return False
     host = pattern.partition("://")[2].split("/")[0].partition(":")[0]
     labels = [label for label in host.split(".") if label != "*"]
-    # *, *.com, *.co.uk and nothing (a file) are no site. www.a.* also is
-    # www.a.evil.com.
-    return not host or not labels or host.endswith("*") or (
+    # *, *.com and *.co.uk are no site. www.a.* also is www.a.evil.com.
+    return not labels or host.endswith("*") or (
         "*" in host and (len(labels) == 1 or
                          Soup.tld_domain_is_public_suffix(".".join(labels))))
 
@@ -220,7 +259,16 @@ class UserScript:
             parts = value.split(None, 1)
             if len(parts) == 2:
                 self.resources[parts[0]] = self.__absolute(parts[1], uri)
+        self.__wants_page = self.__first("inject-into") == "page" or \
+            "unsafeWindow" in text
+        # It asks for more than any real script does
+        self.too_much = len(self.files) > MAX_FILES or any(
+            len(values) > MAX_PATTERNS for values in self.__meta.values())
         self.__set_rules()
+        if self.too_much:
+            self.patterns = []
+            self.includes = []
+            self.__sections = []
 
     @property
     def key(self):
@@ -242,13 +290,22 @@ class UserScript:
     @property
     def page_world(self):
         """
-            True if the script runs next to the page's own code
+            True if the script runs next to the page's own code: it wants
+            to, and asks for nothing that the page may not have
             @return bool
         """
-        into = self.__first("inject-into")
-        if into in ("page", "content"):
-            return into == "page"
-        return not self.grants - {"none"} or "unsafeWindow" in self.text
+        if self.grants - HARMLESS or self.__first("inject-into") == "content":
+            return False
+        return not self.grants - {"none"} or self.__wants_page
+
+    @property
+    def kept_apart(self):
+        """
+            True if the script wants the page's own code and cannot have it
+            @return bool
+        """
+        return self.__wants_page and not self.page_world and \
+            self.__first("inject-into") != "content"
 
     @property
     def unsupported(self):
@@ -271,17 +328,20 @@ class UserScript:
 
     def sites(self):
         """
-            The sites as shown to the person, * for all of them
+            The sites as shown to the person, * for all of them and
+            LOCAL_FILES for files
             @return [str]
         """
         if self.every_site:
             return ["*"]
         sites = []
         for pattern in self.patterns:
+            if pattern.startswith("file:"):
+                sites.append(LOCAL_FILES)
+                continue
+            # No port: WebKit keeps a script to a site, not to a port
             site = pattern.partition("://")[2].split("/")[0]
-            if site.startswith("*."):
-                site = site[2:]
-            sites.append(clean(site))
+            sites.append(clean(site.partition(":")[0]))
         return list(dict.fromkeys(sites))
 
     def matches(self, uri):
@@ -311,9 +371,10 @@ class UserScript:
         for pattern in self.patterns:
             if pattern == "<all_urls>":
                 allowed += WEB
+            elif pattern.startswith("file:"):
+                allowed.append("file:///*")
             elif _every_site(pattern):
-                allowed += WEB if match_rule(pattern) and \
-                    not pattern.startswith("file:") else ANYWHERE
+                allowed += WEB if match_rule(pattern) else ANYWHERE
             elif re.fullmatch(r"(\*|https?)://(\*\.)?[^/*:]+/.*", pattern):
                 allowed.append(pattern)
             else:
@@ -355,7 +416,11 @@ class UserScript:
         """
         # A checksum can follow the address
         address = address.split("#")[0]
-        return urljoin(uri, address) if uri else address
+        try:
+            return urljoin(uri, address) if uri else address
+        except ValueError:
+            # Nothing is downloaded from it, and the person is told
+            return address
 
     @staticmethod
     def __test(rule, uri):
@@ -393,7 +458,9 @@ class UserScript:
                 ("include", include_rule, self.includes),
                 ("exclude-match", match_rule, self.excludes),
                 ("exclude", include_rule, self.excludes)):
-            for pattern in self.__meta.get(key, []):
+            for pattern in self.__meta.get(key, [])[:MAX_PATTERNS]:
+                if pattern[:1] != "/":
+                    pattern = _normal(pattern)
                 regex = make(pattern) if pattern else None
                 if regex is None:
                     continue
@@ -424,6 +491,10 @@ class UserScript:
             opened = -1 if found is None else css.find("{", found.end())
             if opened == -1:
                 break
+            if len(sections) >= MAX_SECTIONS or \
+                    opened - found.end() > MAX_CONDITION:
+                self.too_much = True
+                return []
             outside.append(css[position:found.start()])
             depth = 1
             end = len(css)
@@ -465,7 +536,7 @@ class UserScript:
                 self.patterns.append("/%s/" % value)
                 allow_list = None
             elif kind == "domain":
-                pattern = "*://*.%s/*" % value
+                pattern = _normal("*://*.%s/*" % value)
                 rules.append((match_rule(pattern) or "^$", False))
                 self.patterns.append(pattern)
                 if allow_list is not None:
@@ -473,8 +544,8 @@ class UserScript:
             else:
                 rules.append(("^" + re.escape(value).replace("/", r"\/") +
                               ("" if kind == "url-prefix" else "$"), False))
-                self.patterns.append(
-                    value + ("*" if kind == "url-prefix" else ""))
+                self.patterns.append(_normal(
+                    value + ("*" if kind == "url-prefix" else "")))
                 # WebKit compares hosts without a port, and needs a path
                 if not re.fullmatch(r"https?://[^/*:]+/[^*?#]*", value):
                     allow_list = None
@@ -490,7 +561,10 @@ def is_script_uri(uri):
         @param uri as str
         @return "script", "style" or None
     """
-    path = urlparse(uri).path.lower()
+    try:
+        path = urlparse(uri).path.lower()
+    except ValueError:
+        return None
     if path.endswith(".user.js"):
         return "script"
     if path.endswith(".user.css"):
