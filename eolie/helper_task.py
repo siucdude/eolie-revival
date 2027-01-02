@@ -137,7 +137,10 @@ class TaskHelper:
             if content_bytes:
                 content += content_bytes
                 if self.__page_asked and len(content) > MAX_PAGE_ASKED:
-                    raise ValueError("too large")
+                    Logger.warning("TaskHelper: too large: %s", uri)
+                    cancellable.cancel()
+                    callback(uri, False, b"", *args)
+                    return
                 stream.read_bytes_async(4096, GLib.PRIORITY_LOW,
                                         cancellable,
                                         self.__on_read_bytes_async,
