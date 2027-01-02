@@ -69,8 +69,9 @@ CHECK_JS = """(function (names, code) {
 })(%s, %s);"""
 
 # A style whose sites WebKit cannot check by itself
-STYLE_JS = """(function (rules, css) {
-    if (!/^(https?|file):/.test(location.href) || !rules.some(rule => {
+STYLE_JS = """(function (rules, css, files) {
+    if (!(files ? /^(https?|file):/ : /^https?:/).test(location.href) ||
+            !rules.some(rule => {
             try {
                 return new RegExp(rule, "i").test(location.href.split("#")[0]);
             } catch (e) {
@@ -81,7 +82,7 @@ STYLE_JS = """(function (rules, css) {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-})(%s, %s);"""
+})(%s, %s, %s);"""
 
 
 class WebViewUserScripts:
@@ -275,7 +276,7 @@ class WebViewUserScripts:
                 continue
             script = WebKit.UserScript.new_for_world(
                 STYLE_JS % (dumps([rule for (rule, _own) in rules]),
-                            dumps(css)),
+                            dumps(css), dumps(stored.script.local_files)),
                 WebKit.UserContentInjectedFrames.ALL_FRAMES,
                 WebKit.UserScriptInjectionTime.START,
                 "eolie-" + stored.id, None, None)
@@ -457,7 +458,13 @@ class WebViewUserScripts:
         if not value.is_string():
             return None
         try:
-            (what, *args) = json.loads(value.to_string())
+            message = json.loads(value.to_string())
+            if not isinstance(message, list):
+                return None
+            # Half of an emoji is no text here, and cannot be stored or shown
+            (what, *args) = [
+                part.encode("utf-8", "replace").decode("utf-8")
+                if isinstance(part, str) else part for part in message]
             # Not isinstance(): True is an int too
             if tuple(type(arg) for arg in args) == SHAPES[what]:
                 return (what, args)
@@ -568,6 +575,9 @@ class WebViewUserScripts:
         """
         # The page that saved knows, but its other frames may not: it is
         # told too, and drops what it has already
+        if not self.__may_work(App().user_scripts.get(script_id)):
+            for (_revision, waiting) in self.__watching.pop(script_id, []):
+                self.__answer(waiting, "")
         for (revision, waiting) in self.__watching.pop(script_id, []):
             changes = App().user_scripts.changes_since(script_id, revision)
             if changes is not None:

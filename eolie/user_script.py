@@ -29,9 +29,9 @@ STYLE_HEADER = (
     re.compile(r"==/UserStyle==[ \t]*\*/"))
 MAX_HEADER = 256 * 1024
 # What WebKit is told for a script that can run on any site. Not about:, which
-# is what Eolie's own warnings are for a script.
+# is what Eolie's own warnings are for a script. Files of this computer are
+# only for one that names them, and the person is told.
 WEB = ["http://*/*", "https://*/*"]
-ANYWHERE = WEB + ["file:///*"]
 
 # What a script can ask for with @grant
 VALUES = {"GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues",
@@ -72,6 +72,17 @@ def clean(text, length=NAME_LENGTH):
                    if c.isspace() or unicodedata.category(c)[0] != "C")
     text = " ".join(text.split())
     return text if len(text) <= length else text[:length - 1] + "…"
+
+
+def clean_host(text, length=NAME_LENGTH):
+    """
+        A site that is safe to show. The end says whose it is: that stays.
+        @param text as str
+        @param length as int
+        @return str
+    """
+    text = clean(text, 1000)
+    return text if len(text) <= length else "…" + text[1 - length:]
 
 
 def find_header(text, is_style):
@@ -338,6 +349,14 @@ class UserScript:
         """
         return any(_every_site(p) for p in self.patterns)
 
+    @property
+    def local_files(self):
+        """
+            True if it can run on files of this computer
+            @return bool
+        """
+        return any(p.startswith("file:") for p in self.patterns)
+
     def sites(self):
         """
             The sites as shown to the person, * for all of them and
@@ -345,7 +364,7 @@ class UserScript:
             @return [str]
         """
         if self.every_site:
-            return ["*"]
+            return ["*"] + ([LOCAL_FILES] if self.local_files else [])
         sites = []
         for pattern in self.patterns:
             if pattern.startswith("file:"):
@@ -353,7 +372,7 @@ class UserScript:
                 continue
             # No port: WebKit keeps a script to a site, not to a port
             site = pattern.partition("://")[2].split("/")[0]
-            sites.append(clean(site.partition(":")[0]))
+            sites.append(clean_host(site.partition(":")[0]))
         return list(dict.fromkeys(sites))
 
     def matches(self, uri):
@@ -364,7 +383,8 @@ class UserScript:
             @return bool
         """
         uri = uri.partition("#")[0][:2000]
-        if not uri.startswith(("http://", "https://", "file://")):
+        if not uri.startswith(("http://", "https://")) and not (
+                self.local_files and uri.startswith("file://")):
             return False
         if self.is_style:
             rules = [r for (rs, _css, _allow) in self.sections() for r in rs]
@@ -386,7 +406,7 @@ class UserScript:
             elif pattern.startswith("file:"):
                 allowed.append("file:///*")
             elif _every_site(pattern):
-                allowed += WEB if match_rule(pattern) else ANYWHERE
+                allowed += WEB
             elif re.fullmatch(r"(\*|https?)://(\*\.)?[^/*:]+/.*", pattern):
                 allowed.append(pattern)
             else:

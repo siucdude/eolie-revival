@@ -21,7 +21,7 @@ from gi.repository import Adw, Gio, GLib, Soup
 
 from eolie.define import App, default_user_agent
 from eolie.logger import Logger
-from eolie.user_script import LOCAL_FILES, UserScript, clean
+from eolie.user_script import LOCAL_FILES, UserScript, clean, clean_host
 
 # One file a script needs, or the script itself
 MAX_FILE = 5 * 1024 * 1024
@@ -204,7 +204,11 @@ class Downloader:
             state["proxy"] = True
         elif event == Gio.SocketClientEvent.COMPLETE and \
                 "proxy" not in state:
-            address = state["connection"].get_remote_address()
+            connection = state.get("connection")
+            if connection is None:
+                self.__cancellable.cancel()
+                return
+            address = connection.get_remote_address()
             if isinstance(address, Gio.InetSocketAddress) and \
                     is_local(address.get_address().to_string()):
                 self.__cancellable.cancel()
@@ -286,6 +290,17 @@ def _shown(sites):
             for site in sites]
 
 
+def _source_shown(script):
+    """
+        Where a script is from, for the person
+        @param script as UserScript
+        @return str
+    """
+    source = source_of(script)
+    host = host_name(source)
+    return clean_host(host) if len(host) > 80 else clean(source, 200)
+
+
 def sites_text(script, every_name=False):
     """
         The sites of a script, for one line of a list
@@ -294,7 +309,7 @@ def sites_text(script, every_name=False):
         @return str
     """
     if script.every_site:
-        return _("Every site")
+        return ", ".join([_("Every site")] + _shown(script.sites()[1:]))
     sites = _shown(script.sites())
     if not sites:
         return _("No sites")
@@ -314,7 +329,9 @@ def question(script, replaced):
         heading = _("Add “%s”?") % script.name
     else:
         heading = _("Replace “%s”?") % script.name
-    lines = []
+    # Apart from what the script says about itself
+    source = _("From %s") % _source_shown(script) if script.uri else \
+        _("From a file on this computer")
     about = []
     if script.author:
         about.append(_("By %s") % script.author)
@@ -323,19 +340,18 @@ def question(script, replaced):
             script.version, replaced.script.version))
     elif script.version:
         about.append(_("version %s") % script.version)
-    if script.uri:
-        about.append(_("from %s") % clean(source_of(script), 200))
-    if about:
-        lines.append(", ".join(about))
+    lines = ["\n".join([source, ", ".join(about)]) if about else source]
     if replaced is None:
         for stored in App().user_scripts.find_named(script):
             lines.append(_("You already have a script with this name, from "
                            "%s. It stays, and this one is added beside it.") %
-                         (clean(source_of(stored.script), 200) or
+                         (_source_shown(stored.script) or
                           _("a file")))
     names = _shown(script.sites())
     if script.every_site or len(names) > SITES_SHOWN:
         sites = _("every site you visit, including your bank and mail")
+        if script.local_files:
+            sites = _("%s, and files on this computer") % sites
     else:
         sites = ", ".join(names)
     if script.is_style:
@@ -345,7 +361,7 @@ def question(script, replaced):
     if script.files:
         names = [_("%s from %s") % (
             clean(unquote(uri.split("?")[0].split("/")[-1]) or uri, 40),
-            clean(host_name(uri) or uri, 60))
+            clean_host(host_name(uri) or uri, 60))
             for uri in script.files]
         lines.append(_("Also downloads: %s") % ", ".join(names))
     if script.kept_apart:

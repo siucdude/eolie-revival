@@ -286,6 +286,10 @@ Eolie originally compiled UI, CSS, and JS files into a binary `.gresource` file.
 | 138 | `@include http://www.google.tld/*` never ran (same review) | `match_rule()` took `tld` as the real ending. It is read as `www.google.*`, and the person is told that this is every site, as for `*`. `*.google.*` works too. Scenario: `user_scripts_tld` |
 | 139 | Files that came late could bring an older text of a script back (same review) | They are kept only if the text is still the same. Scenario: `user_scripts_late_files` |
 | 140 | (Decision) What a script saves is shared by all spaces | The page of such a script says so. Private pages save nothing. One store for each space can come later |
+| 141 | The question about a script did not say that it runs on files of this computer too (third outside review) | "Every site" hid the `file:` pattern, and WebKit got `file:///*` for every open pattern. A script or style runs on files only if a pattern starts with `file:`, and then the question and the list say so. `@include *` is the web only. Scenario: `user_scripts_shown` |
+| 142 | One odd text could lose what all scripts had just saved (second review of 2027-01-02) | JavaScript allows half of an emoji (a lone surrogate), SQLite and GTK do not, and `flush()` stopped with an error that nobody caught. `__read_message()` replaces it, and `flush()` leaves out only the bad row and keeps the list when SQLite fails. Messages must be lists. Scenario: `user_scripts_odd_text` |
+| 143 | An open private page heard one more change after "Run in private pages" was switched off (same review) | `__on_values_changed()` asks `__may_work()` too. Scenario: `user_scripts_private_off` |
+| 144 | An author could look like the address of a script, and the end of a long site was cut off (third outside review) | "From" has its own line, above what the script says about itself. Sites are cut at the start. Scenario: `user_scripts_shown` |
 
 ## 5. Known Issues & Technical Debt
 1. **Idle CPU 6–10%** on the start page after fix #8. No Python callback is looping; profile GTK rendering / CSS animations / the `populars:` page.

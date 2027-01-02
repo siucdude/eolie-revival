@@ -323,16 +323,23 @@ class UserScripts(GObject.Object):
             with self.__sql:
                 for (script_id, key) in dirty:
                     value = self.__scripts[script_id].values.get(key)
-                    if value is None:
-                        self.__sql.execute(
-                            "DELETE FROM script_values "
-                            "WHERE script=? AND key=?", (script_id, key))
-                    else:
-                        self.__sql.execute(
-                            "INSERT OR REPLACE INTO script_values "
-                            "VALUES (?, ?, ?)", (script_id, key, value))
+                    try:
+                        if value is None:
+                            self.__sql.execute(
+                                "DELETE FROM script_values "
+                                "WHERE script=? AND key=?", (script_id, key))
+                        else:
+                            self.__sql.execute(
+                                "INSERT OR REPLACE INTO script_values "
+                                "VALUES (?, ?, ?)", (script_id, key, value))
+                    except UnicodeError:
+                        # Only this one is lost
+                        Logger.warning("UserScripts::flush(): not text: %r",
+                                       key[:80])
         except sqlite3.Error as e:
             Logger.error("UserScripts::flush(): %s", e)
+            # With the next change, or when Eolie is closed
+            self.__dirty |= dirty
 
     @property
     def scripts(self):
